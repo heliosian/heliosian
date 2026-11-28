@@ -28,6 +28,24 @@ function answered(details, q, person, family) {
   return Boolean(r && r.value);
 }
 
+export function personDone(details, person) {
+  return Boolean(person.answer) && personQuestions(details, person).every(q => answered(details, q, person.id, ''));
+}
+
+function valueWords(q, value) {
+  if (q.kind === 'yes_no') {
+    return value === 'yes' ? 'Yes' : 'No';
+  }
+  return value.split('\n').filter(Boolean).join(', ');
+}
+
+export function givenReplies(details, person) {
+  const asked = person ? personQuestions(details, person) : familyQuestions(details);
+  return asked.filter(q => answered(details, q, person ? person.id : '', person ? '' : details.family.id)).map(q => ({
+    text: q.text, value: valueWords(q, details.replies[replyKey(q.id, person ? person.id : '', person ? '' : details.family.id)].value),
+  }));
+}
+
 export function missingAnswers(details) {
   const missing = [];
   for (const person of details.household) {

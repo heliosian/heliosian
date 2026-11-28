@@ -133,9 +133,6 @@ function draw(inv, key, focus) {
     if (details.household.length && inv.status !== 'cancelled') {
       const rsvp = rsvpPanel(inv, details, redraw);
       side.append(rsvp);
-      if (!inv.host) {
-        side.append(notesPanel(asEvent(inv), false));
-      }
       if (state.showRsvp) {
         state.showRsvp = false;
         requestAnimationFrame(() => rsvp.scrollIntoView({behavior: 'smooth', block: 'start'}));

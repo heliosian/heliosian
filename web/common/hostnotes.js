@@ -62,15 +62,27 @@ function writeBox(placeholder, label, onSend) {
 
 export function notesPanel(e, hosting) {
   const panel = el('section', 'invite-panel host-notes');
+  fillNotes(panel, e, hosting, threads => [
+    el('h2', 'invite-panel-title', hosting ? 'Notes from guests' : 'Write the hosts'),
+    ...(hosting && !threads.length ? [el('p', 'invite-panel-note', 'When a guest writes you a note, it shows here for you to reply to. Only you and your co-hosts see them.')] : []),
+    ...(hosting ? [] : [el('p', 'invite-panel-note', 'A question or a note just for the hosts. Other guests don’t see it.')]),
+  ]);
+  return panel;
+}
+
+export function notesInline(e) {
+  const holder = el('div', 'reply-notes host-notes');
+  fillNotes(holder, e, false, () => [
+    el('div', 'reply-notes-title', 'Questions or comments for the hosts'),
+    el('p', 'reply-notes-hint', 'Just for the hosts; other guests don’t see it.'),
+  ]);
+  return holder;
+}
+
+function fillNotes(panel, e, hosting, head) {
   const paint = async () => {
     const threads = await loadNotes(e.id);
-    panel.replaceChildren(el('h2', 'invite-panel-title', hosting ? 'Notes from guests' : 'Write the hosts'));
-    if (hosting && !threads.length) {
-      panel.append(el('p', 'invite-panel-note', 'When a guest writes you a note, it shows here for you to reply to. Only you and your co-hosts see them.'));
-    }
-    if (!hosting) {
-      panel.append(el('p', 'invite-panel-note', 'A question or a note just for the hosts. Other guests don’t see it.'));
-    }
+    panel.replaceChildren(...head(threads));
     const remove = id => async () => {
       try {
         await write([{delete: id}]);
@@ -102,5 +114,4 @@ export function notesPanel(e, hosting) {
     }
   };
   paint().catch(err => panel.replaceChildren(el('p', 'save-status error', err.message)));
-  return panel;
 }

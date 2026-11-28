@@ -127,20 +127,34 @@ func sampleServer(user string) (*http.Server, *db.Store) {
 	bucket := blob.NewMemoryBucket()
 	fillSampleBucket(bucket)
 	core := localCore(&data.Dir{Root: "sampledata"}, bucket)
-	cohostTheGala(core.Data)
+	readyTheGala(core.Data)
 	slog.Info("serving sample data", "as", user)
 	return localServer(core, user)
 }
 
 const (
 	sampleParent    = "per00000000002"
+	sampleGala      = "grp00000009101"
 	sampleGalaHosts = "grp00000009102"
 )
 
-func cohostTheGala(s *db.Store) {
-	edit := db.Edit{Insert: "MEMBER", Row: map[string]any{"group": sampleGalaHosts, "person": sampleParent, "member": "yes"}}
-	if _, err := db.Write(context.Background(), s, access.System("sample"), db.Env{System: "sample", Now: time.Now()}, db.Batch{Batch: []db.Edit{edit}}); err != nil {
-		logging.Fatal("make the sample parent a host of the gala", "error", err)
+var sampleParentsGalaAnswers = []string{"mem00000009311", "mem00000009312"}
+
+func readyTheGala(s *db.Store) {
+	edits := []db.Edit{{Insert: "MEMBER", Row: map[string]any{"group": sampleGalaHosts, "person": sampleParent, "member": "yes"}}}
+	for _, id := range sampleParentsGalaAnswers {
+		edits = append(edits, db.Edit{Delete: id})
+	}
+	for _, q := range []map[string]any{
+		{"order": "i", "text": "Any dietary needs we should know about?", "kind": "text", "asked": "adults", "going_only": true},
+		{"order": "j", "text": "Will your child be joining Space Cadets (our kids' activity room)?", "kind": "yes_no", "asked": "kids", "required": true, "going_only": true},
+		{"order": "k", "text": "Can your family help set up the hall?", "kind": "yes_no", "asked": "household", "going_only": true},
+	} {
+		q["group"] = sampleGala
+		edits = append(edits, db.Edit{Insert: "QUESTION", Row: q})
+	}
+	if _, err := db.Write(context.Background(), s, access.System("sample"), db.Env{System: "sample", Now: time.Now()}, db.Batch{Batch: edits}); err != nil {
+		logging.Fatal("make the sample parent a host of the gala with no answers yet", "error", err)
 	}
 }
 

@@ -472,13 +472,33 @@ button.rsvp-row-said:hover strong { text-decoration: underline; text-underline-o
 
 .reply-sent-list { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); list-style: none; }
 
-.reply-sent-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.reply-sent-line, .reply-locked-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
-.reply-sent-item .invite-said { flex-shrink: 0; color: var(--ink); font-weight: 600; white-space: nowrap; }
+:is(.reply-sent-line, .reply-locked-line) .reply-name { flex: 1; }
 
-.reply-sent-item .invite-said-mark { width: 22px; height: 22px; }
+:is(.reply-sent-line, .reply-locked-line) .invite-said { flex-shrink: 0; color: var(--ink); font-weight: 600; white-space: nowrap; }
 
-.reply-sent-item .invite-said-mark svg { width: 13px; height: 13px; }
+:is(.reply-sent-line, .reply-locked-line) .invite-said-mark { width: 22px; height: 22px; }
+
+:is(.reply-sent-line, .reply-locked-line) .invite-said-mark svg { width: 13px; height: 13px; }
+
+.reply-change { flex-shrink: 0; font-size: 13px; }
+
+.reply-given { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0; padding: 0 0 0 10px; border-left: 2px solid var(--line); list-style: none; font-size: 13px; }
+
+.reply-given li { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+
+.reply-given-q { color: var(--muted); }
+
+.reply-given-a { font-weight: 600; }
+
+.reply-sent-family { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+.reply-panel .reply-notes { gap: 8px; margin-top: 14px; padding: 14px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+
+.reply-notes-title { font-weight: 700; }
+
+.reply-notes-hint { margin: -4px 0 0; font-size: 13px; color: var(--muted); }
 
 .reply-popup .reply-panel { border: 0; box-shadow: none; padding: 0; background: none; }
 
