@@ -1,7 +1,8 @@
 import {host} from '/guesthost.js';
-import {el, svg, button, iconButton, toast, longToast} from '/elements.js';
+import {el, svg, link, button, iconButton, toast, longToast} from '/elements.js';
+import {appOrigin} from '/origins.js';
 import {popup} from '/modal.js';
-import {checkbox, field, select} from '/form.js';
+import {checkbox, field, select, segmented} from '/form.js';
 import {createPersonPicker} from '/picker.js';
 import {known} from '/directory.js';
 import {answerChoices, answerLabel, answerIcon, answerFor, firstName, ticketWords, stamp, pickerPeople, answerWords} from '/inviteparts.js';
@@ -628,14 +629,28 @@ function emailPanel(e, view, refresh) {
   message.maxLength = 5000;
   message.placeholder = `Hi! We’d love to have you join us for ${e.title}…`;
   message.value = saved.message;
+  const themed = Boolean(view.group.theme);
+  const pictureWords = {
+    '': 'The card: its card picture, or the card as the link preview draws it.',
+    envelope: 'The sealed envelope, in the invitation’s design.',
+    share: 'The link preview picture set in Custom URL, or the standard preview when none is.',
+  };
+  let savedPicture = view.group.invite_picture || '';
+  let picture = savedPicture;
+  const pictureNote = el('small', '', pictureWords[picture]);
+  const picturePick = segmented([{label: 'Invitation card', value: ''}, {label: 'Envelope', value: 'envelope'}, {label: 'Link preview', value: 'share'}], picture, v => {
+    picture = v;
+    pictureNote.textContent = pictureWords[v];
+    save.disabled = !changed();
+  });
   const status = el('span', 'save-status');
-  const changed = () => subject.value.trim() !== saved.subject || message.value.trim() !== saved.message;
+  const changed = () => subject.value.trim() !== saved.subject || message.value.trim() !== saved.message || picture !== savedPicture;
   const save = button('Save', 'check', 'button button-small', async () => {
     const next = {subject: subject.value.trim(), message: message.value.trim()};
     save.disabled = true;
     status.classList.remove('error');
     try {
-      await guests.setInviteEmail(e, next.subject, next.message);
+      await guests.setInviteEmail(e, {invite_subject: next.subject, invite_message: next.message, ...(themed ? {invite_picture: picture} : {})});
     } catch (err) {
       status.textContent = err.message;
       status.classList.add('error');
@@ -645,6 +660,10 @@ function emailPanel(e, view, refresh) {
     saved = next;
     view.group.invite_subject = next.subject;
     view.group.invite_message = next.message;
+    if (themed) {
+      view.group.invite_picture = picture;
+      savedPicture = picture;
+    }
     toast('The invitation email is saved.');
     refresh();
   });
@@ -660,7 +679,13 @@ function emailPanel(e, view, refresh) {
   messageField.append(el('span', '', 'Message'), message, writeGuestWords(message, e.id, 'mail', () => `The invitation email: ${subject.value.trim() || `[${e.title}] You’re invited!`}`), el('small', '', 'Your own words at the top of the invitation email, above the card. It goes with reminders and updates too.'));
   const foot = el('div', 'modal-actions');
   foot.append(save, status);
-  box.append(subjectField, messageField, foot);
+  box.append(subjectField, messageField);
+  if (themed) {
+    const shown = el('div', 'field');
+    shown.append(el('span', '', 'Picture in the email'), picturePick.wrap, pictureNote);
+    box.append(shown);
+  }
+  box.append(foot);
   return box;
 }
 
@@ -707,8 +732,83 @@ function urlPanel(e, view, refresh) {
   wrap.append(el('span', '', 'Custom URL'), row, el('small', '', 'A short word for the link you share - letters, digits and dashes. Change it any time; links already sent keep working.'));
   const foot = el('div', 'modal-actions');
   foot.append(save, status);
-  box.append(wrap, foot);
+  box.append(wrap, foot, sharePanel(e, view, refresh));
   return box;
+}
+
+const sharePictureKinds = ['event', 'party', 'celebration'];
+
+function sharePanel(e, view, refresh) {
+  const gather = appOrigin('gather');
+  const wrap = el('div', 'field share-preview');
+  const picture = el('img', 'share-preview-image');
+  picture.alt = 'What a link to it shows';
+  const note = el('small');
+  const status = el('span', 'save-status');
+  const file = el('input');
+  file.type = 'file';
+  file.accept = 'image/jpeg,image/png,image/gif';
+  file.hidden = true;
+  const choose = el('label', 'button button-secondary button-small');
+  choose.append(svg('upload'), el('span', '', 'Upload a picture'), file);
+  const download = link(`${gather}/open/share/download/${e.id}.png`, 'button button-secondary button-small');
+  download.append(svg('download'), el('span', '', 'Download the standard one'));
+  const remove = button('Use the standard one', 'close', 'button button-secondary button-small', async () => {
+    remove.disabled = true;
+    try {
+      await guests.clearSharePicture(e);
+    } catch (err) {
+      status.textContent = err.message;
+      status.classList.add('error');
+      remove.disabled = false;
+      return;
+    }
+    view.group.share_picture = '';
+    paint(`${gather}/open/share/drawn/${e.id}.png?v=${Date.now()}`, false);
+    toast('Links show the standard preview again.');
+    refresh();
+  });
+  const paint = (url, own) => {
+    picture.src = url;
+    remove.hidden = !own;
+    remove.disabled = false;
+    note.textContent = own ? 'Your own picture, cropped to fill the preview.' : 'The standard preview, drawn from the invitation. Download it to start your own from it.';
+  };
+  file.addEventListener('change', async () => {
+    const picked = file.files[0];
+    file.value = '';
+    if (!picked) {
+      return;
+    }
+    status.classList.remove('error');
+    status.textContent = 'Uploading…';
+    try {
+      await guests.setSharePicture(e, picked);
+    } catch (err) {
+      status.textContent = err.message;
+      status.classList.add('error');
+      return;
+    }
+    status.textContent = '';
+    paint(URL.createObjectURL(picked), true);
+    toast('Links show your picture now.');
+    refresh();
+  });
+  paint(view.group.share_picture ? `${gather}/open/share/${e.id}.png?v=${view.group.share_picture}` : `${gather}/open/share/drawn/${e.id}.png`, Boolean(view.group.share_picture));
+  const actions = el('div', 'share-preview-actions');
+  wrap.append(
+    el('span', '', 'Link preview'),
+    el('small', 'field-lead', 'The picture a link to the invitation shows when it is shared in a text, an email or a post.'),
+    picture, note, actions,
+  );
+  if (!sharePictureKinds.includes(view.group.kind)) {
+    actions.append(download);
+    note.textContent = 'Drawn from its details.';
+    return wrap;
+  }
+  actions.append(choose, download, remove, status);
+  wrap.append(el('small', '', 'Your own picture: 1200 × 630 pixels (a wide 1.91 : 1), JPEG or PNG, up to 30 MB. Another shape is cropped from the middle to fill it, so keep words and faces away from the edges.'));
+  return wrap;
 }
 
 function paintGuests(e, view, panel, again) {

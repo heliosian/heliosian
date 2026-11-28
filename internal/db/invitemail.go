@@ -474,10 +474,13 @@ func (iv *Invitations) gatherLetter(m *Model, g store.Row, card map[string]any, 
 	}
 	open := fmt.Sprintf(`<a href="%s" style="display:inline-block;padding:14px 34px;border-radius:999px;background:%s;color:%s;font-size:14px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;text-decoration:none"><span style="color:%s;text-decoration:none">Open your invitation</span></a>`, esc(l.link), colors["accent"], colors["accentInk"], colors["accentInk"])
 	fmt.Fprintf(&h, `<p style="margin:0 0 30px;text-align:center">%s</p>`, open)
-	if g["card_picture"] != "" && l.token != "" {
-		fmt.Fprintf(&h, `<p style="margin:0;text-align:center"><a href="%s" style="display:inline-block;text-decoration:none"><img src="%s" width="440" alt="%s" style="display:block;width:100%%;max-width:440px;height:auto;border:0;border-radius:%s;box-shadow:0 10px 28px rgba(0,0,0,0.35)"></a></p>`, esc(l.link), esc(iv.config.Origin("gather")+"/open/ext/"+l.token+"/picture/card"), esc(g["name"]), esc(radius))
+	wide := func(src string) {
+		fmt.Fprintf(&h, `<a href="%s" style="display:block;margin:0 0 24px;text-decoration:none"><img src="%s" width="560" alt="%s" style="display:block;width:100%%;height:auto;border:0"></a>`, esc(l.link), esc(src), esc(g["name"]))
+	}
+	if g["invite_picture"] == "" && g["card_picture"] != "" && l.token != "" {
+		fmt.Fprintf(&h, `<p style="margin:0 0 24px;text-align:center"><a href="%s" style="display:inline-block;text-decoration:none"><img src="%s" width="440" alt="%s" style="display:block;width:100%%;max-width:440px;height:auto;border:0;border-radius:%s;box-shadow:0 10px 28px rgba(0,0,0,0.35)"></a></p>`, esc(l.link), esc(iv.config.Origin("gather")+"/open/ext/"+l.token+"/picture/card"), esc(g["name"]), esc(radius))
 	} else {
-		fmt.Fprintf(&h, `<a href="%s" style="display:block;text-decoration:none"><img src="%s" width="560" alt="%s" style="display:block;width:100%%;height:auto;border:0"></a>`, esc(l.link), esc(iv.cardOf(g)), esc(g["name"]))
+		wide(iv.cardOf(g))
 	}
 	rule := rgba(colors["ink"], 0.16)
 	fmt.Fprintf(&h, `<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" bgcolor="%s" style="margin-top:30px;background:%s;border-radius:%s;color:%s"><tr><td style="padding:36px 32px 30px">`, colors["paper"], colors["paper"], esc(radius), colors["ink"])
@@ -580,10 +583,16 @@ func (iv *Invitations) letter(g store.Row, link string) mail.Letter {
 }
 
 func (iv *Invitations) cardOf(g store.Row) string {
-	if g["theme"] != "" {
-		return iv.config.Origin("gather") + "/open/envelope/" + g["id"] + ".png"
+	if g["theme"] == "" {
+		return iv.config.Origin("when") + "/open/share/" + g["id"] + ".png"
 	}
-	return iv.config.Origin("when") + "/open/share/" + g["id"] + ".png"
+	switch g["invite_picture"] {
+	case "envelope":
+		return iv.config.Origin("gather") + "/open/envelope/" + g["id"] + ".png"
+	case "share":
+		return iv.config.Origin("gather") + "/open/share/" + g["id"] + ".png"
+	}
+	return iv.config.Origin("gather") + "/open/share/drawn/" + g["id"] + ".png"
 }
 
 func (iv *Invitations) note(m *Model, g, msg store.Row, from, person, words, link string) mail.Message {

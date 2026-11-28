@@ -2,11 +2,12 @@ import {queries, rowsOf, write} from '/rail.js';
 import {pictureRoot} from '/api.js';
 import {sheetStamp} from '/stamp.js';
 import {parseWhen, timeRange, googleCalendarLink} from '/datecard.js';
-import {el, svg} from '/elements.js';
+import {el, svg, button} from '/elements.js';
+import {popup} from '/modal.js';
 import {host} from '/guesthost.js';
-import {answerButtons} from '/inviteparts.js';
+import {answerButtons, answerWords, answerIcon} from '/inviteparts.js';
 import {questionQueries, questionParts} from '/rsvpquestions.js';
-import {replyRows} from '/questionfields.js';
+import {replyRows, missingAnswers} from '/questionfields.js';
 import {whereWords} from '/envelope.js';
 import {inviteHead} from '/sidebar.js';
 import {lookWords, lookFrom} from '/themes.js';
@@ -223,8 +224,56 @@ function answerRow(inv, person, redraw) {
 }
 
 export function rsvpPanel(inv, details, redraw) {
-  const panel = el('section', 'side-card reply-panel');
+  const sent = inv.rsvpYes && inv.rsvpNo && details.household.every(p => p.answer) && !missingAnswers(details).length;
+  const panel = sent ? rsvpSent(inv, details, redraw) : rsvpForm(inv, details, redraw);
   panel.id = 'rsvp';
+  return panel;
+}
+
+function rsvpSent(inv, details, redraw) {
+  const panel = el('section', 'side-card reply-panel reply-sent');
+  const head = el('div', 'reply-sent-head');
+  const mark = el('span', 'reply-sent-mark');
+  mark.append(svg('check'));
+  const title = el('div', 'reply-sent-title');
+  title.append(el('div', 'side-title', 'RSVP sent'), el('div', 'reply-sent-note', 'Your answers are in. Change them any time.'));
+  head.append(mark, title, button('Edit', 'edit', 'button button-secondary button-small', () => openRsvp(inv, details, redraw)));
+  const words = answerWords(asEvent(inv));
+  const list = el('ul', 'reply-sent-list');
+  for (const person of details.household) {
+    const said = el('span', 'invite-said is-' + person.answer.word);
+    const icon = el('span', 'invite-said-mark');
+    icon.append(svg(answerIcon(person.answer.word)));
+    said.append(icon, el('span', '', words[person.answer.word]));
+    const item = el('li', 'reply-sent-item');
+    item.append(el('span', 'reply-name', person.id === host.me().id ? `${person.name} (you)` : person.name), said);
+    list.append(item);
+  }
+  panel.append(head, list);
+  const add = calendarLinkOf(inv, location.href);
+  if (add) {
+    const a = el('a', 'button button-secondary reply-calendar');
+    a.href = add;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.append(svg('calendar-plus'), el('span', '', 'Add to Calendar'));
+    panel.append(a);
+  }
+  return panel;
+}
+
+function openRsvp(inv, details, redraw) {
+  const body = el('div', 'reply-popup');
+  const again = async () => {
+    body.replaceChildren(rsvpForm(inv, await loadDetails(inv), again));
+    redraw();
+  };
+  body.append(rsvpForm(inv, details, again));
+  popup('Your RSVP', body);
+}
+
+function rsvpForm(inv, details, redraw) {
+  const panel = el('section', 'side-card reply-panel');
   const waiting = details.household.filter(p => !p.answer).length;
   panel.append(el('div', 'side-title', waiting ? 'Will you be there?' : 'Your RSVP'));
   if (!inv.rsvpYes || !inv.rsvpNo) {

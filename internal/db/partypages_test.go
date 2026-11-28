@@ -49,7 +49,7 @@ func TestPartyPreviewsAndShareCards(t *testing.T) {
 			`og:title" content="Greetings, Earthlings"`, `og:url" content="https://celebrate.heliosian.com/celebrations/` + celebration + `"`,
 			`og:image" content="https://celebrate.heliosian.com/open/share/` + gala + `.png"`}},
 	)
-	testkit.Cards(t, mux, []string{"/open/share/" + tacoNight + ".png", "/open/share/upcoming.png", "/open/share/" + gala + ".png"}, "/open/share/"+celebration+".png", "/open/share/grp00000000040.png", "/open/share/grp00000009041.png")
+	testkit.Cards(t, mux, []string{"/open/share/" + tacoNight + ".png", "/open/share/upcoming.png", "/open/share/" + gala + ".png", "/open/share/" + celebration + ".png"}, "/open/share/grp00000000040.png", "/open/share/grp00000009041.png")
 	apply(t, s, []Edit{{Set: celebration, Cells: map[string]any{"invitation": ""}}})
 	testkit.Previews(t, pages.PreviewHead, testkit.Preview{URL: "https://celebrate.heliosian.com/my", Want: []string{
 		`og:title" content="Upcoming Parties"`, `og:image" content="https://celebrate.heliosian.com/open/share/upcoming.png"`,
@@ -59,16 +59,74 @@ func TestPartyPreviewsAndShareCards(t *testing.T) {
 		`og:description" content="Fun(d)raiser parties for the Helios community."`}})
 }
 
-func TestACelebrationsOwnPictureIsItsLinkPreview(t *testing.T) {
+func TestAnInvitationsOwnPictureIsItsLinkPreview(t *testing.T) {
 	s := sample(t)
-	apply(t, s, []Edit{{Insert: "MEMBER", Row: map[string]any{"group": "grp00000000009", "person": staff, "member": "yes"}}})
 	pictureFreeGala(t, s)
 	bucket := blob.NewMemoryBucket()
 	pics := NewPictures(s, bucket)
 	go pics.run()
-	if rec := postFile(t, s, pics, s.Model().addressOf(parent), "share-picture", map[string]string{"group": celebration}, "picture", pngOf(t, 40)); rec.Code == http.StatusOK {
-		t.Fatal("someone who isn't a Celebrate admin set a celebration's link preview picture")
+	if rec := postFile(t, s, pics, s.Model().addressOf(parent), "share-picture", map[string]string{"group": gala}, "picture", pngOf(t, 40)); rec.Code == http.StatusOK {
+		t.Fatal("a guest set an invitation's link preview picture")
 	}
+	if rec := postFile(t, s, pics, s.Model().addressOf(staff), "share-picture", map[string]string{"group": gala}, "picture", pngOf(t, 40)); rec.Code != http.StatusOK {
+		t.Fatalf("an invitation's host can't set its link preview picture: %d %s", rec.Code, rec.Body)
+	}
+	if err := pics.make(gala); err != nil {
+		t.Fatal(err)
+	}
+	party := partyPagesOf(s, bucket)
+	celebrateMux := http.NewServeMux()
+	party.Register(celebrateMux)
+	gatherMux := http.NewServeMux()
+	NewWhenPages(s, bucket, whenStyle(), NewInvitationArt(pics)).RegisterGather(gatherMux)
+	t.Chdir("../..")
+	testkit.Previews(t, party.PreviewHead, testkit.Preview{URL: "https://celebrate.heliosian.com/celebrations/" + celebration, Want: []string{
+		`og:title" content="Greetings, Earthlings"`, `og:image" content="https://celebrate.heliosian.com/open/share/` + gala + `.png"`}})
+	get := func(mux *http.ServeMux, path string) *httptest.ResponseRecorder {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Header().Get("Content-Type"))
+		}
+		return rec
+	}
+	shown := get(celebrateMux, "/open/share/"+gala+".png").Body.Bytes()
+	img, _, err := image.Decode(bytes.NewReader(shown))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := img.Bounds(); b.Dx() != 1200 || b.Dy() != 630 {
+		t.Errorf("the invitation's picture is %v, not 1200 × 630", b)
+	}
+	if !bytes.Equal(get(gatherMux, "/open/share/"+gala+".png").Body.Bytes(), shown) {
+		t.Error("a link to the invitation on Gather previews something other than its own picture")
+	}
+	if !bytes.Equal(get(celebrateMux, "/open/share/"+celebration+".png").Body.Bytes(), shown) {
+		t.Error("the celebration's own preview address no longer shows its invitation's picture")
+	}
+	drawn := get(gatherMux, "/open/share/drawn/"+gala+".png")
+	if bytes.Equal(drawn.Body.Bytes(), shown) {
+		t.Error("the standard preview is the uploaded picture")
+	}
+	if got := drawn.Header().Get("Content-Disposition"); got != "" {
+		t.Errorf("the standard preview, drawn in mail and on the page, comes as %q", got)
+	}
+	download := get(gatherMux, "/open/share/download/"+gala+".png")
+	if !bytes.Equal(download.Body.Bytes(), drawn.Body.Bytes()) || !strings.HasPrefix(download.Header().Get("Content-Disposition"), "attachment") {
+		t.Errorf("Download the standard one gives %q", download.Header().Get("Content-Disposition"))
+	}
+}
+
+func TestACelebrationWithoutAnInvitationPreviewsItsOwnPicture(t *testing.T) {
+	s := sample(t)
+	apply(t, s, []Edit{
+		{Insert: "MEMBER", Row: map[string]any{"group": "grp00000000009", "person": staff, "member": "yes"}},
+		{Set: celebration, Cells: map[string]any{"invitation": ""}},
+	})
+	bucket := blob.NewMemoryBucket()
+	pics := NewPictures(s, bucket)
+	go pics.run()
 	if rec := postFile(t, s, pics, s.Model().addressOf(staff), "share-picture", map[string]string{"group": celebration}, "picture", pngOf(t, 40)); rec.Code != http.StatusOK {
 		t.Fatalf("a Celebrate admin can't set a celebration's link preview picture: %d %s", rec.Code, rec.Body)
 	}
@@ -80,7 +138,7 @@ func TestACelebrationsOwnPictureIsItsLinkPreview(t *testing.T) {
 	pages.Register(mux)
 	t.Chdir("../..")
 	testkit.Previews(t, pages.PreviewHead, testkit.Preview{URL: "https://celebrate.heliosian.com/celebrations/" + celebration, Want: []string{
-		`og:title" content="Greetings, Earthlings"`, `og:image" content="https://celebrate.heliosian.com/open/share/` + celebration + `.png"`}})
+		`og:image" content="https://celebrate.heliosian.com/open/share/` + celebration + `.png"`}})
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/open/share/"+celebration+".png", nil))
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {

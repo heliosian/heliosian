@@ -145,3 +145,15 @@ func (a *InvitationArt) decoded(ctx context.Context, m *Model, content string) (
 	img, _, err := image.Decode(bytes.NewReader(data))
 	return img, err
 }
+
+func (a *InvitationArt) sharePicture(w http.ResponseWriter, r *http.Request, m *Model, content string) {
+	if sharecard.PictureAnswered(w, r, content) {
+		return
+	}
+	picture, err := a.decoded(r.Context(), m, content)
+	if err != nil {
+		serve.Error(w, r, err)
+		return
+	}
+	sharecard.ServePicture(w, r, picture, content)
+}

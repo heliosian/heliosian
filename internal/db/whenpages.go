@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"image/color"
 	"net/http"
 	"os"
@@ -55,6 +56,8 @@ func (p *WhenPages) RegisterGather(mux *http.ServeMux) {
 func (p *WhenPages) registerCards(mux *http.ServeMux) {
 	mux.HandleFunc("GET /open/share/upcoming.png", p.shareUpcoming)
 	mux.HandleFunc("GET /open/share/{id}", p.shareCard)
+	mux.HandleFunc("GET /open/share/drawn/{id}", p.drawnCard)
+	mux.HandleFunc("GET /open/share/download/{id}", p.downloadCard)
 }
 
 func (m *Model) sharedGroup(key string) store.Row {
@@ -132,7 +135,36 @@ func (p *WhenPages) shareCard(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if g["slug"] != "" && g["theme"] != "" {
+	if g["share_picture"] != "" {
+		p.art.sharePicture(w, r, m, g["share_picture"])
+		return
+	}
+	p.drawn(w, r, m, g)
+}
+
+func (p *WhenPages) drawnCard(w http.ResponseWriter, r *http.Request) {
+	m := p.s.Model()
+	g := m.sharedGroup(strings.TrimSuffix(r.PathValue("id"), ".png"))
+	if g == nil {
+		http.NotFound(w, r)
+		return
+	}
+	p.drawn(w, r, m, g)
+}
+
+func (p *WhenPages) downloadCard(w http.ResponseWriter, r *http.Request) {
+	m := p.s.Model()
+	g := m.sharedGroup(strings.TrimSuffix(r.PathValue("id"), ".png"))
+	if g == nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="`+cmp.Or(g["slug"], g["id"])+`-link-preview.png"`)
+	p.drawn(w, r, m, g)
+}
+
+func (p *WhenPages) drawn(w http.ResponseWriter, r *http.Request, m *Model, g store.Row) {
+	if g["theme"] != "" {
 		p.art.invitationCard(w, r, m, g, lookOf(g), true)
 		return
 	}

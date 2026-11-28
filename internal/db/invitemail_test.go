@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -116,7 +117,7 @@ func TestCelebrationInvitationsSendFamiliesToCelebrate(t *testing.T) {
 
 func TestThemedInvitationMailIsDrawnInItsDesign(t *testing.T) {
 	iv, _, _, group := queuedInvitations(t, parent)
-	apply(t, iv.s, []Edit{{Set: group, Cells: map[string]any{"theme": larpTheme, "hosted_by": "The Movie Crew"}}})
+	apply(t, iv.s, []Edit{{Set: group, Cells: map[string]any{"theme": larpTheme, "hosted_by": "The Movie Crew", "invite_picture": "envelope"}}})
 	m := iv.s.Model()
 	g, _ := m.Table("GROUP").Get(group)
 	msg, err := iv.invitation(m, g, "invitation", parent, "tok", "https://gather.test"+g["path"], true)
@@ -181,6 +182,54 @@ func TestTheHostsWordTheirInvitationMail(t *testing.T) {
 		if !strings.Contains(body, "https://gather.test/open/ext/tok/picture/card") || strings.Contains(body, "/open/envelope/") {
 			t.Errorf("%s doesn't show the card picture: %s", kind, body)
 		}
+	}
+}
+
+func TestTheHostsPickTheInvitationMailsPicture(t *testing.T) {
+	iv, _, _, group := queuedInvitations(t, parent)
+	apply(t, iv.s, []Edit{
+		{Insert: "GROUP", As: "hosts", Row: map[string]any{"kind": "group", "name": "Movie Night Hosts", "status": "open"}},
+		{Insert: "MEMBER", Row: map[string]any{"group": "@hosts", "person": staff, "member": "yes"}},
+		{Set: group, Cells: map[string]any{"theme": larpTheme, "managed_by": "@hosts"}},
+	})
+	pictures := func() []string {
+		t.Helper()
+		m := iv.s.Model()
+		g, _ := m.Table("GROUP").Get(group)
+		msg, err := iv.invitation(m, g, "invitation", parent, "tok", "https://gather.test"+g["path"], true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		shown := []string{}
+		for _, want := range []string{"/open/envelope/" + group, "/open/share/drawn/" + group, "/open/share/" + group} {
+			if strings.Contains(msg.HTML, want+".png") {
+				shown = append(shown, want)
+			}
+		}
+		return shown
+	}
+	host := iv.s.Model().addressOf(staff)
+	write := func(picture string) error {
+		_, err := Write(t.Context(), iv.s, access.Actor{Email: host}, Env{Viewer: staff, Now: testNow}, Batch{Batch: []Edit{{Set: group, Cells: map[string]any{"invite_picture": picture}}}})
+		return err
+	}
+	if got := pictures(); !slices.Equal(got, []string{"/open/share/drawn/" + group}) {
+		t.Errorf("an invitation's mail shows %v before its hosts pick, not its card alone", got)
+	}
+	for picture, want := range map[string]string{"envelope": "/open/envelope/" + group, "share": "/open/share/" + group, "": "/open/share/drawn/" + group} {
+		if err := write(picture); err != nil {
+			t.Fatalf("the host can't pick %q for the mail: %v", picture, err)
+		}
+		if got := pictures(); !slices.Equal(got, []string{want}) {
+			t.Errorf("an invitation's mail with %q picked shows %v, not %s alone", picture, got, want)
+		}
+		g, _ := iv.s.Model().Table("GROUP").Get(group)
+		if got := iv.letter(g, "https://gather.test/g/x").Picture; got != "https://gather.test"+want+".png" {
+			t.Errorf("a note about the invitation with %q picked shows %s, not %s", picture, got, want)
+		}
+	}
+	if err := write("envelope share"); err == nil {
+		t.Error("an invitation's mail took two pictures")
 	}
 }
 

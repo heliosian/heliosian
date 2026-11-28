@@ -157,11 +157,7 @@ func (p *PartyPages) PreviewHead(r *http.Request) string {
 	if shown == nil || shown["id"] == c["id"] && c["share_picture"] == "" {
 		return p.upcomingHead(m, origin)
 	}
-	picture := shown["id"]
-	if c["share_picture"] != "" {
-		picture = c["id"]
-	}
-	return p.style.PreviewTags(shown["name"], eventBlurb(shown), origin+r.URL.Path, origin+"/open/share/"+picture+".png")
+	return p.style.PreviewTags(shown["name"], eventBlurb(shown), origin+r.URL.Path, origin+"/open/share/"+shown["id"]+".png")
 }
 
 func (m *Model) upcomingParties(at time.Time) []store.Row {
@@ -225,27 +221,20 @@ func (p *PartyPages) shareUpcoming(w http.ResponseWriter, r *http.Request) {
 	p.style.Serve(w, r, card, words...)
 }
 
-func (p *PartyPages) sharePicture(w http.ResponseWriter, r *http.Request, m *Model, content string) {
-	if sharecard.PictureAnswered(w, r, content) {
-		return
-	}
-	picture, err := p.art.decoded(r.Context(), m, content)
-	if err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	sharecard.ServePicture(w, r, picture, content)
-}
-
 func (p *PartyPages) shareCard(w http.ResponseWriter, r *http.Request) {
 	m := p.s.Model()
 	key := strings.TrimSuffix(r.PathValue("id"), ".png")
 	for _, c := range m.celebrations() {
-		if c["id"] == key && c["share_picture"] != "" {
-			p.sharePicture(w, r, m, c["share_picture"])
+		inv := m.celebrationInvitation(c)
+		if c["id"] == key && inv == nil && c["share_picture"] != "" {
+			p.art.sharePicture(w, r, m, c["share_picture"])
 			return
 		}
-		if inv := m.celebrationInvitation(c); inv != nil && inv["id"] == key {
+		if inv != nil && (inv["id"] == key || c["id"] == key) {
+			if inv["share_picture"] != "" {
+				p.art.sharePicture(w, r, m, inv["share_picture"])
+				return
+			}
 			l := lookOf(inv)
 			if c["theme"] != "" {
 				l = look{theme: c["theme"]}
@@ -260,7 +249,7 @@ func (p *PartyPages) shareCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if g["share_picture"] != "" {
-		p.sharePicture(w, r, m, g["share_picture"])
+		p.art.sharePicture(w, r, m, g["share_picture"])
 		return
 	}
 	name, whole := g["flyer"], true

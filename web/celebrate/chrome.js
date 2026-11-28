@@ -118,7 +118,7 @@ function navLink(item) {
 }
 
 function hostButton() {
-  return button('Host a Party', 'plus', 'button nav-action', () => openParty(null));
+  return button('Donate a Party', 'plus', 'button nav-action', () => openParty(null));
 }
 
 export const listTabs = [

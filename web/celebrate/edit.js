@@ -1035,7 +1035,7 @@ export function openParty(p) {
     status: curates ? status.value : '', celebration: curates ? celebrationPick.value : state.model.latest, category: curates ? category.value : '',
   });
   let made = '';
-  openModal(adding ? 'Host a Party' : `Edit ${p.title}`, [...intro, tabbedFields(panels)], {
+  openModal(adding ? 'Donate a Party' : `Edit ${p.title}`, [...intro, tabbedFields(panels)], {
     wide: true,
     saveLabel: adding ? (curates ? 'Add Party' : 'Submit for Approval') : 'Save',
     submit: async () => {
@@ -1447,7 +1447,7 @@ export function openCelebration(c) {
     field('Subtitle', subtitle, 'The banner’s small line above it: the theme.'),
     field('When', whenWrap), field('Where', place), field('Address', address),
     field('Description', description, 'Markdown works. Each link in it, like [Learn More](https://celebrate.heliosschool.org), is a button on the banner; Add to Calendar is there while the celebration is still to come.'),
-    image.wrap,
+    image.wrap, share.wrap,
   );
   const showOwn = () => {
     own.hidden = Boolean(invitation.value);
@@ -1459,7 +1459,7 @@ export function openCelebration(c) {
     field('Code', code, 'Short and unique, like SC-2027: the celebration’s address on the site.', true),
     field('Invitation', invitation, 'The Gather invitation it is drawn from: its name, date and place, its card and pages, RSVPs and who\u2019s coming, in its design. Its invitation mail sends families here to answer. None draws it from the fields below.'),
     field('Site theme', themeRow, 'What Celebrate is dressed in on this celebration’s pages: the backdrop, sidebar, colors and heading font. The invitation’s card keeps its own design.'),
-    own, share.wrap, onSale.wrap, hosting.wrap,
+    own, onSale.wrap, hosting.wrap,
   ], {
     submit: async () => {
       await saveSharePicture(c, share.value());

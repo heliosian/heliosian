@@ -50,7 +50,7 @@ export function hostingPage() {
   main.append(el('p', 'page-intro', 'The parties you run. Open one to see who is coming, offer waitlist places, and change its settings.'));
   head.append(main);
   if (canHost()) {
-    head.append(button('Host a Party', 'plus', 'button', () => openParty(null)));
+    head.append(button('Donate a Party', 'plus', 'button', () => openParty(null)));
   }
   page.append(head);
   const body = el('div');
@@ -79,7 +79,7 @@ export function hostingPage() {
     list = list.filter(p => !query || p.title.toLowerCase().includes(query));
     const panel = el('div', 'panel');
     if (!list.length) {
-      panel.append(el('div', 'panel-empty', state.hostingTab === 'approvals' ? 'Nothing waiting for approval.' : state.hostingTab === 'mine' ? (canHost() ? "You aren't hosting a party yet - Host a Party to post one." : "You aren't hosting a party. Hosting is closed for now.") : 'Nothing matches.'));
+      panel.append(el('div', 'panel-empty', state.hostingTab === 'approvals' ? 'Nothing waiting for approval.' : state.hostingTab === 'mine' ? (canHost() ? "You aren't hosting a party yet - Donate a Party to post one." : "You aren't hosting a party. Hosting is closed for now.") : 'Nothing matches.'));
     }
     for (const p of list) {
       panel.append(hostRow(p));

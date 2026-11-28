@@ -538,7 +538,7 @@ const PolicySource = `
 (read GROUP
   (id parent kind status slug name subtitle description color flyer share_picture pronunciation url listed
    default order visible_to members_visible_to managed_by address phone posting replying unsubscribed join adding
-   eligible notify capacity minimum waitlist rsvp_yes rsvp_no rsvp_maybe maybe chair_offers leads audience hidden_for guests_invited_by auto_invite remind_days remind_after_days resend_days invite_subject invite_message theme envelope seal liner hosted_by invitation sales_closed design card_picture backdrop_picture priority price unit parent_ticket_required
+   eligible notify capacity minimum waitlist rsvp_yes rsvp_no rsvp_maybe maybe chair_offers leads audience hidden_for guests_invited_by auto_invite remind_days remind_after_days resend_days invite_subject invite_message invite_picture theme envelope seal liner hosted_by invitation sales_closed design card_picture backdrop_picture priority price unit parent_ticket_required
    parent_attendance restriction start end all_day timing location place added_by added path href who_href loop_href when_href team_href celebrate_href)
   true)
 ; whether a family's adults all share their address and phone, to its members
@@ -1314,8 +1314,8 @@ const PolicySource = `
   (and (runs_list @old) (= @old.kind "party") (or (blank @new.waitlist) (= @new.waitlist.parent @old.id))))
 ; a group's managers give it a poster
 (set GROUP.flyer_original (runs_list @old))
-; a party's hosts, and whoever runs a celebration, give a party or celebration its own link preview picture
-(set GROUP.share_picture_original (and (in @old.kind "party" "celebration") (runs_list @old)))
+; a party's or event's hosts, and whoever runs a celebration, give it its own link preview picture
+(set GROUP.share_picture_original (and (in @old.kind "party" "celebration" "event") (runs_list @old)))
 ; a group's managers say whether whoever newly comes onto its guest list is sent the invitation at once
 (set GROUP.auto_invite (runs_list @old))
 ; a group's managers say how many days before it those who have not answered get a reminder, and how many days after the invitation those who have not opened it get it again
@@ -1325,6 +1325,7 @@ const PolicySource = `
 ; a group's managers word its invitation email's subject and message
 (set GROUP.invite_subject (runs_list @old))
 (set GROUP.invite_message (runs_list @old))
+(set GROUP.invite_picture (runs_list @old))
 ; an event's hosts choose the design Helios Gather draws its invitation in, from the site's themes and their own
 (set GROUP.theme (and (= @old.kind "event") (runs_list @old) (usable_theme @new.theme)))
 (set GROUP.envelope (and (= @old.kind "event") (runs_list @old) (usable_theme @new.envelope)))

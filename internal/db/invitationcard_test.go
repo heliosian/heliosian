@@ -40,7 +40,7 @@ func shareImage(t *testing.T, mux *http.ServeMux, id string) image.Config {
 	return cfg
 }
 
-func TestAnInvitationWithACustomURLSharesItsOwnLook(t *testing.T) {
+func TestAnInvitationSharesItsOwnLook(t *testing.T) {
 	fetched := googleFonts()
 	s, other := sample(t), sample(t)
 	t.Chdir("../..")
@@ -69,13 +69,19 @@ func TestAnInvitationWithACustomURLSharesItsOwnLook(t *testing.T) {
 	if _, err := Write(t.Context(), other, access.System(setupEnv.System), setupEnv, Batch{Batch: []Edit{{Set: theoParty, Cells: map[string]any{"slug": ""}}}}); err != nil {
 		t.Fatal(err)
 	}
-	before = fetched.Load()
-	mux = http.NewServeMux()
+	slugless := http.NewServeMux()
 	otherPics := newPictures(other)
-	NewWhenPages(other, otherPics.bucket, whenStyle(), NewInvitationArt(otherPics)).RegisterGather(mux)
-	shareImage(t, mux, theoParty)
-	if fetched.Load() != before {
-		t.Error("an invitation without a Custom URL was drawn in its theme")
+	NewWhenPages(other, otherPics.bucket, whenStyle(), NewInvitationArt(otherPics)).RegisterGather(slugless)
+	withURL, withoutURL := httptest.NewRecorder(), httptest.NewRecorder()
+	mux.ServeHTTP(withURL, httptest.NewRequest(http.MethodGet, "/open/share/"+theoParty+".png", nil))
+	slugless.ServeHTTP(withoutURL, httptest.NewRequest(http.MethodGet, "/open/share/"+theoParty+".png", nil))
+	if withoutURL.Code != http.StatusOK || !bytes.Equal(withURL.Body.Bytes(), withoutURL.Body.Bytes()) {
+		t.Errorf("an invitation without a Custom URL shares something other than its own card: %d, %d bytes against %d", withoutURL.Code, withoutURL.Body.Len(), withURL.Body.Len())
+	}
+	mailed := httptest.NewRecorder()
+	slugless.ServeHTTP(mailed, httptest.NewRequest(http.MethodGet, "/open/share/drawn/"+theoParty+".png", nil))
+	if !bytes.Equal(mailed.Body.Bytes(), withURL.Body.Bytes()) {
+		t.Errorf("the card an invitation without a Custom URL mails is not its own card: %d, %d bytes", mailed.Code, mailed.Body.Len())
 	}
 }
 

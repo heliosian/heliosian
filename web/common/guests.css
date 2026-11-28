@@ -126,7 +126,15 @@
 
 .link-row:focus-within { border-color: var(--brand); }
 
-.link-prefix { display: flex; align-items: center; padding: 0 2px 0 12px; color: var(--muted); white-space: nowrap; }
+.share-preview { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+
+.share-preview-image { display: block; width: 100%; max-width: 480px; aspect-ratio: 1200 / 630; object-fit: cover; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
+
+.share-preview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; }
+
+.share-preview-actions .button { text-decoration: none; }
+
+.link-prefix {display: flex; align-items: center; padding: 0 2px 0 12px; color: var(--muted); white-space: nowrap; }
 
 .field .link-row input.link-word { flex: 1; min-width: 0; width: auto; padding: 10px 12px 10px 0; border: 0; border-radius: 0; background: none; font: inherit; color: inherit; outline: none; }
 
@@ -449,6 +457,32 @@ button.rsvp-row-said:hover strong { text-decoration: underline; text-underline-o
 .reply-calendar { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; margin-top: 12px; text-decoration: none; }
 
 .reply-calendar svg { width: 18px; height: 18px; }
+
+.reply-sent-head { display: flex; align-items: center; gap: 12px; }
+
+.reply-sent-mark { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: #2f9e6a; color: #fff; flex-shrink: 0; }
+
+.reply-sent-mark svg { width: 18px; height: 18px; stroke-width: 3; }
+
+.reply-sent-title { flex: 1; min-width: 0; }
+
+.reply-sent .side-title { margin-bottom: 0; }
+
+.reply-sent-note { font-size: 13px; color: var(--muted); }
+
+.reply-sent-list { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); list-style: none; }
+
+.reply-sent-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+.reply-sent-item .invite-said { flex-shrink: 0; color: var(--ink); font-weight: 600; white-space: nowrap; }
+
+.reply-sent-item .invite-said-mark { width: 22px; height: 22px; }
+
+.reply-sent-item .invite-said-mark svg { width: 13px; height: 13px; }
+
+.reply-popup .reply-panel { border: 0; box-shadow: none; padding: 0; background: none; }
+
+.reply-popup .reply-panel > .side-title { display: none; }
 
 /* The RSVPs card, for admins: the yeses and the nos as face tiles, the
    way HCA-Team draws its volunteers - the face, a student's grade badged

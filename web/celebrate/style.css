@@ -250,6 +250,18 @@ main {
 
 .invitation-stage { display: flex; justify-content: center; width: 100%; }
 
+.invitation-section.has-edit { grid-template-columns: minmax(0, 1fr) 320px auto; gap: 28px 14px; }
+
+.invitation-edit-holder { align-self: start; justify-self: end; position: relative; z-index: 60; }
+
+.invitation-edit-holder .hero-image-menu { top: calc(100% + 6px); bottom: auto; min-width: 260px; }
+
+.invitation-edit { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, 0.35); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; opacity: 0.8; }
+
+.invitation-edit:hover { opacity: 1; }
+
+.invitation-edit svg { width: 13px; height: 13px; }
+
 .invitation-side { display: flex; flex-direction: column; gap: 16px; }
 
 .invitation-side:empty { display: none; }
@@ -748,12 +760,6 @@ main {
 
 .field-when-pair input { padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--field); }
 
-.segmented { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--input); }
-
-.segment { border: 0; border-radius: 999px; padding: 7px 16px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; }
-
-.segment.is-on { background: var(--card); color: var(--brand-ink, var(--brand)); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
-
 .form-tab-body { min-height: 280px; }
 
 /* People chips: the household in the ticket form, the hosts in the editor. */
@@ -987,8 +993,9 @@ body.is-admin main { background-image: none; }
 
   .gala-words { max-width: 100%; }
   .gala-title { font-size: 21px; }
-  .invitation-section { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .invitation-section, .invitation-section.has-edit { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .invitation-side { order: -1; }
+  .invitation-edit-holder { order: -2; }
   .invitation-section.is-card .invitation-side { display: none; }
   .invitation-section.is-rsvp .invitation-column { display: none; }
   .row { gap: 10px; padding: 10px; }
@@ -1188,9 +1195,11 @@ body.is-themed .app-shell .themed-panel .page-head-switch { color: var(--paper-i
 
 .themed-panel .card-stamp-month { background: var(--accent); color: var(--accent-ink); }
 
-.themed-panel .card-stamp-day { color: var(--paper); }
+.themed-panel .card-stamp { background: var(--paper-solid); }
 
-.themed-panel .card-stamp-dow { color: color-mix(in srgb, var(--paper) 60%, transparent); }
+.themed-panel .card-stamp-day { color: var(--paper-ink); }
+
+.themed-panel .card-stamp-dow { color: color-mix(in srgb, var(--paper-ink) 60%, transparent); }
 
 .themed-panel .card-under-item { color: var(--kicker-color); }
 
@@ -1243,6 +1252,10 @@ body.is-themed .app-shell .themed-panel .page-head-switch { color: var(--paper-i
 .themed-panel .markdown { color: var(--paper-ink); }
 
 .themed-panel .markdown a { color: var(--kicker-color); }
+
+.themed-panel .callout { border-left-color: var(--accent); background: color-mix(in srgb, var(--paper-ink) 8%, transparent); color: var(--paper-ink); }
+
+.themed-panel .callout-title { color: var(--title-color); }
 
 .themed-panel .ticket-band, .themed-panel .ticket-band:is(.avail-band-available, .avail-band-waitlist) { border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--paper-ink) 4%, var(--paper)); }
 

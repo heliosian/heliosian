@@ -37,7 +37,7 @@ export async function asksChild(e) {
 export async function fetchInvites(e) {
   const id = JSON.stringify(e.id);
   const [a, index] = await Promise.all([queries({
-    group: `(from GROUP (where (= id ${id})) (columns kind name slug team_href managed_by visible_to members_visible_to join eligible guests_invited_by flyer auto_invite remind_days resend_days invite_subject invite_message rsvp_yes rsvp_no rsvp_maybe maybe added_by status))`,
+    group: `(from GROUP (where (= id ${id})) (columns kind name slug team_href managed_by visible_to members_visible_to join eligible guests_invited_by flyer auto_invite remind_days resend_days invite_subject invite_message invite_picture theme share_picture rsvp_yes rsvp_no rsvp_maybe maybe added_by status))`,
     inviters: `(from GROUP @g (where (= id ${id}) (invites_guests @g @viewer)) (columns id))`,
     runs: `(from GROUP @g (where (= id ${id}) (runs_list @g)) (columns kind))`,
     hostGroup: `(from GROUP (where (in id (select GROUP.managed_by (= id ${id})))) (columns visible_to))`,
@@ -250,12 +250,23 @@ export async function setSlug(e, slug) {
   }
 }
 
+export function setSharePicture(e, file) {
+  const form = new FormData();
+  form.append('group', e.id);
+  form.append('picture', file, file.name || 'picture');
+  return api('POST', '/api/do/share-picture', form);
+}
+
+export function clearSharePicture(e) {
+  return write([{set: e.id, cells: {share_picture_original: ''}}]);
+}
+
 export function setDays(e, column, days) {
   return write([{set: e.id, cells: {[column]: days}}]);
 }
 
-export function setInviteEmail(e, subject, message) {
-  return write([{set: e.id, cells: {invite_subject: subject, invite_message: message}}]);
+export function setInviteEmail(e, cells) {
+  return write([{set: e.id, cells}]);
 }
 
 export function setFlyer(e, image) {

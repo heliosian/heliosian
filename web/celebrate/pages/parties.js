@@ -1,5 +1,8 @@
-import {state, parties, whenParts, currentCelebration, celebrationCalendarLink, celebrationUpcoming, categoriesOf, partiesPath, invitationPath, invitationPageId, shownInvitation, celebrationLabel} from '../state.js';
+import {state, parties, whenParts, currentCelebration, celebrationCalendarLink, celebrationUpcoming, categoriesOf, partiesPath, invitationPath, invitationPageId, shownInvitation, celebrationLabel, celebration, shownCelebration} from '../state.js';
 import {el, svg, button} from '/elements.js';
+import {appOrigin} from '/origins.js';
+import {dropMenu} from '/invites.js';
+import {openCelebration} from '../edit.js';
 import {selectPill} from '/form.js';
 import {tabStrip} from '/tabs.js';
 import {inTab, listPath, listTab, listCategory, searchParties, shownTabs, themedPage, pageHeadMain} from '../chrome.js';
@@ -53,7 +56,32 @@ export function celebrationBand(c) {
     a.rel = 'noopener';
     band.append(a);
   }
+  if (!visitor && state.model.runsCelebrations.has(c.id)) {
+    band.append(button('Celebration settings', 'gear', 'button button-small gala-button', () => openCelebration(c)));
+  }
   return band;
+}
+
+function editMenu(inv) {
+  const c = celebration(shownCelebration());
+  const items = [];
+  if (state.model.runsCelebrations.has(c.id)) {
+    items.push({icon: 'gear', words: 'Celebration settings', note: 'Tickets on sale, parties, site theme', run: () => openCelebration(c)});
+  }
+  if (inv.host) {
+    items.push({icon: 'mail', words: 'Invitation on Gather', note: 'The card, pages, guest list and email', run: () => {
+      location.href = appOrigin('gather') + inv.path;
+    }});
+  }
+  if (!items.length) {
+    return null;
+  }
+  const toggle = el('button', 'invitation-edit');
+  toggle.type = 'button';
+  toggle.append(svg('edit'), el('span', '', 'Edit'));
+  const holder = dropMenu(toggle, items);
+  holder.classList.add('invitation-edit-holder');
+  return holder;
 }
 
 function invitationSection(inv, part) {
@@ -85,6 +113,11 @@ function invitationSection(inv, part) {
       side.append(signInPanel('Your RSVP', 'Sign in with your Helios account to answer for your family.', 'Sign in to RSVP'));
     }
     return section;
+  }
+  const edit = editMenu(inv);
+  if (edit) {
+    section.classList.add('has-edit');
+    section.append(edit);
   }
   const redraw = async () => fillSide(await loadDetails(inv));
   loadDetails(inv).then(details => {
