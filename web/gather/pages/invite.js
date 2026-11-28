@@ -81,9 +81,9 @@ function deck(inv, key, focus, above, below) {
 }
 
 function addressedTo(inv, details) {
-  if (details.household.length) {
-    const mine = details.household.some(p => p.id === me().id);
-    const others = details.household.filter(p => p.id !== me().id).map(p => p.short);
+  if (details.invited.length) {
+    const mine = details.invited.some(p => p.id === me().id);
+    const others = details.invited.filter(p => p.id !== me().id).map(p => p.short);
     return 'For ' + andList(mine ? ['you', ...others] : others);
   }
   return inv.host ? 'How your guests will see it' : 'For you';

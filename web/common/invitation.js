@@ -102,7 +102,8 @@ export async function loadDetails(inv) {
   const answerGroups = `(or (in group (select GROUP.rsvp_yes (= id ${id}))) (in group (select GROUP.rsvp_no (= id ${id}))) (in group (select GROUP.rsvp_maybe (= id ${id}))))`;
   const a = await queries({
     hosts: `(from PERSON (where (in id (select EFFECTIVE_MEMBER.person (in group (select GROUP.managed_by (= id ${id})))))) (order name_sort asc) (columns name_show))`,
-    household: `(from PERSON (where (or (= id @viewer) (in id (household @viewer))) (in id (select EFFECTIVE_MEMBER.person (= group ${id})))) (order name_sort asc) (columns name_show name_short child))`,
+    people: `(from PERSON (where (or (= id @viewer) (in id (household @viewer)))) (order name_sort asc) (columns name_show name_short child))`,
+    invited: `(from PERSON (where (or (= id @viewer) (in id (household @viewer))) (in id (select EFFECTIVE_MEMBER.person (= group ${id})))) (columns name_short))`,
     answers: `(from MEMBER (where ${answerGroups} ${mineOrHousehold}) (columns group person))`,
     mine: `(from MEMBER (where (= group ${id}) (= person @viewer)) (columns opened))`,
     guests: `(from EFFECTIVE_MEMBER (where (= group ${id})) (columns person))`,
@@ -119,13 +120,16 @@ export async function loadDetails(inv) {
   const tally = rowsOf(a.tally, 'MEMBER');
   const students = new Set(a.students.result);
   const me = host.me();
+  const invited = new Set(a.invited.result);
+  const family = rowsOf(a.people, 'PERSON').map(p => ({
+    id: p.id, name: p.name_show, short: p.name_short || p.name_show, answer: answers[p.id] || null, going: Boolean(answers[p.id] && answers[p.id].word === 'yes'),
+    kid: students.has(p.id) || p.child === 'Yes', invited: invited.has(p.id),
+  })).sort((x, y) => (y.id === me.id) - (x.id === me.id));
   return {
     ...questionParts(a),
     hosts: rowsOf(a.hosts, 'PERSON').map(p => p.name_show),
-    household: rowsOf(a.household, 'PERSON').map(p => ({
-      id: p.id, name: p.name_show, short: p.name_short || p.name_show, answer: answers[p.id] || null, going: Boolean(answers[p.id] && answers[p.id].word === 'yes'),
-      kid: students.has(p.id) || p.child === 'Yes',
-    })).sort((x, y) => (y.id === me.id) - (x.id === me.id)),
+    invited: family.filter(p => p.invited),
+    household: invited.size || inv.anyoneWithLink ? family : [],
     myRow: rowsOf(a.mine, 'MEMBER')[0] || null,
     counts: {guests: a.guests.result.length, yes: tally.filter(m => m.group === inv.rsvpYes).length, no: tally.filter(m => m.group === inv.rsvpNo).length},
     names: Object.fromEntries([...rowsOf(a.repliers, 'PERSON').map(p => [p.id, p.name_show]), ...rowsOf(a.families, 'GROUP').map(g => [g.id, g.name])]),
@@ -142,7 +146,7 @@ export async function noteOpened(inv, details) {
     return;
   }
   const me = host.me();
-  if (!details.household.some(p => p.id === me.id)) {
+  if (!details.invited.some(p => p.id === me.id)) {
     return;
   }
   const at = sheetStamp();
@@ -224,7 +228,8 @@ function answerRow(inv, person, redraw) {
 }
 
 export function rsvpPanel(inv, details, redraw) {
-  const sent = inv.rsvpYes && inv.rsvpNo && details.household.every(p => p.answer) && !missingAnswers(details).length;
+  const owing = details.invited.length ? details.invited : details.household.filter(p => p.id === host.me().id);
+  const sent = inv.rsvpYes && inv.rsvpNo && owing.every(p => p.answer) && !missingAnswers(details).length;
   const panel = sent ? rsvpSent(inv, details, redraw) : rsvpForm(inv, details, redraw);
   panel.id = 'rsvp';
   return panel;
@@ -240,7 +245,7 @@ function rsvpSent(inv, details, redraw) {
   head.append(mark, title, button('Edit', 'edit', 'button button-secondary button-small', () => openRsvp(inv, details, redraw)));
   const words = answerWords(asEvent(inv));
   const list = el('ul', 'reply-sent-list');
-  for (const person of details.household) {
+  for (const person of details.household.filter(p => p.answer)) {
     const said = el('span', 'invite-said is-' + person.answer.word);
     const icon = el('span', 'invite-said-mark');
     icon.append(svg(answerIcon(person.answer.word)));
