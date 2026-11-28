@@ -209,7 +209,7 @@ func TestAnInvitationGoesOutWhenTheHostSendsIt(t *testing.T) {
 
 func TestAGatherInvitationComesFromGather(t *testing.T) {
 	h := newInviteHarness(t)
-	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"theme": larpTheme}}})
+	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"theme": larpTheme, "hosted_by": "The Movie Crew"}}})
 	if rec := h.do(maya, http.MethodPost, "/api/do/add-guests", map[string]any{"group": h.event, "people": []map[string]string{{"person": parent}}}); rec.Code != http.StatusOK {
 		t.Fatalf("the host adds a guest: %d %s", rec.Code, rec.Body)
 	}
@@ -229,8 +229,11 @@ func TestAGatherInvitationComesFromGather(t *testing.T) {
 	if m := h.copyOf(parent); got.Headers["Message-Id"] != mail.MessageID(m["id"], gatherFrom) || !slices.ContainsFunc(got.ReplyTo, func(a string) bool { return strings.Contains(a, "when+") }) {
 		t.Errorf("the Gather invitation: id %q, reply-to %v", got.Headers["Message-Id"], got.ReplyTo)
 	}
-	if strings.Trim(got.FromName, `"`) != "Maya Lindqvist via Gather" {
-		t.Errorf("the Gather invitation is from %q, want the hosts via Gather", got.FromName)
+	if strings.Trim(got.FromName, `"`) != "The Movie Crew via Gather" {
+		t.Errorf("the Gather invitation is from %q, want its Hosted by via Gather", got.FromName)
+	}
+	if !slices.Contains(got.ReplyTo, `"Maya Lindqvist" <`+maya+`>`) {
+		t.Errorf("the Gather invitation replies to %v, not the host by name", got.ReplyTo)
 	}
 	for _, m := range h.sender.Messages() {
 		if slices.Contains(m.To, rowan) {

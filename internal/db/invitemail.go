@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html"
 	"log/slog"
+	netmail "net/mail"
 	"net/url"
 	"slices"
 	"strings"
@@ -269,7 +270,7 @@ func (iv *Invitations) sendCopy(ctx context.Context, m *Model, g, msg, r store.R
 	link := iv.guestLink(m, g, person, r["token"])
 	cc := m.addresses(m.studentCC(person, msg))
 	hosts := m.hostsOf(g)
-	replyTo := append(m.addresses(hosts), iv.organizer(r["token"]))
+	replyTo := append(m.namedAddresses(hosts), iv.organizer(r["token"]))
 	from := msg["from_person"]
 	if from == "" && len(hosts) > 0 {
 		from = hosts[0]
@@ -290,7 +291,7 @@ func (iv *Invitations) sendCopy(ctx context.Context, m *Model, g, msg, r store.R
 	out.To = []string{address}
 	out.CC = cc
 	out.ReplyTo = replyTo
-	out.FromName = joinNames(m.namesOf(hosts))
+	out.FromName = cmp.Or(g["hosted_by"], joinNames(m.namesOf(hosts)))
 	if out.FromName != "" && g["theme"] != "" {
 		out.FromName += " via Gather"
 	}
@@ -313,6 +314,18 @@ func (m *Model) addresses(people []string) []string {
 	for _, p := range people {
 		if a := m.addressOf(p); a != "" && !slices.Contains(out, a) {
 			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func (m *Model) namedAddresses(people []string) []string {
+	out := []string{}
+	seen := []string{}
+	for _, p := range people {
+		if a := m.addressOf(p); a != "" && !slices.Contains(seen, a) {
+			seen = append(seen, a)
+			out = append(out, (&netmail.Address{Name: m.nameOf(p), Address: a}).String())
 		}
 	}
 	return out
