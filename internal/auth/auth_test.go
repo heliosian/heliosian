@@ -238,6 +238,24 @@ func TestSignedOutGetsTheLoginPageOnlyForAPage(t *testing.T) {
 	}
 }
 
+func TestVisitorsGetTheAppsPagesButNotItsData(t *testing.T) {
+	t.Chdir("../..")
+	a := New("heliosian.com", "client", []byte("key"), Login{Title: "Helios Celebrate"}, everyone, nil, noSessions())
+	a.Visitors = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("visitor " + r.URL.Path))
+	})
+	handler := a.Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("%s reached the app signed out", r.URL.Path)
+	}))
+	for path, want := range map[string]string{"/g/taco-night": "visitor", "/app.js": "visitor", "/api/q": "unauthenticated", "/signin": "/login.js"} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "https://celebrate.heliosian.com"+path, nil))
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("%s signed out: %d %q, want %q", path, rec.Code, rec.Body.String()[:min(rec.Body.Len(), 80)], want)
+		}
+	}
+}
+
 func TestLoginPageFillsEachApp(t *testing.T) {
 	t.Chdir("../..")
 	page := func(a *Auth) string {

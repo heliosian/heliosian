@@ -129,6 +129,41 @@ func TestAPastCelebrationsGuestsAreForItsHostsAlone(t *testing.T) {
 	}
 }
 
+func TestAnInvitationsCoHostsRunItsCelebration(t *testing.T) {
+	const cohost, other = "per00000020007", "per00000020008"
+	s := sample(t)
+	apply(t, s, []Edit{
+		{Insert: "MEMBER", Row: map[string]any{"group": "grp00000009102", "person": cohost, "member": "yes"}},
+		{Insert: "GROUP", As: "p", Row: map[string]any{"kind": "party", "parent": celebration, "name": "Pending Picnic", "status": "pending", "visible_to": "grp00000000004", "join": "direct"}},
+	})
+	pending := ids(as(t, s, cohost, `(from GROUP (where (= name "Pending Picnic")))`), "id")
+	if len(pending) != 1 {
+		t.Fatalf("a co-host of the celebration's invitation sees its pending parties as %v", pending)
+	}
+	if got := ids(as(t, s, other, `(from GROUP (where (= name "Pending Picnic")))`), "id"); len(got) != 0 {
+		t.Errorf("someone who isn't a co-host sees a pending party: %v", got)
+	}
+	write := func(viewer string, e Edit) error {
+		_, err := Write(t.Context(), s, access.Actor{Email: "x@example.org"}, Env{Viewer: viewer, Now: testNow}, Batch{Batch: []Edit{e}})
+		return err
+	}
+	if err := write(other, Edit{Set: pending[0], Cells: map[string]any{"status": "open"}}); err == nil {
+		t.Error("someone who isn't a co-host approved a party")
+	}
+	if err := write(cohost, Edit{Set: pending[0], Cells: map[string]any{"status": "open"}}); err != nil {
+		t.Errorf("a co-host can't approve a party of their celebration: %v", err)
+	}
+	if err := write(cohost, Edit{Set: celebration, Cells: map[string]any{"sales_closed": true}}); err != nil {
+		t.Errorf("a co-host can't take their celebration's tickets off sale: %v", err)
+	}
+	if err := write(other, Edit{Set: celebration, Cells: map[string]any{"sales_closed": false}}); err == nil {
+		t.Error("someone who isn't a co-host changed a celebration")
+	}
+	if err := write(cohost, Edit{Set: celebration, Cells: map[string]any{"invitation": ""}}); err == nil {
+		t.Error("a co-host unlinked their celebration's invitation, which only admins do")
+	}
+}
+
 func TestACelebrationsSiteThemeDressesItsShareCard(t *testing.T) {
 	s := sample(t)
 	pictureFreeGala(t, s)

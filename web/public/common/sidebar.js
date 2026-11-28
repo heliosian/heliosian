@@ -1,6 +1,6 @@
 import {el, link, svg} from '/elements.js';
 import {themed, sealMark} from '/themes.js';
-import {mapQuery, splitAddress, dayIn, hostLine} from '/envelope.js';
+import {mapQuery, splitAddress, oneLine, dayIn, hostLine} from '/envelope.js';
 import {appOrigin} from '/origins.js';
 
 function outLink(href, words, title) {
@@ -36,7 +36,7 @@ export function inviteHead({href, name, look, start, hours, calendar, place, loc
   const when = calendar ? outLink(calendar, hours || 'Add to calendar', 'Add to Google Calendar') : hours ? el('div', 'nav-invite-second', hours) : null;
   head.append(line('calendar', dayIn(look, start), when));
   if (place || location) {
-    const [street, town] = place ? [place, location.split(',').slice(0, 2).join(',')] : splitAddress(location);
+    const [street, town] = place ? [place, oneLine(location).split(',').slice(0, 2).join(',')] : splitAddress(location);
     head.append(line('map', street, outLink('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(mapQuery({place, location})), town || 'Map')));
   }
   const by = hostLine(hostedBy, hosts);

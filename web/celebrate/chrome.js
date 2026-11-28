@@ -14,6 +14,7 @@ const primary = [
   {href: '/my', icon: 'home', label: "My Family's Parties", count: () => familyParties().length, quiet: true},
   {href: '/hosting', icon: 'star', label: 'Hosting', count: () => hostedParties().length},
   {href: '/approvals', icon: 'hourglass', label: 'Approval Needed', admin: true, count: () => pendingParties().length},
+  {href: '/admin', icon: 'gear', label: 'Admin Tools', admin: true},
 ];
 
 function familyParties() {

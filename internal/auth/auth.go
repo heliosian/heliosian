@@ -49,8 +49,11 @@ type Auth struct {
 	nonMember []string
 	sessions  Sessions
 	Preview   func(r *http.Request) string
+	Visitors  http.Handler
 	Spoof     *Spoof
 }
+
+const SignInPath = "/signin"
 
 func New(domain, clientID string, key []byte, login Login, member func(email string) bool, nonMember []string, sessions Sessions) *Auth {
 	return &Auth{domain: domain, clientID: clientID, key: key, page: login, member: member, nonMember: nonMember, sessions: sessions}
@@ -174,11 +177,19 @@ func (a *Auth) Wrap(next http.Handler) http.Handler {
 			w.Header().Set("Cache-Control", "no-store")
 			slog.InfoContext(r.Context(), "signed out", "path", r.URL.Path, "page", page(r),
 				"dest", r.Header.Get("Sec-Fetch-Dest"), "mode", r.Header.Get("Sec-Fetch-Mode"), "site", r.Header.Get("Sec-Fetch-Site"))
+			if a.Visitors != nil && !fetched(r.URL.Path) && r.URL.Path != SignInPath {
+				a.Visitors.ServeHTTP(w, r.WithContext(slot(r.Context(), identity{open: true})))
+				return
+			}
 			if !page(r) {
 				http.Error(w, "unauthenticated", http.StatusUnauthorized)
 				return
 			}
 			a.splash(w, r)
+			return
+		}
+		if r.URL.Path == SignInPath {
+			http.Redirect(w, r, returnPath(r.URL.Query().Get("next")), http.StatusSeeOther)
 			return
 		}
 		id := a.resolve(r, email)

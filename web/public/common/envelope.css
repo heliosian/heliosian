@@ -80,6 +80,8 @@
 
 .card-place-name, .card-place-address { display: block; }
 
+.card-place-address { white-space: pre-line; }
+
 .invite-card .card-details { display: grid; grid-template-columns: 1fr 1fr; align-self: stretch; margin: 0; }
 
 .invite-card .card-details:has(> :only-child) { grid-template-columns: 1fr; }

@@ -47,7 +47,7 @@ func NewMembershipMailer(s *Store, config MembershipMailConfig) *MembershipMaile
 }
 
 func placeChanges(c Change, env Env) []placeChange {
-	if env.System != "" || env.Mode == "import" {
+	if env.System != "" && env.Viewer == "" || env.Mode == "import" {
 		return nil
 	}
 	changes := []placeChange{}

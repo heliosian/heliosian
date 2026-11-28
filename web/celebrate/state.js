@@ -1,5 +1,5 @@
 import {googleCalendarLink, parseWhen} from '/datecard.js';
-import {api} from '/api.js';
+import {api, visitor, pictureRoot} from '/api.js';
 import {queries, rowsOf} from '/rail.js';
 import {availabilityOf, offSaleWords} from '/calendar.js';
 import {directory, emailOf, photoOf, isStudent, isParent, isStaff, gradeOf, relativesOf} from '/directory.js';
@@ -56,17 +56,35 @@ function linksOf(markdown) {
 }
 
 function sharePictureOf(g) {
-  return {sharePicture: g.share_picture || '', sharePictureUrl: g.share_picture ? `/api/blob/${g.id}/share_picture` : ''};
+  return {sharePicture: g.share_picture || '', sharePictureUrl: g.share_picture ? `${pictureRoot}${g.id}/share_picture` : ''};
+}
+
+async function visitorAnswers(names) {
+  const res = await fetch('/open/celebrate/model');
+  if (!res.ok) {
+    throw new Error(await res.text());
+  }
+  const answer = await res.json();
+  const out = {counts: answer.counts};
+  for (const name of names) {
+    out[name] = {result: answer.results[name] || [], resources: answer.resources};
+  }
+  return out;
+}
+
+function modelAnswers(named) {
+  return visitor ? visitorAnswers(Object.keys(named)) : queries(named);
 }
 
 export async function loadModel() {
-  const [a, dir] = await Promise.all([queries({
+  const [a, dir] = await Promise.all([modelAnswers({
     viewer: '(from PERSON (where (= id @viewer)))',
     household: '(from PERSON (where (in id (household @viewer))) (columns name_show))',
     admin: '(from APP (where (= key "celebrate") (admin_of "celebrate")) (columns key))',
     students: '(from GROUP (where (= id (slug "students"))) (columns slug))',
     adults: '(from GROUP (where (= id (slug "adults"))) (columns slug))',
     runs: '(from GROUP @g (where (in kind "party" "celebration" "category") (runs_list @g)) (columns kind))',
+    runsCelebrations: '(from GROUP @g (where (= kind "celebration") (runs_celebration @g)) (columns kind))',
     celebrations: '(from GROUP (where (= kind "celebration") (!= status "closed")) (order start desc))',
     categories: '(from GROUP (where (= kind "category") (in parent (select GROUP.id (= kind "celebration")))) (order order asc))',
     parties: '(from GROUP (where (= kind "party") (!= status "closed")) (order start asc))',
@@ -87,10 +105,11 @@ export async function loadModel() {
     linkedPages: `(from INVITE_PAGE (where (in group (select GROUP.id ${linkedInvitation}))) (order order asc) (columns group order title body background picture))`,
     linkedHosts: `(from EFFECTIVE_MEMBER (where (in group (select GROUP.managed_by ${linkedInvitation}))) (columns group person))`,
   }), directory()]);
-  const viewer = rowsOf(a.viewer, 'PERSON')[0];
+  const viewer = visitor ? {id: '', name_show: ''} : rowsOf(a.viewer, 'PERSON')[0];
   const admin = a.admin.result.length > 0;
   const students = a.students.result[0] || '';
   const runs = new Set(a.runs.result);
+  const runsCelebrations = new Set(a.runsCelebrations.result);
   const now = new Date();
   const people = {...(a.tickets.resources.PERSON || {}), ...(a.payments.resources.PERSON || {})};
   const nameOf = id => (dir.byId[id] && dir.byId[id].name_show) || (people[id] && people[id].name_show) || '';
@@ -103,7 +122,7 @@ export async function loadModel() {
   for (const ph of rowsOf(a.photos, 'PHOTO')) {
     picture[ph.group] = picture[ph.group] || ph.id;
   }
-  const imageOf = id => (picture[id] ? `/api/blob/${picture[id]}/image` : '');
+  const imageOf = id => (picture[id] ? `${pictureRoot}${picture[id]}/image` : '');
   const families = {};
   for (const f of rowsOf(a.families, 'GROUP')) {
     families[f.id] = f;
@@ -224,7 +243,7 @@ export async function loadModel() {
       byRequester[m.person] = w;
       waiting.push(w);
     }
-    const chips = chipsOf(g.description);
+    const chips = [...chipsOf(g.description), ...(g.restriction ? [g.restriction] : [])];
     const description = withoutChips(g.description);
     const p = {
       id: g.id, partyId: g.id, prettyId: g.slug || '', path: g.path,
@@ -232,7 +251,7 @@ export async function loadModel() {
       hosts: '', hostRows, hostPeople: hostIds.map(id => ({id, email: emailOfId(id), name: nameOf(id), photoUrl: dir.byId[id] ? photoOf(dir.byId[id]) : ''})),
       category: categoryIds.has(g.parent) ? g.parent : '', celebration: under,
       start: g.start || '', end: g.end || '', location: g.location || '', address: g.address || '',
-      image: picture[g.id] || '', imageUrl: imageOf(g.id), flyer: g.flyer || '', flyerUrl: g.flyer ? `/api/blob/${g.id}/flyer` : '', ...sharePictureOf(g),
+      image: picture[g.id] || '', imageUrl: imageOf(g.id), flyer: g.flyer || '', flyerUrl: g.flyer ? `${pictureRoot}${g.id}/flyer` : '', ...sharePictureOf(g),
       price: Number(g.price) || 0, unit: g.unit || '', capacity, minimum: Number(g.minimum) || 0,
       ticketsOpen: g.join === 'direct', waitlist: Boolean(g.waitlist), waitlistGroup: g.waitlist || '',
       adults: g.eligible !== students, students: !g.eligible || g.eligible === students,
@@ -244,7 +263,7 @@ export async function loadModel() {
       admits: [...household].filter(id => !g.eligible || eligibleHas.has(g.eligible + '/' + id)).map(emailOfId).filter(Boolean),
       salesClosed: closedSales.has(under), pastCelebration,
       can: {
-        edit, status: admin, add: edit && !closedForGood,
+        edit, status: runsCelebrations.has(under), add: edit && !closedForGood,
         buy: !viewerIsStudent && ((edit && !closedForGood) || (availability === 'available' && !closedSales.has(under))),
         'join-waitlist': !viewerIsStudent && availability === 'waitlist' && !closedSales.has(under),
       },
@@ -265,7 +284,9 @@ export async function loadModel() {
     user,
     admin,
     roleGroups: {adults: a.adults.result[0] || '', students},
-    allowances: admin ? ['celebrate.see-all', 'celebrate.curate', 'celebrate.configure', 'celebrate.act-as-host'] : [],
+    allowances: admin ? ['celebrate.see-all', 'celebrate.curate', 'celebrate.configure', 'celebrate.act-as-host'] : runsCelebrations.size ? ['celebrate.see-all', 'celebrate.curate', 'celebrate.act-as-host'] : [],
+    runsCelebrations,
+    inviteCounts: a.counts || {},
     can: {host: admin || Boolean(latest && latest.adding === 'approval')},
     settings: {partiesIntro: settings['Parties Intro'] || '', ticketNote: settings['Ticket Note'] || ''},
     settingRows: rowsOf(a.settings, 'SETTING'),
@@ -397,6 +418,9 @@ export function partyAt(segment) {
 }
 
 export async function fetchParty(segment) {
+  if (visitor) {
+    return null;
+  }
   const answer = await api('QUERY', '/api/q', ['from', 'ALIAS', ['where', ['=', {n: 'alias'}, segment]], ['columns', 'target']]);
   for (const id of answer.result) {
     const p = party(answer.resources.ALIAS[id].target);

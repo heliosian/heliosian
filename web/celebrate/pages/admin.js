@@ -10,9 +10,17 @@ import {field, text, checkbox} from '/form.js';
 import {createPersonPicker} from '/picker.js';
 import {listed, isStudent} from '/directory.js';
 
+function ranCelebrations() {
+  return state.model.celebrations.filter(c => state.model.runsCelebrations.has(c.id));
+}
+
+function firstRan(id) {
+  return state.model.runsCelebrations.has(id) ? id : (ranCelebrations()[0] || {}).id;
+}
+
 function celebrationPicker(shown, onPick) {
   const pick = el('select');
-  for (const c of state.model.celebrations) {
+  for (const c of ranCelebrations()) {
     const o = new Option(celebrationLabel(c), c.id);
     o.selected = c.id === shown;
     pick.append(o);
@@ -25,7 +33,7 @@ function celebrationsCard() {
   const card = el('div', 'card');
   card.append(el('h2', '', 'Celebrations'));
   card.append(el('div', 'hint', "Each year's Spring Celebration. Parties are filed under one, and the site opens on the latest. One that takes parties lets anyone host a party under it, waiting for approval, until its date has passed."));
-  for (const c of state.model.celebrations) {
+  for (const c of ranCelebrations()) {
     const row = el('div', 'admin-row');
     const body = el('div', 'grow');
     const name = el('div', 'admin-row-name');
@@ -40,9 +48,11 @@ function celebrationsCard() {
     row.append(body, button('Edit', 'edit', 'button button-secondary button-small', () => openCelebration(c)));
     card.append(row);
   }
-  const add = el('div', 'add-row');
-  add.append(button('Add a celebration', 'plus', 'button', () => openCelebration(null)));
-  card.append(add);
+  if (state.model.admin) {
+    const add = el('div', 'add-row');
+    add.append(button('Add a celebration', 'plus', 'button', () => openCelebration(null)));
+    card.append(add);
+  }
   return card;
 }
 
@@ -50,7 +60,7 @@ function categoriesCard() {
   const card = el('div', 'card');
   card.append(el('h2', '', 'Categories'));
   card.append(el('div', 'hint', 'The choices in the party filter, in this order. Each celebration keeps its own.'));
-  let shown = state.celebration;
+  let shown = firstRan(state.celebration);
   const list = el('div');
   const status = el('span', 'save-status');
   const paint = () => {
@@ -147,7 +157,7 @@ function paymentsCard() {
   const card = el('div', 'card');
   card.append(el('h2', '', 'Payments'));
   card.append(el('div', 'hint', 'One row for every place billed, and for anything sold outside the app. The rows sharing a Stripe invoice are that invoice. Once you send one, record its ID on the payer’s owed rows it bills, which marks them Requested. Set where each stands, or who pays; nothing is charged here.'));
-  let shown = state.model.latest;
+  let shown = firstRan(state.model.latest);
   const partyPick = el('select');
   const status = el('select');
   for (const [label, value] of [['Every status', 'all'], ['Owed', ''], ['Requested', 'requested'], ['Paid', 'paid'], ['Cancelled', 'cancelled']]) {
@@ -239,23 +249,26 @@ function paymentsCard() {
   return card;
 }
 
-const sections = [
-  {title: 'Display', tabs: [
-    {key: 'celebrations', label: 'Celebrations', card: celebrationsCard},
-    {key: 'categories', label: 'Categories', card: categoriesCard},
-    {key: 'settings', label: 'Settings', card: settingsCard},
-  ]},
-  {title: 'Money', tabs: [
-    {key: 'payments', label: 'Payments', card: paymentsCard},
-  ]},
-  {title: 'Editing & Control', tabs: [
-    {key: 'admins', label: 'Admins', card: () => adminsCard({
-      hint: 'Whoever is on this list can approve parties, edit any party, keep the payments, and reach this page. Hosts edit their own parties without being here.',
-      ...groupMembers(['in', {n: 'id'}, ['select', 'APP.admins', ['=', {n: 'key'}, 'celebrate']]]),
-    })},
-  ]},
-];
+function sections() {
+  const admin = state.model.admin;
+  return [
+    {title: 'Display', tabs: [
+      {key: 'celebrations', label: 'Celebrations', card: celebrationsCard},
+      {key: 'categories', label: 'Categories', card: categoriesCard},
+      ...(admin ? [{key: 'settings', label: 'Settings', card: settingsCard}] : []),
+    ]},
+    {title: 'Money', tabs: [
+      {key: 'payments', label: 'Payments', card: paymentsCard},
+    ]},
+    ...(admin ? [{title: 'Editing & Control', tabs: [
+      {key: 'admins', label: 'Admins', card: () => adminsCard({
+        hint: 'Whoever is on this list can approve parties, edit any party, keep the payments, and reach this page. Hosts edit their own parties without being here. Co-hosts of a celebration’s invitation do the same for that celebration alone.',
+        ...groupMembers(['in', {n: 'id'}, ['select', 'APP.admins', ['=', {n: 'key'}, 'celebrate']]]),
+      })},
+    ]}] : []),
+  ];
+}
 
 export function adminPage() {
-  return buildAdminPage({appName: 'Helios Celebrate', allowed: anyAllowance(), email: me().email, sections});
+  return buildAdminPage({appName: 'Helios Celebrate', allowed: anyAllowance(), email: me().email, sections: sections()});
 }

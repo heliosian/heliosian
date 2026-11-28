@@ -537,9 +537,19 @@ func fontStack(s string) string {
 	return strings.NewReplacer(`&`, `&amp;`, `<`, `&lt;`, `>`, `&gt;`, `"`, `'`).Replace(s)
 }
 
+func oneLine(address string) string {
+	lines := []string{}
+	for _, line := range strings.Split(address, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return strings.Join(lines, ", ")
+}
+
 func placeLines(g store.Row) []string {
 	out := []string{}
-	for _, s := range []string{g["place"], g["location"]} {
+	for _, s := range []string{g["place"], oneLine(g["location"])} {
 		if s = strings.TrimSpace(s); s != "" {
 			out = append(out, s)
 		}
@@ -552,8 +562,8 @@ func whereWords(g store.Row) string {
 }
 
 func mapQuery(g store.Row) string {
-	if strings.TrimSpace(g["location"]) != "" {
-		return g["location"]
+	if address := oneLine(g["location"]); address != "" {
+		return address
 	}
 	return g["place"]
 }

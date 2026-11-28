@@ -1,3 +1,7 @@
+export const visitor = document.documentElement.hasAttribute('data-visitor');
+
+export const pictureRoot = visitor ? '/open/celebrate/picture/' : '/api/blob/';
+
 export function signedIn(res) {
   if (res.status === 401) {
     location.reload();

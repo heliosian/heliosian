@@ -686,7 +686,8 @@ export async function openEditor(inv) {
   const starts = whenPickers('Starts', inv ? inv.start : '', null, 'Clear');
   const ends = whenPickers('Ends', inv ? inv.end : '', null, 'Clear');
   const place = text(inv ? inv.place : '', {placeholder: 'Palo Alto Elks Lodge'});
-  const location = text(inv ? inv.location : '', {placeholder: '4249 El Camino Real, Palo Alto, CA 94306'});
+  const location = textarea(inv ? inv.location : '', 2);
+  location.placeholder = '4249 El Camino Real\nPalo Alto, CA 94306';
   const summary = textarea(inv ? inv.description : '', 4);
   summary.placeholder = 'A few words to your guests';
   const showEnds = Boolean(inv && inv.end && inv.end.slice(0, 10) !== inv.start.slice(0, 10));

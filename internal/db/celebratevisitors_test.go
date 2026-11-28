@@ -1,0 +1,111 @@
+package db
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	"heliosian/internal/blob"
+)
+
+func visitorMux(t *testing.T, s *Store) *http.ServeMux {
+	t.Helper()
+	mux := http.NewServeMux()
+	partyPagesOf(s, blob.NewMemoryBucket()).Register(mux)
+	return mux
+}
+
+func TestVisitorsSeePartiesButNoPeople(t *testing.T) {
+	s := sample(t)
+	apply(t, s, []Edit{{Set: gala, Cells: map[string]any{"visible_to": "grp00000000004"}}})
+	rec := httptest.NewRecorder()
+	visitorMux(t, s).ServeHTTP(rec, httptest.NewRequest("GET", "/open/celebrate/model", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("visitor model: %d %s", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	for _, name := range []string{"Rowan", "Ashdown", "Maya", "Lindqvist", "per0000"} {
+		if strings.Contains(body, name) {
+			t.Errorf("the visitor model names %s: %s", name, body)
+		}
+	}
+	var a visitorAnswer
+	if err := json.Unmarshal(rec.Body.Bytes(), &a); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(a.Results["parties"], tacoNight) || !slices.Contains(a.Results["linked"], gala) {
+		t.Errorf("the visitor model lacks Taco Night or the gala: %v", a.Results)
+	}
+	if len(a.Results["tickets"]) != 1 {
+		t.Errorf("Taco Night's one ticket counts as %v", a.Results["tickets"])
+	}
+	if _, ok := a.Resources["GROUP"][tacoNight]["address"]; ok {
+		t.Error("the visitor model carries a party's street address")
+	}
+	if a.Counts[gala]["guests"] == 0 {
+		t.Errorf("the gala's guests count as %v", a.Counts[gala])
+	}
+	apply(t, s, []Edit{{Set: tacoNight, Cells: map[string]any{"visible_to": ""}}, {Set: gala, Cells: map[string]any{"visible_to": gala}}})
+	a = s.Model().visitorAnswer()
+	if slices.Contains(a.Results["parties"], tacoNight) || len(a.Results["linked"]) != 0 {
+		t.Errorf("a hidden party or an invite-only invitation shows to visitors: %v", a.Results)
+	}
+}
+
+func TestVisitorsSeeOnlyPublicPictures(t *testing.T) {
+	s := sample(t)
+	v := s.Model().visitorView()
+	if !v.picture(tacoNight, "flyer") || v.picture(tacoNight, "share_picture_original") {
+		t.Error("a public party's flyer is hidden, or its uploaded original shows")
+	}
+	if v.picture("per00000000002", "image") || v.picture(gala, "card_picture") {
+		t.Error("a person's picture, or an invite-only invitation's, shows to visitors")
+	}
+	rec := httptest.NewRecorder()
+	visitorMux(t, s).ServeHTTP(rec, httptest.NewRequest("GET", "/open/celebrate/picture/per00000000002/image", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("a person's picture answers visitors with %d", rec.Code)
+	}
+}
+
+func TestVisitorsTakeTicketsAndAreBilled(t *testing.T) {
+	s := sample(t)
+	order := `{"party": "` + tacoNight + `", "name": "Sam Rivera", "email": "Sam@Example.com", "people": ["Sam Rivera", "Alex Rivera"], "note": "vegetarian"}`
+	rec := httptest.NewRecorder()
+	visitorMux(t, s).ServeHTTP(rec, httptest.NewRequest("POST", "/open/celebrate/tickets", strings.NewReader(order)))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"tickets":2`) {
+		t.Fatalf("taking tickets signed out: %d %s", rec.Code, rec.Body)
+	}
+	m := s.Model()
+	email, ok := m.Table("PERSON_EMAIL").Find("sam@example.com", "Yes")
+	if !ok {
+		t.Fatal("the buyer has no address on file")
+	}
+	buyer := email["person"]
+	tickets := 0
+	for _, mem := range m.Table("MEMBER").Referencing("group", tacoNight) {
+		if mem["added_by"] == buyer {
+			tickets++
+			if mem["note"] != "vegetarian" || (mem["person"] != buyer && mem["guest_of"] != buyer) {
+				t.Errorf("a ticket reads %v", mem)
+			}
+		}
+	}
+	paid := 0
+	for _, pay := range m.Table("PAYMENT").Referencing("group", tacoNight) {
+		if pay["person"] == buyer {
+			paid++
+		}
+	}
+	if tickets != 2 || paid != 2 {
+		t.Errorf("the buyer has %d tickets and %d payments, not 2 and 2", tickets, paid)
+	}
+	rec = httptest.NewRecorder()
+	visitorMux(t, s).ServeHTTP(rec, httptest.NewRequest("POST", "/open/celebrate/tickets", strings.NewReader(`{"party": "`+tacoNight+`", "name": "Sam", "email": "not an address", "people": ["Sam"]}`)))
+	if rec.Code == http.StatusOK {
+		t.Error("an order without an address went through")
+	}
+}

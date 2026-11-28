@@ -49,7 +49,7 @@ func (a *InvitationArt) invitationCard(w http.ResponseWriter, r *http.Request, m
 	}
 	v := sharecard.Invitation{
 		Kicker: designValue(card, "text.kicker.words"), KickerUpper: designValue(card, "text.kicker.case") == "uppercase",
-		Title: g["name"], Day: day, Hours: hours, Place: g["place"], Address: g["location"], Hosts: hosts,
+		Title: g["name"], Day: day, Hours: hours, Place: g["place"], Address: oneLine(g["location"]), Hosts: hosts,
 		Wordless: l.cardPicture != "" && designAt(card, "card.words") == false, SideBySide: designValue(card, "card.details") == "side-by-side",
 	}
 	for _, c := range []struct {

@@ -9,6 +9,7 @@ import {openPhotoLightbox} from '/crop.js';
 import {detailHero} from '/heroimage.js';
 import {dateCard, parseWhen} from '/datecard.js';
 import {render} from '/router.js';
+import {visitor} from '/api.js';
 import {andList} from '/andlist.js';
 import {offSaleWords, ticketAvailability} from '/calendar.js';
 import {personTile, personCard, peopleRow} from '/people.js';
@@ -430,7 +431,11 @@ export function partyPage(p) {
   if (mine) {
     main.append(mine);
   }
-  if (p.can.edit || !p.pastCelebration) {
+  if (visitor) {
+    const coming = el('section', 'attendees');
+    coming.append(swooshHeading(`Who's Coming (${p.attendees.length})`), el('p', 'section-note', 'Sign in with your Helios account to see who’s coming.'));
+    main.append(coming);
+  } else if (p.can.edit || !p.pastCelebration) {
     main.append(attendeesSection(p));
     const wait = waitlistSection(p);
     if (wait) {

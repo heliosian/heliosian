@@ -108,6 +108,8 @@
 
 .topbar-search:focus-within .topbar-key { display: none; }
 
+.topbar .topbar-signin { flex-shrink: 0; margin-left: auto; }
+
 .topbar-user {
   display: flex;
   align-items: center;

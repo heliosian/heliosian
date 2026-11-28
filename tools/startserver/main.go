@@ -60,6 +60,7 @@ func main() {
 	as := flag.String("as", "", "view as this directory address through Spoof Mode, for --capture")
 	snapshot := flag.Bool("snapshot", false, "serve the snapshot tools/snapshot took under "+snapshotRoot+", disconnected: writes stay in memory and the media bucket is read but never written")
 	email := flag.String("email", "", "the directory address to sign in as: anyone the sample's directory lists (the sample parent when left out), or, with --snapshot, the snapshot's")
+	visitor := flag.Bool("visitor", false, "serve or capture the sample data signed out, as a visitor sees the apps open to visitors")
 	run := flag.Bool("run", false, "start the server the other flags pick, run the command written after the flags against it, shut the server down, and exit with the command's status")
 	flag.Parse()
 	slog.SetDefault(logging.Console())
@@ -91,11 +92,16 @@ func main() {
 		detachReal()
 	case *capturePath != "":
 		user := cmp.Or(*email, sampleUser)
+		if *visitor {
+			user = ""
+		}
 		cookie := "heliosian-quan-shown=1"
 		if *as != "" {
 			cookie += "; spoof=" + auth.SpoofToken([]byte("sample"), user, *as, time.Now().Add(time.Hour))
 		}
 		captureOnce(capture.Options{URL: *capturePath, Wait: *wait, Width: *width, Height: *height, Cookie: cookie, Click: *click, Settle: *settle}, *out, user)
+	case *visitor:
+		app.Serve(sampleServer(""))
 	default:
 		app.Serve(chosen(*real, *snapshot, *email))
 	}
@@ -196,7 +202,12 @@ func localServer(core *app.Core, user string) (*http.Server, *db.Store) {
 		m.Handle("POST /auth/logout", http.RedirectHandler("/", http.StatusSeeOther))
 		signIn.RegisterSpoof(m)
 	}
-	return localTLS(app.Server(app.DevDomain, core.Handlers(func(_ string, next http.Handler) http.Handler {
+	return localTLS(app.Server(app.DevDomain, core.Handlers(func(key string, next http.Handler) http.Handler {
+		if user == "" {
+			gate := auth.New(app.DevDomain, "", []byte("sample"), auth.Login{}, core.SignedIn, []string{app.OptInPath}, core.Sessions)
+			gate.Visitors = core.VisitorsOf(key)
+			return gate.Wrap(next)
+		}
 		return signIn.Fixed(user, next)
 	}), core.Aliased()), core.Data)
 }

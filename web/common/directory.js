@@ -1,9 +1,18 @@
 import {queries, rowsOf, all} from '/rail.js';
+import {visitor} from '/api.js';
 
 let asked = null;
 let index = null;
 
+function emptyIndex() {
+  return {people: [], byId: {}, byEmail: {}, email: {}, photo: {}, families: {}, members: {}, roles: {students: new Set(), parents: new Set(), staff: new Set()}, groups: {}, grades: {}};
+}
+
 async function load() {
+  if (visitor) {
+    index = emptyIndex();
+    return index;
+  }
   const {people, emails, photos, members, roles, groups} = await queries({
     people: '(from PERSON (where (in id (members (slug "everyone"))) (not hidden)) (order name_sort asc) (columns name_show grade classroom department job_title pronouns phone who_href))',
     emails: '(from PERSON_EMAIL (where primary) (columns person address))',

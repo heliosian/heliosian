@@ -734,6 +734,10 @@ main {
 
 .tix-stay .field { margin: 10px 0; }
 
+.tix-stay .segmented { margin: 8px 0 12px; }
+
+.tix-stay-row { margin-top: 4px; }
+
 .field-when { display: flex; flex-wrap: wrap; gap: 14px 24px; }
 
 .field-when-block { display: flex; flex-direction: column; gap: 4px; }
@@ -995,6 +999,24 @@ body.is-admin main { background-image: none; }
   .invoice-row { grid-template-columns: 1fr 1fr; }
 }
 
+.sign-in-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px 22px; }
+
+.sign-in-title { margin: 0; font-size: 17px; }
+
+.sign-in-words { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+
+.visitor-count-list { display: flex; flex-wrap: wrap; gap: 14px; margin: 22px 0 28px; }
+
+.visitor-count { display: flex; flex-direction: column; min-width: 120px; padding: 16px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+
+.visitor-count-n { font-family: var(--title-font, Montserrat, Roboto, sans-serif); font-size: 34px; font-weight: 800; line-height: 1.1; color: var(--accent, var(--brand)); }
+
+.visitor-count-label { margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+
+.visitor-people { display: flex; flex-direction: column; gap: 8px; }
+
+.visitor-only { max-width: 480px; margin: 40px auto; }
+
 /* The lime bar at a selected item's left, straight, clear of the corners. */
 .app-nav a.is-active::before {
   content: '';
@@ -1100,8 +1122,7 @@ body.is-themed .app-shell .button:not(.button-secondary):hover { filter: brightn
   --ink: var(--paper-ink);
   --muted: color-mix(in srgb, var(--paper-ink) 75%, transparent);
   --line: color-mix(in srgb, var(--paper-ink) 22%, transparent);
-  --card: color-mix(in srgb, var(--paper-ink) 4%, var(--paper));
-  --card-tint: color-mix(in srgb, var(--paper-ink) 4%, transparent);
+  --card: color-mix(in srgb, var(--paper-ink) 4%, var(--paper-solid));
   --control-line: color-mix(in srgb, var(--paper-ink) 30%, transparent);
   --yes-text: #5ad08f;
   --yes-wash: color-mix(in srgb, #5ad08f 18%, transparent);
@@ -1151,9 +1172,9 @@ body.is-themed .app-shell .themed-panel .page-head-switch { color: var(--paper-i
 
 .themed-panel .card-slot::before { background: color-mix(in srgb, var(--accent) 45%, var(--paper)); }
 
-.themed-panel .hero-image-menu { background: linear-gradient(var(--card-tint), var(--card-tint)), var(--paper); }
+.themed-panel .hero-image-menu { background: var(--card); }
 
-.themed-panel :is(.card, .person-card, .side-card, .family-row) { border-color: var(--line); background: linear-gradient(var(--card-tint), var(--card-tint)), var(--paper); color: var(--ink); }
+.themed-panel :is(.card, .person-card, .side-card, .family-row) { border-color: var(--line); background: var(--card); color: var(--ink); }
 
 .themed-panel :is(.thumb.initial, .card-media .thumb.card-image.initial, .detail-hero .thumb.detail-hero-image.initial) { background: var(--card-art); background-color: var(--paper); color: var(--paper-ink); font-family: var(--title-font); text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5); }
 

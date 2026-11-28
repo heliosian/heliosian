@@ -5,7 +5,7 @@ import {addressSuggest} from '/address.js';
 import {createPersonPicker} from '/picker.js';
 import {listed, known, personByEmail, emailOf, photoOf, wordsOf, gradeOf, isStudent, isParent, isStaff, relativesOf} from '/directory.js';
 import {openPersonCard} from '/personcard.js';
-import {api} from '/api.js';
+import {api, visitor} from '/api.js';
 import {keyBetween} from '/order.js';
 import {el, svg, toast, button} from '/elements.js';
 import {appOrigin} from '/origins.js';
@@ -128,7 +128,60 @@ function buyEdits(p, payer, places, note, editor) {
   return {edits, sold, waited};
 }
 
+function openVisitorBuy(p) {
+  const waiting = p.availability === 'waitlist';
+  const name = text('', {required: true, maxLength: 120, placeholder: 'Sam Rivera'});
+  const email = text('', {type: 'email', required: true, maxLength: 200, placeholder: 'sam@example.com'});
+  const rows = el('div', 'visitor-people');
+  const total = el('div', 'buy-total');
+  const people = () => [...rows.querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean);
+  const paint = () => {
+    const n = Math.max(people().length, 1);
+    total.replaceChildren(el('strong', '', p.price ? `${n} × ${money(p.price)} = ${money(n * p.price)}` : 'Free'),
+      el('small', '', waiting ? 'Nobody is billed until the hosts give you a place.' : p.price ? 'We’ll email you an invoice.' : 'Nothing is billed.'));
+  };
+  const addRow = value => {
+    const input = text(value, {maxLength: 120, placeholder: rows.children.length ? 'Another guest’s name' : 'Your name'});
+    input.addEventListener('input', paint);
+    rows.append(input);
+    return input;
+  };
+  const first = addRow('');
+  name.addEventListener('input', () => {
+    if (!first.dataset.touched) {
+      first.value = name.value;
+      paint();
+    }
+  });
+  first.addEventListener('input', () => {
+    first.dataset.touched = 'yes';
+  });
+  const more = button('Add another', 'plus', 'link-button', () => addRow('').focus());
+  const note = textarea('', 3);
+  paint();
+  openModal(waiting ? `Join the waitlist for ${p.title}` : `Tickets to ${p.title}`, [
+    field('Your name', name, '', true),
+    field('Your email', email, 'Where your tickets, and any invoice, are sent.', true),
+    field('Who’s coming', rows, 'One name per ticket.'), more,
+    field('Note to the hosts', note),
+    total,
+  ], {
+    saveLabel: waiting ? 'Join the Waitlist' : 'Get Tickets',
+    submit: async () => {
+      const taken = await api('POST', '/open/celebrate/tickets', {party: p.id, name: name.value, email: email.value, people: people(), note: note.value});
+      await load();
+      toast(taken.waiting && !taken.tickets ? 'You’re on the waitlist. Check your email.'
+        : taken.waiting ? `${taken.tickets} on tickets, ${taken.waiting} on the waitlist. Check your email.`
+        : 'You’re in! Check your email for your tickets.');
+    },
+  });
+}
+
 export function openBuy(p) {
+  if (visitor) {
+    openVisitorBuy(p);
+    return;
+  }
   const editor = p.can.edit;
   if (p.availability === 'waitlist') {
     openWaitlist(p);
@@ -758,7 +811,7 @@ function eligibleOf(t) {
   if (t.adults && !t.students) {
     return state.model.roleGroups.adults;
   }
-  if (t.students && !t.adults) {
+  if (t.students && !t.adults && !t.parentTicket) {
     return state.model.roleGroups.students;
   }
   return '';
@@ -774,7 +827,8 @@ function ticketCells(t) {
   }
   return {
     price: t.price ? String(t.price) : '', unit: t.unit.trim(), capacity: t.capacity ? String(t.capacity) : '', minimum: t.minimum ? String(t.minimum) : '',
-    join: t.ticketsOpen ? 'direct' : 'none', eligible: eligibleOf(t), drop_off_allowed: t.students && t.dropOff, parent_ticket_required: t.adults && t.students && t.parentTicket,
+    join: t.ticketsOpen ? 'direct' : 'none', eligible: eligibleOf(t), drop_off_allowed: t.students && t.dropOff, parent_ticket_required: t.students && t.parentTicket,
+    restriction: t.restriction.trim(),
   };
 }
 
@@ -897,9 +951,9 @@ function withAI(box, facts) {
 export function openParty(p) {
   const adding = !p;
   const user = me();
-  const title = text(p ? p.title : '', {required: true, maxLength: 120, placeholder: 'Fondue & Fort Night'});
-  const subtitle = text(p ? p.subtitle : '', {maxLength: 120, placeholder: 'Sweet & Savory Fondue, plus Build-Your-Own Fort'});
-  const description = textarea(p ? p.row.description || '' : '', 10);
+  const title = text(p ? p.title : '', {required: true, maxLength: 40, placeholder: 'Fondue & Fort Night'});
+  const subtitle = text(p ? p.subtitle : '', {maxLength: 60, placeholder: 'Sweet & Savory Fondue, plus Build-Your-Own Fort'});
+  const description = textarea(p ? p.row.description || '' : '', 5);
   description.placeholder = 'Everything a guest should know about the party';
   const pretty = text(p ? p.prettyId : '', {maxLength: 40, placeholder: 'fondue'});
   const prettyHint = el('small', '', '');
@@ -913,11 +967,11 @@ export function openParty(p) {
   prettyField.append(prettyHint);
   const curates = allows('celebrate.curate');
   const basics = [
-    field('Title', title, '', true), field('Subtitle', subtitle),
+    field('Title (the “fun” title)', title, 'Up to 40 characters, so it fits a flyer.', true),
+    field('Subtitle (a short, obvious description)', subtitle, 'Up to 60 characters: what you’ll actually do.'),
     field('Description', withAI(description, () => ({
       kind: 'party', title: title.value, subtitle: subtitle.value, when: start.value() || '', where: [place.value, address.value].filter(Boolean).join(', '),
     })), 'Markdown works: **bold**, *italic*, - a list, [words](https://a.link). The first paragraph is the card’s summary; a line "> [!chip] Adults" puts a chip above the title, and "> [!note] 📣 Good to know" starts a tinted callout.'),
-    ...(curates ? [prettyField] : []),
   ];
   const share = p ? sharePicker(p, () => title.value) : null;
   if (share) {
@@ -968,6 +1022,7 @@ export function openParty(p) {
     celebrationPick.addEventListener('change', paintCategories);
     paintCategories();
     panels.push({label: 'Admin', icon: svg('shield'), fields: [
+      prettyField,
       field('Status', status, 'Open is listed for everyone; Pending waits for approval; Hidden is parked.'),
       field('Celebration', celebrationPick, 'Which year the party belongs to.'),
       field('Category', category, 'For the filter on the parties page.'),
@@ -1037,22 +1092,40 @@ function ticketFields(p, saleSwitches) {
   const ticketsOpen = checkbox('Tickets on sale', p ? p.ticketsOpen : true, 'When off, the party is listed but doesn’t sell tickets.');
   const waitlist = checkbox('Take a waitlist when full', p ? p.waitlist : true, 'When on, a full party shows Sold Out and allows a waitlist.');
   const adults = checkbox('Adults', p ? p.adults : true, 'Parents and staff can hold a ticket.');
-  const students = checkbox('Students', p ? p.students : false, 'Students can hold a ticket.');
-  const dropOff = checkbox('Drop-off is okay', p ? p.dropOff : false, 'Kids can come without a parent.');
-  const parentTicket = checkbox('A parent who stays needs a ticket', p ? p.parentTicket : false, 'If a parent attends with their child, they need a ticket too.');
+  const students = checkbox('Students', p ? p.students : true, 'Students can hold a ticket.');
+  const restriction = text(p ? p.row.restriction || '' : '', {maxLength: 40, placeholder: 'Ages 6–10, Grades 3–5, 21 and over'});
+  let stay = p && p.dropOff ? 'drop' : 'parent';
+  let parentPays = p && p.parentTicket ? 'ticket' : 'included';
+  const parentPick = segmented([{label: 'Parent included in the ticket', value: 'included'}, {label: 'Parent needs a ticket too', value: 'ticket'}], parentPays, v => {
+    parentPays = v;
+  });
+  const stayPick = segmented([{label: 'Drop-off', value: 'drop'}, {label: 'With a parent', value: 'parent'}], stay, v => {
+    stay = v;
+    paintStay();
+  });
 
+  const autoUnits = ['', 'person', 'adult', 'child'];
+  const paintUnit = () => {
+    if (!autoUnits.includes(unit.value.trim().toLowerCase())) {
+      return;
+    }
+    const a = adults.input.checked;
+    const s = students.input.checked;
+    unit.value = a && !s ? 'adult' : s && !a ? 'child' : 'person';
+  };
   const priceInput = el('div', 'tix-money');
   priceInput.append(el('span', 'tix-money-sign', '$'), price);
   const summary = el('div', 'tix-price-summary');
   const paintSummary = () => {
+    const per = unit.value.trim() || 'ticket';
     const cost = Number(price.value || 0);
-    summary.replaceChildren(
-      el('div', 'tix-price-line', cost ? `${money(cost)} per ${unit.value.trim() || 'ticket'}` : 'Free'),
-      el('div', 'tix-price-note', cost ? `Each ticket costs ${money(cost)}.` : 'Nothing is billed.'),
-    );
+    const [line, note] = price.value === '' ? [`$… per ${per}`, 'Enter 0 if it’s free.']
+      : cost ? [`${money(cost)} per ${per}`, `Each ticket costs ${money(cost)}.`] : ['Free', 'Nothing is billed.'];
+    summary.replaceChildren(el('div', 'tix-price-line', line), el('div', 'tix-price-note', note));
   };
   price.addEventListener('input', paintSummary);
   unit.addEventListener('input', paintSummary);
+  paintUnit();
   paintSummary();
   const priceBox = el('div', 'tix-price');
   priceBox.append(field('Price per ticket', priceInput, p && p.raised > 0 ? 'Tickets already bought keep the price they were bought at.' : '', true), summary);
@@ -1087,17 +1160,25 @@ function ticketFields(p, saleSwitches) {
   const sale = el('div', 'tix-sale');
   sale.append(saleRow('tag', ticketsOpen), saleRow('people', waitlist));
 
-  const stay = el('div', 'tix-stay');
-  stay.append(el('div', 'tix-stay-title', 'Drop-off or parents stay?'), dropOff.wrap, parentTicket.wrap);
-  const paintStay = () => {
-    stay.hidden = !students.input.checked;
-    parentTicket.wrap.hidden = !adults.input.checked;
-  };
-  students.input.addEventListener('change', paintStay);
-  adults.input.addEventListener('change', paintStay);
+  const parentRow = el('div', 'tix-stay-row');
+  parentRow.append(el('div', 'tix-stay-title', 'Does the parent pay?'), parentPick.wrap);
+  const stayBox = el('div', 'tix-stay');
+  stayBox.append(el('div', 'tix-stay-title', 'Drop-off, or with a parent?'), stayPick.wrap, parentRow);
+  function paintStay() {
+    stayBox.hidden = !students.input.checked;
+    parentRow.hidden = stay !== 'parent';
+  }
+  for (const box of [adults, students]) {
+    box.input.addEventListener('change', () => {
+      paintStay();
+      paintUnit();
+      paintSummary();
+    });
+  }
   paintStay();
   const who = el('div', 'tix-who');
-  who.append(el('div', 'field-group-label', 'Who can come'), adults.wrap, students.wrap, stay);
+  who.append(el('div', 'field-group-label', 'Who can come'), adults.wrap, students.wrap,
+    field('Other limits', restriction, 'Optional, shown on the party: an age, a grade, anything else.'), stayBox);
 
   return {
     fields: [
@@ -1108,7 +1189,8 @@ function ticketFields(p, saleSwitches) {
     values: () => ({
       unit: unit.value, price: Number(price.value || 0), capacity: Number(capacity.value || 0), minimum: Number(minimum.value || 0),
       ticketsOpen: ticketsOpen.input.checked, waitlist: waitlist.input.checked, adults: adults.input.checked,
-      students: students.input.checked, dropOff: dropOff.input.checked, parentTicket: parentTicket.input.checked,
+      students: students.input.checked, dropOff: stay === 'drop', parentTicket: stay === 'parent' && parentPays === 'ticket',
+      restriction: restriction.value,
     }),
   };
 }
@@ -1308,6 +1390,7 @@ export function openCelebration(c) {
   }
   const loading = id => (id ? [{label: 'Loading…', value: id}] : []);
   const invitation = select([{label: 'None', value: ''}, ...loading(c.invitation)], c.invitation);
+  invitation.disabled = !state.model.admin;
   const themeOptions = [{label: 'The invitation’s', value: ''}];
   const theme = select([...themeOptions, ...loading(c.row.theme)], c.row.theme || '');
   queries({
@@ -1383,7 +1466,7 @@ export function openCelebration(c) {
         await write([{delete: c.image}]);
       }
     },
-    onDelete: () => write([...(c.image ? [{delete: c.image}] : []), {delete: c.id}]),
+    onDelete: state.model.admin ? () => write([...(c.image ? [{delete: c.image}] : []), {delete: c.id}]) : null,
     confirmDelete: `Delete ${c.title}? Only a celebration with no parties or categories can be deleted.`,
   });
 }

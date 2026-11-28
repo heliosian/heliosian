@@ -163,7 +163,23 @@ const PolicySource = `
 (define (hides @g)
   (exists GROUP (= hidden_for @g)))
 
-; the viewer manages @g, is a super admin, is a When admin and @g an event, is a Team admin and @g an activity, a heading under one or one's co-chair offers or leads group, or is a Celebrate admin and @g a party, a celebration, a heading under one or a party's waitlist, unless it is a family, whose members only super admins change, or a hidden group, which each member joins and leaves alone
+; the viewer co-hosts the invitation celebration @c is drawn from
+(define (cohosts_celebration @c)
+  (and (= @c.kind "celebration") (not (blank @c.invitation)) (manages @c.invitation)))
+
+; the viewer is a Celebrate admin, or co-hosts the invitation of the celebration @g is, or that @g sits under as a party, a heading or a party's waitlist
+(define (runs_celebration @g)
+  (or (admin_of "celebrate")
+      (cohosts_celebration @g) (cohosts_celebration @g.parent) (cohosts_celebration @g.parent.parent)
+      (exists GROUP @p (= waitlist @g) (= kind "party")
+        (or (cohosts_celebration @p.parent) (cohosts_celebration @p.parent.parent)))))
+
+; @g hosts a party of a celebration the viewer runs
+(define (runs_party_hosts @g)
+  (and (managers_for @g "party")
+       (or (admin_of "celebrate") (exists GROUP @p (= managed_by @g) (= kind "party") (runs_celebration @p)))))
+
+; the viewer manages @g, is a super admin, is a When admin and @g an event, is a Team admin and @g an activity, a heading under one or one's co-chair offers or leads group, or runs the celebration @g is or sits under as a party, a heading or a party's waitlist, unless it is a family, whose members only super admins change, or a hidden group, which each member joins and leaves alone
 (define (runs_list @g)
   (and (!= @g.kind "family") (not (hides @g))
        (or (manages @g) (super_admin)
@@ -173,9 +189,9 @@ const PolicySource = `
                 (or (= @g.kind "activity") (and (= @g.kind "category") (= @g.parent.kind "activity"))
                     (and (= @g.kind "group") (= @g.parent.kind "activity")
                          (exists GROUP (or (= chair_offers @g) (= leads @g))))))
-           (and (admin_of "celebrate")
-                (or (in @g.kind "party" "celebration") (and (= @g.kind "category") (= @g.parent.kind "celebration"))
-                    (party_waitlist @g))))))
+           (and (or (in @g.kind "party" "celebration") (and (= @g.kind "category") (= @g.parent.kind "celebration"))
+                    (party_waitlist @g))
+                (runs_celebration @g)))))
 
 ; @g is the leads group of a group of kind k
 (define (leads_for @g k)
@@ -523,7 +539,7 @@ const PolicySource = `
   (id parent kind status slug name subtitle description color flyer share_picture pronunciation url listed
    default order visible_to members_visible_to managed_by address phone posting replying unsubscribed join adding
    eligible notify capacity minimum waitlist rsvp_yes rsvp_no rsvp_maybe maybe chair_offers leads audience hidden_for guests_invited_by auto_invite remind_days remind_after_days resend_days invite_subject invite_message theme envelope seal liner hosted_by invitation sales_closed design card_picture backdrop_picture priority price unit parent_ticket_required
-   drop_off_allowed start end all_day timing location place added_by added path href who_href loop_href when_href team_href celebrate_href)
+   drop_off_allowed restriction start end all_day timing location place added_by added path href who_href loop_href when_href team_href celebrate_href)
   true)
 ; whether a family's adults all share their address and phone, to its members
 (read GROUP (address_consent phone_consent) (exists MEMBER (= group @row) (= person @viewer)))
@@ -1160,72 +1176,72 @@ const PolicySource = `
 ; every delivery of mail about activities
 (read RECIPIENT (and (admin_of "team") (in message.group.kind "activity")))
 
-;; Celebrate admins
+;; Celebrate admins, and for a celebration drawn from an invitation, its co-hosts
 
-; every party and celebration
-(read GROUP (and (admin_of "celebrate") (in kind "party" "celebration")))
+; every party and celebration of a celebration the viewer runs
+(read GROUP (and (in kind "party" "celebration") (runs_celebration @row)))
 ; open, cancel or close a party or celebration
-(set GROUP.status (and (admin_of "celebrate") (in @old.kind "party" "celebration")))
-; dress Celebrate for a celebration in one of the site's themes or one the admin uploaded
-(set GROUP.theme (and (admin_of "celebrate") (= @old.kind "celebration") (usable_theme @new.theme)))
+(set GROUP.status (and (in @old.kind "party" "celebration") (runs_celebration @old)))
+; dress Celebrate for a celebration in one of the site's themes or one the viewer uploaded
+(set GROUP.theme (and (= @old.kind "celebration") (runs_celebration @old) (usable_theme @new.theme)))
 ; name the event a celebration is drawn from
 (set GROUP.invitation (and (admin_of "celebrate") (= @new.kind "celebration")
                            (or (blank @new.invitation) (and (= @new.invitation.kind "event") (not (blank @new.invitation.theme))))))
 ; put a celebration's party tickets on sale or take them off
-(set GROUP.sales_closed (and (admin_of "celebrate") (= @old.kind "celebration")))
+(set GROUP.sales_closed (and (= @old.kind "celebration") (runs_celebration @old)))
 ; name the group of those coming to a party
-(set GROUP.rsvp_yes (and (admin_of "celebrate") (= @old.kind "party")))
+(set GROUP.rsvp_yes (and (= @old.kind "party") (runs_celebration @old)))
 ; name the group of those not coming to a party
-(set GROUP.rsvp_no (and (admin_of "celebrate") (= @old.kind "party")))
-; every party's and celebration's ticket holders and hosts
-(read MEMBER (and (admin_of "celebrate") (in group.kind "party" "celebration")))
-; every payment
-(read PAYMENT (admin_of "celebrate"))
+(set GROUP.rsvp_no (and (= @old.kind "party") (runs_celebration @old)))
+; the ticket holders and hosts of the parties and celebrations the viewer runs
+(read MEMBER (and (in group.kind "party" "celebration") (runs_celebration group)))
+; every payment for what the viewer runs
+(read PAYMENT (runs_celebration group))
 ; say where a payment stands
-(set PAYMENT.status (admin_of "celebrate"))
+(set PAYMENT.status (runs_celebration @old.group))
 ; say who pays
-(set PAYMENT.person (admin_of "celebrate"))
+(set PAYMENT.person (runs_celebration @old.group))
 ; say which Stripe invoice bills a payment
-(set PAYMENT.stripe_invoice (admin_of "celebrate"))
+(set PAYMENT.stripe_invoice (runs_celebration @old.group))
 ; Celebrate's introduction and ticket note
 (set SETTING.value (and (admin_of "celebrate") (= @old.app "celebrate")))
 ; a Celebrate setting not yet written
 (insert SETTING (and (admin_of "celebrate") (= @new.app "celebrate")))
 ; make a plain group to host parties
-(insert GROUP (and (admin_of "celebrate") (= @new.kind "group")))
+(insert GROUP (and (= @new.kind "group") (or (admin_of "celebrate") (exists GROUP @c (= kind "celebration") (cohosts_celebration @c)))))
 ; add a celebration under the Celebrate category
 (insert GROUP
   (and (admin_of "celebrate") (= @new.kind "celebration") (= @new.parent (slug "celebrate"))
        (= @new.added_by @viewer) (blank @new.managed_by) (blank @new.url)))
 ; name the group that hosts a party, or what manages a party's hosts
-(set GROUP.managed_by (and (admin_of "celebrate") (or (= @old.kind "party") (managers_for @old "party"))))
-; every party's hosts
-(read GROUP (and (admin_of "celebrate") (managers_for @row "party")))
-; who hosts parties
-(read MEMBER (and (admin_of "celebrate") (managers_for group "party")))
-; who in effect hosts parties
-(read EFFECTIVE_MEMBER (and (admin_of "celebrate") (managers_for group "party")))
-; make someone a host of a party
+(set GROUP.managed_by (or (and (= @old.kind "party") (runs_celebration @old)) (runs_party_hosts @old)))
+; the hosts of the parties the viewer runs
+(read GROUP (runs_party_hosts @row))
+; who hosts those parties
+(read MEMBER (runs_party_hosts group))
+; who in effect hosts those parties
+(read EFFECTIVE_MEMBER (runs_party_hosts group))
+; make someone a host of such a party
 (insert MEMBER
-  (and (blank @new.invited) (admin_of "celebrate") (managers_for @new.group "party")))
-; make someone a host of a party again, or keep them from being one
-(set MEMBER.member (and (admin_of "celebrate") (managers_for @old.group "party")))
-; stop someone being a host of a party
-(delete MEMBER (and (admin_of "celebrate") (managers_for @old.group "party")))
-; every party's waitlist
-(read GROUP (and (admin_of "celebrate") (party_waitlist @row)))
-; who waits on every party's waitlist
-(read MEMBER (and (admin_of "celebrate") (party_waitlist group)))
-; every party's and celebration's effective members
-(read EFFECTIVE_MEMBER (and (admin_of "celebrate") (in group.kind "party" "celebration")))
-; the rules that say who parties and celebrations are for
-(read RULE (and (admin_of "celebrate") (in group.kind "party" "celebration")))
-; all mail about parties and celebrations
-(read MESSAGE (and (admin_of "celebrate") (in group.kind "party" "celebration")))
-; the bytes of all mail about parties and celebrations
-(read CONTENT (and (admin_of "celebrate") (exists MESSAGE (= content @row) (in group.kind "party" "celebration"))))
-; every delivery of mail about parties and celebrations
-(read RECIPIENT (and (admin_of "celebrate") (in message.group.kind "party" "celebration")))
+  (and (blank @new.invited) (runs_party_hosts @new.group)))
+; make someone a host of such a party again, or keep them from being one
+(set MEMBER.member (runs_party_hosts @old.group))
+; stop someone being a host of such a party
+(delete MEMBER (runs_party_hosts @old.group))
+; the waitlists of the parties the viewer runs
+(read GROUP (and (party_waitlist @row) (runs_celebration @row)))
+; who waits on those waitlists
+(read MEMBER (and (party_waitlist group) (runs_celebration group)))
+; the effective members of the parties and celebrations the viewer runs
+(read EFFECTIVE_MEMBER (and (in group.kind "party" "celebration") (runs_celebration group)))
+; the rules that say who those parties and celebrations are for
+(read RULE (and (in group.kind "party" "celebration") (runs_celebration group)))
+; all mail about those parties and celebrations
+(read MESSAGE (and (in group.kind "party" "celebration") (runs_celebration group)))
+; the bytes of that mail
+(read CONTENT (exists MESSAGE (= content @row) (in group.kind "party" "celebration") (runs_celebration group)))
+; every delivery of that mail
+(read RECIPIENT (and (in message.group.kind "party" "celebration") (runs_celebration message.group)))
 
 ;; Mail lists
 
@@ -1291,15 +1307,15 @@ const PolicySource = `
 (set GROUP.parent_ticket_required (and (runs_list @old) (= @old.kind "party")))
 ; a party's hosts say whether students may be dropped off
 (set GROUP.drop_off_allowed (and (runs_list @old) (= @old.kind "party")))
+; a party's hosts say who else it is for, in words
+(set GROUP.restriction (and (runs_list @old) (= @old.kind "party")))
 ; a party's hosts give it a waitlist, naming a group under it, or take it away
 (set GROUP.waitlist
   (and (runs_list @old) (= @old.kind "party") (or (blank @new.waitlist) (= @new.waitlist.parent @old.id))))
 ; a group's managers give it a poster
 (set GROUP.flyer_original (runs_list @old))
-; a party's hosts and Celebrate's admins give a party or celebration its own link preview picture
-(set GROUP.share_picture_original
-  (or (and (= @old.kind "party") (runs_list @old))
-      (and (in @old.kind "party" "celebration") (admin_of "celebrate"))))
+; a party's hosts, and whoever runs a celebration, give a party or celebration its own link preview picture
+(set GROUP.share_picture_original (and (in @old.kind "party" "celebration") (runs_list @old)))
 ; a group's managers say whether whoever newly comes onto its guest list is sent the invitation at once
 (set GROUP.auto_invite (runs_list @old))
 ; a group's managers say how many days before it those who have not answered get a reminder, and how many days after the invitation those who have not opened it get it again

@@ -467,6 +467,7 @@ var Tables = []Table{
 			col("unit", Text).about("What a party's price is per, in words (person, adult, couple)."),
 			col("parent_ticket_required", Bool).about("A student's party place needs a parent with one."),
 			col("drop_off_allowed", Bool).about("Students may be dropped off at a party."),
+			col("restriction", Text).about("Who else a party is for, in words, beyond adults and students: an age, a grade, a limit, like Ages 6-10. Shown as a chip on the party."),
 			col("start", Moment).about("When it starts; set means it is on the calendar. A date alone with all_day."),
 			col("end", Moment).about("When it ends; for an all-day one, the last day it runs."),
 			col("all_day", Bool).about("It runs whole days, without times."),

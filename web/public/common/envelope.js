@@ -13,7 +13,15 @@ export function dayIn(look, start) {
   return lookTheme(look).text.day.format.replace(/\{([^{}]*)\}/g, (all, part) => parts[part] || all);
 }
 
+export function oneLine(address) {
+  return (address || '').split('\n').map(line => line.trim()).filter(Boolean).join(', ');
+}
+
 export function splitAddress(location) {
+  const lines = location.split('\n').map(line => line.trim()).filter(Boolean);
+  if (lines.length > 1) {
+    return [lines[0], lines.slice(1).join('\n')];
+  }
   const comma = location.indexOf(',');
   if (comma < 1) {
     return [location, ''];
@@ -138,9 +146,9 @@ export function inviteCard(words) {
 }
 
 export function whereWords(w) {
-  return [w.place, w.location].filter(Boolean).join(', ');
+  return [w.place, oneLine(w.location)].filter(Boolean).join(', ');
 }
 
 export function mapQuery(w) {
-  return w.location || w.place;
+  return oneLine(w.location) || w.place;
 }

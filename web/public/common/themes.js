@@ -20,12 +20,16 @@ function font(f) {
 
 const sealRadius = {circle: '50%', square: '10px', stamp: '3px'};
 
+function solidOf(background) {
+  return background.match(/#[0-9a-fA-F]{6}\b/)[0];
+}
+
 function cssVars(t) {
   const vars = {
     '--display': t.fonts.display, '--body': t.fonts.body,
     '--env': t.envelope.body, '--env-side': t.envelope.side, '--env-front': t.envelope.front, '--env-flap': t.envelope.flap, '--liner': t.envelope.liner, '--env-radius': t.envelope.radius,
     '--seal': t.seal.color, '--seal-ink': t.seal.ink, '--seal-radius': sealRadius[t.seal.shape], '--seal-outline': t.seal.shape === 'stamp' ? '2px dashed currentColor' : 'none', '--seal-picture': t.seal.picture,
-    '--paper': t.card.background, '--paper-ink': t.card.ink, '--accent': t.card.accent, '--accent-ink': t.card.accentInk,
+    '--paper': t.card.background, '--paper-solid': solidOf(t.card.background), '--paper-ink': t.card.ink, '--accent': t.card.accent, '--accent-ink': t.card.accentInk,
     '--card-radius': t.card.radius, '--card-padding': t.card.padding, '--card-align': t.card.align, '--card-items': t.card.align === 'left' ? 'flex-start' : 'center',
     '--card-width': t.card.width, '--card-min': t.card.minHeight, '--card-border': t.card.border, '--card-shadow': t.card.shadow,
     '--card-art': t.card.art, '--art-mask': t.card.artMask, '--art-opacity': t.card.artOpacity,

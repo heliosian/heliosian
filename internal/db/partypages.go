@@ -90,6 +90,9 @@ func (p *PartyPages) Register(mux *http.ServeMux) {
 	serve.Pages(mux, partiesShell, partiesPages...)
 	mux.HandleFunc("GET /open/share/upcoming.png", p.shareUpcoming)
 	mux.HandleFunc("GET /open/share/{id}", p.shareCard)
+	mux.HandleFunc("GET /open/celebrate/model", p.visitorModel)
+	mux.HandleFunc("GET /open/celebrate/picture/{id}/{column}", p.visitorPicture)
+	mux.HandleFunc("POST /open/celebrate/tickets", p.visitorTickets)
 }
 
 func (p *PartyPages) Redirected(next http.Handler) http.Handler {

@@ -75,12 +75,13 @@ type Config struct {
 }
 
 type appSpec struct {
-	Key     string
-	Title   string
-	Mux     *http.ServeMux
-	Preview func(r *http.Request) string
-	Wrap    func(http.Handler) http.Handler
-	Moved   map[string]string
+	Key      string
+	Title    string
+	Mux      *http.ServeMux
+	Preview  func(r *http.Request) string
+	Visitors http.Handler
+	Wrap     func(http.Handler) http.Handler
+	Moved    map[string]string
 }
 
 type Core struct {
@@ -218,7 +219,7 @@ func NewCore(cfg Config) *Core {
 		{Key: "home", Title: "Heliosian: Helios Community Apps", Mux: homeMux, Preview: homePages.PreviewHead},
 		{Key: "team", Title: "HCA-Team: HCA Volunteer Portal", Mux: teamMux, Preview: activityPages.PreviewHead, Wrap: activityPages.Redirected, Moved: map[string]string{"/v/": "/g/", "/activities/": "/g/"}},
 		{Key: "birthday", Title: "Helios Staff Birthdays", Mux: birthdayMux, Preview: birthdayAbout.PreviewHead},
-		{Key: "celebrate", Title: "Helios Celebrate: Fun(d)raiser Parties", Mux: celebrateMux, Preview: partyPages.PreviewHead, Wrap: partyPages.Redirected, Moved: map[string]string{"/p/": "/g/", "/parties/": "/g/"}},
+		{Key: "celebrate", Title: "Helios Celebrate: Fun(d)raiser Parties", Mux: celebrateMux, Preview: partyPages.PreviewHead, Visitors: partyPages.VisitorPages(), Wrap: partyPages.Redirected, Moved: map[string]string{"/p/": "/g/", "/parties/": "/g/"}},
 		{Key: "when", Title: "Helios When: The school year, day by day", Mux: calendarMux, Preview: whenPages.PreviewHead, Moved: map[string]string{"/e/": "/g/", "/events/": "/g/"}},
 		{Key: "loop", Title: "Helios Loop", Mux: loopMux, Preview: loopAbout.PreviewHead, Moved: map[string]string{"/groups/": "/g/"}},
 		{Key: "ask", Title: "Helios Ask", Mux: askMux, Preview: askAbout.PreviewHead},
@@ -278,6 +279,15 @@ func (c *Core) Handlers(gate func(key string, next http.Handler) http.Handler) m
 		out[a.Key] = Public(a.Key, h)
 	}
 	return out
+}
+
+func (c *Core) VisitorsOf(key string) http.Handler {
+	for _, a := range c.apps {
+		if a.Key == key && a.Visitors != nil {
+			return Logged(a.Key, Files(a.Key, a.Visitors))
+		}
+	}
+	return nil
 }
 
 func (c *Core) Aliased() map[string]http.Handler {
@@ -345,6 +355,7 @@ func Production(domain, site string) (*http.Server, *db.Store) {
 		gate := auth.New(domain, client, []byte(sessionKey), auth.Login{Title: a.Title}, core.SignedIn, []string{OptInPath}, core.Sessions)
 		gate.Spoof = core.Spoof
 		gate.Preview = a.Preview
+		gate.Visitors = core.VisitorsOf(a.Key)
 		gate.Register(a.Mux)
 		auths[a.Key] = gate
 	}

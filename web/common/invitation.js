@@ -1,4 +1,5 @@
 import {queries, rowsOf, write} from '/rail.js';
+import {pictureRoot} from '/api.js';
 import {sheetStamp} from '/stamp.js';
 import {parseWhen, timeRange, googleCalendarLink} from '/datecard.js';
 import {el, svg} from '/elements.js';
@@ -48,7 +49,7 @@ export function cardWords(inv, details) {
 }
 
 function pictureOf(g, column) {
-  return g[column] ? `/api/blob/${g.id}/${column}?c=${g[column]}` : '';
+  return g[column] ? `${pictureRoot}${g.id}/${column}?c=${g[column]}` : '';
 }
 
 export function inviteOf(g, hosting) {
@@ -207,7 +208,7 @@ export function topbarLine(inv) {
 }
 
 export function pageOf(row) {
-  return {...row, background: row.background || '', pictureUrl: row.picture ? `/api/blob/${row.id}/picture?c=${row.picture}` : ''};
+  return {...row, background: row.background || '', pictureUrl: row.picture ? `${pictureRoot}${row.id}/picture?c=${row.picture}` : ''};
 }
 
 function answerRow(inv, person, redraw) {

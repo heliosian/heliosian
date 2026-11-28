@@ -7,6 +7,7 @@ import {noteError} from '/feedback.js';
 import {el} from '/elements.js';
 import {me} from '/data.js';
 import {viewerAlerts} from '/staleness.js';
+import {visitor} from '/api.js';
 
 let app = null;
 let allowances = [];
@@ -39,10 +40,24 @@ const accountMarkup = `<div class="topbar-user">
 <div class="app-switch-menu" hidden></div>
 </div>`;
 
+export function signIn() {
+  location.href = '/signin?next=' + encodeURIComponent(location.pathname + location.search);
+}
+
+function signInButton(className) {
+  const b = el('button', className, 'Sign in');
+  b.type = 'button';
+  b.addEventListener('click', signIn);
+  return b;
+}
+
 function buildTopbar() {
   const bar = document.querySelector('#topbar');
   const menu = app.menuButton === false ? '' : `<button type="button" class="topbar-menu" id="menu-button" aria-label="Menu">${menuIcon}</button>`;
-  bar.innerHTML = menu + (app.search ? searchMarkup : '<div class="topbar-spacer"></div>') + accountMarkup;
+  bar.innerHTML = menu + (app.search ? searchMarkup : '<div class="topbar-spacer"></div>') + (visitor ? '' : accountMarkup);
+  if (visitor) {
+    bar.append(signInButton('button button-small topbar-signin'));
+  }
   if (app.search) {
     searchInput().placeholder = app.search.placeholder;
     if (app.search.results) {
@@ -51,6 +66,9 @@ function buildTopbar() {
       results.hidden = true;
       bar.querySelector('#topbar-search').append(results);
     }
+  }
+  if (visitor) {
+    return;
   }
   const admin = bar.querySelector('.user-menu-admin');
   for (const row of app.menuRows || []) {
@@ -137,6 +155,9 @@ export function syncViewportHeight() {
 }
 
 export function renderAccount() {
+  if (visitor) {
+    return;
+  }
   const user = app.me();
   renderAvatars({photoUrl: user.photoUrl && user.photoUrl + '?thumb=1', initial: user.initial});
   if (app.alerts) {
@@ -173,6 +194,12 @@ function renderDrawer() {
   head.append(mark, el('span', '', app.name), close);
   const nav = el('nav', 'app-nav drawer-nav');
   app.fillNav(nav);
+  if (visitor) {
+    const out = el('div', 'drawer-user');
+    out.append(signInButton('button button-secondary button-small'));
+    drawer.append(head, nav, out);
+    return;
+  }
   const user = el('div', 'drawer-user');
   user.append(el('div', 'name', app.me().name), el('div', 'email', app.me().email));
   if (adminHere()) {
@@ -243,18 +270,8 @@ function holdSafeArea(probe) {
   document.documentElement.style.setProperty('--safe-bottom', held.bottom + 'px');
 }
 
-export function initTopbar(config) {
-  app = config;
-  const probe = el('div', 'safe-area-probe');
-  document.body.append(probe);
-  holdSafeArea(probe);
-  window.addEventListener('resize', () => holdSafeArea(probe));
-  buildTopbar();
+function initAccount() {
   initAppSwitch();
-  if (app.search && !app.search.own) {
-    searchInput().addEventListener('input', () => search(searchInput().value));
-    onSlash(() => searchInput().focus());
-  }
   const viewer = me();
   initAlerts();
   initUserMenu();
@@ -269,6 +286,22 @@ export function initTopbar(config) {
       noteError('alerts: ' + err.message);
       return {broken: true};
     }).then(renderAlerts);
+  }
+}
+
+export function initTopbar(config) {
+  app = config;
+  const probe = el('div', 'safe-area-probe');
+  document.body.append(probe);
+  holdSafeArea(probe);
+  window.addEventListener('resize', () => holdSafeArea(probe));
+  buildTopbar();
+  if (app.search && !app.search.own) {
+    searchInput().addEventListener('input', () => search(searchInput().value));
+    onSlash(() => searchInput().focus());
+  }
+  if (!visitor) {
+    initAccount();
   }
   document.addEventListener('click', e => {
     if (app.keepOpen && e.target.closest(app.keepOpen)) {

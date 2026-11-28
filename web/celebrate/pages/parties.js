@@ -1,15 +1,22 @@
 import {state, parties, whenParts, currentCelebration, celebrationCalendarLink, celebrationUpcoming, categoriesOf, partiesPath, invitationPath, invitationPageId, shownInvitation, celebrationLabel} from '../state.js';
-import {el, svg} from '/elements.js';
+import {el, svg, button} from '/elements.js';
 import {selectPill} from '/form.js';
 import {tabStrip} from '/tabs.js';
 import {inTab, listPath, listTab, listCategory, searchParties, shownTabs, themedPage, pageHeadMain} from '../chrome.js';
-import {setTitle, setSearch, renderChrome} from '/shell.js';
+import {setTitle, setSearch, renderChrome, signIn} from '/shell.js';
+import {visitor} from '/api.js';
 import {render} from '/router.js';
 import {partyCard} from '../cards.js';
 import {themed} from '/themes.js';
 import {inviteCard} from '/envelope.js';
 import {openSheet, fillDeck} from '/sheets.js';
 import {loadDetails, noteOpened, rsvpPanel, deckOf, cardWords} from '/invitation.js';
+
+export function signInPanel(title, words, label) {
+  const panel = el('div', 'panel sign-in-panel');
+  panel.append(el('h3', 'sign-in-title', title), el('p', 'sign-in-words', words), button(label, 'lock', 'button', signIn));
+  return panel;
+}
 
 function shown(id) {
   return parties(id).filter(p => inTab(p, state.tab) && (!state.category || p.category === state.category));
@@ -72,6 +79,13 @@ function invitationSection(inv, part) {
       side.append(rsvpPanel(inv, details, redraw));
     }
   };
+  if (visitor) {
+    showDeck({hosts: []});
+    if (inv.status !== 'cancelled') {
+      side.append(signInPanel('Your RSVP', 'Sign in with your Helios account to answer for your family.', 'Sign in to RSVP'));
+    }
+    return section;
+  }
   const redraw = async () => fillSide(await loadDetails(inv));
   loadDetails(inv).then(details => {
     showDeck(details);
