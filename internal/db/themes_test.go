@@ -86,7 +86,7 @@ func TestTheSampleThemesAreTheirPackages(t *testing.T) {
 
 func TestADateFormatWithoutAYearStillNamesTheYear(t *testing.T) {
 	m := sample(t).Model()
-	row, ok := m.Table("THEME").Find("earthlings-retro-space", "")
+	row, ok := m.Table("THEME").Find("area-51-greetings-earthlings", "")
 	if !ok {
 		t.Fatal("no earthlings theme")
 	}

@@ -29,7 +29,7 @@ const (
 var (
 	visitorCelebrationColumns = []string{"id", "kind", "parent", "status", "slug", "name", "subtitle", "description", "start", "end", "location", "address", "sales_closed", "theme", "adding", "invitation", "share_picture", "visible_to", "members_visible_to", "path"}
 	visitorCategoryColumns    = []string{"id", "kind", "parent", "name", "order", "slug"}
-	visitorPartyColumns       = []string{"id", "kind", "parent", "status", "slug", "name", "subtitle", "description", "path", "visible_to", "members_visible_to", "join", "capacity", "minimum", "waitlist", "price", "unit", "eligible", "parent_ticket_required", "drop_off_allowed", "restriction", "start", "end", "all_day", "location", "flyer", "share_picture"}
+	visitorPartyColumns       = []string{"id", "kind", "parent", "status", "slug", "name", "subtitle", "description", "path", "visible_to", "members_visible_to", "join", "capacity", "minimum", "waitlist", "price", "unit", "eligible", "parent_ticket_required", "parent_attendance", "restriction", "start", "end", "all_day", "location", "flyer", "share_picture"}
 	visitorInvitationColumns  = []string{"id", "kind", "name", "subtitle", "start", "end", "all_day", "location", "place", "description", "theme", "envelope", "seal", "liner", "design", "card_picture", "backdrop_picture", "hosted_by", "path", "slug", "status", "rsvp_yes", "rsvp_no", "rsvp_maybe", "maybe", "visible_to", "members_visible_to"}
 	visitorPageColumns        = []string{"id", "group", "order", "title", "body", "background", "picture"}
 )

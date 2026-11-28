@@ -255,7 +255,7 @@ export async function loadModel() {
       price: Number(g.price) || 0, unit: g.unit || '', capacity, minimum: Number(g.minimum) || 0,
       ticketsOpen: g.join === 'direct', waitlist: Boolean(g.waitlist), waitlistGroup: g.waitlist || '',
       adults: g.eligible !== students, students: !g.eligible || g.eligible === students,
-      dropOff: g.drop_off_allowed === 'Yes', parentTicket: g.parent_ticket_required === 'Yes',
+      parentAttendance: g.parent_attendance || '', parentTicket: g.parent_ticket_required === 'Yes',
       status: statusOf(g), availability, sold, waiting: waits.length,
       raised: payments.reduce((n, x) => n + (Number(x.amount) || 0), 0), remaining: capacity ? Math.max(0, capacity - sold) : 0,
       attendees: tickets.map(m => attendee(m, 'Ticket')), waitlisted: waiting,

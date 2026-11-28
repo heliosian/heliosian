@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"heliosian/internal/access"
 	"heliosian/internal/app"
 	"heliosian/internal/artifacts"
 	"heliosian/internal/ask"
@@ -126,8 +127,21 @@ func sampleServer(user string) (*http.Server, *db.Store) {
 	bucket := blob.NewMemoryBucket()
 	fillSampleBucket(bucket)
 	core := localCore(&data.Dir{Root: "sampledata"}, bucket)
+	cohostTheGala(core.Data)
 	slog.Info("serving sample data", "as", user)
 	return localServer(core, user)
+}
+
+const (
+	sampleParent    = "per00000000002"
+	sampleGalaHosts = "grp00000009102"
+)
+
+func cohostTheGala(s *db.Store) {
+	edit := db.Edit{Insert: "MEMBER", Row: map[string]any{"group": sampleGalaHosts, "person": sampleParent, "member": "yes"}}
+	if _, err := db.Write(context.Background(), s, access.System("sample"), db.Env{System: "sample", Now: time.Now()}, db.Batch{Batch: []db.Edit{edit}}); err != nil {
+		logging.Fatal("make the sample parent a host of the gala", "error", err)
+	}
 }
 
 func snapshotServer(email string) (*http.Server, *db.Store) {

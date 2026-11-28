@@ -222,7 +222,7 @@ type partyOut struct {
 	Waitlist      bool     `json:"takesWaitlist,omitempty"`
 	Eligible      string   `json:"onlyFor,omitempty"`
 	ParentTicket  bool     `json:"parentTicketRequired,omitempty"`
-	DropOff       bool     `json:"dropOffAllowed,omitempty"`
+	Parents       string   `json:"parentAttendance,omitempty"`
 	Description   string   `json:"description,omitempty"`
 	Hosts         []string `json:"hosts,omitempty"`
 	Tickets       []string `json:"ticketsShown,omitempty"`
@@ -273,7 +273,7 @@ var parties = define("helios_parties", "Looking at the parties", "The fun(d)rais
 		if err != nil {
 			return nil, err
 		}
-		p := partyOut{named: c.named("GROUP", g), Subtitle: g["subtitle"], Start: g["start"], End: g["end"], Location: g["location"], Address: g["address"], Price: g["price"], Unit: g["unit"], Capacity: g["capacity"], Full: g["join"] == "none", Waitlist: g["waitlist"] != "", ParentTicket: g["parent_ticket_required"] == "Yes", DropOff: g["drop_off_allowed"] == "Yes", Description: clip(g["description"], clipped), Tickets: tickets[g["id"]], YourHousehold: ours[g["id"]]}
+		p := partyOut{named: c.named("GROUP", g), Subtitle: g["subtitle"], Start: g["start"], End: g["end"], Location: g["location"], Address: g["address"], Price: g["price"], Unit: g["unit"], Capacity: g["capacity"], Full: g["join"] == "none", Waitlist: g["waitlist"] != "", ParentTicket: g["parent_ticket_required"] == "Yes", Parents: g["parent_attendance"], Description: clip(g["description"], clipped), Tickets: tickets[g["id"]], YourHousehold: ours[g["id"]]}
 		if g["status"] != "open" {
 			p.Status = g["status"]
 		}

@@ -162,7 +162,7 @@ func TestPartiesAreHostedWhileTheCelebrationTakesThem(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a parent can't host a party: %v", err)
 	}
-	if _, err := write(parent, Edit{Set: made[0], Cells: map[string]any{"subtitle": "Fold, cook, eat", "price": "40", "unit": "person", "minimum": "6", "drop_off_allowed": true, "parent_ticket_required": true}}); err != nil {
+	if _, err := write(parent, Edit{Set: made[0], Cells: map[string]any{"subtitle": "Fold, cook, eat", "price": "40", "unit": "person", "minimum": "6", "parent_attendance": "welcome", "parent_ticket_required": true}}); err != nil {
 		t.Errorf("a host can't set up their pending party: %v", err)
 	}
 	if _, err := write(parent, Edit{Set: made[0], Cells: map[string]any{"status": "open"}}); err == nil {
@@ -188,7 +188,7 @@ func TestHostingAPartyWithItsWaitlistInOneWrite(t *testing.T) {
 		Edit{Insert: "GROUP", As: "p", Row: map[string]any{
 			"kind": "party", "parent": celebration, "name": "Dumpling Night", "description": "> [!chip] Kids\n\nFold, cook, eat.", "slug": "dumplings",
 			"location": "Montara", "address_override": "1 Main St, Montara", "start": "2027-04-10 17:00", "end": "2027-04-10 19:00",
-			"price": "40", "unit": "child", "capacity": "8", "join": "direct", "eligible": "grp00000000001", "drop_off_allowed": true,
+			"price": "40", "unit": "child", "capacity": "8", "join": "direct", "eligible": "grp00000000001", "parent_attendance": "dropoff",
 			"status": "pending", "listed": true, "added_by": parent, "added": "2026-10-15", "visible_to": "grp00000000004", "members_visible_to": "grp00000000004",
 		}},
 		Edit{Insert: "GROUP", As: "m", Row: map[string]any{"kind": "group", "name": "Dumpling Night Managers", "status": "open", "added_by": parent}},

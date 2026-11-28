@@ -539,7 +539,7 @@ const PolicySource = `
   (id parent kind status slug name subtitle description color flyer share_picture pronunciation url listed
    default order visible_to members_visible_to managed_by address phone posting replying unsubscribed join adding
    eligible notify capacity minimum waitlist rsvp_yes rsvp_no rsvp_maybe maybe chair_offers leads audience hidden_for guests_invited_by auto_invite remind_days remind_after_days resend_days invite_subject invite_message theme envelope seal liner hosted_by invitation sales_closed design card_picture backdrop_picture priority price unit parent_ticket_required
-   drop_off_allowed restriction start end all_day timing location place added_by added path href who_href loop_href when_href team_href celebrate_href)
+   parent_attendance restriction start end all_day timing location place added_by added path href who_href loop_href when_href team_href celebrate_href)
   true)
 ; whether a family's adults all share their address and phone, to its members
 (read GROUP (address_consent phone_consent) (exists MEMBER (= group @row) (= person @viewer)))
@@ -1305,8 +1305,8 @@ const PolicySource = `
 (set GROUP.minimum (and (runs_list @old) (= @old.kind "party")))
 ; a party's hosts say whether a student's place needs a parent with one
 (set GROUP.parent_ticket_required (and (runs_list @old) (= @old.kind "party")))
-; a party's hosts say whether students may be dropped off
-(set GROUP.drop_off_allowed (and (runs_list @old) (= @old.kind "party")))
+; a party's hosts say how parents take part: drop-off only, parents welcome, or a parent required
+(set GROUP.parent_attendance (and (runs_list @old) (= @old.kind "party")))
 ; a party's hosts say who else it is for, in words
 (set GROUP.restriction (and (runs_list @old) (= @old.kind "party")))
 ; a party's hosts give it a waitlist, naming a group under it, or take it away

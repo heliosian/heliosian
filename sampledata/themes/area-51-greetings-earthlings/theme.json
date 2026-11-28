@@ -1,0 +1,91 @@
+{
+  "blurb": "A neon Roswell fever dream: desert portals, chrome saucers and cosmic company.",
+  "card": {
+    "accent": "#ff91c4",
+    "accentInk": "#10242a",
+    "background": "url(\"paper.jpg\") center / 105px 105px repeat, #011f1e",
+    "ink": "#fff2d9",
+    "minHeight": "680px",
+    "padding": "84px 46px 84px",
+    "radius": "16px",
+    "border": "2px solid #32c9bf",
+    "shadow": "0 24px 60px rgba(0, 0, 0, 0.35)",
+    "art": "url(\"edge-tl.jpg\") left top / 120px 120px no-repeat, url(\"edge-tr.jpg\") right top / 120px 120px no-repeat, url(\"edge-bl.jpg\") left bottom / 120px 120px no-repeat, url(\"edge-br.jpg\") right bottom / 120px 120px no-repeat, url(\"edge-top.jpg\") left 120px top / 320px 120px repeat-x, url(\"edge-bottom.jpg\") left 120px bottom / 320px 120px repeat-x, url(\"edge-left.jpg\") left top 120px / 120px 600px repeat-y, url(\"edge-right.jpg\") right top 120px / 120px 600px repeat-y",
+    "artMask": "linear-gradient(to bottom, #000 0, #000 clamp(8px, calc(50vw - 316px), 48px), transparent clamp(44px, calc(50vw - 300px), 80px), transparent calc(100% - clamp(40px, calc(50vw - 300px), 80px)), #000 100%), linear-gradient(to right, #000 0, transparent clamp(24px, calc(50vw - 288px), 40px), transparent calc(100% - clamp(24px, calc(50vw - 288px), 40px)), #000 100%)",
+    "details": "side-by-side",
+    "width": "680px"
+  },
+  "envelope": {
+    "body": "#1c8c92",
+    "flap": "#105e67",
+    "front": "#2aa4aa",
+    "liner": "url(\"liner.jpg\") center 40% / cover no-repeat, #0c1b22",
+    "side": "#16777e",
+    "radius": "5px"
+  },
+  "fonts": {
+    "body": "'Space Grotesk', sans-serif",
+    "display": "Righteous, 'Space Grotesk', sans-serif",
+    "load": [
+      "Righteous",
+      "Space Grotesk:wght@400;500;700"
+    ]
+  },
+  "key": "area-51-greetings-earthlings",
+  "name": "Area 51: Greetings, Earthlings",
+  "page": {
+    "backdrop": "linear-gradient(rgba(6, 14, 20, 0.50), rgba(6, 14, 20, 0.58)), url(\"backdrop.gif\") center / cover fixed, #10252a",
+    "ink": "#f6ead0",
+    "muted": "#bbd9d4"
+  },
+  "seal": {
+    "color": "#ff2d8a",
+    "ink": "#071c21",
+    "picture": "url(\"alien-sticker.png\") center / 100% 100% no-repeat",
+    "text": "✦"
+  },
+  "sidebar": {
+    "active": "rgba(255, 45, 138, 0.24)",
+    "background": "linear-gradient(180deg, #071c21, #123e43)",
+    "ink": "#fff2d9"
+  },
+  "text": {
+    "day": {
+      "size": "16px",
+      "weight": "700"
+    },
+    "hosts": {
+      "size": "16px"
+    },
+    "kicker": {
+      "color": "#7fe3e0",
+      "font": "display",
+      "size": "14px",
+      "spacing": "0.12em",
+      "words": "Greetings, Earthlings"
+    },
+    "rule": {
+      "height": "4px",
+      "width": "96px"
+    },
+    "title": {
+      "case": "uppercase",
+      "color": "#ffc93c",
+      "size": "44px",
+      "spacing": "0.02em",
+      "lineHeight": "1.15"
+    },
+    "hours": {
+      "size": "15px"
+    },
+    "place": {
+      "size": "15px"
+    }
+  },
+  "words": {
+    "coming": "Who’s beaming down",
+    "yes": "Beam me down",
+    "no": "Can’t make it",
+    "none": "Still orbiting"
+  }
+}

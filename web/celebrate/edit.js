@@ -827,7 +827,7 @@ function ticketCells(t) {
   }
   return {
     price: t.price ? String(t.price) : '', unit: t.unit.trim(), capacity: t.capacity ? String(t.capacity) : '', minimum: t.minimum ? String(t.minimum) : '',
-    join: t.ticketsOpen ? 'direct' : 'none', eligible: eligibleOf(t), drop_off_allowed: t.students && t.dropOff, parent_ticket_required: t.students && t.parentTicket,
+    join: t.ticketsOpen ? 'direct' : 'none', eligible: eligibleOf(t), parent_attendance: t.students ? t.attendance : '', parent_ticket_required: t.students && t.parentTicket,
     restriction: t.restriction.trim(),
   };
 }
@@ -1094,14 +1094,16 @@ function ticketFields(p, saleSwitches) {
   const adults = checkbox('Adults', p ? p.adults : true, 'Parents and staff can hold a ticket.');
   const students = checkbox('Students', p ? p.students : true, 'Students can hold a ticket.');
   const restriction = text(p ? p.row.restriction || '' : '', {maxLength: 40, placeholder: 'Ages 6–10, Grades 3–5, 21 and over'});
-  let stay = p && p.dropOff ? 'drop' : 'parent';
+  let stay = (p && p.parentAttendance) || 'welcome';
   let parentPays = p && p.parentTicket ? 'ticket' : 'included';
   const parentPick = segmented([{label: 'Parent included in the ticket', value: 'included'}, {label: 'Parent needs a ticket too', value: 'ticket'}], parentPays, v => {
     parentPays = v;
+    paintSummary();
   });
-  const stayPick = segmented([{label: 'Drop-off', value: 'drop'}, {label: 'With a parent', value: 'parent'}], stay, v => {
+  const stayPick = segmented([{label: 'Drop-off only', value: 'dropoff'}, {label: 'Parents welcome', value: 'welcome'}, {label: 'Parent required', value: 'required'}], stay, v => {
     stay = v;
     paintStay();
+    paintSummary();
   });
 
   const autoUnits = ['', 'person', 'adult', 'child'];
@@ -1116,17 +1118,32 @@ function ticketFields(p, saleSwitches) {
   const priceInput = el('div', 'tix-money');
   priceInput.append(el('span', 'tix-money-sign', '$'), price);
   const summary = el('div', 'tix-price-summary');
-  const paintSummary = () => {
+  function paintSummary() {
     const per = unit.value.trim() || 'ticket';
     const cost = Number(price.value || 0);
-    const [line, note] = price.value === '' ? [`$… per ${per}`, 'Enter 0 if it’s free.']
-      : cost ? [`${money(cost)} per ${per}`, `Each ticket costs ${money(cost)}.`] : ['Free', 'Nothing is billed.'];
-    summary.replaceChildren(el('div', 'tix-price-line', line), el('div', 'tix-price-note', note));
-  };
-  price.addEventListener('input', paintSummary);
-  unit.addEventListener('input', paintSummary);
+    const line = price.value === '' ? `$… per ${per}` : cost ? `${money(cost)} per ${per}` : 'Free';
+    const room = Number(capacity.value || 0);
+    const least = Number(minimum.value || 0);
+    const a = adults.input.checked;
+    const s = students.input.checked;
+    const limit = restriction.value.trim();
+    const pays = parentPays === 'ticket' ? 'the parent needs a ticket of their own' : 'the parent is included with the child’s ticket';
+    const parents = {
+      dropoff: 'Drop-off only: parents don’t stay.',
+      welcome: `Parents are welcome to stay or drop off; a parent who stays ${parentPays === 'ticket' ? 'needs a ticket of their own' : 'is included with the child’s ticket'}.`,
+      required: `A parent is required (this is not drop-off), and ${pays}.`,
+    };
+    const notes = [
+      (room ? `Up to ${room} tickets` : 'No limit on tickets') + (least ? `; it goes ahead once ${least} are sold.` : '.'),
+      (a && s ? 'Adults and students' : a ? 'Adults only' : s ? 'Students only' : 'Nobody can come yet') + (limit ? ` · ${limit}` : ''),
+      s ? parents[stay] : '',
+    ].filter(Boolean);
+    summary.replaceChildren(el('div', 'tix-price-line', line), ...notes.map(n => el('div', 'tix-price-note', n)));
+  }
+  for (const input of [price, unit, capacity, minimum, restriction]) {
+    input.addEventListener('input', paintSummary);
+  }
   paintUnit();
-  paintSummary();
   const priceBox = el('div', 'tix-price');
   priceBox.append(field('Price per ticket', priceInput, p && p.raised > 0 ? 'Tickets already bought keep the price they were bought at.' : '', true), summary);
 
@@ -1163,10 +1180,10 @@ function ticketFields(p, saleSwitches) {
   const parentRow = el('div', 'tix-stay-row');
   parentRow.append(el('div', 'tix-stay-title', 'Does the parent pay?'), parentPick.wrap);
   const stayBox = el('div', 'tix-stay');
-  stayBox.append(el('div', 'tix-stay-title', 'Drop-off, or with a parent?'), stayPick.wrap, parentRow);
+  stayBox.append(el('div', 'tix-stay-title', 'Parent attendance'), stayPick.wrap, parentRow);
   function paintStay() {
     stayBox.hidden = !students.input.checked;
-    parentRow.hidden = stay !== 'parent';
+    parentRow.hidden = stay === 'dropoff';
   }
   for (const box of [adults, students]) {
     box.input.addEventListener('change', () => {
@@ -1176,6 +1193,7 @@ function ticketFields(p, saleSwitches) {
     });
   }
   paintStay();
+  paintSummary();
   const who = el('div', 'tix-who');
   who.append(el('div', 'field-group-label', 'Who can come'), adults.wrap, students.wrap,
     field('Other limits', restriction, 'Optional, shown on the party: an age, a grade, anything else.'), stayBox);
@@ -1189,7 +1207,7 @@ function ticketFields(p, saleSwitches) {
     values: () => ({
       unit: unit.value, price: Number(price.value || 0), capacity: Number(capacity.value || 0), minimum: Number(minimum.value || 0),
       ticketsOpen: ticketsOpen.input.checked, waitlist: waitlist.input.checked, adults: adults.input.checked,
-      students: students.input.checked, dropOff: stay === 'drop', parentTicket: stay === 'parent' && parentPays === 'ticket',
+      students: students.input.checked, attendance: stay, parentTicket: stay !== 'dropoff' && parentPays === 'ticket',
       restriction: restriction.value,
     }),
   };
