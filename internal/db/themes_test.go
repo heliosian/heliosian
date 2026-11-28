@@ -348,7 +348,7 @@ func TestAHostUploadsAThemeOnlyTheirInvitationsUse(t *testing.T) {
 	}
 	rec = httptest.NewRecorder()
 	open.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, art[1], nil))
-	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" || !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" || !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
 		t.Errorf("the art's picture straight after upload: %d %s %s", rec.Code, rec.Header().Get("Content-Type"), rec.Header().Get("Cache-Control"))
 	}
 	made(t, s, "THEME_PICTURE", s.Model().Table("THEME_PICTURE").Referencing("theme", row["id"])[0]["id"], "picture")

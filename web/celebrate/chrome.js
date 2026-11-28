@@ -193,6 +193,10 @@ function yearSwitch() {
   const toggle = el('button', 'year-switch');
   toggle.type = 'button';
   toggle.title = 'Another year';
+  const shown = celebration(state.celebration);
+  if (shown && shown.start) {
+    toggle.append(el('span', 'year-switch-year', shown.start.slice(0, 4)));
+  }
   toggle.append(svg('chevron-down'));
   const items = state.model.celebrations.map(c => ({
     icon: 'calendar',

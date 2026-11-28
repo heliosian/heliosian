@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"hash/crc32"
 	"image"
+	"image/color"
 	"image/png"
 	"strings"
 	"testing"
@@ -42,6 +43,33 @@ func TestDecodeRefusesOversizeHeader(t *testing.T) {
 	}
 	if _, err := Thumbnail(buf.Bytes()); err != nil {
 		t.Errorf("Thumbnail refused an 8x8 png: %v", err)
+	}
+}
+
+func TestAPictureWithClearPartsStaysClear(t *testing.T) {
+	clear := image.NewNRGBA(image.Rect(0, 0, 3000, 100))
+	clear.Set(10, 10, color.NRGBA{R: 200, A: 255})
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, clear); err != nil {
+		t.Fatal(err)
+	}
+	out, kind, err := ReencodePicture(buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, format, err := image.Decode(bytes.NewReader(out))
+	if err != nil || format != "png" || kind != "image/png" || img.Bounds().Dx() != 2048 {
+		t.Fatalf("a see-through picture made a %s (%s) %v: %v", format, kind, img.Bounds(), err)
+	}
+	if _, _, _, a := img.At(1000, 50).RGBA(); a != 0 {
+		t.Errorf("a clear pixel came out with alpha %d", a)
+	}
+	buf.Reset()
+	if err := png.Encode(&buf, image.NewGray(image.Rect(0, 0, 64, 64))); err != nil {
+		t.Fatal(err)
+	}
+	if _, kind, err := ReencodePicture(buf.Bytes()); err != nil || kind != "image/jpeg" {
+		t.Errorf("a solid picture made a %s: %v", kind, err)
 	}
 }
 

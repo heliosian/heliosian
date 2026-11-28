@@ -131,7 +131,7 @@ Gather checks a theme when it's uploaded and refuses it with the reason if:
 
 ## Pictures
 
-Pictures are JPEG, PNG, GIF or WebP files in the theme's folder, named in the design by file name. Gather turns each into a JPEG no more than 2048 pixels on its longest side, except an animated GIF, which stays a moving GIF. Keep pictures under a few megabytes. Pictures are drawn as CSS backgrounds, so `center / cover`, `100% auto` and `no-repeat` work as they do anywhere.
+Pictures are JPEG, PNG, GIF or WebP files in the theme's folder, named in the design by file name. Gather redraws each no more than 2048 pixels on its longest side: a picture with see-through parts stays a PNG, so they stay see-through; an animated GIF stays a moving GIF; everything else becomes a JPEG. Keep pictures under a few megabytes. Pictures are drawn as CSS backgrounds, so `center / cover`, `100% auto` and `no-repeat` work as they do anywhere.
 
 Save every photo or painted picture as its own file beside `theme.json` and name it there; don't write it into `theme.json` as a base64 `data:` address. If one is written in anyway, Gather moves it into a file of its own when the theme is uploaded.
 

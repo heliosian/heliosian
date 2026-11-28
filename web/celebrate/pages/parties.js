@@ -132,6 +132,10 @@ function grid(id) {
 
 export function partiesPage() {
   state.tab = listTab();
+  const filled = shownTabs(false);
+  if (filled.length && !filled.some(t => t.key === state.tab)) {
+    state.tab = filled[0].key;
+  }
   state.category = listCategory();
   const c = currentCelebration();
   setTitle('Parties');

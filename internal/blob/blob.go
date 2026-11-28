@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"image/jpeg"
+	"image/png"
 	"io"
 	"io/fs"
 	"net/http"
@@ -19,7 +20,6 @@ import (
 	"time"
 
 	_ "image/gif"
-	_ "image/png"
 
 	"github.com/rwcarlsen/goexif/exif"
 	"golang.org/x/image/draw"
@@ -451,7 +451,7 @@ func reorient(img image.Image, o int) image.Image {
 	return out
 }
 
-func Reencode(src []byte) ([]byte, error) {
+func fitted(src []byte) (image.Image, error) {
 	img, err := Decode(src)
 	if err != nil {
 		return nil, err
@@ -462,11 +462,38 @@ func Reencode(src []byte) ([]byte, error) {
 		draw.CatmullRom.Scale(scaled, scaled.Bounds(), img, b, draw.Over, nil)
 		img = scaled
 	}
+	return reorient(img, orientation(src)), nil
+}
+
+func Reencode(src []byte) ([]byte, error) {
+	img, err := fitted(src)
+	if err != nil {
+		return nil, err
+	}
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, reorient(img, orientation(src)), &jpeg.Options{Quality: reencodeQuality}); err != nil {
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: reencodeQuality}); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+func ReencodePicture(src []byte) ([]byte, string, error) {
+	img, err := fitted(src)
+	if err != nil {
+		return nil, "", err
+	}
+	if o, ok := img.(interface{ Opaque() bool }); ok && !o.Opaque() {
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			return nil, "", err
+		}
+		return buf.Bytes(), "image/png", nil
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: reencodeQuality}); err != nil {
+		return nil, "", err
+	}
+	return buf.Bytes(), "image/jpeg", nil
 }
 
 func Crop(src []byte, r image.Rectangle) ([]byte, error) {

@@ -329,7 +329,11 @@ func (p *Pictures) makeMade(made madeColumn, id string, row store.Row) error {
 		}
 		out, err = workload.Run(ctx, p.s.Work, func() ([]byte, error) { return blob.ReencodeRecording(audio, src) })
 	} else {
-		out, err = workload.Run(ctx, p.s.Work, func() ([]byte, error) { return blob.Reencode(src) })
+		out, err = workload.Run(ctx, p.s.Work, func() ([]byte, error) {
+			picture, kind, err := blob.ReencodePicture(src)
+			mimeType = kind
+			return picture, err
+		})
 	}
 	if err != nil {
 		return err

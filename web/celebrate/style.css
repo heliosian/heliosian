@@ -1068,7 +1068,9 @@ body.is-admin main { background-image: none; }
 
 .year-switch-holder { align-self: center; margin: -8px 0 -14px; }
 
-.year-switch { display: inline-flex; padding: 2px 12px; border: 0; background: none; color: var(--side-ink, #fff); opacity: 0.3; cursor: pointer; }
+.year-switch-year { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+
+.year-switch { display: inline-flex; align-items: center; gap: 4px; padding: 2px 12px; border: 0; background: none; color: var(--side-ink, #fff); opacity: 0.3; cursor: pointer; }
 
 .year-switch:hover, .year-switch:focus-visible { opacity: 0.85; }
 

@@ -52,7 +52,7 @@ func TestAnAnimatedCardPictureKeepsMoving(t *testing.T) {
 		name    string
 		picture []byte
 		want    string
-	}{{"an animated GIF", animatedGIF(t, 3), "image/gif"}, {"a GIF that holds still", animatedGIF(t, 1), "image/jpeg"}, {"a PNG", pngOf(t, 8), "image/jpeg"}} {
+	}{{"an animated GIF", animatedGIF(t, 3), "image/gif"}, {"a GIF that holds still", animatedGIF(t, 1), "image/jpeg"}, {"a see-through PNG", pngOf(t, 8), "image/png"}} {
 		if rec := postDesignPicture(t, s, pics, c.picture); rec.Code != http.StatusOK {
 			t.Fatalf("%s: %d %s", c.name, rec.Code, rec.Body)
 		}
