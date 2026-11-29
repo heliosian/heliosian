@@ -239,7 +239,7 @@ function sections() {
     ]},
     ...(admin ? [{title: 'Editing & Control', tabs: [
       {key: 'admins', label: 'Admins', card: () => adminsCard({
-        hint: 'Whoever is on this list can approve parties, edit any party, keep the payments, and reach this page. Hosts edit their own parties without being here. Co-hosts of a celebration’s invitation do the same for that celebration alone.',
+        hint: 'Whoever is on this list can approve parties, edit any party, keep the payments, and reach this page. Hosts edit their own parties without being here. Co-hosts of a celebration’s invitation do the same for that celebration alone. Both manage the guest list of each celebration’s invitation.',
         ...groupMembers(['in', {n: 'id'}, ['select', 'APP.admins', ['=', {n: 'key'}, 'celebrate']]]),
       })},
     ]}] : []),

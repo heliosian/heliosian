@@ -725,3 +725,25 @@ button.send-tile { font: inherit; text-align: left; }
 .side-title { font-weight: 700; font-size: 14.5px; color: var(--brand); }
 
 .side-line { font-size: 13.5px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+
+.question-list { list-style: none; margin: 0 0 12px; padding: 0; }
+
+.question-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+
+.question-row-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+.question-row-text { font-weight: 600; }
+
+.question-row-meta { font-size: 12px; color: var(--muted); }
+
+.answers-view { display: flex; flex-direction: column; gap: 18px; }
+
+.answers-question-text { margin: 0 0 6px; font-size: 15px; }
+
+.answers-list { list-style: none; margin: 0; padding: 0; }
+
+.answers-row { display: flex; gap: 12px; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+
+.answers-who { font-weight: 600; }
+
+.answers-value { color: var(--muted); text-align: right; white-space: pre-line; }

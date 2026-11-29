@@ -166,22 +166,6 @@ export async function removePage(page) {
   await write([{delete: page.id}]);
 }
 
-function questionCells(body) {
-  return {text: body.text, kind: body.kind, choices: body.choices, asked: body.asked, required: body.required, going_only: body.goingOnly};
-}
-
-export async function addQuestion(inv, body, after) {
-  await write([{insert: 'QUESTION', row: {...questionCells(body), group: inv.id, order: keyBetween(after, undefined)}}]);
-}
-
-export async function editQuestion(q, body) {
-  await write([{set: q.id, cells: questionCells(body)}]);
-}
-
-export async function removeQuestion(q) {
-  await write([{delete: q.id}]);
-}
-
 function inviteCells(body) {
   return {
     name: body.name, subtitle: body.subtitle, start: body.start, end: body.end || body.start, all_day: Boolean(body.start) && !body.start.includes(' '),

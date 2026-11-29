@@ -1,4 +1,4 @@
-import {loadModel, celebrationByCode, familyMember, partyAt, fetchParty, me, state, shownInvitation, shownLook, celebrationAt} from './state.js';
+import {loadModel, celebrationByCode, familyMember, partyAt, fetchParty, me, state, shownInvitation, shownLook, celebrationAt, gradebands} from './state.js';
 import {setGuestHost} from '/guesthost.js';
 import {answerAs, dayWords, hourWords} from '/invitation.js';
 import {themed, sidebarIn} from '/themes.js';
@@ -13,14 +13,17 @@ import {partyPage} from './pages/party.js';
 import {myPage} from './pages/my.js';
 import {hostingPage} from './pages/hosting.js';
 import {adminPage} from './pages/admin.js';
-import {guestsPage} from './pages/guests.js';
+import {guestsPage, questionsPage, notesPage} from './pages/guests.js';
 
 setGuestHost({
   me,
   answer: (e, word) => answerAs(shownInvitation(), word),
   isParty: () => false,
+  gradebands,
   dayLabel: date => dayWords({start: date}, true),
   gradeColors: () => ({}),
+  classroomColors: () => Object.fromEntries(state.model.classrooms.map(c => [c.name, c.color])),
+  everyone: () => state.model.everyone,
   whenWords: () => {
     const day = dayWords(shownInvitation());
     const hours = hourWords(shownInvitation());
@@ -53,6 +56,8 @@ function party(parts) {
   });
 }
 
+const hostPages = {guests: guestsPage, questions: questionsPage, notes: notesPage};
+
 const routes = {
   '': () => (shownInvitation() ? invitationPage() : partiesPage()),
   parties: () => partiesPage(),
@@ -67,7 +72,7 @@ const routes = {
     if (parts[2] === 'rsvp') {
       return rsvpPage();
     }
-    return parts[2] === 'guests' ? guestsPage() : invitationPage();
+    return (hostPages[parts[2]] || invitationPage)();
   },
   rsvp: () => (shownInvitation() ? rsvpPage() : partiesPage()),
   g: party,
@@ -80,6 +85,8 @@ const routes = {
   }),
   hosting: membersOnly(() => hostingPage()),
   guests: () => guestsPage(),
+  questions: () => questionsPage(),
+  notes: () => notesPage(),
   admin: membersOnly(() => adminPage()),
 };
 

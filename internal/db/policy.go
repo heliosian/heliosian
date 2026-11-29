@@ -174,12 +174,21 @@ const PolicySource = `
       (exists GROUP @p (= waitlist @g) (= kind "party")
         (or (cohosts_celebration @p.parent) (cohosts_celebration @p.parent.parent)))))
 
+; @g is the invitation a celebration the viewer runs is drawn from
+(define (runs_celebration_invitation @g)
+  (and (= @g.kind "event") (exists GROUP @c (= invitation @g) (= kind "celebration") (runs_celebration @c))))
+
+; @g is the invitation a celebration the viewer runs is drawn from, its hosts or one of its answers
+(define (runs_celebration_list @g)
+  (or (runs_celebration_invitation @g)
+      (exists GROUP @e (or (= managed_by @g) (= rsvp_yes @g) (= rsvp_no @g) (= rsvp_maybe @g)) (runs_celebration_invitation @e))))
+
 ; @g hosts a party of a celebration the viewer runs
 (define (runs_party_hosts @g)
   (and (managers_for @g "party")
        (or (admin_of "celebrate") (exists GROUP @p (= managed_by @g) (= kind "party") (runs_celebration @p)))))
 
-; the viewer manages @g, is a super admin, is a When admin and @g an event, is a Team admin and @g an activity, a heading under one or one's co-chair offers or leads group, or runs the celebration @g is or sits under as a party, a heading or a party's waitlist, unless it is a family, whose members only super admins change, or a hidden group, which each member joins and leaves alone
+; the viewer manages @g, is a super admin, is a When admin and @g an event, is a Team admin and @g an activity, a heading under one or one's co-chair offers or leads group, runs the celebration @g is or sits under as a party, a heading or a party's waitlist, or runs a celebration drawn from @g as its invitation, unless it is a family, whose members only super admins change, or a hidden group, which each member joins and leaves alone
 (define (runs_list @g)
   (and (!= @g.kind "family") (not (hides @g))
        (or (manages @g) (super_admin)
@@ -191,7 +200,8 @@ const PolicySource = `
                          (exists GROUP (or (= chair_offers @g) (= leads @g))))))
            (and (or (in @g.kind "party" "celebration") (and (= @g.kind "category") (= @g.parent.kind "celebration"))
                     (party_waitlist @g))
-                (runs_celebration @g)))))
+                (runs_celebration @g))
+           (runs_celebration_invitation @g))))
 
 ; @g is the leads group of a group of kind k
 (define (leads_for @g k)
@@ -1240,6 +1250,27 @@ const PolicySource = `
 (read CONTENT (exists MESSAGE (= content @row) (in group.kind "party" "celebration") (runs_celebration group)))
 ; every delivery of that mail
 (read RECIPIENT (and (in message.group.kind "party" "celebration") (runs_celebration message.group)))
+
+;; Celebrate admins, for the invitation a celebration they run is drawn from
+
+; the invitation, its hosts and the groups of its answers
+(read GROUP (runs_celebration_list @row))
+; who is on its list, hosts it and answered it
+(read MEMBER (runs_celebration_list group))
+; who is in effect on its list and hosts it
+(read EFFECTIVE_MEMBER (runs_celebration_list group))
+; the guests from outside on its list
+(read PERSON (and (= @row.source "guest") (exists MEMBER (= person @row) (runs_celebration_invitation group))))
+; their addresses
+(read PERSON_EMAIL (exists MEMBER (= person @row.person) (runs_celebration_invitation group)))
+; the rules that build its list
+(read RULE (runs_celebration_invitation group))
+; its invitations and other mail
+(read MESSAGE (runs_celebration_invitation group))
+; the bytes of that mail
+(read CONTENT (exists MESSAGE (= content @row) (runs_celebration_invitation group)))
+; every delivery of that mail
+(read RECIPIENT (runs_celebration_invitation message.group))
 
 ;; Mail lists
 

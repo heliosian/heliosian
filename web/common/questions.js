@@ -1,7 +1,8 @@
 import {el, button, iconButton} from '/elements.js';
 import {openModal, popup} from '/modal.js';
 import {field, text, textarea, select, checkbox} from '/form.js';
-import {addQuestion, editQuestion, removeQuestion} from './state.js';
+import {write} from '/rail.js';
+import {keyBetween} from '/order.js';
 
 const kinds = [
   {value: 'text', label: 'Words'},
@@ -99,4 +100,20 @@ function showAnswers(details) {
     node.append(block);
   }
   popup('Answers', node, {wide: true});
+}
+
+function questionCells(body) {
+  return {text: body.text, kind: body.kind, choices: body.choices, asked: body.asked, required: body.required, going_only: body.goingOnly};
+}
+
+async function addQuestion(inv, body, after) {
+  await write([{insert: 'QUESTION', row: {...questionCells(body), group: inv.id, order: keyBetween(after, undefined)}}]);
+}
+
+async function editQuestion(q, body) {
+  await write([{set: q.id, cells: questionCells(body)}]);
+}
+
+async function removeQuestion(q) {
+  await write([{delete: q.id}]);
 }

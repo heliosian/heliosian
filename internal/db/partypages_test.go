@@ -367,7 +367,7 @@ func TestPartyAddressesRedirectAndServeTheShell(t *testing.T) {
 	mux := http.NewServeMux()
 	pages.Register(mux)
 	t.Chdir("../..")
-	for _, path := range []string{"/", "/g/taco-night", "/celebrations/sc-2026", "/my", "/my/rowan", "/hosting", "/admin"} {
+	for _, path := range []string{"/", "/g/taco-night", "/celebrations/sc-2026", "/my", "/my/rowan", "/hosting", "/guests", "/questions", "/notes", "/admin"} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<html") {

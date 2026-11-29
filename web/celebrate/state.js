@@ -6,6 +6,7 @@ import {directory, emailOf, photoOf, isStudent, isParent, isStaff, gradeOf, rela
 import {chipsOf, withoutChips, plain} from '/markdown.js';
 import {invitationColumns, gatherInvitation, inviteOf, lookThemes, pageOf} from '/invitation.js';
 import {loadThemes, lookFrom} from '/themes.js';
+import {gradebandsOf} from '/gradebands.js';
 
 const linkedInvitation = `${gatherInvitation} (in id (select GROUP.invitation (= kind "celebration") (!= status "closed")))`;
 
@@ -100,6 +101,9 @@ export async function loadModel() {
     families: '(from GROUP (where (= kind "family")) (columns name slug who_href))',
     guests: '(from PERSON (where (= source "guest")) (order name_sort asc) (columns name_show))',
     settings: '(from SETTING (where (= app "celebrate")))',
+    everyone: '(from GROUP (where (= slug "everyone")) (columns name))',
+    classrooms: '(from GROUP (where (= kind "classroom")) (order order asc) (columns name color parent))',
+    gradebands: '(from GROUP (where (= kind "gradeband")) (columns name))',
     linked: `(from GROUP @g (where ${linkedInvitation}) ${invitationColumns})`,
     linkedHosted: `(from GROUP @g (where ${linkedInvitation} (runs_list @g)) (columns kind))`,
     linkedPages: `(from INVITE_PAGE (where (in group (select GROUP.id ${linkedInvitation}))) (order order asc) (columns group order title body background picture))`,
@@ -298,6 +302,8 @@ export async function loadModel() {
     parties,
     guests: rowsOf(a.guests, 'PERSON').filter(g => g.name_show).map(g => ({id: g.id, name: g.name_show})),
     top: rowsOf(a.top, 'GROUP')[0] || null,
+    everyone: (rowsOf(a.everyone, 'GROUP')[0] || {}).id || '',
+    classrooms: rowsOf(a.classrooms, 'GROUP').map(c => ({id: c.id, name: c.name, color: c.color || '', gradeband: (rowsOf(a.gradebands, 'GROUP').find(b => b.id === c.parent) || {}).name || ''})),
     payments: rowsOf(a.payments, 'PAYMENT').map(x => ({...x, payerName: nameOf(x.person), payerEmail: emailOfId(x.person), forName: nameOf(x.for)})),
   });
 }
@@ -386,6 +392,18 @@ export function guestsPath() {
   return celebrationBase(celebration(shownCelebration())) + '/guests';
 }
 
+export function questionsPath() {
+  return celebrationBase(celebration(shownCelebration())) + '/questions';
+}
+
+export function notesPath() {
+  return celebrationBase(celebration(shownCelebration())) + '/notes';
+}
+
+export function gradebands() {
+  return gradebandsOf(state.model.classrooms);
+}
+
 export function rsvpPath() {
   return celebrationBase(celebration(shownCelebration())) + '/rsvp';
 }
@@ -408,7 +426,7 @@ export function celebrationAt(path) {
     const p = partyAt(parts[1] || '');
     return p ? p.celebration : state.celebration;
   }
-  if (!parts.length || parts[0] === 'parties' || parts[0] === 'guests') {
+  if (!parts.length || ['parties', 'guests', 'questions', 'notes'].includes(parts[0])) {
     return state.model.latest;
   }
   return state.celebration;

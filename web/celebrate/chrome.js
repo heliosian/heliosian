@@ -1,4 +1,4 @@
-import {state, me, anyAllowance, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, guestsPath, rsvpPath} from './state.js';
+import {state, me, anyAllowance, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, guestsPath, questionsPath, notesPath, rsvpPath} from './state.js';
 import {el, svg, link, button} from '/elements.js';
 import {initShell, appSymbol} from '/shell.js';
 import {initResults, showResults, closeResults, resultDay} from '/searchmenu.js';
@@ -229,6 +229,13 @@ function invitationNav(nav, inv) {
     const a = link(guestsPath(), location.pathname === guestsPath() ? 'is-active' : '');
     a.append(svg('groups'), el('span', '', guestListWords(inv)));
     pages.append(a);
+  }
+  if (inv.host) {
+    for (const [path, icon, words] of [[questionsPath(), 'list', 'Questions'], [notesPath(), 'chat', 'Notes from guests']]) {
+      const a = link(path, location.pathname === path ? 'is-active' : '');
+      a.append(svg(icon), el('span', '', words));
+      pages.append(a);
+    }
   }
   nav.append(pages);
 }

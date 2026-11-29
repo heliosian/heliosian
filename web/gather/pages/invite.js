@@ -12,7 +12,7 @@ import {andList} from '/andlist.js';
 import {sealedEnvelope, inviteCard} from '/envelope.js';
 import {openEditor} from '../editor.js';
 import {themed, sidebarIn} from '/themes.js';
-import {hostQuestions} from '../questions.js';
+import {hostQuestions} from '/questions.js';
 import {notesPanel} from '/hostnotes.js';
 
 const opened = new Set();

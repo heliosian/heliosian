@@ -1361,6 +1361,16 @@ async function invitationAt(address) {
   return g;
 }
 
+function publicEdits(g) {
+  if (g.visible_to === state.model.everyone) {
+    return [];
+  }
+  if (!confirm(`${g.name} isn’t public: only the people on its list can open it. A celebration’s invitation is public, so anyone with the link can see it and RSVP. Make it public?`)) {
+    throw new Error('A celebration’s invitation has to be public.');
+  }
+  return [{set: g.id, cells: {visible_to: state.model.everyone}}];
+}
+
 async function myInvitations() {
   const columns = '(order start desc) (columns name start path)';
   const gathered = `${gatherInvitation} (!= status "closed")`;
@@ -1414,10 +1424,11 @@ function openNewCelebration() {
       }
       const g = await invitationAt(address.value);
       const slug = [g.slug || 'celebration', (g.start || '').slice(0, 4)].filter(Boolean).join('-');
+      const opened = publicEdits(g);
       await write([{insert: 'GROUP', row: {
         kind: 'celebration', parent: top.id, status: 'open', added_by: me().id, visible_to: top.visible_to || '', members_visible_to: top.members_visible_to || '',
         name: g.name, slug, invitation: g.id, adding: hosting.input.checked ? 'approval' : '',
-      }}]);
+      }}, ...opened]);
     },
   });
 }
@@ -1492,8 +1503,9 @@ export function openCelebration(c) {
         }),
       };
       const diff = changed(cells, c.row);
+      const opened = diff.invitation ? publicEdits(await invitationRow(diff.invitation)) : [];
       if (Object.keys(diff).length) {
-        await write([{set: c.id, cells: diff}]);
+        await write([{set: c.id, cells: diff}, ...opened]);
       }
       if (invitation.value) {
         return;

@@ -1,12 +1,14 @@
 import {state, shownInvitation} from '../state.js';
 import {el} from '/elements.js';
 import {setTitle} from '/shell.js';
-import {notFound} from '/router.js';
+import {notFound, load} from '/router.js';
 import {visitor} from '/api.js';
 import {lookWords} from '/themes.js';
-import {asEvent, guestListWords, guestListShown} from '/invitation.js';
+import {asEvent, guestListWords, guestListShown, loadDetails} from '/invitation.js';
 import {fetchInvites} from '/guestlist.js';
-import {comingCard} from '/invites.js';
+import {comingCard, guestListSection, inviteHostCall} from '/invites.js';
+import {hostQuestions} from '/questions.js';
+import {notesPanel} from '/hostnotes.js';
 import {themedPage, pageHeadMain} from '../chrome.js';
 import {signInPanel} from './parties.js';
 
@@ -38,10 +40,37 @@ export function guestsPage() {
   }
   const e = asEvent(inv);
   const show = () => fetchInvites(e).then(view => {
-    page.replaceChildren(comingCard(e, view, show, `${inv.name} · ${guestListWords(inv)}`));
+    if (!inv.host) {
+      page.replaceChildren(comingCard(e, view, show, `${inv.name} · ${guestListWords(inv)}`));
+      return;
+    }
+    page.replaceChildren(pageHeadMain(guestListWords(inv), inv.name), view.list.some(r => r.invited) ? guestListSection(e, view, load) : inviteHostCall(e, view, load));
   }, err => {
     page.replaceChildren(el('p', 'save-status error', 'Couldn’t load the guest list: ' + err.message));
   });
   show();
   return page;
+}
+
+function hostPage(title, fill) {
+  const inv = shownInvitation();
+  if (visitor || !inv || !inv.host) {
+    return notFound('That page');
+  }
+  setTitle(`${title} · ${inv.name}`);
+  const page = themedPage('host-page');
+  const body = el('div');
+  page.append(pageHeadMain(title, inv.name), body);
+  fill(inv, body);
+  return page;
+}
+
+export function questionsPage() {
+  return hostPage('Questions', (inv, body) => loadDetails(inv).then(details => body.replaceChildren(hostQuestions(inv, details)), err => {
+    body.replaceChildren(el('p', 'save-status error', 'Couldn’t load the questions: ' + err.message));
+  }));
+}
+
+export function notesPage() {
+  return hostPage('Notes from guests', (inv, body) => body.replaceChildren(notesPanel(asEvent(inv), true)));
 }
