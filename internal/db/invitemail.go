@@ -668,6 +668,10 @@ func (iv *Invitations) react(ctx context.Context, d delivery) {
 					continue
 				}
 				iv.tellHosts(ctx, m, g, person, a.word, env.Viewer)
+				if env.System == visitorReplies {
+					iv.visitorConfirmation(ctx, m, g, person, a.word)
+					continue
+				}
 				if a.word == "yes" && env.System == "" && !m.invitedWithCalendar(g, person) {
 					iv.calendarInvite(ctx, m, g, person)
 				}

@@ -178,14 +178,10 @@ func (a *Auth) Wrap(next http.Handler) http.Handler {
 			slog.InfoContext(r.Context(), "signed out", "path", r.URL.Path, "page", page(r),
 				"dest", r.Header.Get("Sec-Fetch-Dest"), "mode", r.Header.Get("Sec-Fetch-Mode"), "site", r.Header.Get("Sec-Fetch-Site"))
 			if a.Visitors != nil && !fetched(r.URL.Path) && r.URL.Path != SignInPath {
-				a.Visitors.ServeHTTP(w, r.WithContext(slot(r.Context(), identity{open: true})))
+				a.Visitors.ServeHTTP(w, r.WithContext(slot(r.Context(), identity{open: true, signIn: a.signedOut})))
 				return
 			}
-			if !page(r) {
-				http.Error(w, "unauthenticated", http.StatusUnauthorized)
-				return
-			}
-			a.splash(w, r)
+			a.signedOut(w, r)
 			return
 		}
 		if r.URL.Path == SignInPath {
@@ -222,6 +218,18 @@ func (a *Auth) cookieDomain(host string) string {
 		return ""
 	}
 	return a.domain
+}
+
+func (a *Auth) signedOut(w http.ResponseWriter, r *http.Request) {
+	if !page(r) {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	}
+	a.splash(w, r)
+}
+
+func SignInPage(w http.ResponseWriter, r *http.Request) {
+	identityOf(r.Context()).signIn(w, r)
 }
 
 func (a *Auth) splash(w http.ResponseWriter, r *http.Request) {

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"heliosian/internal/auth"
 	"heliosian/internal/blob"
 	"heliosian/internal/cells"
 	"heliosian/internal/serve"
@@ -16,8 +17,9 @@ import (
 )
 
 const (
-	whenHeader = "web/public/when/brand/default-header.jpg"
-	whenAbout  = "One calendar for everything at Helios: every school day, early dismissal and break for your classrooms, every event from the school, the HCA and Helios Celebrate, and calendars you save and subscribe to in your own app."
+	whenHeader         = "web/public/when/brand/default-header.jpg"
+	gatherVisitorShell = "web/public/gather/ext.html"
+	whenAbout          = "One calendar for everything at Helios: every school day, early dismissal and break for your classrooms, every event from the school, the HCA and Helios Celebrate, and calendars you save and subscribe to in your own app."
 )
 
 var sharedKinds = []string{"event", "party", "activity"}
@@ -47,10 +49,34 @@ func (p *WhenPages) Register(mux *http.ServeMux) {
 
 func (p *WhenPages) RegisterGather(mux *http.ServeMux) {
 	p.registerCards(mux)
-	mux.HandleFunc("GET /ext/{token}", p.extPage("web/public/gather/ext.html"))
-	mux.HandleFunc("GET /preview/{token}", p.extPage("web/public/gather/ext.html"))
+	mux.HandleFunc("GET /ext/{token}", p.extPage(gatherVisitorShell))
+	mux.HandleFunc("GET /preview/{token}", p.extPage(gatherVisitorShell))
 	mux.HandleFunc("GET /open/envelope/{id}", p.art.envelopePicture)
 	p.art.RegisterThemes(mux)
+}
+
+func (p *WhenPages) GatherVisitors() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /g/{key}", p.visitorInvitation)
+	mux.HandleFunc("/", auth.SignInPage)
+	return mux
+}
+
+func (p *WhenPages) visitorInvitation(w http.ResponseWriter, r *http.Request) {
+	g, ok := p.s.Model().publicInvitation(r.PathValue("key"))
+	if !ok {
+		auth.SignInPage(w, r)
+		return
+	}
+	page, err := os.ReadFile(gatherVisitorShell)
+	if err != nil {
+		serve.Error(w, r, err)
+		return
+	}
+	out := strings.Replace(string(page), `<html lang="en">`, `<html lang="en" data-visitor>`, 1)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Write([]byte(strings.Replace(out, "<!--preview-->", p.head(g, "https://"+r.Host), 1)))
 }
 
 func (p *WhenPages) registerCards(mux *http.ServeMux) {

@@ -210,6 +210,8 @@ func NewCore(cfg Config) *Core {
 		Sender: cfg.CalendarMail.Sender, GatherSender: cfg.CalendarMail.GatherSender, ReplyTo: cfg.CalendarMail.ReplyTo, SigningKey: cfg.CalendarMail.SigningKey, Origin: hosts.Origin(cfg.Domain),
 	})
 	invitations.RegisterGuestPages(gatherMux)
+	invitations.RegisterVisitorPages(gatherMux)
+	invitations.RegisterVisitorPages(celebrateMux)
 	birthdays := db.NewBirthdayMailer(dataStore, db.BirthdayMailConfig{Sender: cfg.BirthdayMail, Origin: hosts.Origin(cfg.Domain), Shared: cfg.Writer})
 	shared := tools.New(tools.Deps{Search: search, Bucket: cfg.Bucket, Now: schoolNow})
 	mcpMux := http.NewServeMux()
@@ -226,7 +228,7 @@ func NewCore(cfg Config) *Core {
 		{Key: "admin", Title: "Helios Admin", Mux: adminMux},
 		{Key: "wiki", Title: "Helios Wiki", Mux: wikiMux, Preview: wikiShare.PreviewHead},
 		{Key: "mcp", Title: "Helios MCP", Mux: mcpMux},
-		{Key: "gather", Title: "Helios Gather: Invitations in an envelope", Mux: gatherMux, Preview: whenPages.PreviewHead},
+		{Key: "gather", Title: "Helios Gather: Invitations in an envelope", Mux: gatherMux, Preview: whenPages.PreviewHead, Visitors: whenPages.GatherVisitors()},
 	}
 	ask.Register(askMux, api, ask.Sources{Data: dataStore, Tools: shared, Now: schoolNow}, cfg.Asker, spend, cfg.ChatKey, askAbout)
 	feedback := db.NewFeedback(dataStore, cfg.Bucket, tokens, db.FeedbackConfig{Sender: cfg.Mail, Base: cfg.FeedbackBase, Filer: cfg.FeedbackFiler})

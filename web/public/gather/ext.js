@@ -5,9 +5,11 @@ import {andList} from '/andlist.js';
 import {sealedEnvelope, inviteCard} from '/envelope.js';
 import {replyKey, replyRows} from '/questionfields.js';
 import {openSheet, fillDeck} from '/sheets.js';
+import {visitorRsvp} from '/visitorrsvp.js';
 const token = location.pathname.split('/').filter(Boolean).pop();
 const preview = location.pathname.startsWith('/preview/');
-const api = '/open/ext/' + encodeURIComponent(token);
+const visitor = document.documentElement.hasAttribute('data-visitor') && location.pathname.startsWith('/g/');
+const api = (visitor ? '/open/invitation/' : '/open/ext/') + encodeURIComponent(token);
 const root = document.getElementById('invite');
 let view = null;
 let opened = false;
@@ -256,14 +258,14 @@ function paint() {
   };
   const fill = () => {
     paintDeck();
-    side.replaceChildren(...(view.cancelled ? [] : [rsvpPanel(), notesPanel()]));
+    side.replaceChildren(...(view.cancelled ? [] : visitor ? [visitorRsvp(view, api, lookOf())] : [rsvpPanel(), notesPanel()]));
   };
   if (opened) {
     fill();
     return;
   }
   page.classList.add('is-sealed');
-  const to = view.family.length ? 'For ' + andList(['you', ...view.family.map(p => p.name.split(' ')[0])]) : 'For ' + view.name;
+  const to = visitor ? 'For you' : view.family.length ? 'For ' + andList(['you', ...view.family.map(p => p.name.split(' ')[0])]) : 'For ' + view.name;
   stage.append(sealedEnvelope(lookOf(), view.title, to, () => {
     opened = true;
     page.classList.remove('is-sealed');

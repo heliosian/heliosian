@@ -1,5 +1,6 @@
 import {state, parties, whenParts, currentCelebration, celebrationCalendarLink, celebrationUpcoming, categoriesOf, partiesPath, invitationPath, invitationPageId, shownInvitation, celebrationLabel, celebration, shownCelebration} from '../state.js';
-import {el, svg, button} from '/elements.js';
+import {el, svg, button, toast} from '/elements.js';
+import {visitorRsvp} from '/visitorrsvp.js';
 import {appOrigin} from '/origins.js';
 import {dropMenu} from '/invites.js';
 import {openCelebration} from '../edit.js';
@@ -7,7 +8,7 @@ import {selectPill} from '/form.js';
 import {tabStrip} from '/tabs.js';
 import {inTab, listPath, listTab, listCategory, searchParties, shownTabs, themedPage, pageHeadMain} from '../chrome.js';
 import {setTitle, setSearch, renderChrome, signIn} from '/shell.js';
-import {visitor} from '/api.js';
+import {api, visitor} from '/api.js';
 import {render} from '/router.js';
 import {partyCard} from '../cards.js';
 import {themed} from '/themes.js';
@@ -19,6 +20,12 @@ export function signInPanel(title, words, label) {
   const panel = el('div', 'panel sign-in-panel');
   panel.append(el('h3', 'sign-in-title', title), el('p', 'sign-in-words', words), button(label, 'lock', 'button', signIn));
   return panel;
+}
+
+function visitorRsvpPanel(inv) {
+  const holder = el('div', 'visitor-rsvp-holder');
+  api('GET', `/open/invitation/${inv.id}`).then(view => holder.replaceChildren(visitorRsvp(view, `/open/invitation/${inv.id}`, inv.look))).catch(err => toast(err.message));
+  return holder;
 }
 
 function shown(id) {
@@ -110,7 +117,7 @@ function invitationSection(inv, part) {
   if (visitor) {
     showDeck({hosts: []});
     if (inv.status !== 'cancelled') {
-      side.append(signInPanel('Your RSVP', 'Sign in with your Helios account to answer for your family.', 'Sign in to RSVP'));
+      side.append(visitorRsvpPanel(inv));
     }
     return section;
   }

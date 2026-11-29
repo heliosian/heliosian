@@ -38,6 +38,7 @@ type identity struct {
 	effective string
 	open      bool
 	since     time.Time
+	signIn    http.HandlerFunc
 }
 
 func identityOf(ctx context.Context) identity {

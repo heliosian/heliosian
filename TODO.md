@@ -8,6 +8,10 @@ Last verified: bff8f634
 
 # Helios Loop
 
+# Helios Celebrate
+- Confirm signed-out ticket buyers
+  Signed-out ticket buyers can type any email address; if it belongs to a directory parent, that parent is billed. Consider the same "we emailed you" safeguard the signed-out RSVP has, or a confirmation step, before billing an existing directory person.
+
 # Helios Who?
 
 # Data model

@@ -256,6 +256,34 @@ func TestVisitorsGetTheAppsPagesButNotItsData(t *testing.T) {
 	}
 }
 
+func TestVisitorsHandOnToTheSignInPage(t *testing.T) {
+	t.Chdir("../..")
+	a := New("heliosian.com", "client", []byte("key"), Login{Title: "Helios Gather"}, everyone, nil, noSessions())
+	a.Preview = func(r *http.Request) string { return `<meta property="og:title" content="` + r.URL.Path + `">` }
+	a.Visitors = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/g/open" {
+			w.Write([]byte("visitor"))
+			return
+		}
+		SignInPage(w, r)
+	})
+	handler := a.Wrap(http.NotFoundHandler())
+	for path, want := range map[string]string{"/g/open": "visitor", "/g/invite-only": `content="/g/invite-only"`} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "https://gather.heliosian.com"+path, nil))
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("%s signed out: %d %q, want %q", path, rec.Code, rec.Body.String()[:min(rec.Body.Len(), 80)], want)
+		}
+	}
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "https://gather.heliosian.com/missing.js", nil)
+	r.Header.Set("Sec-Fetch-Dest", "script")
+	handler.ServeHTTP(rec, r)
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("a script handed on signed out answers %d", rec.Code)
+	}
+}
+
 func TestLoginPageFillsEachApp(t *testing.T) {
 	t.Chdir("../..")
 	page := func(a *Auth) string {

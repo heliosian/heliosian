@@ -109,3 +109,20 @@ func TestVisitorsTakeTicketsAndAreBilled(t *testing.T) {
 		t.Error("an order without an address went through")
 	}
 }
+
+func TestVisitorTicketsAreLimitedPerAddress(t *testing.T) {
+	mux := visitorMux(t, sample(t))
+	order := `{"party": "` + tacoNight + `", "name": "Sam Rivera", "email": "sam@example.com", "people": ["Sam Rivera"]}`
+	for range visitorPerAddress {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("POST", "/open/celebrate/tickets", strings.NewReader(order)))
+		if rec.Code == http.StatusTooManyRequests {
+			t.Fatalf("an order within the limit was refused for the limit")
+		}
+	}
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("POST", "/open/celebrate/tickets", strings.NewReader(order)))
+	if rec.Code != http.StatusTooManyRequests {
+		t.Errorf("an order past the limit answers %d", rec.Code)
+	}
+}

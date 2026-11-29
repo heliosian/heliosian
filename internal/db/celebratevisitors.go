@@ -15,6 +15,7 @@ import (
 	"heliosian/internal/access"
 	"heliosian/internal/blob"
 	"heliosian/internal/mail"
+	"heliosian/internal/ratelimit"
 	"heliosian/internal/serve"
 	"heliosian/internal/store"
 	"heliosian/internal/trace"
@@ -24,6 +25,10 @@ const (
 	visitorSystem  = "celebrate visitors"
 	visitorPeople  = 20
 	visitorNoteMax = 1000
+
+	visitorPerAddress = 5
+	visitorPerGroup   = 200
+	visitorSpan       = time.Hour
 )
 
 var (
@@ -323,6 +328,10 @@ func (p *PartyPages) visitorTickets(w http.ResponseWriter, r *http.Request) {
 		serve.Error(w, r, err)
 		return
 	}
+	if err := p.limits.check(address, order.Party, time.Now()); err != nil {
+		serve.Error(w, r, err)
+		return
+	}
 	taken, err := p.takeTickets(r, order, address, time.Now())
 	if err != nil {
 		serve.Error(w, r, err)
@@ -404,4 +413,19 @@ func (p *PartyPages) takeTickets(r *http.Request, order visitorOrder, address st
 		return err
 	})
 	return taken, err
+}
+
+type visitorLimits struct {
+	byAddress, byGroup *ratelimit.Limiter
+}
+
+func newVisitorLimits() visitorLimits {
+	return visitorLimits{byAddress: ratelimit.New(visitorPerAddress, visitorSpan), byGroup: ratelimit.New(visitorPerGroup, visitorSpan)}
+}
+
+func (l visitorLimits) check(address, group string, now time.Time) error {
+	if !l.byAddress.Allow(address, now) || !l.byGroup.Allow(group, now) {
+		return access.Refuse(http.StatusTooManyRequests, "that's a lot of requests in an hour; please try again later")
+	}
+	return nil
 }

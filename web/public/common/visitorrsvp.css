@@ -1,0 +1,43 @@
+.visitor-rsvp { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 14px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06); }
+
+.visitor-title { margin: 0; font-size: 17px; font-weight: 800; }
+
+.visitor-subtitle { margin: 0; font-size: 14px; font-weight: 800; }
+
+.visitor-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; }
+
+.visitor-input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400; background: var(--field, var(--card)); color: inherit; }
+
+.visitor-choices { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.visitor-choice { display: inline-flex; align-items: center; gap: 4px; min-width: 72px; justify-content: center; padding: 8px 16px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--tone) 45%, transparent); background: var(--card); color: var(--tone); font: inherit; font-weight: 700; cursor: pointer; }
+
+.visitor-choice.is-yes { --tone: #2f9e6a; }
+
+.visitor-choice.is-maybe { --tone: #c98a12; }
+
+.visitor-choice.is-no { --tone: #b3261e; }
+
+.visitor-choice svg { width: 15px; height: 15px; }
+
+.visitor-choice.is-on { background: var(--tone); border-color: var(--tone); color: #fff; }
+
+.visitor-guests { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+.visitor-guest { display: flex; align-items: center; gap: 8px; }
+
+.visitor-guest .visitor-input { flex: 1; min-width: 0; }
+
+.visitor-child { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+
+.visitor-remove { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+
+.visitor-link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+
+.visitor-send { padding: 10px 18px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #fff); font: inherit; font-weight: 800; cursor: pointer; }
+
+.visitor-send:disabled { opacity: 0.5; cursor: default; }
+
+.visitor-note { margin: 0; font-size: 13px; color: var(--muted); }
+
+.visitor-error { margin: 0; font-size: 13px; color: var(--alert, #b3261e); }
