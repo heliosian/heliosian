@@ -1,6 +1,6 @@
 import {queries, rowsOf, write} from '/rail.js';
 import {pictureRoot} from '/api.js';
-import {sheetStamp} from '/stamp.js';
+import {sheetStamp, eventPassed} from '/stamp.js';
 import {parseWhen, timeRange, googleCalendarLink} from '/datecard.js';
 import {el, svg, button} from '/elements.js';
 import {popup} from '/modal.js';
@@ -60,6 +60,7 @@ export function inviteOf(g, hosting) {
     location: g.location || '', place: g.place || '', description: g.description || '', theme: g.theme || '', hostedBy: g.hosted_by || '',
     look: lookFrom({theme: g.theme, envelope: g.envelope, seal: g.seal, liner: g.liner, design: g.design, cardPicture: pictureOf(g, 'card_picture'), backdrop: pictureOf(g, 'backdrop_picture')}),
     path: g.path || `/g/${g.id}`,
+    passed: eventPassed(g.start, g.end),
     slug: g.slug || '', status: g.status || '', rsvpYes: g.rsvp_yes || '', rsvpNo: g.rsvp_no || '', rsvpMaybe: g.rsvp_maybe || '', maybe: g.maybe === 'Yes' && Boolean(g.rsvp_maybe),
     listShown: Boolean(g.members_visible_to), anyoneWithLink: Boolean(g.visible_to) && g.visible_to !== g.id, whenHref: g.when_href || '', host: hosting, managers: g.managed_by || '', hostNames: [], pageWords: '',
   };

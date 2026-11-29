@@ -114,7 +114,7 @@ export function visitorRsvp(view, base, look) {
       return;
     }
     if (view.past) {
-      panel.append(el('h2', 'visitor-title', 'This event has passed'));
+      panel.hidden = true;
       return;
     }
     panel.append(el('h2', 'visitor-title', 'Will you be there?'));

@@ -150,7 +150,7 @@ function guestForm(status) {
 function rsvpPanel() {
   const panel = el('section', 'invite-panel');
   const waiting = people().some(p => !p.answer);
-  panel.append(el('h2', 'invite-panel-title', view.past ? 'This event has passed' : waiting ? 'Will you be there?' : 'Your RSVP'));
+  panel.append(el('h2', 'invite-panel-title', waiting ? 'Will you be there?' : 'Your RSVP'));
   const status = el('p', 'reply-status');
   const everyone = people();
   panel.append(...replyRows(details(), h => answerRow(everyone.find(p => p.key === h.id), status), load), status);
@@ -258,7 +258,7 @@ function paint() {
   };
   const fill = () => {
     paintDeck();
-    side.replaceChildren(...(view.cancelled ? [] : visitor ? [visitorRsvp(view, api, lookOf())] : [rsvpPanel(), notesPanel()]));
+    side.replaceChildren(...(view.cancelled ? [] : visitor ? [visitorRsvp(view, api, lookOf())] : view.past ? [notesPanel()] : [rsvpPanel(), notesPanel()]));
   };
   if (opened) {
     fill();

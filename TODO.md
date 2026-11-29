@@ -11,6 +11,8 @@ Last verified: bff8f634
 # Helios Celebrate
 - Confirm signed-out ticket buyers
   Signed-out ticket buyers can type any email address; if it belongs to a directory parent, that parent is billed. Consider the same "we emailed you" safeguard the signed-out RSVP has, or a confirmation step, before billing an existing directory person.
+- Stop ticket purchase for parties that have passed
+  Signed-in ticket purchase and joining (the `joins` rule in `internal/db/policy.go`) have no date check, except for parties of a superseded celebration. Guard them, and tighten the signed-out check in `takeTickets` from a day to the party's end time (or its start when it has no end), in school time, as `passed` does for RSVPs.
 
 # Helios Who?
 

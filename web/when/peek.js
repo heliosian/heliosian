@@ -94,6 +94,13 @@ function fillEventPeek(node, date, e) {
     node.append(buttons);
     return;
   }
+  const hide = el('button', 'day-peek-hide', word === 'hidden' ? 'Show event' : 'Hide event');
+  hide.type = 'button';
+  hide.addEventListener('click', () => say(word === 'hidden' ? '' : 'hidden'));
+  if (e.passed) {
+    node.append(hide);
+    return;
+  }
   buttons.append(
     button('Yes', 'check', 'button button-small' + (word === 'yes' ? '' : ' button-secondary'), () => say(word === 'yes' ? '' : 'yes')),
     button('No', 'close', 'button button-small' + (word === 'no' ? '' : ' button-secondary'), () => say(word === 'no' ? '' : 'no')),
@@ -109,9 +116,6 @@ function fillEventPeek(node, date, e) {
   } else {
     node.append(buttons);
   }
-  const hide = el('button', 'day-peek-hide', word === 'hidden' ? 'Show event' : 'Hide event');
-  hide.type = 'button';
-  hide.addEventListener('click', () => say(word === 'hidden' ? '' : 'hidden'));
   node.append(hide);
 }
 

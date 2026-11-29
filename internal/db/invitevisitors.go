@@ -1,7 +1,6 @@
 package db
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -146,8 +145,8 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 		if !ok || g["status"] == "cancelled" {
 			return access.Forbidden("that invitation isn't open to everyone")
 		}
-		if last := cmp.Or(g["end"], g["start"]); last != "" && last[:min(len(last), len(DateLayout))] < now.In(School).Format(DateLayout) {
-			return access.Forbidden("this event has happened")
+		if passed(g, now) {
+			return access.Forbidden("this event has passed")
 		}
 		if ask.Answer != "yes" && ask.Answer != "no" && !(ask.Answer == "maybe" && g["maybe"] == "Yes") {
 			return access.Invalid("answer yes or no, not %q", ask.Answer)

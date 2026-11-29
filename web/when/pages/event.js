@@ -302,13 +302,19 @@ function rsvpCard(e, slot, guest) {
       b.addEventListener('click', () => say(next));
       links.append(b);
     };
-    if (word === 'yes' || word === 'no' || word === 'maybe') {
+    if (!e.passed && (word === 'yes' || word === 'no' || word === 'maybe')) {
       small('Clear my RSVP', '');
     }
     if (word === 'hidden') {
       small('Show event', '');
     } else {
       small('Hide event', 'hidden');
+    }
+    if (e.passed) {
+      band.hidden = false;
+      slot.hidden = true;
+      band.append(links);
+      return;
     }
     const answers = () => [
       button('Yes', answerIcon('yes'), 'button rsvp-yes' + (word === 'yes' ? ' is-on' : ''), () => say(word === 'yes' ? '' : 'yes')),

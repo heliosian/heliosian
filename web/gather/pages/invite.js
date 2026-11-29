@@ -130,7 +130,7 @@ function draw(inv, key, focus) {
       );
       page.append(tools);
     }
-    if (details.household.length && inv.status !== 'cancelled') {
+    if (details.household.length && inv.status !== 'cancelled' && !inv.passed) {
       const rsvp = rsvpPanel(inv, details, redraw);
       side.append(rsvp);
       if (state.showRsvp) {

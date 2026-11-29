@@ -45,6 +45,17 @@ func (iv *Invitations) extCopy(r *http.Request) (extCopy, error) {
 	return extCopy{recipient: rcp, group: g, person: rcp["person"]}, nil
 }
 
+func (iv *Invitations) extAnswering(r *http.Request) (extCopy, error) {
+	c, err := iv.extCopy(r)
+	if err != nil {
+		return c, err
+	}
+	if c.group["kind"] == "event" && passed(c.group, time.Now()) {
+		return extCopy{}, access.Forbidden("this event has passed")
+	}
+	return c, nil
+}
+
 type extPerson struct {
 	Key    string `json:"key"`
 	Name   string `json:"name"`
@@ -225,7 +236,7 @@ func (m *Model) eventView(g store.Row, now time.Time, picture func(part string) 
 	view := extView{
 		Title: g["name"], Day: day, Hours: hours, Location: g["location"], Place: g["place"], Description: withoutMarkers(g["description"]), Hosts: m.namesOf(m.hostsOf(g)),
 		Brought: []extPerson{}, Family: []extPerson{}, Pages: []extPage{}, Notes: []extNote{}, Questions: []extQuestion{}, Replies: []extReply{},
-		Past: m.ended(g, now), Cancelled: g["status"] == "cancelled", Theme: g["theme"], Envelope: g["envelope"], Maybe: g["maybe"] == "Yes",
+		Past: passed(g, now), Cancelled: g["status"] == "cancelled", Theme: g["theme"], Envelope: g["envelope"], Maybe: g["maybe"] == "Yes",
 		Seal: g["seal"], Liner: g["liner"], Design: g["design"], HostedBy: g["hosted_by"], Subtitle: g["subtitle"], Start: g["start"],
 	}
 	for part, into := range map[string]*string{"card": &view.CardPicture, "backdrop": &view.Backdrop} {
@@ -312,7 +323,7 @@ func (iv *Invitations) noteOpened(ctx context.Context, m *Model, g store.Row, pe
 }
 
 func (iv *Invitations) extAnswer(w http.ResponseWriter, r *http.Request) {
-	c, err := iv.extCopy(r)
+	c, err := iv.extAnswering(r)
 	if err != nil {
 		serve.Error(w, r, err)
 		return
@@ -348,7 +359,7 @@ func (iv *Invitations) extAnswer(w http.ResponseWriter, r *http.Request) {
 }
 
 func (iv *Invitations) extGuest(w http.ResponseWriter, r *http.Request) {
-	c, err := iv.extCopy(r)
+	c, err := iv.extAnswering(r)
 	if err != nil {
 		serve.Error(w, r, err)
 		return
@@ -441,7 +452,7 @@ func (iv *Invitations) extGuest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (iv *Invitations) extRemoveGuest(w http.ResponseWriter, r *http.Request) {
-	c, err := iv.extCopy(r)
+	c, err := iv.extAnswering(r)
 	if err != nil {
 		serve.Error(w, r, err)
 		return
@@ -554,6 +565,11 @@ func (iv *Invitations) replies(w http.ResponseWriter, r *http.Request) {
 	msg, _ := m.Table("MESSAGE").Get(rcp["message"])
 	g, ok := m.Table("GROUP").Get(msg["group"])
 	if !ok {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if g["kind"] == "event" && passed(g, time.Now()) {
+		log.InfoContext(r.Context(), "invitations: reply after the event", "person", person, "group", g["id"])
 		w.WriteHeader(http.StatusOK)
 		return
 	}

@@ -2147,6 +2147,12 @@ func (m *Model) Authorize(env Env, c Change) error {
 			return err
 		}
 	}
+	if c.Table == "MEMBER" {
+		row := changedRow(c)
+		if g, ok := m.answeredFor(row["group"]); ok && g["kind"] == "event" && passed(g, env.Now) {
+			return access.Forbidden("this event has passed")
+		}
+	}
 	r := m.newRun(env)
 	old := &frame{table: t, row: c.Old, name: "old", run: r}
 	changed := &frame{table: t, row: c.New, name: "new", outer: old, run: r}
@@ -2189,4 +2195,11 @@ func (m *Model) Authorize(env Env, c Change) error {
 		}
 	}
 	return nil
+}
+
+func changedRow(c Change) store.Row {
+	if c.New != nil {
+		return c.New
+	}
+	return c.Old
 }

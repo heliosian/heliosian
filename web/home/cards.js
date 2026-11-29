@@ -153,6 +153,9 @@ export function rsvpButtons(event) {
     }
     return rsvp;
   }
+  if (event.event.passed) {
+    return rsvp;
+  }
   let changing = false;
   const render = () => {
     rsvp.replaceChildren();

@@ -1,6 +1,7 @@
 import {queries, rowsOf, write} from '/rail.js';
 import {parseWhen} from '/datecard.js';
 import {andList} from '/andlist.js';
+import {eventPassed} from '/stamp.js';
 
 export const eventKinds = '(in kind "event" "party" "activity")';
 
@@ -181,7 +182,8 @@ export function buildCalendar(a) {
     const top = topOf(g.parent);
     const own = group => ((group && mine[group]) || []).find(m => m.person === me.id);
     const myRows = {yes: (own(g.rsvp_yes) || {}).id || '', no: (own(g.rsvp_no) || {}).id || '', maybe: (own(g.rsvp_maybe) || {}).id || '', hidden: (own(g.hidden_for) || {}).id || ''};
-    const answer = myRows.yes ? 'yes' : myRows.maybe ? 'maybe' : myRows.no ? 'no' : myRows.hidden ? 'hidden' : '';
+    const passed = g.kind === 'event' && eventPassed(g.start, g.end);
+    const answer = passed && myRows.hidden ? 'hidden' : myRows.yes ? 'yes' : myRows.maybe ? 'maybe' : myRows.no ? 'no' : myRows.hidden ? 'hidden' : '';
     const holders = [...new Set([g.id, ...(g.kind === 'activity' ? below(g.id) : [])].flatMap(id => (mine[id] || []).map(m => m.person)))];
     const waiting = [...new Set((mine[g.waitlist] || []).map(m => m.person))];
     const going = [...new Set((mine[g.rsvp_yes] || []).map(m => m.person))];
@@ -201,7 +203,7 @@ export function buildCalendar(a) {
       hasWaitlistRequest: myWaitlists.has(g.waitlist),
       going: going.length ? andList(going.map(nameOf)) + (going.length > 1 || going[0] === me.id ? ' are going' : ' is going') : '',
       me: {answer}, invited: invitedTo.has(g.id), invitation: invitedTo.has(g.id), dayType: '', keywords: [], addedBy: g.added_by || '', added: g.added || '',
-      myRows, groups: {rsvp_yes: g.rsvp_yes || '', rsvp_no: g.rsvp_no || '', rsvp_maybe: g.maybe === 'Yes' ? g.rsvp_maybe || '' : '', hidden_for: g.hidden_for || '', audience: g.audience || ''},
+      passed, myRows, groups: {rsvp_yes: g.rsvp_yes || '', rsvp_no: g.rsvp_no || '', rsvp_maybe: g.maybe === 'Yes' ? g.rsvp_maybe || '' : '', hidden_for: g.hidden_for || '', audience: g.audience || ''},
       audienceRules: (audiences[g.audience] || []).map(r => r.id), photo: photos[g.id] ? photos[g.id][0].id : '', category: top,
       can: {edit: hosted.has(g.id) || admin, correct: admin, image: hosted.has(g.id) || admin, approve: admin && g.status === 'pending', decline: admin && g.status === 'pending', keywords: false, opened: false},
     };
@@ -298,7 +300,11 @@ export function roomsOn(cal, date, classrooms) {
 const answerGroups = {yes: 'rsvp_yes', no: 'rsvp_no', maybe: 'rsvp_maybe', hidden: 'hidden_for'};
 
 export async function answerEvent(e, word, viewer) {
-  const batch = Object.values(e.myRows).filter(Boolean).map(id => ({delete: id}));
+  if (e.passed && word && word !== 'hidden') {
+    throw new Error('This event has passed');
+  }
+  const kept = e.passed ? ['yes', 'no', 'maybe'] : [];
+  const batch = Object.entries(e.myRows).filter(([word, id]) => id && !kept.includes(word)).map(([, id]) => ({delete: id}));
   if (word) {
     batch.push({insert: 'MEMBER', row: {group: e.groups[answerGroups[word]], person: viewer, member: 'yes', added_by: viewer}});
   }

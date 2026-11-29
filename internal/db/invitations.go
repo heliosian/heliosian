@@ -288,6 +288,27 @@ func (m *Model) ended(g store.Row, now time.Time) bool {
 	return ok && until.Before(now)
 }
 
+func passed(g store.Row, now time.Time) bool {
+	for _, column := range []string{"end", "start"} {
+		if t, err := time.ParseInLocation("2006-01-02 15:04", g[column], School); err == nil {
+			return !now.Before(t)
+		}
+		if t, err := time.ParseInLocation(DateLayout, g[column], School); err == nil {
+			return !now.Before(t.AddDate(0, 0, 1))
+		}
+	}
+	return false
+}
+
+func (m *Model) answeredFor(group string) (store.Row, bool) {
+	for _, a := range answerColumns {
+		if rows := m.Table("GROUP").Referencing(a.column, group); len(rows) > 0 {
+			return rows[0], true
+		}
+	}
+	return nil, false
+}
+
 func (m *Model) clearAnswerEdits(g store.Row, person string) []Edit {
 	edits := []Edit{}
 	for _, a := range answerColumns {

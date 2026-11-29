@@ -110,7 +110,7 @@ function invitationSection(inv, part) {
   };
   const fillSide = details => {
     side.replaceChildren();
-    if (details.household.length && inv.status !== 'cancelled') {
+    if (details.household.length && inv.status !== 'cancelled' && !inv.passed) {
       side.append(rsvpPanel(inv, details, redraw));
     }
   };

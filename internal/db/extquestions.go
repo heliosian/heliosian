@@ -94,7 +94,7 @@ func (m *Model) extQuestions(g store.Row, person string) ([]extQuestion, []extRe
 }
 
 func (iv *Invitations) extReply(w http.ResponseWriter, r *http.Request) {
-	c, err := iv.extCopy(r)
+	c, err := iv.extAnswering(r)
 	if err != nil {
 		serve.Error(w, r, err)
 		return
