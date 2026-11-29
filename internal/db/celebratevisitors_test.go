@@ -126,3 +126,32 @@ func TestVisitorTicketsAreLimitedPerAddress(t *testing.T) {
 		t.Errorf("an order past the limit answers %d", rec.Code)
 	}
 }
+
+func TestVisitorTypingADirectoryAddressBillsNoOneInTheDirectory(t *testing.T) {
+	s := sample(t)
+	for _, address := range []string{"maya@example.com", "Maya.Lindqvist@example.org"} {
+		order := `{"party": "` + tacoNight + `", "name": "Sam Rivera", "email": "` + address + `", "people": ["Sam Rivera"]}`
+		rec := httptest.NewRecorder()
+		visitorMux(t, s).ServeHTTP(rec, httptest.NewRequest("POST", "/open/celebrate/tickets", strings.NewReader(order)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("taking tickets with %s: %d %s", address, rec.Code, rec.Body)
+		}
+	}
+	m := s.Model()
+	payments := m.Table("PAYMENT").Referencing("group", tacoNight)
+	if len(payments) != 2 {
+		t.Fatalf("two orders made %d payments", len(payments))
+	}
+	for _, pay := range payments {
+		if person, _ := m.Table("PERSON").Get(pay["person"]); person["source"] != "guest" {
+			t.Errorf("a payment is owed by %v, who is in the directory", person)
+		}
+	}
+	for _, mem := range m.Table("MEMBER").Referencing("group", tacoNight) {
+		if mem["added_by"] != "" {
+			if person, _ := m.Table("PERSON").Get(mem["added_by"]); person["source"] != "guest" {
+				t.Errorf("a ticket was added by %v, who is in the directory", person)
+			}
+		}
+	}
+}
