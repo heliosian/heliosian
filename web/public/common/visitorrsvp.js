@@ -120,7 +120,7 @@ export function visitorRsvp(view, base, look) {
     panel.append(el('h2', 'visitor-title', 'Will you be there?'));
     panel.append(labeled('Your name', input(state.name, 'text', 'Sam Rivera', v => {
       state.name = v;
-    })), labeled('Your email', input(state.email, 'email', 'sam@example.com', v => {
+    })), labeled('Your email', input(state.email, 'email', 'sam@heliosschool.org', v => {
       state.email = v;
     })));
     const choices = el('div', 'visitor-choices');

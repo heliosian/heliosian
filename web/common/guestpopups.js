@@ -124,7 +124,7 @@ export function openGuestForm(e, of, onDone) {
 
 function emailChange(e, p, refresh) {
   const box = el('div', 'guest-card-email');
-  const input = textInput(p.email, {type: 'email', placeholder: 'name@example.com'});
+  const input = textInput(p.email, {type: 'email', placeholder: 'name@heliosschool.org'});
   const status = el('span', 'save-status');
   const save = button('Change email', 'mail', 'button button-secondary button-small', async () => {
     const address = input.value.trim();

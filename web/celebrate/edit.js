@@ -131,7 +131,7 @@ function buyEdits(p, payer, places, note, editor) {
 function openVisitorBuy(p) {
   const waiting = p.availability === 'waitlist';
   const name = text('', {required: true, maxLength: 120, placeholder: 'Sam Rivera'});
-  const email = text('', {type: 'email', required: true, maxLength: 200, placeholder: 'sam@example.com'});
+  const email = text('', {type: 'email', required: true, maxLength: 200, placeholder: 'sam@heliosschool.org'});
   const rows = el('div', 'visitor-people');
   const total = el('div', 'buy-total');
   const people = () => [...rows.querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean);

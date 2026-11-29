@@ -121,7 +121,7 @@ export function importAdder({isOn, onAdd, note}) {
   wrap.append(el('div', 'picker-note', note));
   const text = el('textarea', 'import-text');
   text.rows = 6;
-  text.placeholder = 'Jamie Rivera <jamie@example.com>\nPat Chen, pat@example.com\n\nor paste a column from a spreadsheet';
+  text.placeholder = 'Jamie Rivera <jamie@heliosschool.org>\nPat Chen, pat@heliosschool.org\n\nor paste a column from a spreadsheet';
   const file = el('input');
   file.type = 'file';
   file.accept = '.csv,.tsv,.txt,.vcf,text/csv,text/vcard';
