@@ -38,6 +38,7 @@ import (
 	"heliosian/internal/serve"
 	"heliosian/internal/sharecard"
 	"heliosian/internal/spreadsheets"
+	"heliosian/internal/stripe"
 	"heliosian/internal/tools"
 	"heliosian/internal/vitals"
 )
@@ -72,6 +73,7 @@ type Config struct {
 	Composer      *db.Composer
 	Ops           ops.Deps
 	Hooks         ops.Hooks
+	Stripe        *stripe.Client
 }
 
 type appSpec struct {
@@ -110,7 +112,10 @@ func NewCore(cfg Config) *Core {
 	cfg.ImageSearch.Limits = imagesearch.NewLimits()
 	sessions := db.NewSessions(dataStore)
 	pictures := db.NewPictures(dataStore, cfg.Bucket)
-	db.NewMembershipMailer(dataStore, db.MembershipMailConfig{Sender: cfg.Mail, Celebrate: cfg.CelebrateMail, Origin: hosts.Origin(cfg.Domain)})
+	payKey := hmac.New(sha256.New, cfg.AccessKey)
+	payKey.Write([]byte("payment links"))
+	checkout := db.NewCheckout(dataStore, db.CheckoutConfig{Stripe: cfg.Stripe, Key: payKey.Sum(nil)})
+	db.NewMembershipMailer(dataStore, db.MembershipMailConfig{Sender: cfg.Mail, Celebrate: cfg.CelebrateMail, Origin: hosts.Origin(cfg.Domain), PayKey: payKey.Sum(nil)})
 	search := db.NewSearcher(dataStore, cfg.Bucket, cfg.Embedder)
 	taglineOf := func(key string) func() string {
 		return func() string {
@@ -170,8 +175,9 @@ func NewCore(cfg Config) *Core {
 	celebrateSearch.Register(api, "/api/celebrate")
 	invitationArt := db.NewInvitationArt(pictures)
 	whenPages := db.NewWhenPages(dataStore, cfg.Bucket, calendarStyle, invitationArt)
-	partyPages := db.NewPartyPages(dataStore, cfg.Bucket, celebrateStyle, invitationArt)
+	partyPages := db.NewPartyPages(dataStore, cfg.Bucket, celebrateStyle, invitationArt, payKey.Sum(nil))
 	partyPages.Register(celebrateMux)
+	checkout.RegisterPages(celebrateMux)
 	askMux := http.NewServeMux()
 	db.RegisterMailHook(askMux, dataStore, pictures, cfg.ArtifactsMail.SigningKey)
 	loopMux := http.NewServeMux()
@@ -235,6 +241,7 @@ func NewCore(cfg Config) *Core {
 	feedback.RegisterTriage(api, appNameOf)
 	feedback.Register(api, cfg.Domain, appNameOf)
 	db.Register(api, dataStore, pictures, tokens)
+	checkout.RegisterAPI(api, tokens)
 	db.RegisterSearch(api, dataStore, search, tokens)
 	geocode.NewSuggestions(cfg.Geocoder).Register(api)
 	db.RegisterCompose(api, dataStore, cfg.Composer, tokens)
@@ -304,6 +311,7 @@ func (c *Core) Aliased() map[string]http.Handler {
 
 func Production(domain, site string) (*http.Server, *db.Store) {
 	cloud := os.Getenv("K_SERVICE") != ""
+	payments := &stripe.Client{Key: env.Required("STRIPE_KEY"), WebhookSecret: env.Required("STRIPE_WEBHOOK_SECRET")}
 	if !cloud {
 		intercept.Install(mail.Host, intercept.Mail(localMail))
 	}
@@ -349,6 +357,7 @@ func Production(domain, site string) (*http.Server, *db.Store) {
 		ArtifactsMail: artifactsMail(),
 		Ops:           OpsDeps(github, env.Required("ANTHROPIC_ADMIN_KEY")),
 		Hooks:         ops.Hooks{GitHubSecret: []byte(env.Required("GITHUB_WEBHOOK_SECRET")), Audience: "https://admin." + site + ops.BuildHookPath, PushAccount: runtimeAccount},
+		Stripe:        payments,
 	})
 	muxes := core.Muxes()
 	client := env.Required("GOOGLE_CLIENT_ID")

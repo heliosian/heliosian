@@ -3,7 +3,7 @@ import {el, link, svg, button, toast} from '/elements.js';
 import {render as markdown} from '/markdown.js';
 import {listPath, themedPage} from '../chrome.js';
 import {setTitle} from '/shell.js';
-import {openBuy, openParty, openTickets, openAddTicket, openTicket, openPerson, openReassign, removeTicket, givePlace, setPartyStatus, openContacts, savePartyFields, uploadImage, openImageSearch} from '../edit.js';
+import {openBuy, payOwed, openParty, openTickets, openAddTicket, openTicket, openPerson, openReassign, removeTicket, givePlace, setPartyStatus, openContacts, savePartyFields, uploadImage, openImageSearch} from '../edit.js';
 import {availabilityBadge, statusBadges} from '../cards.js';
 import {openPhotoLightbox} from '/crop.js';
 import {detailHero} from '/heroimage.js';
@@ -87,6 +87,8 @@ function ticketBand(p) {
   return band;
 }
 
+const paidWords = {paid: ' · Paid', owed: ' · Not paid yet', requested: ' · Invoiced'};
+
 function myTicketsSection(p) {
   const mine = myTickets(p).filter(a => a.status === 'Ticket');
   if (!mine.length) {
@@ -94,12 +96,20 @@ function myTicketsSection(p) {
   }
   const section = el('section', 'my-tickets');
   section.append(swooshHeading('My Tickets'));
+  if (p.owed.length) {
+    const due = p.owed.reduce((n, x) => n + x.amount, 0);
+    const box = el('div', 'buy-total ticket-owed');
+    box.append(el('span', 'buy-total-sum', `You owe ${money(due)} for ${p.owed.length} ${p.owed.length === 1 ? 'ticket' : 'tickets'}`),
+      el('span', 'buy-total-hint', 'Your tickets are held. Pay whenever you’re ready.'),
+      button(`Pay ${money(due)}`, 'ticket', 'button button-small', () => payOwed(p)));
+    section.append(box);
+  }
   const list = el('div', 'my-ticket-list');
   for (const a of mine) {
     list.append(personRow(a, {
       className: 'my-ticket',
       open: true,
-      lines: [a.price ? `Ticket · ${money(a.price)}` : 'Free ticket'],
+      lines: [a.price ? `Ticket · ${money(a.price)}${paidWords[a.paid] || ''}` : 'Free ticket'],
       after: p.availability !== 'past' && a.can.reassign ? [button('Reassign', 'people', 'link-button', () => openReassign(p, a))] : [],
     }));
   }

@@ -689,12 +689,12 @@ const PolicySource = `
 (read PAYMENT
   (or (self_or_household person) (and (not (blank for)) (self_or_household for)) (manages group)))
 ; every column of a payment
-(read PAYMENT (id person for group name amount added stripe_invoice status) true)
+(read PAYMENT (id person for group name amount added stripe_invoice stripe_checkout status) true)
 ; pay for a place at a party at its price, owed and not yet invoiced: the viewer, not a student, for themselves or an adult in their household, for someone they may buy a place for
 (insert PAYMENT
   (and (= @new.group.kind "party") (visible @new.group) (in @new.group.join "direct" "others") (not (student @viewer)) (on_sale @new.group)
        (self_or_household @new.person) (not (student @new.person))
-       (= @new.amount @new.group.price) (blank @new.status) (blank @new.stripe_invoice) (blank @new.name)
+       (= @new.amount @new.group.price) (blank @new.status) (blank @new.stripe_invoice) (blank @new.stripe_checkout) (blank @new.name)
        (not (blank @new.for)) (buys_for @new.group @new.for)))
 ; take a paid place at a party that takes joining and has room, once its payment is in: the viewer, not a student, for someone they may buy a place for, a guest of theirs brought as theirs
 (insert MEMBER
@@ -1201,8 +1201,6 @@ const PolicySource = `
 (set PAYMENT.status (runs_celebration @old.group))
 ; say who pays
 (set PAYMENT.person (runs_celebration @old.group))
-; say which Stripe invoice bills a payment
-(set PAYMENT.stripe_invoice (runs_celebration @old.group))
 ; Celebrate's introduction and ticket note
 (set SETTING.value (and (admin_of "celebrate") (= @old.app "celebrate")))
 ; a Celebrate setting not yet written
@@ -1298,7 +1296,7 @@ const PolicySource = `
 ; a party's hosts bill a place they give at its price, owed and not yet invoiced
 (insert PAYMENT
   (and (= @new.group.kind "party") (runs_list @new.group) (= @new.amount @new.group.price)
-       (blank @new.status) (blank @new.stripe_invoice) (blank @new.name)))
+       (blank @new.status) (blank @new.stripe_invoice) (blank @new.stripe_checkout) (blank @new.name)))
 ; a party's hosts say what its price is per
 (set GROUP.unit (and (runs_list @old) (= @old.kind "party")))
 ; a party's hosts say how many it needs to go ahead

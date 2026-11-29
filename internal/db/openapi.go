@@ -508,6 +508,25 @@ func spec() schema {
 				"responses": refusals(schema{"200": answers("The parent DOCUMENT and the page image's hash.", "Stored"), "400": failure("A stale source PDF, inconsistent page numbers, or an invalid PNG.")}),
 			},
 		},
+		"/api/do/checkout": schema{
+			"post": schema{
+				"tags":        []string{"do"},
+				"summary":     "Start paying for tickets",
+				"description": "Answers a pay link for the named payments that are still owed and billed to the caller or someone in their household; opening the link sends the browser on to a Stripe Checkout for them, and Stripe's word that they are paid marks them paid.",
+				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": schema{
+					"type":       "object",
+					"required":   []string{"payments"},
+					"properties": schema{"payments": schema{"type": "array", "items": schema{"type": "string", "pattern": idPattern(PaymentPrefix)}}},
+				}}}},
+				"responses": refusals(schema{
+					"200": schema{"description": "The pay link, a path on the same host.", "content": schema{"application/json": schema{"schema": schema{
+						"type":       "object",
+						"properties": schema{"pay": schema{"type": "string"}},
+					}}}},
+					"400": failure("None of the payments is owed and the caller's to pay."),
+				}),
+			},
+		},
 		"/api/do/person-at": schema{
 			"post": schema{
 				"tags":        []string{"do"},

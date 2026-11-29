@@ -5,8 +5,8 @@ import {themed, sidebarIn} from '/themes.js';
 import {initChrome} from './chrome.js';
 import {showPage, clearSearch, setTitle} from '/shell.js';
 import {visitor} from '/api.js';
-import {el} from '/elements.js';
-import {initModal} from '/modal.js';
+import {el, toast} from '/elements.js';
+import {initModal, openModal} from '/modal.js';
 import {startApp, load, loadRow, notFound} from '/router.js';
 import {partiesPage, invitationPage, rsvpPage, signInPanel} from './pages/parties.js';
 import {partyPage} from './pages/party.js';
@@ -97,6 +97,24 @@ function membersOnly(page) {
 
 initChrome();
 initModal(load);
+const returned = new URL(location.href);
+const unpaid = returned.searchParams.get('unpaid');
+if (unpaid) {
+  returned.searchParams.delete('unpaid');
+  history.replaceState(history.state, '', returned.pathname + returned.search + returned.hash);
+  openModal('Your tickets aren’t paid yet', [el('p', '', 'They’re held for you. Pay now, or later from the link in your tickets email.')], {
+    saveLabel: 'Pay Now',
+    submit: () => {
+      location.href = '/open/pay/' + encodeURIComponent(unpaid);
+      return new Promise(() => {});
+    },
+  });
+}
+if (returned.searchParams.has('paid')) {
+  returned.searchParams.delete('paid');
+  history.replaceState(history.state, '', returned.pathname + returned.search + returned.hash);
+  toast(visitor ? 'Thanks for paying!' : 'Thanks for paying! Your tickets show Paid as soon as Stripe confirms it.');
+}
 startApp({
   model: loadModel,
   routes,

@@ -539,7 +539,7 @@ var Tables = []Table{
 	{
 		Name:        "PAYMENT",
 		Sheet:       GroupsSheet,
-		Description: "One thing billed: a party ticket, or an item sold outside the app. The rows sharing a stripe_invoice are that invoice. Never names a membership, so it outlives a ticket removed or passed on; a free ticket has none.",
+		Description: "One thing billed: a party ticket, or an item sold outside the app. Paid through a Stripe Checkout, or, for an older row, the Stripe invoice it shares with the rows naming the same stripe_invoice. Never names a membership, so it outlives a ticket removed or passed on; a free ticket has none.",
 		Columns: []Column{
 			ident(PaymentPrefix),
 			ref("person", "PERSON").required().about("Who pays."),
@@ -548,9 +548,10 @@ var Tables = []Table{
 			col("name", Text).about("The item, when it is not a party."),
 			col("amount", Money).required().about("What it cost, in dollars."),
 			col("added", Moment).required().about("When it was sold."),
-			col("stripe_invoice", Text).about("The Stripe invoice that bills it (in_...); blank until it is invoiced."),
+			col("stripe_invoice", Text).about("The Stripe invoice that bills it (in_...), for a row invoiced by hand."),
+			col("stripe_checkout", Text).about("The Stripe Checkout Session (cs_...) last opened to pay it, and once it is paid the one that paid it. Written by the server alone."),
 			enum("status",
-				v("requested", "payment has been asked for"),
+				v("requested", "invoiced by hand; payment has been asked for"),
 				v("paid", "paid"),
 				v("cancelled", "not owed after all")).about("Where it stands; blank while it is owed and not yet asked for."),
 		},

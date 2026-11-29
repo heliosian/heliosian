@@ -1,0 +1,329 @@
+package db
+
+import (
+	"cmp"
+	"context"
+	"crypto/hmac"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"heliosian/internal/access"
+	"heliosian/internal/auth"
+	"heliosian/internal/serve"
+	"heliosian/internal/store"
+	"heliosian/internal/stripe"
+)
+
+const StripeHookPath = "/open/payments/stripe"
+
+const (
+	stripeSystem = "stripe"
+	payPrefix    = "pay|"
+	metadataMax  = 490
+)
+
+type CheckoutConfig struct {
+	Stripe *stripe.Client
+	Key    []byte
+}
+
+type Checkout struct {
+	s      *Store
+	config CheckoutConfig
+}
+
+func NewCheckout(s *Store, config CheckoutConfig) *Checkout {
+	return &Checkout{s: s, config: config}
+}
+
+func PayPath(key []byte, payments []string) string {
+	payload := payPrefix + strings.Join(payments, ",")
+	return "/open/pay/" + base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + signature(key, payload)
+}
+
+func payToken(key []byte, token string) ([]string, bool) {
+	encoded, sig, found := strings.Cut(token, ".")
+	if !found {
+		return nil, false
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(encoded)
+	if err != nil || !hmac.Equal([]byte(signature(key, string(raw))), []byte(sig)) {
+		return nil, false
+	}
+	ids, ok := strings.CutPrefix(string(raw), payPrefix)
+	if !ok || ids == "" {
+		return nil, false
+	}
+	return strings.Split(ids, ","), true
+}
+
+func (c *Checkout) RegisterAPI(api *http.ServeMux, tokens auth.Tokens) {
+	api.HandleFunc("POST /api/do/checkout", func(w http.ResponseWriter, r *http.Request) {
+		m := c.s.Model()
+		env, _, ok := caller(w, r, m, tokens)
+		if !ok {
+			return
+		}
+		var ask struct {
+			Payments []string `json:"payments"`
+		}
+		if !serve.Decode(w, r, &ask) {
+			return
+		}
+		owed, err := m.owedBy(r.Context(), env, ask.Payments)
+		if err != nil {
+			serve.Error(w, r, err)
+			return
+		}
+		if len(owed) == 0 {
+			serve.Error(w, r, access.Invalid("nothing there is yours to pay"))
+			return
+		}
+		serve.Write(w, r, http.StatusOK, map[string]string{"pay": PayPath(c.config.Key, owed)})
+	})
+}
+
+func (c *Checkout) RegisterPages(mux *http.ServeMux) {
+	mux.HandleFunc("GET /open/pay/{token}", c.pay)
+	mux.HandleFunc("POST "+StripeHookPath, c.event)
+}
+
+func (m *Model) owedBy(ctx context.Context, env Env, ids []string) ([]string, error) {
+	quoted := []string{}
+	for _, id := range ids {
+		quoted = append(quoted, strconv.Quote(id))
+	}
+	if len(quoted) == 0 {
+		return nil, nil
+	}
+	q, err := Parse(fmt.Sprintf("(from PAYMENT @p (where (in id %s) (blank status) (self_or_household person)))", strings.Join(quoted, " ")))
+	if err != nil {
+		return nil, err
+	}
+	result := m.Run(ctx, q, env)
+	return result.IDs, result.Err
+}
+
+func (m *Model) owedRows(ids []string) []store.Row {
+	out := []store.Row{}
+	for _, id := range ids {
+		if row, ok := m.Table("PAYMENT").Get(id); ok && row["status"] == "" {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+func (m *Model) paymentLine(row store.Row) stripe.Line {
+	g, _ := m.Table("GROUP").Get(row["group"])
+	name := cmp.Or(row["name"], g["name"])
+	if row["for"] != "" {
+		name = fmt.Sprintf("%s ticket · %s", g["name"], m.placeName(row["for"]))
+	}
+	return stripe.Line{Name: name, Cents: centsOf(row["amount"])}
+}
+
+func (m *Model) paidReturn(ids []string) string {
+	for _, id := range ids {
+		row, ok := m.Table("PAYMENT").Get(id)
+		if !ok {
+			continue
+		}
+		if g, ok := m.Table("GROUP").Get(row["group"]); ok && g["href"] != "" {
+			return g["href"]
+		}
+	}
+	return ""
+}
+
+func (c *Checkout) pay(w http.ResponseWriter, r *http.Request) {
+	ids, ok := payToken(c.config.Key, r.PathValue("token"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	m := c.s.Model()
+	back := m.paidReturn(ids)
+	if back == "" {
+		http.NotFound(w, r)
+		return
+	}
+	owed := m.owedRows(ids)
+	if len(owed) == 0 {
+		http.Redirect(w, r, back, http.StatusSeeOther)
+		return
+	}
+	url, err := c.open(r.Context(), m, owed, back, r.URL.Path)
+	if err != nil {
+		serve.Error(w, r, err)
+		return
+	}
+	http.Redirect(w, r, url, http.StatusSeeOther)
+}
+
+func (c *Checkout) open(ctx context.Context, m *Model, owed []store.Row, back, link string) (string, error) {
+	opened := []string{}
+	for _, row := range owed {
+		if row["stripe_checkout"] != "" && !slices.Contains(opened, row["stripe_checkout"]) {
+			opened = append(opened, row["stripe_checkout"])
+		}
+	}
+	for _, id := range opened {
+		session, err := c.config.Stripe.Get(ctx, id)
+		if err != nil {
+			return "", err
+		}
+		covers := metadataPayments(session.Metadata)
+		switch session.Status {
+		case "complete":
+			owed = slices.DeleteFunc(owed, func(row store.Row) bool { return slices.Contains(covers, row["id"]) })
+		case "open":
+			if sameSet(covers, owed) {
+				return session.URL, nil
+			}
+			if _, err := c.config.Stripe.Expire(ctx, id); err != nil {
+				return "", err
+			}
+		}
+	}
+	if len(owed) == 0 {
+		return back, nil
+	}
+	ids := []string{}
+	lines := []stripe.Line{}
+	for _, row := range owed {
+		ids = append(ids, row["id"])
+		lines = append(lines, m.paymentLine(row))
+	}
+	session, err := c.config.Stripe.Create(ctx, stripe.Checkout{
+		Email:    m.addressOf(owed[0]["person"]),
+		Lines:    lines,
+		Success:  back + "?paid=1",
+		Cancel:   back + "?unpaid=" + strings.TrimPrefix(link, "/open/pay/"),
+		Metadata: paymentMetadata(ids),
+	})
+	if err != nil {
+		return "", err
+	}
+	edits := []Edit{}
+	for _, id := range ids {
+		edits = append(edits, Edit{Set: id, Cells: map[string]any{"stripe_checkout": session.ID}})
+	}
+	if _, err := Write(ctx, c.s, access.System(stripeSystem), Env{System: stripeSystem, Now: time.Now()}, Batch{Batch: edits}); err != nil {
+		return "", err
+	}
+	slog.InfoContext(ctx, "checkout: opened", "session", session.ID, "payments", len(ids))
+	return session.URL, nil
+}
+
+func sameSet(ids []string, rows []store.Row) bool {
+	if len(ids) != len(rows) {
+		return false
+	}
+	for _, row := range rows {
+		if !slices.Contains(ids, row["id"]) {
+			return false
+		}
+	}
+	return true
+}
+
+func paymentMetadata(ids []string) map[string]string {
+	out := map[string]string{}
+	part := ""
+	for _, id := range ids {
+		if len(part)+len(id)+1 > metadataMax {
+			out["payments"+strconv.Itoa(len(out))] = part
+			part = ""
+		}
+		part = strings.TrimPrefix(part+","+id, ",")
+	}
+	out["payments"+strconv.Itoa(len(out))] = part
+	return out
+}
+
+func metadataPayments(meta map[string]string) []string {
+	out := []string{}
+	for i := 0; meta["payments"+strconv.Itoa(i)] != ""; i++ {
+		out = append(out, strings.Split(meta["payments"+strconv.Itoa(i)], ",")...)
+	}
+	return out
+}
+
+func (c *Checkout) event(w http.ResponseWriter, r *http.Request) {
+	e, err := c.config.Stripe.Event(r, time.Now())
+	if err != nil {
+		slog.WarnContext(r.Context(), "checkout: refused a stripe event", "error", err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := c.settle(r.Context(), e); err != nil {
+		slog.ErrorContext(r.Context(), "checkout: settle a stripe event", "event", e.ID, "type", e.Type, "error", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+func (c *Checkout) settle(ctx context.Context, e stripe.Event) error {
+	m := c.s.Model()
+	edits := []Edit{}
+	switch e.Type {
+	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
+		var session stripe.Session
+		if err := json.Unmarshal(e.Data.Object, &session); err != nil {
+			return err
+		}
+		if session.PaymentStatus != "paid" {
+			return nil
+		}
+		for _, id := range metadataPayments(session.Metadata) {
+			row, ok := m.Table("PAYMENT").Get(id)
+			if !ok {
+				return fmt.Errorf("checkout %s paid for %s, which is not here yet", session.ID, id)
+			}
+			switch {
+			case row["status"] == "paid" && row["stripe_checkout"] == session.ID:
+			case row["status"] == "paid" || row["status"] == "cancelled":
+				slog.ErrorContext(ctx, "checkout: paid for a payment already paid or cancelled; refund it", "session", session.ID, "payment", id, "status", row["status"], "before", cmp.Or(row["stripe_checkout"], row["stripe_invoice"]))
+			default:
+				edits = append(edits, Edit{Set: id, Cells: map[string]any{"status": "paid", "stripe_checkout": session.ID}})
+			}
+		}
+	case "checkout.session.async_payment_failed":
+		var session stripe.Session
+		if err := json.Unmarshal(e.Data.Object, &session); err != nil {
+			return err
+		}
+		for _, id := range metadataPayments(session.Metadata) {
+			if row, ok := m.Table("PAYMENT").Get(id); ok && row["status"] == "" && row["stripe_checkout"] == session.ID {
+				edits = append(edits, Edit{Set: id, Cells: map[string]any{"stripe_checkout": ""}})
+			}
+		}
+	case "invoice.paid":
+		var invoice stripe.Invoice
+		if err := json.Unmarshal(e.Data.Object, &invoice); err != nil {
+			return err
+		}
+		for _, row := range m.Table("PAYMENT").All() {
+			if invoice.ID != "" && row["stripe_invoice"] == invoice.ID && (row["status"] == "" || row["status"] == "requested") {
+				edits = append(edits, Edit{Set: row["id"], Cells: map[string]any{"status": "paid"}})
+			}
+		}
+	}
+	if len(edits) == 0 {
+		return nil
+	}
+	if _, err := Write(ctx, c.s, access.System(stripeSystem), Env{System: stripeSystem, Now: time.Now()}, Batch{Batch: edits}); err != nil {
+		return err
+	}
+	slog.InfoContext(ctx, "checkout: marked paid", "event", e.ID, "type", e.Type, "payments", len(edits))
+	return nil
+}

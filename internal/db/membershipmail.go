@@ -17,6 +17,7 @@ type MembershipMailConfig struct {
 	Sender    *mail.Mailgun
 	Celebrate *mail.Mailgun
 	Origin    func(app string) string
+	PayKey    []byte
 }
 
 type MembershipMailer struct {

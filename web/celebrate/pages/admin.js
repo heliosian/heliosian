@@ -6,7 +6,7 @@ import {load} from '/router.js';
 import {keyBetween} from '/order.js';
 import {adminPage as buildAdminPage, adminsCard, groupMembers} from '/admin.js';
 import {openModal} from '/modal.js';
-import {field, text, checkbox} from '/form.js';
+import {field} from '/form.js';
 import {createPersonPicker} from '/picker.js';
 import {listed, isStudent} from '/directory.js';
 
@@ -134,29 +134,10 @@ function openPayer(x) {
   });
 }
 
-function openInvoice(payer, owed, label) {
-  const id = text('', {placeholder: 'in_…', required: true});
-  const picks = owed.map(x => ({x, box: checkbox(`${label(x)}${x.forName ? ` · ${x.forName}` : ''} · ${money(Number(x.amount) || 0)}`, true)}));
-  openModal(`Invoice ${payer}`, [field('Stripe invoice ID', id, 'Marks the rows it bills Requested.', true), ...picks.map(p => p.box.wrap)], {
-    saveLabel: 'Record invoice',
-    submit: () => {
-      const invoice = id.value.trim();
-      if (!/^in_[A-Za-z0-9]+$/.test(invoice)) {
-        throw new Error('A Stripe invoice ID starts with in_.');
-      }
-      const billed = picks.filter(p => p.box.input.checked);
-      if (!billed.length) {
-        throw new Error('Pick the rows this invoice bills.');
-      }
-      return write(billed.map(p => ({set: p.x.id, cells: {stripe_invoice: invoice, status: 'requested'}})));
-    },
-  });
-}
-
 function paymentsCard() {
   const card = el('div', 'card');
   card.append(el('h2', '', 'Payments'));
-  card.append(el('div', 'hint', 'One row for every place billed, and for anything sold outside the app. The rows sharing a Stripe invoice are that invoice. Once you send one, record its ID on the payer’s owed rows it bills, which marks them Requested. Set where each stands, or who pays; nothing is charged here.'));
+  card.append(el('div', 'hint', 'One row for every place billed, and for anything sold outside the app. People pay through Stripe Checkout when they take tickets, or later from the Pay button on the party and in their tickets email, and each row turns Paid on its own when Stripe says the money is in. Set where a row stands by hand only for money that came some other way, or a row that isn’t owed after all.'));
   let shown = firstRan(state.model.latest);
   const partyPick = el('select');
   const status = el('select');
@@ -193,7 +174,7 @@ function paymentsCard() {
     const q = find.value.trim().toLowerCase();
     const list = rows().filter(x => (!partyPick.value || x.group === partyPick.value)
       && (status.value === 'all' || (x.status || '') === status.value)
-      && (!q || [x.payerName, x.payerEmail, x.forName, x.stripe_invoice, label(x)].some(v => (v || '').toLowerCase().includes(q))));
+      && (!q || [x.payerName, x.payerEmail, x.forName, x.stripe_checkout, x.stripe_invoice, label(x)].some(v => (v || '').toLowerCase().includes(q))));
     const sum = which => list.filter(x => (x.status || '') === which).reduce((n, x) => n + (Number(x.amount) || 0), 0);
     totals.append(el('div', 'invoice-total', `${list.length} ${list.length === 1 ? 'payment' : 'payments'} · ${money(sum('paid'))} paid · ${money(sum('requested'))} requested · ${money(sum(''))} owed · ${money(sum('cancelled'))} cancelled`));
     const byPayer = new Map();
@@ -212,10 +193,6 @@ function paymentsCard() {
       const head = el('div', 'invoice-head');
       const owed = items.filter(x => x.status !== 'cancelled').reduce((n, x) => n + (Number(x.amount) || 0), 0);
       head.append(el('span', 'invoice-name', first.payerName || first.payerEmail), el('span', 'invoice-email', `${first.payerEmail} · ${items.length} ${items.length === 1 ? 'row' : 'rows'}`));
-      const unbilled = items.filter(x => !x.status);
-      if (unbilled.length) {
-        head.append(button('Record invoice', 'plus', 'button button-secondary button-small', () => openInvoice(first.payerName || first.payerEmail, unbilled, label)));
-      }
       head.append(el('span', 'invoice-sum', money(owed)));
       table.append(head);
       for (const x of items.sort((a, b) => (a.added || '').localeCompare(b.added || ''))) {
@@ -235,7 +212,7 @@ function paymentsCard() {
           }
         });
         row.append(el('span', 'invoice-date', (x.added || '').slice(0, 10)), el('span', 'invoice-party', label(x)), el('span', 'invoice-who', x.forName || ''),
-          el('span', 'invoice-price', money(Number(x.amount) || 0)), el('span', 'invoice-number', x.stripe_invoice || 'not yet invoiced'), set,
+          el('span', 'invoice-price', money(Number(x.amount) || 0)), el('span', 'invoice-number', x.stripe_checkout || x.stripe_invoice || 'not paid yet'), set,
           button('', 'people', 'edit-icon', () => openPayer(x)));
         table.append(row);
       }

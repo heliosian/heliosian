@@ -138,7 +138,7 @@ function openVisitorBuy(p) {
   const paint = () => {
     const n = Math.max(people().length, 1);
     total.replaceChildren(el('strong', '', p.price ? `${n} × ${money(p.price)} = ${money(n * p.price)}` : 'Free'),
-      el('small', '', waiting ? 'Nobody is billed until the hosts give you a place.' : p.price ? 'We’ll email you an invoice.' : 'Nothing is billed.'));
+      el('small', '', waiting ? 'Nobody is billed until the hosts give you a place.' : p.price ? 'Next, you pay by card on Stripe’s secure page.' : 'Nothing is billed.'));
   };
   const addRow = value => {
     const input = text(value, {maxLength: 120, placeholder: rows.children.length ? 'Another guest’s name' : 'Your name'});
@@ -161,20 +161,32 @@ function openVisitorBuy(p) {
   paint();
   openModal(waiting ? `Join the waitlist for ${p.title}` : `Tickets to ${p.title}`, [
     field('Your name', name, '', true),
-    field('Your email', email, 'Where your tickets, and any invoice, are sent.', true),
+    field('Your email', email, 'Where your tickets and receipt are sent.', true),
     field('Who’s coming', rows, 'One name per ticket.'), more,
     field('Note to the hosts', note),
     total,
   ], {
-    saveLabel: waiting ? 'Join the Waitlist' : 'Get Tickets',
+    saveLabel: waiting ? 'Join the Waitlist' : p.price ? 'Continue to Payment' : 'Get Tickets',
     submit: async () => {
       const taken = await api('POST', '/open/celebrate/tickets', {party: p.id, name: name.value, email: email.value, people: people(), note: note.value});
+      if (taken.pay) {
+        location.href = taken.pay;
+        return;
+      }
       await load();
       toast(taken.waiting && !taken.tickets ? 'You’re on the waitlist. Check your email.'
         : taken.waiting ? `${taken.tickets} on tickets, ${taken.waiting} on the waitlist. Check your email.`
         : 'You’re in! Check your email for your tickets.');
     },
   });
+}
+
+export async function payOwed(p) {
+  try {
+    location.href = (await api('POST', '/api/do/checkout', {payments: p.owed.map(x => x.id)})).pay;
+  } catch (err) {
+    toast(err.message);
+  }
 }
 
 export function openBuy(p) {
@@ -195,7 +207,7 @@ export function openBuy(p) {
   const added = [];
 
   const billRow = el('div', 'chip-pick');
-  const billField = field('Who should we bill?', billRow, 'Tickets are invoiced to an adult in your family.', true);
+  const billField = field('Who’s paying?', billRow, 'An adult in your family.', true);
   const paintBill = () => {
     billRow.replaceChildren();
     for (const b of bills) {
@@ -331,7 +343,7 @@ export function openBuy(p) {
   let done = null;
   const adding = editor && (p.availability !== 'available' || p.salesClosed);
   openModal(adding ? `Add attendees to ${p.title}` : `Tickets for ${p.title}`, fields, {
-    saveLabel: adding ? 'Add Attendee' : 'Get Tickets',
+    saveLabel: adding ? 'Add Attendee' : p.price ? 'Continue to Payment' : 'Get Tickets',
     submit: async () => {
       const payer = bills.find(b => b.email === purchaser);
       if (!payer) {
@@ -343,9 +355,18 @@ export function openBuy(p) {
         throw new Error('Pick at least one person.');
       }
       done = buyEdits(p, payer.id, places, note.value.trim(), editor);
-      return write(done.edits);
+      const written = await write(done.edits);
+      const payments = done.edits.map((e, i) => (e.insert === 'PAYMENT' ? written.result[i] : '')).filter(Boolean);
+      if (!adding && payments.length) {
+        done.pay = (await api('POST', '/api/do/checkout', {payments})).pay;
+      }
+      return written;
     },
     afterSave: () => {
+      if (done.pay) {
+        location.href = done.pay;
+        return;
+      }
       const parts = [];
       if (done.sold) {
         parts.push(`${done.sold} ${done.sold === 1 ? 'ticket' : 'tickets'} taken`);

@@ -29,6 +29,8 @@ type Letter struct {
 	Note     string
 	Rows     [][2]string
 	Button   string
+	Pay      string
+	PayLink  string
 	Calendar string
 	Footnote string
 }
@@ -63,6 +65,7 @@ var letterTemplate = template.Must(template.New("letter").Parse(`<!doctype html>
 </table>
 </td></tr>
 <tr><td style="padding:18px 28px 28px;">
+{{if .Pay}}<a href="{{.PayLink}}" style="display:inline-block;margin-right:10px;background:{{.Brand.Color}};color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 20px;border-radius:10px;">{{.Pay}}</a>{{end}}
 {{if .Button}}<a href="{{.Path}}" style="display:inline-block;background:{{.Brand.Color}};color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 20px;border-radius:10px;">{{.Button}}</a>{{end}}
 {{if .Calendar}}<a href="{{.Calendar}}" style="display:inline-block;margin-left:10px;background:#ffffff;color:{{.Brand.Color}};border:2px solid {{.Brand.Color}};text-decoration:none;font-weight:700;font-size:15px;padding:10px 18px;border-radius:10px;">Add to Calendar</a>{{end}}
 {{if .Footnote}}<p style="margin:18px 0 0;font-size:13.5px;line-height:1.5;color:#5c6b6c;">{{.Footnote}}</p>{{end}}
@@ -97,6 +100,9 @@ func (l Letter) Render() (string, string) {
 	}
 	for _, row := range l.Rows {
 		fmt.Fprintf(&text, "%s: %s\n", row[0], row[1])
+	}
+	if l.Pay != "" {
+		fmt.Fprintf(&text, "\n%s: %s\n", l.Pay, l.PayLink)
 	}
 	fmt.Fprintf(&text, "\n%s\n", l.Path)
 	if l.Calendar != "" {

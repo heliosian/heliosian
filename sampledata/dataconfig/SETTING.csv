@@ -2,7 +2,7 @@ id,app,key,value
 set00000000001,team,Intro,Plenty of hands make light work: pick something that fits your week.
 set00000000002,team,Expense Form URL,https://example.com/expenses
 set00000000004,celebrate,Parties Intro,Every party raises money for the school.
-set00000000005,celebrate,Ticket Note,You'll be invoiced after signing up.
+set00000000005,celebrate,Ticket Note,Because this is a fundraiser we don't offer refunds if you can't make it; you're welcome to pass your ticket on to another family.
 set00000000006,birthday,Year Start,08-14
 set00000000007,birthday,Newsletter,grp00000000710
 set00000000008,birthday,Default Charity,chr00000000001

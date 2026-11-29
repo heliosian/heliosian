@@ -1,1 +1,1 @@
-id,person,for,group,name,amount,added,stripe_invoice,status
+id,person,for,group,name,amount,added,stripe_invoice,stripe_checkout,status

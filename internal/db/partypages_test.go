@@ -19,7 +19,7 @@ import (
 
 func partyPagesOf(s *Store, bucket *blob.Bucket) *PartyPages {
 	art := NewInvitationArt(NewPictures(s, bucket))
-	return NewPartyPages(s, bucket, PartyCardStyle(func() string { return "Helios Celebrate" }, func() string { return "Fun(d)raiser Parties" }), art)
+	return NewPartyPages(s, bucket, PartyCardStyle(func() string { return "Helios Celebrate" }, func() string { return "Fun(d)raiser Parties" }), art, []byte("pay"))
 }
 
 const gala = "grp00000009101"

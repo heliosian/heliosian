@@ -287,8 +287,9 @@ type visitorOrder struct {
 }
 
 type visitorTaken struct {
-	Tickets int `json:"tickets"`
-	Waiting int `json:"waiting"`
+	Tickets int    `json:"tickets"`
+	Waiting int    `json:"waiting"`
+	Pay     string `json:"pay,omitempty"`
 }
 
 func (o *visitorOrder) checked() (string, error) {
@@ -379,6 +380,7 @@ func (p *PartyPages) takeTickets(r *http.Request, order visitorOrder, address st
 		sold := m.directMemberCount(g["id"])
 		at := stamp(now)
 		edits := []Edit{}
+		paid := []int{}
 		for i, name := range order.People {
 			holder := buyer
 			if i > 0 || !strings.EqualFold(name, order.Name) {
@@ -395,6 +397,7 @@ func (p *PartyPages) takeTickets(r *http.Request, order visitorOrder, address st
 			}
 			if capacity == 0 || sold+taken.Tickets < capacity {
 				if g["price"] != "" {
+					paid = append(paid, len(edits))
 					edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": holder, "group": g["id"], "amount": g["price"], "added": at}})
 				}
 				row["group"] = g["id"]
@@ -409,8 +412,18 @@ func (p *PartyPages) takeTickets(r *http.Request, order visitorOrder, address st
 			edits = append(edits, Edit{Insert: "MEMBER", Row: row})
 			taken.Waiting++
 		}
-		_, err := stageEdits(p.s, tx, Env{System: visitorSystem, Viewer: buyer, Now: now}, edits, "visitor tickets", true)
-		return err
+		ids, err := stageEdits(p.s, tx, Env{System: visitorSystem, Viewer: buyer, Now: now}, edits, "visitor tickets", true)
+		if err != nil {
+			return err
+		}
+		payments := []string{}
+		for _, i := range paid {
+			payments = append(payments, ids[i])
+		}
+		if len(payments) > 0 {
+			taken.Pay = PayPath(p.payKey, payments)
+		}
+		return nil
 	})
 	return taken, err
 }

@@ -26,6 +26,8 @@ var Secrets = []Secret{
 	{"ANTHROPIC_API_KEY", "heliosian-anthropic-key"},
 	{"ANTHROPIC_ADMIN_KEY", "heliosian-anthropic-admin-key"},
 	{"GITHUB_WEBHOOK_SECRET", "heliosian-github-webhook-secret"},
+	{"STRIPE_KEY", "heliosian-stripe-key"},
+	{"STRIPE_WEBHOOK_SECRET", "heliosian-stripe-webhook-secret"},
 }
 
 func Required(name string) string {

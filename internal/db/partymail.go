@@ -141,12 +141,17 @@ func (mm *MembershipMailer) partyEvent(m *Model, g store.Row, payer string, to [
 func (mm *MembershipMailer) tickets(ctx context.Context, m *Model, g store.Row, changes []placeChange) {
 	actor := changes[0].actor
 	holders := []string{}
-	payer, total := "", 0
+	owed := []string{}
+	payer, total, due := "", 0, 0
 	for _, change := range changes {
 		holders = append(holders, change.person)
 		if p, ok := m.paymentFor(g, change.person); ok {
 			payer = p["person"]
 			total += centsOf(p["amount"])
+			if p["status"] == "" {
+				owed = append(owed, p["id"])
+				due += centsOf(p["amount"])
+			}
 		}
 	}
 	billed := payer != ""
@@ -185,6 +190,10 @@ func (mm *MembershipMailer) tickets(ctx context.Context, m *Model, g store.Row, 
 	if billed {
 		l.Rows = append(l.Rows, [2]string{"Total", fmt.Sprintf("$%s (%d × $%s)", dollarsOf(total), len(holders), g["price"])}, [2]string{"Billed to", m.nameOf(payer)})
 		l.Footnote = m.Setting("celebrate", "Ticket Note")
+		if len(owed) > 0 {
+			l.Pay = "Pay $" + dollarsOf(due)
+			l.PayLink = mm.config.Origin("celebrate") + PayPath(mm.config.PayKey, owed)
+		}
 	} else {
 		l.Rows = append(l.Rows, [2]string{"Total", "Free"})
 	}

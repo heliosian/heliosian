@@ -816,6 +816,10 @@ main {
 
 .guest-add .person-picker { flex: 1; }
 
+.ticket-owed { margin: 0 0 12px; }
+
+.ticket-owed .button { align-self: flex-start; margin-top: 6px; }
+
 .buy-total { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 10px; background: var(--input); margin-top: 6px; }
 
 .buy-total-names { font-size: 14px; color: var(--ink); }
