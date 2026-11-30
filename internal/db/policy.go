@@ -218,7 +218,8 @@ const PolicySource = `
       (and (= @g.kind "event") (= @g.parent.kind "category"))
       (and (= @g.kind "party")
            (or (= @g.parent.kind "celebration")
-               (and (= @g.parent.kind "category") (= @g.parent.parent.kind "celebration"))))))
+               (and (= @g.parent.kind "category") (= @g.parent.parent.kind "celebration"))))
+      (and (in @g.kind "ticket" "item") (= @g.parent.kind "event"))))
 
 ; @p is a party whose celebration has its tickets on sale
 (define (on_sale @p)
@@ -542,6 +543,8 @@ const PolicySource = `
 (read GROUP (visible @row))
 ; the waitlist of a party the viewer may see
 (read GROUP (exists GROUP @p (= waitlist @row) (= kind "party") (visible @p)))
+; the tickets and items an event the viewer may see sells
+(read GROUP (and (in kind "ticket" "item") (exists GROUP @e (= id @row.parent) (visible @e))))
 ; the group that manages a group the viewer may see
 (read GROUP (manages_visible @row))
 ; who said they are coming, or not, to a group the viewer may see
@@ -550,7 +553,7 @@ const PolicySource = `
 (read GROUP
   (id parent kind status slug name subtitle description color flyer share_picture pronunciation url listed
    default order visible_to members_visible_to managed_by address phone posting replying unsubscribed join adding
-   eligible notify capacity minimum waitlist rsvp_yes rsvp_no rsvp_maybe maybe chair_offers leads audience hidden_for guests_invited_by auto_invite remind_days remind_after_days resend_days invite_subject invite_message invite_picture theme envelope seal liner hosted_by invitation sales_closed design card_picture backdrop_picture album priority price unit parent_ticket_required
+   eligible notify capacity minimum waitlist rsvp_yes rsvp_no rsvp_maybe maybe chair_offers leads audience hidden_for guests_invited_by auto_invite remind_days remind_after_days resend_days invite_subject invite_message invite_picture theme envelope seal liner hosted_by invitation sales_closed design card_picture backdrop_picture album priority price unit pricing parent_ticket_required
    parent_attendance restriction start end all_day timing location place added_by added path href who_href loop_href when_href team_href celebrate_href)
   true)
 ; whether a family's adults all share their address and phone, to its members
@@ -1323,7 +1326,9 @@ const PolicySource = `
 ; a group's managers say how many places it has
 (set GROUP.capacity (runs_list @old))
 ; a party's hosts set its price
-(set GROUP.price (and (runs_list @old) (= @old.kind "party")))
+(set GROUP.price (and (runs_list @old) (in @old.kind "party" "ticket" "item")))
+; an event's hosts say whether a ticket's or item's price only suggests what to pay
+(set GROUP.pricing (and (runs_list @old) (in @old.kind "ticket" "item")))
 ; a party's hosts, and Celebrate admins for a celebration, give its street address
 (set GROUP.address_override (and (runs_list @old) (in @old.kind "party" "celebration")))
 ; a party's hosts bill a place they give at its price, owed and not yet invoiced

@@ -138,6 +138,9 @@ const (
 	sampleParent    = "per00000000002"
 	sampleGala      = "grp00000009101"
 	sampleGalaHosts = "grp00000009102"
+	sampleStudents  = "grp00000000001"
+	sampleStaff     = "grp00000000003"
+	sampleAdults    = "grp00000000008"
 )
 
 var sampleParentsGalaAnswers = []string{"mem00000009311", "mem00000009312"}
@@ -154,6 +157,16 @@ func readyTheGala(s *db.Store) {
 	} {
 		q["group"] = sampleGala
 		edits = append(edits, db.Edit{Insert: "QUESTION", Row: q})
+	}
+	for _, sold := range []map[string]any{
+		{"kind": "ticket", "name": "Adult", "price": "75", "eligible": sampleAdults, "order": "a"},
+		{"kind": "ticket", "name": "Childcare", "price": "20", "eligible": sampleStudents, "order": "b"},
+		{"kind": "ticket", "name": "Staff", "eligible": sampleStaff, "order": "c"},
+		{"kind": "item", "name": "Cover a staff ticket", "price": "75", "order": "d"},
+		{"kind": "item", "name": "Donation", "pricing": "suggested", "order": "e"},
+	} {
+		sold["parent"], sold["status"] = sampleGala, "open"
+		edits = append(edits, db.Edit{Insert: "GROUP", Row: sold})
 	}
 	if _, err := db.Write(context.Background(), s, access.System("sample"), db.Env{System: "sample", Now: time.Now()}, db.Batch{Batch: edits}); err != nil {
 		logging.Fatal("make the sample parent a host of the gala with no answers yet", "error", err)

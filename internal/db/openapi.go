@@ -509,6 +509,38 @@ func spec() schema {
 				"responses": refusals(schema{"200": answers("The parent DOCUMENT and the page image's hash.", "Stored"), "400": failure("A stale source PDF, inconsistent page numbers, or an invalid PNG.")}),
 			},
 		},
+		"/api/do/buy-tickets": schema{
+			"post": schema{
+				"tags":        []string{"do"},
+				"summary":     "Buy an event's tickets and items",
+				"description": "Takes the event's tickets for people in the caller's household, eligible for each, or for guests named here, at most one each and while there is room, and its items, paying a ticket's or item's price or, where its pricing is suggested, the amount given (nothing, or at least $0.50). Writes a membership of the ticket for each, and a payment the caller owes for each one that costs something, all at once, and mails the caller what they have; answers a pay link for those payments.",
+				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": schema{
+					"type":     "object",
+					"required": []string{"event"},
+					"properties": schema{
+						"event": schema{"type": "string", "pattern": idPattern(GroupPrefix)},
+						"tickets": schema{"type": "array", "items": schema{"type": "object", "required": []string{"type"}, "properties": schema{
+							"type":   schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "The ticket, a GROUP of kind ticket under the event."},
+							"person": schema{"type": "string", "pattern": idPattern(PersonPrefix), "description": "Who holds it, in the caller's household."},
+							"name":   schema{"type": "string", "description": "A guest's name, in place of person."},
+							"amount": schema{"type": "string", "description": "What to pay, in dollars, where the ticket's pricing is suggested."},
+						}}},
+						"items": schema{"type": "array", "items": schema{"type": "object", "required": []string{"item"}, "properties": schema{
+							"item":     schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "The item, a GROUP of kind item under the event."},
+							"quantity": schema{"type": "integer", "minimum": 0, "description": "How many, for an item at a set price."},
+							"amount":   schema{"type": "string", "description": "What to pay, in dollars, where the item's pricing is suggested."},
+						}}},
+					},
+				}}}},
+				"responses": refusals(schema{
+					"200": schema{"description": "How many tickets, and the pay link when anything is owed.", "content": schema{"application/json": schema{"schema": schema{
+						"type":       "object",
+						"properties": schema{"tickets": schema{"type": "integer"}, "pay": schema{"type": "string"}},
+					}}}},
+					"400": failure("A ticket someone may not hold, one already held, none left, or an amount Stripe can't take."),
+				}),
+			},
+		},
 		"/api/do/checkout": schema{
 			"post": schema{
 				"tags":        []string{"do"},

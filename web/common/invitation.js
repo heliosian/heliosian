@@ -10,6 +10,7 @@ import {answerButtons, answerWords, answerIcon} from '/inviteparts.js';
 import {questionQueries, questionParts} from '/rsvpquestions.js';
 import {personBlock, familyBlock, missingNote, missingAnswers, personDone, givenReplies} from '/questionfields.js';
 import {whereWords} from '/envelope.js';
+import {ticketsPanel} from '/tickets.js';
 import {inviteHead} from '/sidebar.js';
 import {lookWords, lookFrom} from '/themes.js';
 
@@ -285,6 +286,7 @@ export function rsvpPanel(inv, details, redraw) {
   const sent = inv.rsvpYes && inv.rsvpNo && details.household.every(p => p.answer) && !missingAnswers(details).length;
   const panel = sent ? rsvpSent(inv, details, redraw) : rsvpForm(inv, details, redraw);
   panel.id = 'rsvp';
+  panel.append(ticketsPanel(inv));
   if (inv.rsvpYes && !inv.host) {
     panel.append(notesInline(asEvent(inv)));
   }

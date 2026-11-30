@@ -35,6 +35,7 @@ func (iv *Invitations) RegisterVisitorPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /open/invitation/{key}/picture/{part}", iv.visitorPicture)
 	mux.HandleFunc("GET /open/invitation/{key}/page/{page}/picture", iv.visitorPagePicture)
 	mux.HandleFunc("POST /open/invitation/{key}/rsvp", iv.visitorRSVP)
+	mux.HandleFunc("POST /open/invitation/{key}/tickets", iv.visitorTickets)
 }
 
 func (iv *Invitations) visitorView(w http.ResponseWriter, r *http.Request) {
@@ -50,6 +51,7 @@ func (iv *Invitations) visitorView(w http.ResponseWriter, r *http.Request) {
 	})
 	view.Guests = m.visitorsBringGuests(g)
 	view.Questions = m.questionViews(g)
+	view.Sold = m.soldToVisitors(g["id"])
 	w.Header().Set("Cache-Control", "no-store")
 	serve.Write(w, r, http.StatusOK, view)
 }

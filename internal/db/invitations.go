@@ -31,6 +31,7 @@ type InvitationConfig struct {
 	ReplyTo    string
 	SigningKey string
 	Origin     func(app string) string
+	PayKey     []byte
 }
 
 type Invitations struct {
@@ -50,6 +51,7 @@ func RegisterInvitations(mux, api *http.ServeMux, s *Store, pics *Pictures, toke
 	api.HandleFunc("POST /api/do/add-guests", modelAction(s, tokens, iv.addGuests))
 	api.HandleFunc("POST /api/do/remove-guest", modelAction(s, tokens, iv.removeGuest))
 	api.HandleFunc("POST /api/do/preview-invitation", modelAction(s, tokens, iv.previewInvitation))
+	api.HandleFunc("POST /api/do/buy-tickets", modelAction(s, tokens, iv.buyTickets))
 	iv.RegisterGuestPages(mux)
 	mux.HandleFunc("POST /hooks/replies/mime", iv.replies)
 	go iv.run()

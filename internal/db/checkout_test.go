@@ -20,10 +20,11 @@ var testPayKey = []byte("pay")
 func checkoutMuxes(t *testing.T, s *Store) (api, pages *http.ServeMux) {
 	t.Helper()
 	intercept.Install(stripe.Host, intercept.Stripe("http://127.0.0.1:1"+StripeHookPath, testHookSecret))
-	c := NewCheckout(s, CheckoutConfig{Stripe: &stripe.Client{Key: "test", WebhookSecret: testHookSecret}, Key: testPayKey})
+	c := NewCheckout(s, CheckoutConfig{Stripe: &stripe.Client{Key: "test", WebhookSecret: testHookSecret}, Key: testPayKey, Origin: testOrigin})
 	api, pages = http.NewServeMux(), http.NewServeMux()
 	c.RegisterAPI(api, testTokens)
-	c.RegisterPages(pages)
+	c.RegisterPay(pages)
+	c.RegisterHook(pages)
 	return api, pages
 }
 

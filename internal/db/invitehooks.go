@@ -96,6 +96,7 @@ type extView struct {
 	Pages       []extPage     `json:"pages"`
 	Notes       []extNote     `json:"notes"`
 	Questions   []extQuestion `json:"questions"`
+	Sold        []extSold     `json:"sold,omitempty"`
 	Replies     []extReply    `json:"replies"`
 	FamilyGroup *extFamily    `json:"familyGroup,omitempty"`
 }

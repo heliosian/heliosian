@@ -32,6 +32,7 @@ const (
 type CheckoutConfig struct {
 	Stripe *stripe.Client
 	Key    []byte
+	Origin func(app string) string
 }
 
 type Checkout struct {
@@ -90,8 +91,11 @@ func (c *Checkout) RegisterAPI(api *http.ServeMux, tokens auth.Tokens) {
 	})
 }
 
-func (c *Checkout) RegisterPages(mux *http.ServeMux) {
+func (c *Checkout) RegisterPay(mux *http.ServeMux) {
 	mux.HandleFunc("GET /open/pay/{token}", c.pay)
+}
+
+func (c *Checkout) RegisterHook(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+StripeHookPath, c.event)
 }
 
@@ -124,19 +128,32 @@ func (m *Model) owedRows(ids []string) []store.Row {
 func (m *Model) paymentLine(row store.Row) stripe.Line {
 	g, _ := m.Table("GROUP").Get(row["group"])
 	name := cmp.Or(row["name"], g["name"])
+	if g["kind"] == "ticket" || g["kind"] == "item" {
+		event, _ := m.Table("GROUP").Get(g["parent"])
+		name = event["name"] + " · " + g["name"]
+	}
 	if row["for"] != "" {
-		name = fmt.Sprintf("%s ticket · %s", g["name"], m.placeName(row["for"]))
+		name = fmt.Sprintf("%s ticket · %s", name, m.placeName(row["for"]))
 	}
 	return stripe.Line{Name: name, Cents: centsOf(row["amount"])}
 }
 
-func (m *Model) paidReturn(ids []string) string {
+func (c *Checkout) paidReturn(m *Model, ids []string) string {
 	for _, id := range ids {
 		row, ok := m.Table("PAYMENT").Get(id)
 		if !ok {
 			continue
 		}
-		if g, ok := m.Table("GROUP").Get(row["group"]); ok && g["href"] != "" {
+		g, ok := m.Table("GROUP").Get(row["group"])
+		if g["kind"] == "ticket" || g["kind"] == "item" {
+			event, _ := m.Table("GROUP").Get(g["parent"])
+			app := "when"
+			if event["theme"] != "" {
+				app = "gather"
+			}
+			return c.config.Origin(app) + event["path"]
+		}
+		if ok && g["href"] != "" {
 			return g["href"]
 		}
 	}
@@ -150,7 +167,7 @@ func (c *Checkout) pay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m := c.s.Model()
-	back := m.paidReturn(ids)
+	back := c.paidReturn(m, ids)
 	if back == "" {
 		http.NotFound(w, r)
 		return
@@ -174,6 +191,9 @@ func (c *Checkout) open(ctx context.Context, m *Model, owed []store.Row, back, l
 		if row["stripe_checkout"] != "" && !slices.Contains(opened, row["stripe_checkout"]) {
 			opened = append(opened, row["stripe_checkout"])
 		}
+	}
+	if len(owed) > checkoutLinesMax {
+		return "", access.Invalid("that's more than %d things to pay at once; pay them from each purchase's email", checkoutLinesMax)
 	}
 	for _, id := range opened {
 		session, err := c.config.Stripe.Get(ctx, id)

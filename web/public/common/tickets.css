@@ -1,0 +1,55 @@
+.tickets-panel { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+.tickets-panel[hidden] { display: none; }
+
+.tickets-hint { margin: -4px 0 0; }
+
+.tickets-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+.tickets-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.tickets-type, .tickets-guest, .tickets-amount { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; }
+
+.tickets-guest { flex: 1; min-width: 120px; }
+
+.tickets-amount { width: 76px; text-align: right; }
+
+.tickets-stepper { display: flex; align-items: center; gap: 8px; }
+
+.tickets-count { min-width: 1.5em; text-align: center; }
+
+.tickets-held { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+
+.tickets-addons { margin-top: 4px; }
+
+.tickets-total { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line); }
+
+.visitor-tickets .tickets-row { margin-top: 8px; }
+
+.visitor-ticket-rows { display: flex; flex-direction: column; }
+
+.visitor-field-label { margin-top: 12px; font-size: 13.5px; font-weight: 600; }
+
+.visitor-tickets .tickets-guest { flex-basis: 100%; }
+
+.tickets-editor { display: flex; flex-direction: column; gap: 12px; }
+
+.tickets-editor-title { margin: 8px 0 0; font-size: 15px; }
+
+.tickets-editor-row { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+
+.tickets-editor-line { display: flex; align-items: center; gap: 8px; }
+
+.tickets-editor-name { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; font-weight: 600; }
+
+.tickets-editor-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+
+.tickets-editor-row .link-button { align-self: flex-start; }
+
+.tickets-editor-holders { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13.5px; }
+
+.tickets-editor-holders-title { font-weight: 600; font-size: 13.5px; }
+
+.tickets-editor-new { border-style: dashed; }
+
+.tickets-unpaid { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }

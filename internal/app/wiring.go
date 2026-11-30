@@ -116,7 +116,7 @@ func NewCore(cfg Config) *Core {
 	pictures := db.NewPictures(dataStore, cfg.Bucket)
 	payKey := hmac.New(sha256.New, cfg.AccessKey)
 	payKey.Write([]byte("payment links"))
-	checkout := db.NewCheckout(dataStore, db.CheckoutConfig{Stripe: cfg.Stripe, Key: payKey.Sum(nil)})
+	checkout := db.NewCheckout(dataStore, db.CheckoutConfig{Stripe: cfg.Stripe, Key: payKey.Sum(nil), Origin: hosts.Origin(cfg.Domain)})
 	db.NewMembershipMailer(dataStore, db.MembershipMailConfig{Sender: cfg.Mail, Celebrate: cfg.CelebrateMail, Origin: hosts.Origin(cfg.Domain), PayKey: payKey.Sum(nil)})
 	search := db.NewSearcher(dataStore, cfg.Bucket, cfg.Embedder)
 	taglineOf := func(key string) func() string {
@@ -179,7 +179,8 @@ func NewCore(cfg Config) *Core {
 	whenPages := db.NewWhenPages(dataStore, cfg.Bucket, calendarStyle, invitationArt)
 	partyPages := db.NewPartyPages(dataStore, cfg.Bucket, celebrateStyle, invitationArt, payKey.Sum(nil))
 	partyPages.Register(celebrateMux)
-	checkout.RegisterPages(celebrateMux)
+	checkout.RegisterPay(celebrateMux)
+	checkout.RegisterHook(celebrateMux)
 	askMux := http.NewServeMux()
 	db.RegisterMailHook(askMux, dataStore, pictures, cfg.ArtifactsMail.SigningKey)
 	loopMux := http.NewServeMux()
@@ -214,9 +215,10 @@ func NewCore(cfg Config) *Core {
 	serve.Pages(gatherMux, "web/gather/index.html", "/{$}", "/g/{key}", "/g/{key}/{section...}")
 	serve.Pages(gatherMux, "web/gather/connected.html", db.HighlightsConnectedPath)
 	whenPages.RegisterGather(gatherMux)
+	checkout.RegisterPay(gatherMux)
 	invitationArt.RegisterThemes(celebrateMux)
 	invitations := db.RegisterInvitations(calendarMux, api, dataStore, pictures, tokens, db.InvitationConfig{
-		Sender: cfg.CalendarMail.Sender, ReplyTo: cfg.CalendarMail.ReplyTo, SigningKey: cfg.CalendarMail.SigningKey, Origin: hosts.Origin(cfg.Domain),
+		Sender: cfg.CalendarMail.Sender, ReplyTo: cfg.CalendarMail.ReplyTo, SigningKey: cfg.CalendarMail.SigningKey, Origin: hosts.Origin(cfg.Domain), PayKey: payKey.Sum(nil),
 	})
 	invitations.RegisterGuestPages(gatherMux)
 	invitations.RegisterVisitorPages(gatherMux)
