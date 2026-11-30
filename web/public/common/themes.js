@@ -36,6 +36,8 @@ function cssVars(t) {
     '--frame-inset': t.card.frame.inset, '--frame-border': t.card.frame.border, '--frame-shadow': t.card.frame.shadow,
     '--rule-width': t.text.rule.width, '--rule-height': t.text.rule.height, '--rule-style': t.text.rule.style, '--rule-color': color(t.text.rule.color),
     '--backdrop': t.page.backdrop, '--backdrop-ink': t.page.ink, '--backdrop-muted': t.page.muted,
+    '--photo-frame': t.photos.frame, '--photo-ink': t.photos.ink, '--photo-font': font(t.photos.font), '--photo-size': t.photos.size,
+    '--photo-radius': t.photos.radius, '--photo-padding': t.photos.padding, '--photo-shadow': t.photos.shadow, '--photo-tilt': t.photos.tilt,
   };
   for (const role of roles) {
     const r = t.text[role];
@@ -118,7 +120,7 @@ export function lookFrom({theme = '', envelope = '', seal = '', liner = '', desi
   return {theme, envelope, seal, liner, design: design ? JSON.parse(design) : {}, cardPicture, backdrop};
 }
 
-export const standardWords = {coming: 'Who’s coming', yes: 'Yes', maybe: 'Maybe', no: 'No', none: 'No response'};
+export const standardWords = {coming: 'Who’s coming', yes: 'Yes', maybe: 'Maybe', no: 'No', none: 'No response', support: 'Additional Support', supportNote: 'Help enhance the event experience.'};
 
 export function lookWords(look) {
   return lookTheme(look).words;

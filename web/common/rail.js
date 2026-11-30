@@ -77,10 +77,9 @@ export function sourceLine(g, className, runs) {
   mark.src = `/brand/apps/${source.app}.png`;
   mark.alt = '';
   const line = el('div', className + ' magic-source');
-  line.append(svg('sparkle'));
   if (source.app !== 'loop') {
     open.append(mark, el('span', '', `${source.name} - open this ${source.thing}`));
-    line.append(el('span', '', 'From '), open);
+    line.append(svg('sparkle'), el('span', '', 'From '), open);
     return line;
   }
   if (!g.slug) {

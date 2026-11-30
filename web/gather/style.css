@@ -318,6 +318,8 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .invite-backdrop .page-title::after { left: 0; right: auto; bottom: 0; width: var(--rule-width); height: 0; background: none; border-top: var(--rule-height) var(--rule-style) var(--rule-color); }
 
+.invite-backdrop { position: relative; }
+
 .invite-backdrop .invite-section-body { padding: 24px; border-radius: 16px; background: var(--card); color: var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); }
 
 @media (max-width: 600px) {
@@ -449,13 +451,27 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .nav-add:hover { background: rgba(255, 255, 255, 0.08); }
 
 
-.invite-page { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; min-height: calc(100dvh - 48px); padding: 40px max(32px, calc((100% - 1120px) / 2)) 120px; background: var(--backdrop); }
+.invite-page { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start; min-height: calc(100dvh - 48px); padding: 40px max(32px, calc((100% - 1120px) / 2)) 120px; background: var(--backdrop); }
 
 .invite-page.is-sealed { grid-template-columns: minmax(0, 1fr); }
 
 .invite-page { position: relative; }
 
 .invite-host-tools { position: absolute; top: 14px; right: 18px; z-index: 60; display: flex; gap: 8px; }
+
+.invite-edit-split { display: flex; align-items: stretch; }
+
+.invite-edit-split .hero-image-menu-holder { display: flex; }
+
+.invite-edit-split .invite-edit-more { height: auto; align-self: stretch; }
+
+.invite-edit-split .invite-edit { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+.invite-edit-split .invite-edit-more { margin-left: -1px; padding: 0 12px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+
+.invite-edit-split .invite-edit-more svg { width: 16px; height: 16px; }
+
+.invite-edit-split .hero-image-menu { top: calc(100% + 6px); bottom: auto; right: 0; left: auto; min-width: 200px; }
 
 .invite-page.is-sealed .invite-side { display: none; }
 
@@ -498,6 +514,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
   .invite-side .reply-panel { order: -1; width: 100%; max-width: 560px; margin: 0 auto; scroll-margin-top: 64px; }
   .invite-side > :not(.reply-panel) { order: 1; width: 100%; max-width: 560px; margin: 0 auto; }
   .invite-host-tools { position: static; justify-content: flex-end; order: -2; }
+  .invite-backdrop > .invite-host-tools { position: absolute; top: 14px; right: 14px; }
   body.phone-chrome > .tabbar .tab-button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 100%; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
   body.phone-chrome > .tabbar .tab-button.is-active { color: var(--brand); }
   body.phone-chrome > .tabbar .tab-host { flex: 1; display: flex; position: relative; }
@@ -508,29 +525,23 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
   .tab-host-item svg { width: 20px; height: 20px; }
 }
 
-.photos-body { display: flex; flex-direction: column; gap: 20px; }
+.invite-backdrop .invite-section-body.photos-body { padding: 0; border-radius: 0; background: none; color: var(--backdrop-ink); box-shadow: none; }
 
-.album-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.photos-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 18px; }
 
-.album-link { background: var(--accent); color: var(--card); }
+.photos-title { margin: 0; font-size: 20px; }
 
-.album-where { color: var(--muted); font-size: 14px; }
+.photos-editor { display: flex; flex-direction: column; gap: 20px; }
 
-.highlight-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.highlight-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 
-.highlight-tile { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.highlight-tile { position: relative; cursor: grab; }
+
+.highlight-tile img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--input); }
 
 .highlight-tile.is-dragging { opacity: 0.4; }
 
-.highlight-tile[draggable="true"] { cursor: grab; }
-
-.highlight-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
-
-.highlight-open img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.25s ease; }
-
-.highlight-open:hover img { transform: scale(1.03); }
-
-.highlight-making { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+.highlight-making { display: grid; place-items: center; aspect-ratio: 1; border-radius: 8px; background: var(--input); color: var(--muted); font-size: 13px; }
 
 .highlight-remove { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.55); color: #fff; cursor: pointer; opacity: 0; transition: opacity 0.15s ease; }
 
@@ -544,7 +555,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .highlight-empty { margin: 0; color: var(--muted); }
 
-.highlight-host { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding-top: 20px; border-top: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }
+.highlight-host { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding-bottom: 20px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }
 
 .highlight-host-title, .album-label { display: block; margin: 0 0 6px; font-size: 15px; font-weight: 700; }
 
@@ -562,5 +573,4 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 @media (max-width: 700px) {
   .highlight-host { grid-template-columns: 1fr; }
-  .highlight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 }

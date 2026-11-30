@@ -21,5 +21,6 @@
     "hosts": {"font": "body", "size": "15px", "weight": "400", "style": "normal", "case": "none", "spacing": "0.06em", "lineHeight": "1.4", "color": "accent"},
     "rule": {"width": "84px", "height": "2px", "style": "solid", "color": "accent"}
   },
-  "words": {"coming": "Who’s coming", "yes": "Yes", "maybe": "Maybe", "no": "No", "none": "No response"}
+  "photos": {"frame": "#fdfcf8", "ink": "#2f3a5c", "font": "Caveat, 'Bradley Hand', 'Segoe Print', cursive", "size": "20px", "radius": "2px", "padding": "10px 10px 0", "shadow": "0 2px 4px rgba(0, 0, 0, 0.18), 0 10px 24px rgba(0, 0, 0, 0.22)", "tilt": "2.5deg"},
+  "words": {"coming": "Who’s coming", "yes": "Yes", "maybe": "Maybe", "no": "No", "none": "No response", "support": "Additional Support", "supportNote": "Help enhance the event experience."}
 }

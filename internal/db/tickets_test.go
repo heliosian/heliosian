@@ -11,16 +11,15 @@ import (
 )
 
 type ticketSetup struct {
-	adult, childcare, staffOnly, pwyw, cover, donation string
+	adult, childcare, staffKid, pwyw, cover, donation string
 }
 
 func (h *inviteHarness) ticketTypes() ticketSetup {
 	h.t.Helper()
-	m := h.s.Model()
 	ids := h.setup([]Edit{
-		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": h.event, "name": "Adult", "status": "open", "order": "a", "price": "75", "eligible": m.slugGroup("adults")}},
-		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": h.event, "name": "Childcare", "status": "open", "order": "b", "price": "20", "eligible": m.slugGroup("students"), "capacity": "1"}},
-		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": h.event, "name": "Staff", "status": "open", "order": "c", "eligible": m.slugGroup("staff")}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": h.event, "name": "Adult", "status": "open", "order": "a", "price": "75", "ages": "adults"}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": h.event, "name": "Childcare", "status": "open", "order": "b", "price": "20", "ages": "kids", "capacity": "1"}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": h.event, "name": "Staff Kid", "status": "open", "order": "c", "ages": "kids"}},
 		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": h.event, "name": "Audience", "status": "open", "order": "d", "price": "20", "pricing": "suggested"}},
 		{Insert: "GROUP", Row: map[string]any{"kind": "item", "parent": h.event, "name": "Cover a staff ticket", "status": "open", "order": "e", "price": "75"}},
 		{Insert: "GROUP", Row: map[string]any{"kind": "item", "parent": h.event, "name": "Donation", "status": "open", "order": "f", "pricing": "suggested"}},
@@ -95,13 +94,13 @@ func TestTicketsRefuseTheIneligibleTheTakenAndTheFull(t *testing.T) {
 	h := newInviteHarness(t)
 	ts := h.ticketTypes()
 	for name, order := range map[string]map[string]any{
-		"a student on an adult ticket":        {"tickets": []map[string]any{{"type": ts.adult, "person": student}}},
-		"a parent on a staff ticket":          {"tickets": []map[string]any{{"type": ts.staffOnly, "person": parent}}},
-		"a named guest on an eligible ticket": {"tickets": []map[string]any{{"type": ts.childcare, "name": "Kit Rivera"}}},
-		"someone outside the household":       {"tickets": []map[string]any{{"type": ts.pwyw, "person": staff}}},
-		"one person twice":                    {"tickets": []map[string]any{{"type": ts.adult, "person": parent}, {"type": ts.pwyw, "person": parent}}},
-		"less than Stripe takes":              {"tickets": []map[string]any{{"type": ts.pwyw, "person": parent, "amount": "0.25"}}},
-		"nothing":                             {"tickets": []map[string]any{}},
+		"a student on an adults' ticket":     {"tickets": []map[string]any{{"type": ts.adult, "person": student}}},
+		"a parent on a kids' ticket":         {"tickets": []map[string]any{{"type": ts.staffKid, "person": parent}}},
+		"a child guest on an adults' ticket": {"tickets": []map[string]any{{"type": ts.adult, "name": "Kit Rivera", "child": true}}},
+		"someone outside the household":      {"tickets": []map[string]any{{"type": ts.pwyw, "person": staff}}},
+		"one person twice":                   {"tickets": []map[string]any{{"type": ts.adult, "person": parent}, {"type": ts.pwyw, "person": parent}}},
+		"less than Stripe takes":             {"tickets": []map[string]any{{"type": ts.pwyw, "person": parent, "amount": "0.25"}}},
+		"nothing":                            {"tickets": []map[string]any{}},
 	} {
 		if rec, _ := h.buy(rowan, order); rec.Code == http.StatusOK {
 			t.Errorf("%s went through", name)
@@ -121,6 +120,118 @@ func TestTicketsRefuseTheIneligibleTheTakenAndTheFull(t *testing.T) {
 	}
 	if rec, _ := h.buy(rowan, map[string]any{"items": []map[string]any{{"item": ts.cover, "quantity": 20}, {"item": ts.cover, "quantity": 20}, {"item": ts.cover, "quantity": 20}, {"item": ts.cover, "quantity": 20}, {"item": ts.cover, "quantity": 20}, {"item": ts.donation, "amount": "5"}}}); rec.Code == http.StatusOK {
 		t.Error("an order of more than Checkout's 100 lines went through")
+	}
+}
+
+func TestGuestsPickTheirTicketUnlessTheyAreChildren(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	rec, bought := h.buy(rowan, map[string]any{"tickets": []map[string]any{
+		{"type": ts.adult, "name": "Alex Rivera"},
+		{"type": ts.staffKid, "name": "Sam Rivera"},
+		{"type": ts.childcare, "name": "Max Rivera", "child": true},
+	}})
+	if rec.Code != http.StatusOK || bought.Tickets != 3 {
+		t.Fatalf("guests of their own choosing answered %d %s", rec.Code, rec.Body)
+	}
+	m := h.s.Model()
+	for _, member := range m.Table("MEMBER").Referencing("group", ts.childcare) {
+		if p, _ := m.Table("PERSON").Get(member["person"]); p["child"] != "Yes" {
+			t.Errorf("the guest marked a child is kept as %v", p)
+		}
+	}
+	event, _ := m.Table("GROUP").Get(h.event)
+	for _, ticket := range []string{ts.adult, ts.staffKid, ts.childcare} {
+		for _, member := range m.Table("MEMBER").Referencing("group", ticket) {
+			if row, ok := m.Table("MEMBER").Find(h.event, member["person"]); !ok || row["member"] != "yes" || row["guest_of"] != parent {
+				t.Errorf("a ticket guest is on the guest list as %v, %v; want Rowan's guest", row, ok)
+			}
+			if row, ok := m.Table("MEMBER").Find(event["rsvp_yes"], member["person"]); !ok || row["member"] != "yes" {
+				t.Errorf("a ticket guest hasn't said yes: %v, %v", row, ok)
+			}
+		}
+	}
+}
+
+func TestGuestsAnswerTheQuestionsForTheirAge(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	qs := h.setup([]Edit{
+		{Insert: "QUESTION", Row: map[string]any{"group": h.event, "order": "i", "text": "Any dietary needs?", "kind": "text", "asked": "adults"}},
+		{Insert: "QUESTION", Row: map[string]any{"group": h.event, "order": "j", "text": "Joining the kids' room?", "kind": "yes_no", "asked": "kids"}},
+		{Insert: "QUESTION", Row: map[string]any{"group": gala, "order": "k", "text": "Another event's question", "kind": "text", "asked": "everyone"}},
+	})
+	for name, pick := range map[string]map[string]any{
+		"a child answering an adults' question": {"type": ts.childcare, "name": "Max", "child": true, "answers": []map[string]any{{"question": qs[0], "value": "None"}}},
+		"another event's question":              {"type": ts.adult, "name": "Alex", "answers": []map[string]any{{"question": qs[2], "value": "Hi"}}},
+	} {
+		if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{pick}}); rec.Code == http.StatusOK {
+			t.Errorf("%s went through", name)
+		}
+	}
+	rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{
+		{"type": ts.adult, "name": "Alex", "answers": []map[string]any{{"question": qs[0], "value": " Vegetarian "}}},
+		{"type": ts.childcare, "name": "Max", "child": true, "answers": []map[string]any{{"question": qs[1], "value": "yes"}}},
+	}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("guests answering answered %d %s", rec.Code, rec.Body)
+	}
+	m := h.s.Model()
+	got := map[string]string{}
+	for _, q := range qs[:2] {
+		for _, a := range m.Table("ANSWER").Referencing("question", q) {
+			p, _ := m.Table("PERSON").Get(a["person"])
+			got[p["name_long"]+"|"+q] = a["value"]
+		}
+	}
+	if got["Alex|"+qs[0]] != "Vegetarian" || got["Max|"+qs[1]] != "yes" || len(got) != 2 {
+		t.Errorf("guests' answers %v", got)
+	}
+}
+
+func TestABuyerGivesAtOneTier(t *testing.T) {
+	h := newInviteHarness(t)
+	ids := h.setup([]Edit{
+		{Insert: "GROUP", Row: map[string]any{"kind": "tier", "parent": h.event, "name": "Sponsor", "status": "open", "order": "a", "price": "250", "description": "Art supplies for a classroom"}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "tier", "parent": h.event, "name": "Closed", "status": "closed", "order": "b", "price": "50"}},
+	})
+	if rec, _ := h.buy(rowan, map[string]any{"tier": ids[1]}); rec.Code == http.StatusOK {
+		t.Error("a tier no longer offered took a gift")
+	}
+	if rec, _ := h.buy(rowan, map[string]any{"tier": h.event}); rec.Code == http.StatusOK {
+		t.Error("something that isn't a tier took a gift")
+	}
+	rec, bought := h.buy(rowan, map[string]any{"tier": ids[0]})
+	if rec.Code != http.StatusOK || bought.Pay == "" {
+		t.Fatalf("giving at a tier answered %d %s", rec.Code, rec.Body)
+	}
+	if got := h.owed(ids[0]); len(got) != 1 || got[0] != "250" {
+		t.Errorf("the Sponsor gift is %v", got)
+	}
+}
+
+func TestABuyerChoosesWhatToGiveAtAnOpenTier(t *testing.T) {
+	h := newInviteHarness(t)
+	ids := h.setup([]Edit{
+		{Insert: "GROUP", Row: map[string]any{"kind": "tier", "parent": h.event, "name": "Friend", "status": "open", "order": "a", "price": "50", "pricing": "suggested"}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "tier", "parent": h.event, "name": "Sponsor", "status": "open", "order": "b", "price": "250"}},
+	})
+	for name, amount := range map[string]string{"nothing": "0", "less than Stripe takes": "0.25", "not an amount": "lots"} {
+		if rec, _ := h.buy(rowan, map[string]any{"tier": ids[0], "tierAmount": amount}); rec.Code == http.StatusOK {
+			t.Errorf("giving %s at an open tier went through", name)
+		}
+	}
+	if rec, _ := h.buy(rowan, map[string]any{"tier": ids[0], "tierAmount": "$120"}); rec.Code != http.StatusOK {
+		t.Fatalf("choosing what to give answered %d %s", rec.Code, rec.Body)
+	}
+	if rec, _ := h.buy(rowan, map[string]any{"tier": ids[1], "tierAmount": "1"}); rec.Code != http.StatusOK {
+		t.Fatalf("a set tier answered %d %s", rec.Code, rec.Body)
+	}
+	if got := h.owed(ids[0]); len(got) != 1 || got[0] != "120" {
+		t.Errorf("the Friend gift is %v, want what the buyer chose", got)
+	}
+	if got := h.owed(ids[1]); len(got) != 1 || got[0] != "250" {
+		t.Errorf("the Sponsor gift is %v, want its set price whatever amount came with it", got)
 	}
 }
 
@@ -150,10 +261,9 @@ func TestSuggestedPricesTakeWhatTheBuyerChooses(t *testing.T) {
 func TestVisitorsBuyTicketsOnAPublicInvitation(t *testing.T) {
 	h := newVisitorHarness(t)
 	h.iv.config.PayKey = testPayKey
-	m := h.s.Model()
 	ids := apply(t, h.s, []Edit{
-		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": gala, "name": "Audience", "status": "open", "price": "20", "pricing": "suggested"}},
-		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": gala, "name": "Staff", "status": "open", "eligible": m.slugGroup("staff")}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": gala, "name": "Audience", "status": "open", "price": "20", "pricing": "suggested", "ages": "adults"}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": gala, "name": "Kids", "status": "open", "ages": "kids"}},
 	})
 	post := func(body any) *httptest.ResponseRecorder {
 		raw, _ := json.Marshal(body)
@@ -167,17 +277,20 @@ func TestVisitorsBuyTicketsOnAPublicInvitation(t *testing.T) {
 	if rec.Code != http.StatusOK || bought.Tickets != 2 || bought.Pay == "" {
 		t.Fatalf("a visitor buying answered %d %s", rec.Code, rec.Body)
 	}
-	m = h.s.Model()
+	m := h.s.Model()
 	email, _ := m.Table("PERSON_EMAIL").Find("sam@example.com", "Yes")
 	buyer := email["person"]
 	if row, ok := m.Table("MEMBER").Find(ids[0], buyer); !ok || row["member"] != "yes" {
 		t.Error("the buyer named themselves and holds no ticket")
 	}
-	if rec := post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "tickets": []map[string]any{{"type": ids[1], "name": "Pat"}}}); rec.Code == http.StatusOK {
-		t.Error("a visitor took a staff-only ticket")
+	if rec := post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "tickets": []map[string]any{{"type": ids[1], "name": "Pat"}}}); rec.Code != http.StatusOK {
+		t.Errorf("a visitor's guest, not said to be a child, couldn't pick the kids' ticket: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "tickets": []map[string]any{{"type": ids[0], "name": "Jo", "child": true}}}); rec.Code == http.StatusOK {
+		t.Error("a visitor put a child on an adults' ticket")
 	}
 	if rec := post(map[string]any{"name": "Maya Lindqvist", "email": "maya.lindqvist@example.org", "tickets": []map[string]any{{"type": ids[1], "name": "Maya Lindqvist"}}}); rec.Code == http.StatusOK {
-		t.Error("a signed-out order took a staff-only ticket in a staff member's name")
+		t.Error("a signed-out order put an adult in the directory on a kids' ticket")
 	}
 	if rec := post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "tickets": []map[string]any{{"type": ids[0], "person": parent}}}); rec.Code == http.StatusOK {
 		t.Error("a visitor gave a ticket to someone in the directory by ID")
@@ -186,7 +299,6 @@ func TestVisitorsBuyTicketsOnAPublicInvitation(t *testing.T) {
 
 func TestAnEventsHostsKeepItsTicketsAndAddOns(t *testing.T) {
 	h := newInviteHarness(t)
-	m := h.s.Model()
 	write := func(viewer string, edits ...Edit) ([]string, error) {
 		return Write(t.Context(), h.s, access.Actor{Email: "x@example.org"}, Env{Viewer: viewer, Now: testNow}, Batch{Batch: edits})
 	}
@@ -198,7 +310,7 @@ func TestAnEventsHostsKeepItsTicketsAndAddOns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the host can't add a ticket: %v", err)
 	}
-	if _, err := write(staff, Edit{Set: ids[0], Cells: map[string]any{"price": "20", "pricing": "suggested", "capacity": "100", "eligible": m.slugGroup("adults")}}); err != nil {
+	if _, err := write(staff, Edit{Set: ids[0], Cells: map[string]any{"price": "20", "pricing": "suggested", "capacity": "100", "ages": "adults"}}); err != nil {
 		t.Fatalf("the host can't price the ticket and say who holds it: %v", err)
 	}
 	if _, err := write(parent, Edit{Set: ids[0], Cells: map[string]any{"price": "1"}}); err == nil {
@@ -206,5 +318,26 @@ func TestAnEventsHostsKeepItsTicketsAndAddOns(t *testing.T) {
 	}
 	if _, err := write(staff, Edit{Delete: ids[0]}); err != nil {
 		t.Errorf("the host can't take away a ticket nobody holds: %v", err)
+	}
+}
+
+func TestAPassedEventsTicketsStayAsTheyWere(t *testing.T) {
+	h := newInviteHarness(t)
+	write := func(viewer string, edits ...Edit) ([]string, error) {
+		return Write(t.Context(), h.s, access.Actor{Email: "x@example.org"}, Env{Viewer: viewer, Now: testNow}, Batch{Batch: edits})
+	}
+	ids, err := write(staff, Edit{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": h.event, "name": "Adult", "status": "open", "order": "a", "added_by": staff}})
+	if err != nil {
+		t.Fatalf("the host can't add a ticket: %v", err)
+	}
+	apply(t, h.s, []Edit{{Set: h.event, Cells: map[string]any{"start": "2026-09-01 18:00", "end": "2026-09-01 21:00"}}})
+	for name, edit := range map[string]Edit{
+		"repriced a ticket":     {Set: ids[0], Cells: map[string]any{"price": "20"}},
+		"took a ticket away":    {Delete: ids[0]},
+		"added a donation tier": {Insert: "GROUP", Row: map[string]any{"kind": "tier", "parent": h.event, "name": "Friend", "status": "open", "order": "b", "added_by": staff}},
+	} {
+		if _, err := write(staff, edit); err == nil {
+			t.Errorf("the host of a passed event %s", name)
+		}
 	}
 }

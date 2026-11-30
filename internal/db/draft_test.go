@@ -55,6 +55,8 @@ func TestAGuestIsFoundByAddressOrAdded(t *testing.T) {
 		{Delete: memberRow(t, s, "grp00000000513", parent)},
 		{Delete: memberRow(t, s, "grp00000020073", parent)},
 		{Delete: memberRow(t, s, "grp00000020075", parent)},
+		{Delete: memberRow(t, s, "grp00000009112", parent)},
+		{Delete: memberRow(t, s, "grp00000009122", parent)},
 		{Set: tacoNight, Cells: map[string]any{"join": "none"}},
 	})
 	if rec := addGuest("rowan.ashdown@example.org", "friend@example.net"); rec.Code != http.StatusForbidden {

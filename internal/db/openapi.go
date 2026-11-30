@@ -513,7 +513,7 @@ func spec() schema {
 			"post": schema{
 				"tags":        []string{"do"},
 				"summary":     "Buy an event's tickets and items",
-				"description": "Takes the event's tickets for people in the caller's household, eligible for each, or for guests named here, at most one each and while there is room, and its items, paying a ticket's or item's price or, where its pricing is suggested, the amount given (nothing, or at least $0.50). Writes a membership of the ticket for each, and a payment the caller owes for each one that costs something, all at once, and mails the caller what they have; answers a pay link for those payments.",
+				"description": "Takes the event's tickets for people in the caller's household, of each ticket's ages, or for guests named here (a guest marked child takes no adults' ticket), at most one each and while there is room, and its items, paying a ticket's or item's price or, where its pricing is suggested, the amount given (nothing, or at least $0.50). Writes a membership of the ticket for each, and a payment the caller owes for each one that costs something, all at once, and mails the caller what they have; answers a pay link for those payments.",
 				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": schema{
 					"type":     "object",
 					"required": []string{"event"},
@@ -523,8 +523,15 @@ func spec() schema {
 							"type":   schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "The ticket, a GROUP of kind ticket under the event."},
 							"person": schema{"type": "string", "pattern": idPattern(PersonPrefix), "description": "Who holds it, in the caller's household."},
 							"name":   schema{"type": "string", "description": "A guest's name, in place of person."},
+							"child":  schema{"type": "boolean", "description": "The named guest is a child."},
+							"answers": schema{"type": "array", "description": "The named guest's answers to the event's questions for them.", "items": schema{"type": "object", "required": []string{"question", "value"}, "properties": schema{
+								"question": schema{"type": "string", "pattern": idPattern(QuestionPrefix)},
+								"value":    schema{"type": "string"},
+							}}},
 							"amount": schema{"type": "string", "description": "What to pay, in dollars, where the ticket's pricing is suggested."},
 						}}},
+						"tier":       schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "A level of giving, a GROUP of kind tier under the event, paid at its price; at most one."},
+						"tierAmount": schema{"type": "string", "description": "What to give, in dollars, at least $0.50, where the tier's pricing is suggested."},
 						"items": schema{"type": "array", "items": schema{"type": "object", "required": []string{"item"}, "properties": schema{
 							"item":     schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "The item, a GROUP of kind item under the event."},
 							"quantity": schema{"type": "integer", "minimum": 0, "description": "How many, for an item at a set price."},

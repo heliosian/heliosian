@@ -219,7 +219,7 @@ const PolicySource = `
       (and (= @g.kind "party")
            (or (= @g.parent.kind "celebration")
                (and (= @g.parent.kind "category") (= @g.parent.parent.kind "celebration"))))
-      (and (in @g.kind "ticket" "item") (= @g.parent.kind "event"))))
+      (and (in @g.kind "ticket" "item" "tier") (= @g.parent.kind "event"))))
 
 ; @p is a party whose celebration has its tickets on sale
 (define (on_sale @p)
@@ -544,7 +544,7 @@ const PolicySource = `
 ; the waitlist of a party the viewer may see
 (read GROUP (exists GROUP @p (= waitlist @row) (= kind "party") (visible @p)))
 ; the tickets and items an event the viewer may see sells
-(read GROUP (and (in kind "ticket" "item") (exists GROUP @e (= id @row.parent) (visible @e))))
+(read GROUP (and (in kind "ticket" "item" "tier") (exists GROUP @e (= id @row.parent) (visible @e))))
 ; the group that manages a group the viewer may see
 (read GROUP (manages_visible @row))
 ; who said they are coming, or not, to a group the viewer may see
@@ -553,7 +553,7 @@ const PolicySource = `
 (read GROUP
   (id parent kind status slug name subtitle description color flyer share_picture pronunciation url listed
    default order visible_to members_visible_to managed_by address phone posting replying unsubscribed join adding
-   eligible notify capacity minimum waitlist rsvp_yes rsvp_no rsvp_maybe maybe chair_offers leads audience hidden_for guests_invited_by auto_invite remind_days remind_after_days resend_days invite_subject invite_message invite_picture theme envelope seal liner hosted_by invitation sales_closed design card_picture backdrop_picture album priority price unit pricing parent_ticket_required
+   eligible notify capacity minimum waitlist rsvp_yes rsvp_no rsvp_maybe maybe chair_offers leads audience hidden_for guests_invited_by auto_invite remind_days remind_after_days resend_days invite_subject invite_message invite_picture theme envelope seal liner hosted_by invitation sales_closed design card_picture backdrop_picture album priority price unit pricing ages parent_ticket_required
    parent_attendance restriction start end all_day timing location place added_by added path href who_href loop_href when_href team_href celebrate_href)
   true)
 ; whether a family's adults all share their address and phone, to its members
@@ -1220,8 +1220,13 @@ const PolicySource = `
 (set SETTING.value (and (admin_of "celebrate") (= @old.app "celebrate")))
 ; a Celebrate setting not yet written
 (insert SETTING (and (admin_of "celebrate") (= @new.app "celebrate")))
-; make a plain group to host parties
-(insert GROUP (and (= @new.kind "group") (or (admin_of "celebrate") (exists GROUP @c (= kind "celebration") (cohosts_celebration @c)))))
+; make a plain group of one's own to host a party, seen by its managers alone, or a waitlist under a party one runs, seen as the party is
+(insert GROUP
+  (and (= @new.kind "group") (= @new.added_by @viewer)
+       (or (admin_of "celebrate") (exists GROUP @c (= kind "celebration") (cohosts_celebration @c)))
+       (or (and (blank @new.parent) (blank @new.visible_to) (blank @new.members_visible_to))
+           (and (= @new.parent.kind "party") (runs_celebration @new.parent)
+                (= @new.visible_to @new.parent.visible_to) (= @new.members_visible_to @new.parent.visible_to)))))
 ; add a celebration under the Celebrate category
 (insert GROUP
   (and (admin_of "celebrate") (= @new.kind "celebration") (= @new.parent (slug "celebrate"))
@@ -1326,9 +1331,10 @@ const PolicySource = `
 ; a group's managers say how many places it has
 (set GROUP.capacity (runs_list @old))
 ; a party's hosts set its price
-(set GROUP.price (and (runs_list @old) (in @old.kind "party" "ticket" "item")))
+(set GROUP.price (and (runs_list @old) (in @old.kind "party" "ticket" "item" "tier")))
 ; an event's hosts say whether a ticket's or item's price only suggests what to pay
-(set GROUP.pricing (and (runs_list @old) (in @old.kind "ticket" "item")))
+(set GROUP.pricing (and (runs_list @old) (in @old.kind "ticket" "item" "tier")))
+(set GROUP.ages (and (runs_list @old) (= @old.kind "ticket")))
 ; a party's hosts, and Celebrate admins for a celebration, give its street address
 (set GROUP.address_override (and (runs_list @old) (in @old.kind "party" "celebration")))
 ; a party's hosts bill a place they give at its price, owed and not yet invoiced
@@ -2189,6 +2195,14 @@ func (m *Model) Authorize(env Env, c Change) error {
 		row := changedRow(c)
 		if g, ok := m.answeredFor(row["group"]); ok && g["kind"] == "event" && passed(g, env.Now) {
 			return access.Forbidden("this event has passed")
+		}
+	}
+	if c.Table == "GROUP" {
+		row := changedRow(c)
+		if slices.Contains([]string{"ticket", "item", "tier"}, row["kind"]) {
+			if event, ok := m.Table("GROUP").Get(row["parent"]); ok && event["kind"] == "event" && passed(event, env.Now) {
+				return access.Forbidden("this event has passed, so its tickets can no longer change")
+			}
 		}
 	}
 	r := m.newRun(env)

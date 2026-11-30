@@ -28,6 +28,8 @@
 
 .count-row.is-no .count-row-mark, .count-row.is-no .count-row-count { color: #b3261e; }
 
+.count-row.is-waiting .count-row-mark { background: var(--accent-wash, #eef6f5); color: var(--ticket-text, var(--brand)); }
+
 .count-row.is-pending .count-row-mark { background: var(--maybe-wash, #fff8e8); color: var(--maybe-text, #7a5a00); }
 
 .count-row.is-ticket .count-row-mark { background: var(--accent-wash, #eef6f5); }

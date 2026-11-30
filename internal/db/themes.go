@@ -39,6 +39,7 @@ var themeBase = func() map[string]any {
 var (
 	themeKey       = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	cssURL         = regexp.MustCompile(`url\(\s*(?:"([^"]*)"|'([^']*)'|([^"'()\s]*))\s*\)`)
+	photoTilt      = regexp.MustCompile(`^\d{1,2}(\.\d+)?deg$`)
 	themeMailPaths = []string{"page.backdrop", "page.ink", "page.muted", "envelope.body", "envelope.side", "envelope.front", "envelope.flap", "envelope.liner", "seal.color", "seal.ink", "card.background", "card.ink", "card.accent", "card.accentInk"}
 	themeTextRoles = []string{"kicker", "title", "day", "hours", "place", "message", "hosts", "rule"}
 )
@@ -130,12 +131,24 @@ type gatherDesign struct {
 			Color  string `json:"color"`
 		} `json:"rule"`
 	} `json:"text"`
+	Photos struct {
+		Frame   string `json:"frame"`
+		Ink     string `json:"ink"`
+		Font    string `json:"font"`
+		Size    string `json:"size"`
+		Radius  string `json:"radius"`
+		Padding string `json:"padding"`
+		Shadow  string `json:"shadow"`
+		Tilt    string `json:"tilt"`
+	} `json:"photos"`
 	Words struct {
-		Coming string `json:"coming"`
-		Yes    string `json:"yes"`
-		Maybe  string `json:"maybe"`
-		No     string `json:"no"`
-		None   string `json:"none"`
+		Coming      string `json:"coming"`
+		Yes         string `json:"yes"`
+		Maybe       string `json:"maybe"`
+		No          string `json:"no"`
+		None        string `json:"none"`
+		Support     string `json:"support"`
+		SupportNote string `json:"supportNote"`
 	} `json:"words"`
 }
 
@@ -232,6 +245,9 @@ func standardDesign(over map[string]any) error {
 	}
 	if !slices.Contains(cardDetails, d.Card.Details) {
 		return fmt.Errorf("a card's details are stacked or side-by-side, not %q", d.Card.Details)
+	}
+	if !photoTilt.MatchString(d.Photos.Tilt) {
+		return fmt.Errorf("photos.tilt is an angle like 2.5deg, or 0deg for straight photos, not %q", d.Photos.Tilt)
 	}
 	for _, m := range datePart.FindAllStringSubmatch(d.Text.Day.Format, -1) {
 		if _, ok := dateLayouts[m[1]]; !ok {

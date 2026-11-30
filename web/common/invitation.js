@@ -2,7 +2,7 @@ import {queries, rowsOf, write} from '/rail.js';
 import {pictureRoot} from '/api.js';
 import {sheetStamp, eventPassed} from '/stamp.js';
 import {parseWhen, timeRange, googleCalendarLink} from '/datecard.js';
-import {el, svg, button} from '/elements.js';
+import {el, svg, button, avatar} from '/elements.js';
 import {popup} from '/modal.js';
 import {notesInline} from '/hostnotes.js';
 import {host} from '/guesthost.js';
@@ -107,6 +107,7 @@ export async function loadDetails(inv) {
   const a = await queries({
     hosts: `(from PERSON (where (in id (select EFFECTIVE_MEMBER.person (in group (select GROUP.managed_by (= id ${id})))))) (order name_sort asc) (columns name_show))`,
     people: `(from PERSON (where (or (= id @viewer) (in id (household @viewer)))) (order name_sort asc) (columns name_show name_short child))`,
+    photos: `(from PHOTO (where ready ${mineOrHousehold}) (order order asc) (columns person))`,
     invited: `(from PERSON (where (or (= id @viewer) (in id (household @viewer))) (in id (select EFFECTIVE_MEMBER.person (= group ${id})))) (columns name_short))`,
     answers: `(from MEMBER (where ${answerGroups} ${mineOrHousehold}) (columns group person))`,
     mine: `(from MEMBER (where (= group ${id}) (= person @viewer)) (columns opened))`,
@@ -125,8 +126,12 @@ export async function loadDetails(inv) {
   const students = new Set(a.students.result);
   const me = host.me();
   const invited = new Set(a.invited.result);
+  const photos = {};
+  for (const ph of rowsOf(a.photos, 'PHOTO')) {
+    photos[ph.person] = photos[ph.person] || `${pictureRoot}${ph.id}/thumbnail`;
+  }
   const family = rowsOf(a.people, 'PERSON').map(p => ({
-    id: p.id, name: p.name_show, short: p.name_short || p.name_show, answer: answers[p.id] || null, going: Boolean(answers[p.id] && answers[p.id].word === 'yes'),
+    id: p.id, name: p.name_show, short: p.name_short || p.name_show, photoUrl: photos[p.id] || '', answer: answers[p.id] || null, going: Boolean(answers[p.id] && answers[p.id].word === 'yes'),
     kid: students.has(p.id) || p.child === 'Yes', invited: invited.has(p.id),
   }));
   const rank = p => (p.id === me.id ? 0 : p.kid ? 2 : 1);
@@ -228,9 +233,40 @@ function nameOf(person) {
   return person.id === host.me().id ? `${person.name} (you)` : person.name;
 }
 
+function answerMark(inv, word) {
+  const words = answerWords(asEvent(inv));
+  const mark = el('span', 'reply-sent-said is-' + word);
+  mark.title = words[word];
+  mark.setAttribute('aria-label', words[word]);
+  mark.append(svg(answerIcon(word)));
+  return mark;
+}
+
+function answeredLine(inv, person, redraw) {
+  const line = el('div', 'reply-locked-line');
+  const change = button('Change', null, 'button button-secondary button-small reply-change', () => {
+    reopened.add(person.id);
+    redraw();
+  });
+  line.append(avatar(person, 'reply-sent-avatar'), el('span', 'reply-name', nameOf(person)), answerMark(inv, person.answer.word), change);
+  return line;
+}
+
+function ticketLine(inv, ticket) {
+  const line = el('div', 'reply-ticket-line');
+  line.append(answerMark(inv, 'yes'), ticket);
+  return line;
+}
+
 function answerRow(inv, person, redraw) {
   const row = el('div', 'reply-row');
-  row.append(el('span', 'reply-name', nameOf(person)));
+  if (person.answer && !reopened.has(person.id)) {
+    row.append(answeredLine(inv, person, redraw));
+    return row;
+  }
+  const who = el('div', 'reply-who');
+  who.append(avatar(person, 'reply-sent-avatar'), el('span', 'reply-name', nameOf(person)));
+  row.append(who);
   const guest = {
     key: person.id, answer: person.answer ? person.answer.word : '', answerRow: person.answer ? person.answer.row : '', mine: true,
     answerGroups: answerGroupsOf(inv),
@@ -240,15 +276,6 @@ function answerRow(inv, person, redraw) {
     return redraw();
   }, {small: false}));
   return row;
-}
-
-function said(inv, word) {
-  const words = answerWords(asEvent(inv));
-  const pill = el('span', 'invite-said is-' + word);
-  const icon = el('span', 'invite-said-mark');
-  icon.append(svg(answerIcon(word)));
-  pill.append(icon, el('span', '', words[word]));
-  return pill;
 }
 
 function repliesList(replies) {
@@ -264,17 +291,24 @@ function repliesList(replies) {
   return list;
 }
 
+function sentReplies(replies) {
+  if (!replies.length) {
+    return null;
+  }
+  const box = el('div', 'reply-sent-replies');
+  const list = el('ul', 'reply-sent-answers');
+  for (const r of replies) {
+    const item = el('li');
+    item.append(el('span', 'reply-sent-q', r.text), el('span', 'reply-sent-a', r.value));
+    list.append(item);
+  }
+  box.append(svg('chat'), list);
+  return box;
+}
+
 function lockedRow(inv, details, person, redraw) {
   const row = el('div', 'reply-row reply-locked');
-  const line = el('div', 'reply-locked-line');
-  const change = el('button', 'link-button reply-change', 'Change');
-  change.type = 'button';
-  change.addEventListener('click', () => {
-    reopened.add(person.id);
-    redraw();
-  });
-  line.append(el('span', 'reply-name', nameOf(person)), said(inv, person.answer.word), change);
-  row.append(line);
+  row.append(answeredLine(inv, person, redraw));
   const given = repliesList(givenReplies(details, person));
   if (given) {
     row.append(given);
@@ -284,16 +318,19 @@ function lockedRow(inv, details, person, redraw) {
 
 export function rsvpPanel(inv, details, redraw) {
   const sent = inv.rsvpYes && inv.rsvpNo && details.household.every(p => p.answer) && !missingAnswers(details).length;
-  const panel = sent ? rsvpSent(inv, details, redraw) : rsvpForm(inv, details, redraw);
+  const tickets = ticketsPanel(inv, details);
+  const slot = person => (person.answer && person.answer.word === 'yes' ? tickets.slot(person.id) : null);
+  const guests = tickets.guests();
+  const panel = sent ? rsvpSent(inv, details, redraw, slot, guests) : rsvpForm(inv, details, redraw, slot, guests);
   panel.id = 'rsvp';
-  panel.append(ticketsPanel(inv));
+  panel.append(tickets.box);
   if (inv.rsvpYes && !inv.host) {
     panel.append(notesInline(asEvent(inv)));
   }
   return panel;
 }
 
-function rsvpSent(inv, details, redraw) {
+function rsvpSent(inv, details, redraw, slot, guests) {
   const panel = el('section', 'side-card reply-panel reply-sent');
   const head = el('div', 'reply-sent-head');
   const mark = el('span', 'reply-sent-mark');
@@ -305,29 +342,24 @@ function rsvpSent(inv, details, redraw) {
   for (const person of details.household.filter(p => p.answer)) {
     const item = el('li', 'reply-sent-item');
     const line = el('div', 'reply-sent-line');
-    line.append(el('span', 'reply-name', nameOf(person)), said(inv, person.answer.word));
+    line.append(avatar(person, 'reply-sent-avatar'), el('span', 'reply-name', nameOf(person)), answerMark(inv, person.answer.word));
     item.append(line);
-    const given = repliesList(givenReplies(details, person));
+    const ticket = slot(person);
+    if (ticket) {
+      item.append(ticket);
+    }
+    const given = sentReplies(givenReplies(details, person));
     if (given) {
       item.append(given);
     }
     list.append(item);
   }
-  panel.append(head, list);
-  const familyGiven = details.family ? repliesList(givenReplies(details, null)) : null;
+  panel.append(head, list, guests);
+  const familyGiven = details.family ? sentReplies(givenReplies(details, null)) : null;
   if (familyGiven) {
     const block = el('div', 'reply-sent-family');
     block.append(el('div', 'reply-name', `For ${details.family.name}`), familyGiven);
     panel.append(block);
-  }
-  const add = calendarLinkOf(inv, location.href);
-  if (add) {
-    const a = el('a', 'button button-secondary reply-calendar');
-    a.href = add;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    a.append(svg('calendar-plus'), el('span', '', 'Add to Calendar'));
-    panel.append(a);
   }
   return panel;
 }
@@ -342,7 +374,7 @@ function openRsvp(inv, details, redraw) {
   popup('Your RSVP', body);
 }
 
-function rsvpForm(inv, details, redraw) {
+function rsvpForm(inv, details, redraw, slot, guests) {
   const panel = el('section', 'side-card reply-panel');
   const waiting = details.household.filter(p => !p.answer).length;
   panel.append(el('div', 'side-title', waiting ? 'Will you be there?' : 'Your RSVP'));
@@ -351,29 +383,30 @@ function rsvpForm(inv, details, redraw) {
     return panel;
   }
   for (const person of details.household) {
+    const ticket = slot && !reopened.has(person.id) ? slot(person) : null;
     if (personDone(details, person) && !reopened.has(person.id)) {
       panel.append(lockedRow(inv, details, person, redraw));
+      if (ticket) {
+        panel.append(ticketLine(inv, ticket));
+      }
       continue;
     }
     panel.append(answerRow(inv, person, redraw));
+    if (ticket) {
+      panel.append(ticketLine(inv, ticket));
+    }
     const block = personBlock(details, person, redraw);
     if (block) {
       panel.append(block);
     }
   }
+  if (guests) {
+    panel.append(guests);
+  }
   for (const node of [familyBlock(details, redraw), missingNote(details)]) {
     if (node) {
       panel.append(node);
     }
-  }
-  const add = calendarLinkOf(inv, location.href);
-  if (add) {
-    const a = el('a', 'button button-secondary reply-calendar');
-    a.href = add;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    a.append(svg('calendar-plus'), el('span', '', 'Add to Calendar'));
-    panel.append(a);
   }
   return panel;
 }

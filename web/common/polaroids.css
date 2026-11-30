@@ -1,0 +1,16 @@
+:root { --photo-frame: #fdfcf8; --photo-ink: #2f3a5c; --photo-font: Caveat, 'Bradley Hand', 'Segoe Print', cursive; --photo-size: 20px; --photo-radius: 2px; --photo-padding: 10px 10px 0; --photo-shadow: 0 2px 4px rgba(0, 0, 0, 0.18), 0 10px 24px rgba(0, 0, 0, 0.22); --photo-tilt: 2.5deg; }
+
+.polaroids { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 28px 22px; padding: 4px 6px 12px; }
+
+.polaroid { display: block; padding: var(--photo-padding); border: 0; border-radius: var(--photo-radius); background: var(--photo-frame); box-shadow: var(--photo-shadow); transform: rotate(calc(var(--photo-tilt) * var(--tilt-share, 0))); transition: transform 0.2s ease, filter 0.2s ease; cursor: zoom-in; }
+
+.polaroid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: calc(var(--photo-radius) / 2); background: color-mix(in srgb, var(--photo-ink) 12%, var(--photo-frame)); }
+
+.polaroid-caption { display: flex; align-items: center; justify-content: center; min-height: calc(var(--photo-size) * 2.1); padding: 4px 2px; color: var(--photo-ink); font-family: var(--photo-font); font-size: var(--photo-size); font-weight: 500; line-height: 1.05; text-align: center; transform: rotate(calc(var(--photo-tilt) * -0.6)); }
+
+.polaroid:hover, .polaroid:focus-visible, .polaroid:focus-within { transform: rotate(0deg) scale(1.04); filter: brightness(1.03); }
+
+@media (max-width: 700px) {
+  .polaroids { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+  .polaroid-caption { font-size: calc(var(--photo-size) * 0.75); }
+}

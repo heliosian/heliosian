@@ -182,6 +182,9 @@ function check(theme, pictures) {
   if (!rules.details.includes(whole.card.details)) {
     problems.push(`card.details is ${rules.details.join(' or ')}, not ${JSON.stringify(whole.card.details)}.`);
   }
+  if (!new RegExp(rules.tilt).test(whole.photos.tilt)) {
+    problems.push(`photos.tilt is an angle like 2.5deg, or 0deg for straight photos, not ${JSON.stringify(whole.photos.tilt)}.`);
+  }
   for (const [, part] of whole.text.day.format.matchAll(/\{([^{}]*)\}/g)) {
     if (!rules.dateParts.includes(part)) {
       problems.push(`text.day.format names {${part}}; it takes ${rules.dateParts.map(p => `{${p}}`).join(', ')}.`);

@@ -1,8 +1,44 @@
-.tickets-panel { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.tickets-panel { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+
+.tickets-support { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+.tickets-support-head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+
+.tickets-support-mark, .tickets-item-mark { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 50%; background: var(--accent-wash, var(--input)); color: var(--brand); }
+
+.tickets-support-mark { width: 44px; height: 44px; }
+
+.tickets-support-mark svg { width: 22px; height: 22px; }
+
+.tickets-support-title { font-size: 18px; font-weight: 700; color: var(--brand); }
+
+.tickets-support-note { font-size: 13.5px; color: var(--muted); }
+
+.tickets-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+
+.tickets-item-mark { width: 34px; height: 34px; }
+
+.tickets-item-mark svg { width: 17px; height: 17px; }
+
+.tickets-item-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.tickets-item .tickets-amount { width: 96px; }
+
+.tickets-total { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 10px; background: var(--accent-wash, var(--input)); }
+
+.tickets-total-label strong { color: var(--brand); }
+
+.tickets-total-label span { color: var(--muted); font-size: 13.5px; }
+
+.tickets-total-sum { font-size: 20px; }
+
+.tickets-go { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; padding: 13px 18px; font-size: 16px; }
+
+.tickets-go > span { flex: 1; text-align: left; }
+
+.tickets-owed { align-self: flex-start; }
 
 .tickets-panel[hidden] { display: none; }
-
-.tickets-hint { margin: -4px 0 0; }
 
 .tickets-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 
@@ -12,17 +48,33 @@
 
 .tickets-guest { flex: 1; min-width: 120px; }
 
+.tickets-child { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+
+.tickets-none { color: var(--muted); font-size: 14px; }
+
+.tickets-none[hidden] { display: none; }
+
 .tickets-amount { width: 76px; text-align: right; }
+
+.tickets-tiers { display: flex; flex-direction: column; gap: 6px; }
+
+.tickets-tier { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+
+.tickets-tier:has(input:checked) { border-color: var(--brand); background: var(--accent-wash, var(--input)); }
+
+.tickets-tier input { margin: 3px 0 0; accent-color: var(--brand); }
+
+.tickets-tier-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.tickets-tier-name { font-weight: 600; }
+
+.tickets-tier-about { color: var(--muted); font-size: 13px; }
+
+.tickets-tier .tickets-tier-amount { width: 110px; margin-top: 6px; text-align: left; }
 
 .tickets-stepper { display: flex; align-items: center; gap: 8px; }
 
 .tickets-count { min-width: 1.5em; text-align: center; }
-
-.tickets-held { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-
-.tickets-addons { margin-top: 4px; }
-
-.tickets-total { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line); }
 
 .visitor-tickets .tickets-row { margin-top: 8px; }
 
@@ -32,24 +84,71 @@
 
 .visitor-tickets .tickets-guest { flex-basis: 100%; }
 
-.tickets-editor { display: flex; flex-direction: column; gap: 12px; }
+.tickets-window { display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-areas: "side main" "foot foot"; column-gap: 24px; row-gap: 18px; min-height: 400px; }
 
-.tickets-editor-title { margin: 8px 0 0; font-size: 15px; }
+.tickets-window-side { grid-area: side; display: flex; flex-direction: column; gap: 4px; padding-right: 24px; border-right: 1px solid var(--line); }
 
-.tickets-editor-row { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.tickets-window-heading { margin: 0 0 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
 
-.tickets-editor-line { display: flex; align-items: center; gap: 8px; }
+.tickets-window-heading:not(:first-child) { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 
-.tickets-editor-name { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; font-weight: 600; }
+.tickets-window-list { display: flex; flex-direction: column; gap: 2px; }
 
-.tickets-editor-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.tickets-window-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-left: 3px solid transparent; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 
-.tickets-editor-row .link-button { align-self: flex-start; }
+.tickets-window-item:hover { background: var(--input); }
 
-.tickets-editor-holders { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.tickets-window-item.is-on { border-left-color: var(--brand); background: var(--accent-wash, var(--input)); }
 
-.tickets-editor-holders-title { font-weight: 600; font-size: 13.5px; }
+.tickets-window-item svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--brand); }
 
-.tickets-editor-new { border-style: dashed; }
+.tickets-window-item-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.tickets-window-item-price { flex-shrink: 0; color: var(--muted); font-size: 13px; }
+
+.tickets-window-add { align-self: flex-start; margin-top: 8px; }
+
+.tickets-window-add.is-on { border-color: var(--brand); }
+
+.tickets-window-main { grid-area: main; display: flex; flex-direction: column; min-width: 0; }
+
+.tickets-window-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 8px 8px 0 0; background: var(--accent-wash, var(--input)); }
+
+.tickets-window-head svg { width: 22px; height: 22px; flex-shrink: 0; color: var(--brand); }
+
+.tickets-window-title { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+
+.tickets-window-card { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 18px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; }
+
+.tickets-window-card .field { margin: 0; }
+
+.tickets-window-row { display: flex; flex-wrap: wrap; gap: 14px 18px; }
+
+.tickets-window-row > .field { flex: 1 1 140px; min-width: 0; }
+
+.tickets-window-row > .field:first-child { flex: 2 1 220px; }
+
+.tickets-window-priced { display: flex; align-items: center; gap: 8px; }
+
+.tickets-window-rule { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); }
+
+.tickets-window-holders { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 8px; background: var(--accent-wash, var(--input)); font-size: 13px; }
+
+.tickets-window-holders-head { display: flex; align-items: center; gap: 10px; color: var(--brand); font-weight: 600; font-size: 14px; }
+
+.tickets-window-holders-head svg { width: 18px; height: 18px; }
+
+.tickets-window-holder { padding-left: 28px; }
+
+.tickets-window-remove { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; }
+
+.tickets-window-remove svg { color: var(--alert); }
+
+.tickets-window-foot { grid-area: foot; display: flex; justify-content: flex-end; gap: 10px; }
+
+@media (max-width: 700px) {
+  .tickets-window { grid-template-columns: 1fr; grid-template-areas: "side" "main" "foot"; }
+  .tickets-window-side { padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+}
 
 .tickets-unpaid { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }

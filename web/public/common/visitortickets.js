@@ -31,8 +31,9 @@ function label(t) {
 export function visitorTickets(view, base) {
   const types = (view.sold || []).filter(s => s.kind === 'ticket');
   const items = (view.sold || []).filter(s => s.kind === 'item');
+  const tiers = (view.sold || []).filter(s => s.kind === 'tier');
   const panel = el('section', 'visitor-rsvp visitor-tickets');
-  if (view.past || (!types.length && !items.length)) {
+  if (view.past || (!types.length && !items.length && !tiers.length)) {
     panel.hidden = true;
     return panel;
   }
@@ -79,14 +80,39 @@ export function visitorTickets(view, base) {
       tally();
     };
     pick.addEventListener('change', sync);
+    const child = el('label', 'tickets-child');
+    const childBox = el('input');
+    childBox.type = 'checkbox';
+    child.append(childBox, el('span', '', 'Child'));
+    const none = el('span', 'tickets-none', 'No ticket here is for a child.');
+    none.hidden = true;
+    const fits = () => !pick.selectedOptions[0].disabled;
+    childBox.addEventListener('change', () => {
+      for (const option of pick.options) {
+        option.disabled = childBox.checked && types.find(x => x.id === option.value).ages === 'adults';
+      }
+      const open = [...pick.options].find(o => !o.disabled);
+      if (!fits() && open) {
+        pick.value = open.value;
+      }
+      pick.hidden = !open;
+      none.hidden = Boolean(open);
+      sync();
+      if (!open) {
+        price.hidden = true;
+      }
+    });
     const remove = el('button', 'visitor-remove', '×');
     remove.type = 'button';
     remove.title = 'Remove this ticket';
     const entry = {
       who,
       pick: () => {
+        if (!fits()) {
+          return null;
+        }
         const t = types.find(x => x.id === pick.value);
-        return {ticket: {type: t.id, name: who.value.trim(), ...(t.suggested ? {amount: price.value.trim() || '0'} : {})}, cents: t.suggested ? cents(price.value.trim() || 0) : cents(t.price) || 0};
+        return {ticket: {type: t.id, name: who.value.trim(), ...(childBox.checked ? {child: true} : {}), ...(t.suggested ? {amount: price.value.trim() || '0'} : {})}, cents: t.suggested ? cents(price.value.trim() || 0) : cents(t.price) || 0};
       },
     };
     remove.addEventListener('click', () => {
@@ -94,7 +120,7 @@ export function visitorTickets(view, base) {
       row.remove();
       tally();
     });
-    row.append(who, pick, price, remove);
+    row.append(who, ...(first ? [] : [child]), pick, none, price, remove);
     rows.push(entry);
     list.append(row);
     sync();
@@ -131,6 +157,58 @@ export function visitorTickets(view, base) {
     more.addEventListener('click', () => ticketRow(false).who.focus());
     panel.append(el('div', 'visitor-field-label', 'Who’s coming? One name per ticket.'), list, more);
   }
+  if (items.length || tiers.length) {
+    panel.append(el('div', 'visitor-field-label', 'Additional Support'));
+  }
+  if (tiers.length) {
+    const list = el('div', 'tickets-tiers');
+    list.setAttribute('role', 'radiogroup');
+    list.setAttribute('aria-label', 'Donation tiers');
+    let chosen = '';
+    const given = {};
+    const tierWords = t => (t.suggested ? t.name : `${t.name} · ${money(cents(t.price))}`);
+    for (const t of [null, ...tiers]) {
+      const choice = el('label', 'tickets-tier');
+      const radio = el('input');
+      radio.type = 'radio';
+      radio.name = 'visitor-tier';
+      radio.checked = !t;
+      const words = el('span', 'tickets-tier-words');
+      words.append(el('span', 'tickets-tier-name', t ? tierWords(t) : 'No donation tier'));
+      if (t && t.about) {
+        words.append(el('span', 'tickets-tier-about', t.about));
+      }
+      if (t && t.suggested) {
+        const a = amount(cents(t.price));
+        a.classList.add('tickets-tier-amount');
+        a.hidden = true;
+        given[t.id] = a;
+        words.append(a);
+      }
+      radio.addEventListener('change', () => {
+        chosen = t ? t.id : '';
+        for (const [id, a] of Object.entries(given)) {
+          a.hidden = id !== chosen;
+        }
+        tally();
+      });
+      choice.append(radio, words);
+      list.append(choice);
+    }
+    rows.push({pick: () => {
+      const t = tiers.find(x => x.id === chosen);
+      if (!t) {
+        return null;
+      }
+      if (!t.suggested) {
+        return {tier: t.id, cents: cents(t.price)};
+      }
+      const value = given[t.id].value.trim();
+      const gift = cents(value || 0) || 0;
+      return gift >= 50 ? {tier: t.id, tierAmount: value, cents: gift} : null;
+    }});
+    panel.append(list);
+  }
   for (const it of items) {
     const row = el('div', 'tickets-row');
     if (it.suggested || !it.price) {
@@ -158,7 +236,7 @@ export function visitorTickets(view, base) {
     try {
       const res = await fetch(base + '/tickets', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({name: name.value, email: email.value, tickets: picks.filter(p => p.ticket).map(p => p.ticket), items: picks.filter(p => p.item).map(p => p.item)}),
+        body: JSON.stringify({name: name.value, email: email.value, tickets: picks.filter(p => p.ticket).map(p => p.ticket), items: picks.filter(p => p.item).map(p => p.item), tier: picks.find(p => p.tier)?.tier || '', tierAmount: picks.find(p => p.tier)?.tierAmount || ''}),
       });
       if (!res.ok) {
         throw new Error((await res.text()) || 'Something went wrong; try again.');

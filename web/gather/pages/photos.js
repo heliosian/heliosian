@@ -2,35 +2,13 @@ import {el, svg, button, toast} from '/elements.js';
 import {api} from '/api.js';
 import {pictureMade} from '/images.js';
 import {openPhotoLightbox} from '/crop.js';
+import {popup} from '/modal.js';
+import {load as reload} from '/router.js';
 import {loadHighlights, highlightsOf, setAlbum, uploadHighlight, removeHighlight, moveHighlight} from '../state.js';
 
 const watchEvery = 1500;
 const signInPatience = 30 * 60 * 1000;
 let watching = 0;
-
-function albumWhere(url) {
-  try {
-    const host = new URL(url).hostname;
-    return /(^|\.)photos\.(app\.goo\.gl|google\.com)$/.test(host) ? 'Google Photos' : host.replace(/^www\./, '');
-  } catch {
-    return '';
-  }
-}
-
-function albumLink(inv) {
-  const a = el('a', 'button album-link');
-  a.href = inv.album;
-  a.target = '_blank';
-  a.rel = 'noopener';
-  a.append(svg('image'), el('span', '', 'See every photo'));
-  const where = albumWhere(inv.album);
-  const row = el('div', 'album-row');
-  row.append(a);
-  if (where) {
-    row.append(el('span', 'album-where', `The whole album, on ${where}`));
-  }
-  return row;
-}
 
 let dragging = null;
 
@@ -64,6 +42,7 @@ function draggable(tile, photo, inv, grid, redraw) {
     }
     try {
       await moveHighlight(inv, photo.id, ids);
+      redraw();
     } catch (err) {
       toast(err.message);
       redraw();
@@ -71,43 +50,53 @@ function draggable(tile, photo, inv, grid, redraw) {
   });
 }
 
-function highlightGrid(inv, redraw) {
+const tiltShares = [-1, 0.6, -0.4, 1, -0.8, 0.4, -0.6, 0.8];
+
+function polaroid(inv, photo, i) {
+  const b = el('button', 'polaroid');
+  b.type = 'button';
+  b.style.setProperty('--tilt-share', String(tiltShares[i % tiltShares.length]));
+  b.setAttribute('aria-label', 'Open full size');
+  const img = el('img');
+  img.src = photo.thumb;
+  img.alt = '';
+  img.loading = 'lazy';
+  b.append(img, el('span', 'polaroid-caption', inv.name));
+  b.addEventListener('click', () => openPhotoLightbox(photo.image));
+  return b;
+}
+
+function editableGrid(inv, redraw) {
   const grid = el('div', 'highlight-grid');
-  for (const photo of highlightsOf(inv)) {
+  highlightsOf(inv).forEach(photo => {
     const tile = el('div', 'highlight-tile' + (photo.ready ? '' : ' is-making'));
     if (photo.ready) {
-      const open = el('button', 'highlight-open');
-      open.type = 'button';
-      open.setAttribute('aria-label', 'Open full size');
       const img = el('img');
       img.src = photo.thumb;
       img.alt = '';
       img.loading = 'lazy';
-      open.append(img);
-      open.addEventListener('click', () => openPhotoLightbox(photo.image));
-      tile.append(open);
+      img.draggable = false;
+      tile.append(img);
     } else {
       tile.append(el('span', 'highlight-making', 'Saving…'));
     }
-    if (inv.host) {
-      const remove = el('button', 'highlight-remove');
-      remove.type = 'button';
-      remove.title = 'Remove from the highlights';
-      remove.setAttribute('aria-label', 'Remove from the highlights');
-      remove.append(svg('close'));
-      remove.addEventListener('click', async () => {
-        try {
-          await removeHighlight(inv, photo.id);
-          redraw();
-        } catch (err) {
-          toast(err.message);
-        }
-      });
-      tile.append(remove);
-      draggable(tile, photo, inv, grid, redraw);
-    }
+    const remove = el('button', 'highlight-remove');
+    remove.type = 'button';
+    remove.title = 'Remove from the highlights';
+    remove.setAttribute('aria-label', 'Remove from the highlights');
+    remove.append(svg('close'));
+    remove.addEventListener('click', async () => {
+      try {
+        await removeHighlight(inv, photo.id);
+        redraw();
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+    tile.append(remove);
+    draggable(tile, photo, inv, grid, redraw);
     grid.append(tile);
-  }
+  });
   return grid;
 }
 
@@ -125,7 +114,7 @@ function statusWords(s) {
   return 'Sign in to Google in the new window…';
 }
 
-function watchPick(inv, line, redraw) {
+function watchPick(inv, line, redraw, show) {
   const mine = ++watching;
   const giveUp = Date.now() + signInPatience;
   const tick = async () => {
@@ -142,7 +131,11 @@ function watchPick(inv, line, redraw) {
     if (s.state === 'done') {
       line.textContent = s.picked ? `Added ${s.copied === 1 ? 'a photo' : s.copied + ' photos'} from Google Photos.` : 'Nothing was picked.';
       await loadHighlights(inv);
-      redraw();
+      if (line.isConnected) {
+        redraw();
+      } else {
+        reload();
+      }
       return;
     }
     if (s.state === '' && Date.now() > giveUp) {
@@ -150,8 +143,8 @@ function watchPick(inv, line, redraw) {
       return;
     }
     line.textContent = statusWords(s);
-    if (s.state === 'copying') {
-      loadHighlights(inv).then(() => redraw());
+    if (s.state === 'copying' && line.isConnected) {
+      loadHighlights(inv).then(() => show());
     }
     if (s.state === 'expired' || s.state === 'failed') {
       return;
@@ -161,7 +154,7 @@ function watchPick(inv, line, redraw) {
   tick();
 }
 
-async function pickFromGoogle(inv, line, redraw) {
+async function pickFromGoogle(inv, line, redraw, show) {
   const win = window.open('', 'google-photos', 'popup,width=1040,height=780');
   if (!win) {
     toast('Your browser blocked the Google Photos window. Allow pop-ups for this site and try again.');
@@ -178,7 +171,7 @@ async function pickFromGoogle(inv, line, redraw) {
     return;
   }
   line.textContent = statusWords({state: ''});
-  watchPick(inv, line, redraw);
+  watchPick(inv, line, redraw, show);
 }
 
 function uploadButton(inv, line, redraw) {
@@ -240,7 +233,7 @@ function albumForm(inv, redraw) {
   return form;
 }
 
-function hostTools(inv, line, redraw) {
+function hostTools(inv, line, redraw, show) {
   const tools = el('div', 'highlight-host');
   const pick = el('div', 'highlight-pick');
   pick.append(
@@ -248,40 +241,70 @@ function hostTools(inv, line, redraw) {
     el('p', 'album-help', 'Pick the best photos to show here. Google Photos opens on your own library: search for the album by name, tick the ones you want, then Done. For an album someone else shared with you, first add the photos you want to an album of your own in Google Photos. The site keeps its own copy, so they stay even if the album changes. Drag to reorder.'),
   );
   const buttons = el('div', 'highlight-buttons');
-  buttons.append(button('Choose from Google Photos', 'image', 'button', () => pickFromGoogle(inv, line, redraw)), uploadButton(inv, line, redraw));
+  buttons.append(button('Choose from Google Photos', 'image', 'button', () => pickFromGoogle(inv, line, redraw, show)), uploadButton(inv, line, redraw));
   pick.append(buttons, line);
   tools.append(pick, albumForm(inv, redraw));
   return tools;
 }
 
+function albumButton(inv) {
+  const a = el('a', 'button button-small');
+  a.href = inv.album;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.append(svg('image'), el('span', '', 'See album'));
+  return a;
+}
+
+function photosView(inv) {
+  const head = el('div', 'photos-head');
+  head.append(el('h2', 'photos-title', inv.name));
+  if (inv.album) {
+    head.append(albumButton(inv));
+  }
+  const photos = highlightsOf(inv).filter(p => p.ready);
+  if (!photos.length) {
+    return [head, el('p', 'highlight-empty', 'No photos yet.')];
+  }
+  const wall = el('div', 'polaroids');
+  wall.append(...photos.map((p, i) => polaroid(inv, p, i)));
+  return [head, wall];
+}
+
 export function photosBody(inv) {
   const body = el('div', 'photos-body');
+  body.append(el('p', 'highlight-empty', 'Loading…'));
+  loadHighlights(inv).then(() => body.replaceChildren(...photosView(inv)), err => body.replaceChildren(el('p', 'save-status error', 'Couldn’t load the photos: ' + err.message)));
+  return body;
+}
+
+export function openPhotosEditor(inv) {
+  const wrap = el('div', 'photos-editor');
   const line = el('p', 'save-status highlight-status');
   const waiting = new Set();
   const redraw = () => {
-    const parts = [];
-    if (inv.album) {
-      parts.push(albumLink(inv));
-    }
+    show();
+    reload();
+  };
+  const show = () => {
     const photos = highlightsOf(inv);
-    if (photos.length) {
-      parts.push(highlightGrid(inv, redraw));
-    } else if (!inv.host) {
-      parts.push(el('p', 'highlight-empty', inv.album ? 'No highlights picked yet.' : 'No photos yet.'));
-    }
-    if (inv.host) {
-      parts.push(hostTools(inv, line, redraw));
-    }
-    body.replaceChildren(...parts);
+    wrap.replaceChildren(
+      hostTools(inv, line, redraw, show),
+      photos.length ? editableGrid(inv, redraw) : el('p', 'highlight-empty', 'No highlights yet.'),
+    );
     const making = photos.filter(p => !p.ready && !waiting.has(p.id));
     for (const p of making) {
       waiting.add(p.id);
     }
     if (making.length) {
-      Promise.allSettled(making.map(p => pictureMade(p.id))).then(() => loadHighlights(inv)).then(redraw);
+      Promise.allSettled(making.map(p => pictureMade(p.id))).then(() => loadHighlights(inv)).then(() => {
+        if (wrap.isConnected) {
+          redraw();
+        }
+      });
     }
   };
-  body.append(el('p', 'highlight-empty', 'Loading…'));
-  loadHighlights(inv).then(() => redraw(), err => body.replaceChildren(el('p', 'save-status error', 'Couldn’t load the photos: ' + err.message)));
-  return body;
+  wrap.append(el('p', 'highlight-empty', 'Loading…'));
+  popup('Edit photos', wrap, {wide: true});
+  loadHighlights(inv).then(show, err => wrap.replaceChildren(el('p', 'save-status error', 'Couldn’t load the photos: ' + err.message)));
 }

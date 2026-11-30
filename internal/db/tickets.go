@@ -25,10 +25,36 @@ const (
 )
 
 type ticketPick struct {
-	Type   string `json:"type"`
-	Person string `json:"person"`
-	Name   string `json:"name"`
-	Amount string `json:"amount"`
+	Type    string        `json:"type"`
+	Person  string        `json:"person"`
+	Name    string        `json:"name"`
+	Child   bool          `json:"child"`
+	Amount  string        `json:"amount"`
+	Answers []guestAnswer `json:"answers"`
+}
+
+type guestAnswer struct {
+	Question string `json:"question"`
+	Value    string `json:"value"`
+}
+
+func (m *Model) guestAnswerEdits(event store.Row, guest, buyer, at string, child bool, answers []guestAnswer) ([]Edit, error) {
+	edits := []Edit{}
+	for _, a := range answers {
+		q, ok := m.Table("QUESTION").Get(a.Question)
+		if !ok || q["group"] != event["id"] {
+			return nil, access.Invalid("%s doesn't ask that", event["name"])
+		}
+		if q["asked"] == "household" || (q["asked"] == "adults" && child) || (q["asked"] == "kids" && !child) {
+			return nil, access.Invalid("%q isn't asked of that guest", q["text"])
+		}
+		value := strings.TrimSpace(a.Value)
+		if value == "" {
+			continue
+		}
+		edits = append(edits, Edit{Insert: "ANSWER", Row: map[string]any{"question": q["id"], "person": guest, "value": value, "added": at, "added_by": buyer}})
+	}
+	return edits, nil
 }
 
 type itemPick struct {
@@ -38,10 +64,11 @@ type itemPick struct {
 }
 
 type ticketOrder struct {
-	Event   string       `json:"event"`
-	Tickets []ticketPick `json:"tickets"`
-	Items   []itemPick   `json:"items"`
-	public  bool
+	Event      string       `json:"event"`
+	Tickets    []ticketPick `json:"tickets"`
+	Items      []itemPick   `json:"items"`
+	Tier       string       `json:"tier"`
+	TierAmount string       `json:"tierAmount"`
 }
 
 type visitorTicketOrder struct {
@@ -77,6 +104,16 @@ func (m *Model) ticketHolder(event, person string) bool {
 	return false
 }
 
+func agesFit(ages string, kid, guest bool) bool {
+	switch ages {
+	case "adults":
+		return !kid
+	case "kids":
+		return kid || guest
+	}
+	return true
+}
+
 func variablePrice(g store.Row) bool {
 	return g["pricing"] == "suggested" || (g["kind"] == "item" && g["price"] == "")
 }
@@ -110,7 +147,7 @@ func dollars(cents int) string {
 }
 
 // ticketEdits writes an order for buyer: each ticket a membership of its type, for someone in the buyer's household or a guest
-// named here, eligible, and with room; each paid ticket and item a payment the buyer owes. paid lists the payment edits.
+// named here, of the ticket's ages, and with room; each paid ticket and item a payment the buyer owes. paid lists the payment edits.
 func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at string) (edits []Edit, paid []int, err error) {
 	types, items := map[string]store.Row{}, map[string]store.Row{}
 	for _, t := range m.sold(event["id"], "ticket") {
@@ -124,7 +161,7 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 	taken := map[string]int{}
 	for i, pick := range order.Tickets {
 		t, ok := types[pick.Type]
-		if !ok || (order.public && t["eligible"] != "") {
+		if !ok {
 			return nil, nil, access.Invalid("%s doesn't sell that ticket", event["name"])
 		}
 		holder := pick.Person
@@ -137,17 +174,31 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 			if slices.Contains(holders, holder) || m.ticketHolder(event["id"], holder) {
 				return nil, nil, access.Invalid("%s already has a ticket", m.nameOf(holder))
 			}
-			if t["eligible"] != "" && !m.effectivelyIn(t["eligible"], holder) {
+			p, _ := m.Table("PERSON").Get(holder)
+			if !agesFit(t["ages"], m.isKid(holder), p["source"] == "guest") {
 				return nil, nil, access.Invalid("%s can't hold a %s ticket", m.nameOf(holder), t["name"])
 			}
 			holders = append(holders, holder)
 		case name != "":
-			if t["eligible"] != "" {
-				return nil, nil, access.Invalid("a guest can't hold a %s ticket", t["name"])
+			if !agesFit(t["ages"], pick.Child, true) {
+				return nil, nil, access.Invalid("%s is a child and can't hold a %s ticket", name, t["name"])
 			}
 			as := "t" + strconv.Itoa(i)
-			edits = append(edits, Edit{Insert: "PERSON", As: as, Row: map[string]any{"source": "guest", "name_long_override": name}})
+			guest := map[string]any{"source": "guest", "name_long_override": name}
+			if pick.Child {
+				guest["child"] = true
+			}
+			edits = append(edits, Edit{Insert: "PERSON", As: as, Row: guest})
 			holder = "@" + as
+			edits = append(edits, Edit{Insert: "MEMBER", Row: map[string]any{"group": event["id"], "person": holder, "member": "yes", "guest_of": buyer, "added_by": buyer, "added": at}})
+			if event["rsvp_yes"] != "" {
+				edits = append(edits, Edit{Insert: "MEMBER", Row: map[string]any{"group": event["rsvp_yes"], "person": holder, "member": "yes", "added_by": buyer, "added": at}})
+			}
+			answered, err := m.guestAnswerEdits(event, holder, buyer, at, pick.Child, pick.Answers)
+			if err != nil {
+				return nil, nil, err
+			}
+			edits = append(edits, answered...)
 		default:
 			return nil, nil, access.Invalid("say who each ticket is for")
 		}
@@ -192,6 +243,22 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 				edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "group": it["id"], "amount": dollars(cents), "added": at}})
 			}
 		}
+	}
+	if order.Tier != "" {
+		i := slices.IndexFunc(m.sold(event["id"], "tier"), func(g store.Row) bool { return g["id"] == order.Tier })
+		if i < 0 {
+			return nil, nil, access.Invalid("%s doesn't offer that level of giving", event["name"])
+		}
+		tier := m.sold(event["id"], "tier")[i]
+		cents, err := paidCents(tier, order.TierAmount)
+		if err != nil {
+			return nil, nil, err
+		}
+		if cents < stripeMinCents {
+			return nil, nil, access.Invalid("give an amount at %s", tier["name"])
+		}
+		paid = append(paid, len(edits))
+		edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "group": tier["id"], "amount": dollars(cents), "added": at}})
 	}
 	if len(order.Tickets) > ticketsMax {
 		return nil, nil, access.Invalid("take at most %d tickets at once", ticketsMax)
@@ -334,7 +401,6 @@ func (iv *Invitations) visitorTickets(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	order.Event = g["id"]
-	order.public = true
 	bought, err := iv.sell(r.Context(), g["id"], buyer, order.ticketOrder, now)
 	if err != nil {
 		serve.Error(w, r, err)
@@ -349,16 +415,15 @@ type extSold struct {
 	Name      string `json:"name"`
 	Price     string `json:"price,omitempty"`
 	Suggested bool   `json:"suggested,omitempty"`
+	Ages      string `json:"ages,omitempty"`
+	About     string `json:"about,omitempty"`
 }
 
-// soldToVisitors lists what someone outside the directory may buy: the tickets anyone may hold, and the items.
 func (m *Model) soldToVisitors(event string) []extSold {
 	out := []extSold{}
-	for _, kind := range []string{"ticket", "item"} {
+	for _, kind := range []string{"ticket", "item", "tier"} {
 		for _, g := range m.sold(event, kind) {
-			if g["eligible"] == "" {
-				out = append(out, extSold{ID: g["id"], Kind: kind, Name: g["name"], Price: g["price"], Suggested: g["pricing"] == "suggested"})
-			}
+			out = append(out, extSold{ID: g["id"], Kind: kind, Name: g["name"], Price: g["price"], Suggested: g["pricing"] == "suggested", Ages: g["ages"], About: g["description"]})
 		}
 	}
 	return out

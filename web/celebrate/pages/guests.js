@@ -44,7 +44,9 @@ export function guestsPage() {
       page.replaceChildren(comingCard(e, view, show, `${inv.name} · ${guestListWords(inv)}`));
       return;
     }
-    page.replaceChildren(pageHeadMain(guestListWords(inv), inv.name), view.list.some(r => r.invited) ? guestListSection(e, view, load) : inviteHostCall(e, view, load));
+    const head = el('div', 'page-head');
+    head.append(pageHeadMain(guestListWords(inv), inv.name));
+    page.replaceChildren(head, view.list.some(r => r.invited) ? guestListSection(e, view, load) : inviteHostCall(e, view, load));
   }, err => {
     page.replaceChildren(el('p', 'save-status error', 'Couldn’t load the guest list: ' + err.message));
   });
@@ -60,7 +62,9 @@ function hostPage(title, fill) {
   setTitle(`${title} · ${inv.name}`);
   const page = themedPage('host-page');
   const body = el('div');
-  page.append(pageHeadMain(title, inv.name), body);
+  const head = el('div', 'page-head');
+  head.append(pageHeadMain(title, inv.name));
+  page.append(head, body);
   fill(inv, body);
   return page;
 }

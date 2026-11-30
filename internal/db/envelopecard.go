@@ -80,6 +80,10 @@ func checkedDesign(m *Model, raw string) (map[string]any, error) {
 				if _, ok := value.(bool); !ok {
 					return nil, fmt.Errorf("design card.words is %v, not true or false", value)
 				}
+			case path == "words.support" || path == "words.supportNote":
+				if !isText || strings.TrimSpace(s) == "" || len([]rune(s)) > 140 {
+					return nil, fmt.Errorf("design %s is %v; it takes words, up to 140 characters", path, value)
+				}
 			case path == "text.kicker":
 				kicker, ok := value.(map[string]any)
 				words, isWords := kicker["words"].(string)

@@ -103,6 +103,17 @@ Each has `font` (`display`, `body` or a stack), `size`, `weight`, `style` (`norm
 
 A text `color` is `ink`, `accent`, or a `#rrggbb` color.
 
+### `photos`
+
+The highlights on the invitation's Photos page in Gather, and those from past years on Helios Celebrate's, each drawn as a print with its invitation's or celebration's name written under it. The standard is a white polaroid with a handwritten caption, scattered at slight angles.
+
+- `frame`: the print's paper around the photo, a CSS `background`.
+- `ink`: the caption's color.
+- `font`: the caption's font, `display`, `body` or a stack. The standard handwriting is Caveat; a theme that names another web font loads it with `fonts.load`.
+- `size`: the caption's size. Phones draw it at three quarters.
+- `radius`, `padding`, `shadow`: the print's shape, the paper around the photo (the bottom padding leaves room under the caption), and its CSS `box-shadow`.
+- `tilt`: how far the prints lean, at most, as an angle like `2.5deg`. Each leans its own way by part of it; `0deg` lines them up straight.
+
 ### `words`
 
 What the invitation's pages call things, in the theme's own voice. They show on Gather, on Helios Celebrate and on the page a guest from outside opens; the invitation email keeps the standard words.
@@ -110,6 +121,7 @@ What the invitation's pages call things, in the theme's own voice. They show on 
 - `coming`: the guest list's title for the guests, standard `Who’s coming` (the hosts' own stays Guest list). A space party might say `Who’s beaming down`.
 - `yes`, `maybe`, `no`: the answers, on the RSVP buttons, the guest list's sections and the answers in the hosts' table, like `I’m in`, `Maybe`, `Can’t make it`.
 - `none`: a guest who hasn't answered yet, standard `No response`, like `Still orbiting`.
+- `support`, `supportNote`: the heading over the donation tiers and add-ons in the RSVP box and the line under it, standard `Additional Support` and `Help enhance the event experience.` An invitation's hosts can reword both in Edit Tickets.
 
 Keep each short; they sit on buttons.
 
@@ -123,6 +135,7 @@ Gather checks a theme when it's uploaded and refuses it with the reason if:
 - `seal.picture` isn't `none` or picture layers with no color of their own.
 - Any of these has no `#rrggbb` color in it: `page.backdrop`, `page.ink`, `page.muted`, `envelope.body`, `envelope.side`, `envelope.front`, `envelope.flap`, `envelope.liner`, `seal.color`, `seal.ink`, `card.background`, `card.ink`, `card.accent` and `card.accentInk`. Gather draws the invitation email and the link preview from these, and those can't show gradients or pictures. A gradient or picture works when it ends with a color layer, like `url("liner.jpg") center / cover, #1d4e89`.
 - A `text` color isn't `ink`, `accent` or `#rrggbb`.
+- `photos.tilt` isn't an angle in degrees, like `2.5deg` or `0deg`.
 - `text.day.format` names a part in braces that isn't one of `{weekday}`, `{wkd}`, `{month}`, `{mon}`, `{day}` or `{year}`.
 - A `url(...)` points anywhere but a picture in the theme's folder or a `data:` address. Write a picture by its file name alone, like `url("card-top.jpg")`. No web addresses.
 - A picture the theme names is missing, or two pictures share its name.

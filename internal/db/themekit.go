@@ -81,7 +81,7 @@ func themePreview() ([]byte, error) {
 	}
 	rules, err := json.Marshal(map[string]any{
 		"key": themeKey.String(), "shapes": sealShapes, "aligns": cardAligns, "details": cardDetails, "dateParts": dateParts,
-		"mailPaths": themeMailPaths, "textRoles": themeTextRoles,
+		"mailPaths": themeMailPaths, "textRoles": themeTextRoles, "tilt": photoTilt.String(),
 	})
 	if err != nil {
 		return nil, err

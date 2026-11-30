@@ -12,7 +12,6 @@ import {deleteInvitation} from '/guestpopups.js';
 import {andList} from '/andlist.js';
 import {miniEnvelope, sealedEnvelope, inviteCard, whereWords} from '/envelope.js';
 import {themeUpload} from '/themeupload.js';
-import {ticketsEditor} from './ticketseditor.js';
 
 function sidePages(panels) {
   const wrap = el('div', 'editor-pages');
@@ -779,7 +778,6 @@ export async function openEditor(inv) {
       return subsOpen;
     }},
     ...subs,
-    ...(inv && inv.host ? [{label: 'Tickets', icon: 'ticket', fields: [ticketsEditor(inv)]}] : []),
   ]);
   revealSubs();
   marks();

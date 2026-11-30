@@ -187,6 +187,9 @@ func TestADesignTakesOnlyColorsFontsAndWords(t *testing.T) {
 		{`{"text": {"kicker": {"words": "  "}}}`, false},
 		{`{"text": {"kicker": {"words": "Hi", "color": "#ff0000"}}}`, false},
 		{`{"text": {"title": {"words": "Hi"}}}`, false},
+		{`{"words": {"support": "Help us out", "supportNote": "Every bit goes to the classrooms."}}`, true},
+		{`{"words": {"support": " "}}`, false},
+		{`{"words": {"yes": "Sure"}}`, false},
 	} {
 		_, err := checkedDesign(m, c.design)
 		if (err == nil) != c.ok {
@@ -217,6 +220,8 @@ func TestAThemeKeepsTheStandard(t *testing.T) {
 		{`{"text": {"day": {"format": "{weekday} {date}"}}}`, false},
 		{`{"words": {"coming": "Who’s beaming down", "yes": "I’m in"}}`, true},
 		{`{"words": {"none": ""}}`, false},
+		{`{"photos": {"frame": "#111111", "ink": "#ffffff", "font": "display", "tilt": "0deg"}}`, true},
+		{`{"photos": {"tilt": "a lot"}}`, false},
 		{`{"envelope": {"body": "tomato"}}`, false},
 		{`{"text": {"title": {"color": "tomato"}}}`, false},
 	} {

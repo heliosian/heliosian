@@ -1,17 +1,18 @@
-import {el, button} from '/elements.js';
+import {el, svg, button} from '/elements.js';
 import {setTitle, renderChrome, pageHead} from '/shell.js';
 import {loadRow, load, navigate} from '/router.js';
 import {appOrigin} from '/origins.js';
 import {openSheet, fillDeck} from '/sheets.js';
 import {fetchInvites as fetchGuestList} from '/guestlist.js';
-import {guestListSection, inviteHostCall, comingCard} from '/invites.js';
+import {guestListSection, inviteHostCall, comingCard, dropMenu} from '/invites.js';
 import {findInvite, fetchInvite, me, loadPages, pagesOf, loadHighlights, state} from '../state.js';
-import {photosBody} from './photos.js';
+import {photosBody, openPhotosEditor} from './photos.js';
 import {loadDetails, noteOpened, asEvent, rsvpPanel, guestListWords, deckOf, cardWords} from '/invitation.js';
 import {openPageEditor} from '../pageeditor.js';
 import {andList} from '/andlist.js';
 import {sealedEnvelope, inviteCard} from '/envelope.js';
 import {openEditor} from '../editor.js';
+import {openTicketsWindow} from '../ticketseditor.js';
 import {themed, sidebarIn} from '/themes.js';
 import {hostQuestions} from '/questions.js';
 import {notesPanel} from '/hostnotes.js';
@@ -31,18 +32,18 @@ function drawSection(inv, key, section, pageId) {
   loadPages(inv).then(renderChrome);
   loadHighlights(inv).then(renderChrome);
   if (section === 'photos') {
-    return sectionPage(inv, 'Photos', photosBody(inv));
+    return sectionPage(inv, key, 'Photos', photosBody(inv));
   }
   if (section === 'guests') {
-    return sectionPage(inv, guestListWords(inv), guestsBody(inv));
+    return sectionPage(inv, key, guestListWords(inv), guestsBody(inv));
   }
   if (section === 'questions' && inv.host) {
     const body = el('div');
     loadDetails(inv).then(details => body.replaceChildren(hostQuestions(inv, details)));
-    return sectionPage(inv, 'Questions', body);
+    return sectionPage(inv, key, 'Questions', body);
   }
   if (section === 'notes' && inv.host) {
-    return sectionPage(inv, 'Notes from guests', notesPanel(asEvent(inv), true));
+    return sectionPage(inv, key, 'Notes from guests', notesPanel(asEvent(inv), true));
   }
   if (section === 'p') {
     opened.add(inv.id);
@@ -50,13 +51,16 @@ function drawSection(inv, key, section, pageId) {
   return draw(inv, key, section === 'p' ? pageId : '');
 }
 
-function sectionPage(inv, title, body) {
+function sectionPage(inv, key, title, body) {
   setTitle(`${title} · ${inv.name}`);
   const page = el('div', 'invite-section-page');
   body.classList.add('invite-section-body');
   page.append(pageHead(title), body);
   const backdrop = themed(el('div', 'invite-backdrop'), inv.look);
   backdrop.append(page);
+  if (inv.host) {
+    backdrop.append(hostTools(inv, key));
+  }
   return backdrop;
 }
 
@@ -112,6 +116,34 @@ function showCard(inv, details, stage, from) {
   setTimeout(() => old.remove(), 600);
 }
 
+function editSplit(inv, key) {
+  const split = el('div', 'invite-edit-split');
+  const main = button('Edit', 'edit', 'button button-secondary button-small invite-edit', () => openEditor(inv));
+  const toggle = el('button', 'button button-secondary button-small invite-edit-more');
+  toggle.type = 'button';
+  toggle.setAttribute('aria-label', 'More ways to edit');
+  toggle.append(svg('chevron-down'));
+  const menu = dropMenu(toggle, [
+    {icon: 'edit', words: 'Edit Event', run: () => openEditor(inv)},
+    {icon: 'groups', words: 'Event Guest List', run: () => navigate(`/g/${encodeURIComponent(key)}/guests`)},
+    ...(inv.passed ? [] : [{icon: 'ticket', words: 'Edit Tickets', run: () => openTicketsWindow(inv)}]),
+    {icon: 'image', words: 'Edit Photos', run: () => openPhotosEditor(inv)},
+  ]);
+  split.append(main, menu);
+  return split;
+}
+
+function hostTools(inv, key) {
+  const tools = el('div', 'invite-host-tools');
+  tools.append(
+    button('Preview', 'eye', 'button button-secondary button-small', () => {
+      location.href = '/preview/' + inv.id;
+    }),
+    editSplit(inv, key),
+  );
+  return tools;
+}
+
 function draw(inv, key, focus) {
   setTitle(inv.name);
   const page = themed(el('div', 'invite-page'), inv.look);
@@ -126,14 +158,7 @@ function draw(inv, key, focus) {
   const fillSide = details => {
     side.replaceChildren();
     if (inv.host && !page.querySelector('.invite-host-tools')) {
-      const tools = el('div', 'invite-host-tools');
-      tools.append(
-        button('Preview', 'eye', 'button button-secondary button-small', () => {
-          location.href = '/preview/' + inv.id;
-        }),
-        button('Edit', 'edit', 'button button-secondary button-small invite-edit', () => openEditor(inv)),
-      );
-      page.append(tools);
+      page.append(hostTools(inv, key));
     }
     if (details.household.length && inv.status !== 'cancelled' && !inv.passed) {
       const rsvp = rsvpPanel(inv, details, redraw);

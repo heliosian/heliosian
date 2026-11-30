@@ -137,20 +137,16 @@ function invitationSection(inv, part) {
   return section;
 }
 
-function gatherPhotos(inv) {
-  return appOrigin('gather') + inv.path + '/photos';
-}
-
-function polaroid(photo, i) {
+function polaroid({photo, label}, i) {
   const b = el('button', 'polaroid');
   b.type = 'button';
-  b.style.setProperty('--tilt', `${[-2.5, 1.5, -1, 2.5, -2, 1, -1.5, 2][i % 8]}deg`);
+  b.style.setProperty('--tilt-share', String([-1, 0.6, -0.4, 1, -0.8, 0.4, -0.6, 0.8][i % 8]));
   b.setAttribute('aria-label', 'Open full size');
   const img = el('img');
   img.src = photo.thumb;
   img.alt = '';
   img.loading = 'lazy';
-  b.append(img);
+  b.append(img, el('span', 'polaroid-caption', label));
   b.addEventListener('click', () => openPhotoLightbox(photo.image));
   return b;
 }
@@ -160,24 +156,48 @@ function highlightYear(y) {
   const top = el('div', 'past-year-head');
   top.append(el('h2', 'past-year-title', celebrationLabel(y)));
   const links = el('div', 'past-year-links');
-  if (!visitor) {
-    const more = el('a', 'button button-small button-secondary', 'Highlights on Gather');
-    more.href = gatherPhotos(y.inv);
-    links.append(more);
-  }
   if (y.inv.album) {
     const album = el('a', 'button button-small');
-    album.append(svg('image'), el('span', '', 'See every photo'));
+    album.append(svg('image'), el('span', '', 'See album'));
     album.href = y.inv.album;
     album.target = '_blank';
     album.rel = 'noopener';
     links.append(album);
   }
   top.append(links);
-  const wall = el('div', 'polaroids');
-  wall.append(...y.inv.highlights.map(polaroid));
-  year.append(top, wall);
+  year.append(top, polaroidWall(yearPhotos(y)));
   return year;
+}
+
+function yearPhotos(y) {
+  const label = celebrationLabel(y);
+  return y.inv.highlights.map(photo => ({photo, label}));
+}
+
+function polaroidWall(photos) {
+  const wall = el('div', 'polaroids');
+  wall.append(...photos.map(polaroid));
+  return wall;
+}
+
+function albumMenu(years) {
+  const albums = years.filter(y => y.inv.album);
+  if (!albums.length) {
+    return null;
+  }
+  const toggle = el('button', 'button button-small');
+  toggle.type = 'button';
+  toggle.append(svg('image'), el('span', '', 'See album'), svg('chevron-down'));
+  return dropMenu(toggle, albums.map(y => ({icon: 'image', words: celebrationLabel(y), run: () => window.open(y.inv.album, '_blank', 'noopener')})));
+}
+
+function mixedWall(years) {
+  const photos = years.flatMap(yearPhotos);
+  for (let i = photos.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [photos[i], photos[j]] = [photos[j], photos[i]];
+  }
+  return polaroidWall(photos);
 }
 
 export function photosPage() {
@@ -194,7 +214,17 @@ export function photosPage() {
     return page;
   }
   const shown = el('div', 'past-years');
-  const show = focus => shown.replaceChildren(...years.filter(y => !focus || y.id === focus).map(highlightYear));
+  const album = el('div', 'past-album');
+  const menu = albumMenu(years);
+  const show = focus => {
+    if (!focus && years.length > 1) {
+      album.replaceChildren(...(menu ? [menu] : []));
+      shown.replaceChildren(mixedWall(years));
+      return;
+    }
+    album.replaceChildren();
+    shown.replaceChildren(...years.filter(y => !focus || y.id === focus).map(highlightYear));
+  };
   if (years.length > 1) {
     const chips = el('div', 'past-chips');
     const chip = (label, focus) => {
@@ -208,7 +238,7 @@ export function photosPage() {
       });
       return b;
     };
-    chips.append(chip('All years', ''), ...years.map(y => chip(celebrationLabel(y), y.id)));
+    chips.append(chip('All years', ''), ...years.map(y => chip(celebrationLabel(y), y.id)), album);
     page.append(chips);
   }
   show('');

@@ -126,7 +126,7 @@ func TestOnlyAnEventsHostsPickItsHighlights(t *testing.T) {
 	s := sample(t)
 	mux := highlightsMux(t, s)
 	for _, path := range []string{"/api/do/highlights-sign-in", "/api/do/highlights-pick"} {
-		rec := doCall(t, mux, "rowan.ashdown@example.org", path, `{"group": "`+nightOnIce+`", "token": "sample-test"}`)
+		rec := doCall(t, mux, "avery.ashdown@example.org", path, `{"group": "`+nightOnIce+`", "token": "sample-test"}`)
 		if rec.Code != http.StatusForbidden {
 			t.Errorf("a guest's %s answered %d %s", path, rec.Code, rec.Body)
 		}
@@ -139,19 +139,19 @@ func TestOnlyAnEventsHostsPickItsHighlights(t *testing.T) {
 
 func TestEveryoneWhoSeesAnEventSeesItsHighlights(t *testing.T) {
 	s := sample(t)
-	code, out, body := ask(t, s, "text/plain", "rowan.ashdown@example.org", `(from PHOTO (where (= highlight "`+nightOnIce+`")) (columns highlight order image))`)
+	code, out, body := ask(t, s, "text/plain", "avery.ashdown@example.org", `(from PHOTO (where (= highlight "`+nightOnIce+`")) (columns highlight order image))`)
 	if code != http.StatusOK || len(out.Result) != len(highlightsOf(s, nightOnIce)) {
 		t.Fatalf("a parent's query of an open event's highlights answered %d %s", code, body)
 	}
 	m := s.Model()
-	rowan := Env{Viewer: parent, Now: time.Now()}
-	if err := m.Authorize(rowan, Change{Table: "PHOTO", Old: highlightsOf(s, nightOnIce)[0]}); err == nil {
+	avery := Env{Viewer: "per00000020018", Now: time.Now()}
+	if err := m.Authorize(avery, Change{Table: "PHOTO", Old: highlightsOf(s, nightOnIce)[0]}); err == nil {
 		t.Error("a parent who does not host the event removed its highlight")
 	}
 	event, _ := m.Table("GROUP").Get(nightOnIce)
 	linked := maps.Clone(event)
 	linked["album"] = "https://photos.app.goo.gl/x"
-	if err := m.Authorize(rowan, Change{Table: "GROUP", Old: event, New: linked}); err == nil {
+	if err := m.Authorize(avery, Change{Table: "GROUP", Old: event, New: linked}); err == nil {
 		t.Error("a parent who does not host the event linked its album")
 	}
 	if err := m.Authorize(Env{Viewer: "per00000000003", Now: time.Now()}, Change{Table: "GROUP", Old: event, New: linked}); err != nil {
@@ -175,7 +175,7 @@ func TestAHostUploadsAHighlightAfterTheOthers(t *testing.T) {
 	if len(after) != len(before)+1 || after[len(after)-1]["original"] == "" || after[len(after)-1]["group"] != "" {
 		t.Fatalf("the uploaded highlight did not land last: %v", after)
 	}
-	if rec := postFile(t, s, pics, "rowan.ashdown@example.org", "photo", map[string]string{"highlight": nightOnIce}, "photo", pngOf(t, 9)); rec.Code != http.StatusForbidden {
+	if rec := postFile(t, s, pics, "avery.ashdown@example.org", "photo", map[string]string{"highlight": nightOnIce}, "photo", pngOf(t, 9)); rec.Code != http.StatusForbidden {
 		t.Fatalf("a guest's upload answered %d %s", rec.Code, rec.Body)
 	}
 	if rec := postFile(t, s, pics, nightOnIceHost, "photo", map[string]string{"highlight": nightOnIce, "group": nightOnIce}, "photo", pngOf(t, 7)); rec.Code != http.StatusBadRequest {
