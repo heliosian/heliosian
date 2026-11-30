@@ -5,7 +5,8 @@ import {openPhotoLightbox} from '/crop.js';
 import {loadHighlights, highlightsOf, setAlbum, uploadHighlight, removeHighlight, moveHighlight} from '../state.js';
 
 const watchEvery = 1500;
-const closedPatience = 20;
+const signInPatience = 30 * 60 * 1000;
+let watching = 0;
 
 function albumWhere(url) {
   try {
@@ -124,20 +125,18 @@ function statusWords(s) {
   return 'Sign in to Google in the new window…';
 }
 
-function watchPick(inv, win, line, redraw) {
-  let started = false;
-  let closedFor = 0;
+function watchPick(inv, line, redraw) {
+  const mine = ++watching;
+  const giveUp = Date.now() + signInPatience;
   const tick = async () => {
+    if (mine !== watching) {
+      return;
+    }
     let s;
     try {
       s = await api('POST', '/api/do/highlights-status', {group: inv.id});
     } catch (err) {
       line.textContent = err.message;
-      return;
-    }
-    started = started || s.state !== '';
-    if (!started && win.closed) {
-      line.textContent = '';
       return;
     }
     if (s.state === 'done') {
@@ -146,9 +145,8 @@ function watchPick(inv, win, line, redraw) {
       redraw();
       return;
     }
-    closedFor = win.closed && s.state === 'picking' ? closedFor + 1 : 0;
-    if (closedFor > closedPatience) {
-      line.textContent = 'The Google Photos window closed before Done, so nothing was added.';
+    if (s.state === '' && Date.now() > giveUp) {
+      line.textContent = '';
       return;
     }
     line.textContent = statusWords(s);
@@ -180,7 +178,7 @@ async function pickFromGoogle(inv, line, redraw) {
     return;
   }
   line.textContent = statusWords({state: ''});
-  watchPick(inv, win, line, redraw);
+  watchPick(inv, line, redraw);
 }
 
 function uploadButton(inv, line, redraw) {
@@ -247,7 +245,7 @@ function hostTools(inv, line, redraw) {
   const pick = el('div', 'highlight-pick');
   pick.append(
     el('h3', 'highlight-host-title', 'Highlights'),
-    el('p', 'album-help', 'Pick the best photos to show here. In Google Photos, open the album and tick the ones you want; the site keeps its own copy, so they stay even if the album changes. Drag to reorder.'),
+    el('p', 'album-help', 'Pick the best photos to show here. Google Photos opens on your own library: search for the album by name, tick the ones you want, then Done. For an album someone else shared with you, first add the photos you want to an album of your own in Google Photos. The site keeps its own copy, so they stay even if the album changes. Drag to reorder.'),
   );
   const buttons = el('div', 'highlight-buttons');
   buttons.append(button('Choose from Google Photos', 'image', 'button', () => pickFromGoogle(inv, line, redraw)), uploadButton(inv, line, redraw));
