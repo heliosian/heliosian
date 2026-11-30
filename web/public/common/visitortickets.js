@@ -1,4 +1,5 @@
 import {el} from '/elements.js';
+import {addonRow} from '/addons.js';
 
 function cents(text) {
   const n = Number(String(text || '').replace(/[$,\s]/g, ''));
@@ -31,9 +32,9 @@ function label(t) {
 export function visitorTickets(view, base) {
   const types = (view.sold || []).filter(s => s.kind === 'ticket');
   const items = (view.sold || []).filter(s => s.kind === 'item');
-  const tiers = (view.sold || []).filter(s => s.kind === 'tier');
+  const amounts = [];
   const panel = el('section', 'visitor-rsvp visitor-tickets');
-  if (view.past || (!types.length && !items.length && !tiers.length)) {
+  if (view.past || (!types.length && !items.length)) {
     panel.hidden = true;
     return panel;
   }
@@ -157,73 +158,15 @@ export function visitorTickets(view, base) {
     more.addEventListener('click', () => ticketRow(false).who.focus());
     panel.append(el('div', 'visitor-field-label', 'Who’s coming? One name per ticket.'), list, more);
   }
-  if (items.length || tiers.length) {
+  if (items.length) {
     panel.append(el('div', 'visitor-field-label', 'Additional Support'));
-  }
-  if (tiers.length) {
-    const list = el('div', 'tickets-tiers');
-    list.setAttribute('role', 'radiogroup');
-    list.setAttribute('aria-label', 'Donation tiers');
-    let chosen = '';
-    const given = {};
-    const tierWords = t => (t.suggested ? t.name : `${t.name} · ${money(cents(t.price))}`);
-    for (const t of [null, ...tiers]) {
-      const choice = el('label', 'tickets-tier');
-      const radio = el('input');
-      radio.type = 'radio';
-      radio.name = 'visitor-tier';
-      radio.checked = !t;
-      const words = el('span', 'tickets-tier-words');
-      words.append(el('span', 'tickets-tier-name', t ? tierWords(t) : 'No donation tier'));
-      if (t && t.about) {
-        words.append(el('span', 'tickets-tier-about', t.about));
-      }
-      if (t && t.suggested) {
-        const a = amount(cents(t.price));
-        a.classList.add('tickets-tier-amount');
-        a.hidden = true;
-        given[t.id] = a;
-        words.append(a);
-      }
-      radio.addEventListener('change', () => {
-        chosen = t ? t.id : '';
-        for (const [id, a] of Object.entries(given)) {
-          a.hidden = id !== chosen;
-        }
-        tally();
-      });
-      choice.append(radio, words);
-      list.append(choice);
+    const list = el('div', 'tickets-addons');
+    for (const it of items) {
+      const row = addonRow({id: it.id, name: it.name, cents: cents(it.price) || 0, about: it.about || '', most: Number(it.perPerson) || 0, anyAmount: it.suggested || !it.price}, tally, amounts);
+      list.append(row.node);
+      rows.push(row);
     }
-    rows.push({pick: () => {
-      const t = tiers.find(x => x.id === chosen);
-      if (!t) {
-        return null;
-      }
-      if (!t.suggested) {
-        return {tier: t.id, cents: cents(t.price)};
-      }
-      const value = given[t.id].value.trim();
-      const gift = cents(value || 0) || 0;
-      return gift >= 50 ? {tier: t.id, tierAmount: value, cents: gift} : null;
-    }});
     panel.append(list);
-  }
-  for (const it of items) {
-    const row = el('div', 'tickets-row');
-    if (it.suggested || !it.price) {
-      const a = amount(0);
-      row.append(el('span', 'tickets-name', it.name), a);
-      rows.push({pick: () => (cents(a.value) > 0 ? {item: {item: it.id, amount: a.value.trim()}, cents: cents(a.value)} : null)});
-    } else {
-      const n = field('0', 'number', '0', 'tickets-amount');
-      n.min = '0';
-      n.max = '20';
-      n.addEventListener('input', tally);
-      row.append(el('span', 'tickets-name', `${it.name} · ${money(cents(it.price))} each`), n);
-      rows.push({pick: () => (Number(n.value) > 0 ? {item: {item: it.id, quantity: Number(n.value)}, cents: cents(it.price), quantity: Number(n.value)} : null)});
-    }
-    panel.append(row);
   }
   go.addEventListener('click', async () => {
     error.textContent = '';
@@ -236,7 +179,7 @@ export function visitorTickets(view, base) {
     try {
       const res = await fetch(base + '/tickets', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({name: name.value, email: email.value, tickets: picks.filter(p => p.ticket).map(p => p.ticket), items: picks.filter(p => p.item).map(p => p.item), tier: picks.find(p => p.tier)?.tier || '', tierAmount: picks.find(p => p.tier)?.tierAmount || ''}),
+        body: JSON.stringify({name: name.value, email: email.value, tickets: picks.filter(p => p.ticket).map(p => p.ticket), items: picks.filter(p => p.item).map(p => p.item)}),
       });
       if (!res.ok) {
         throw new Error((await res.text()) || 'Something went wrong; try again.');

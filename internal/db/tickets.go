@@ -64,11 +64,19 @@ type itemPick struct {
 }
 
 type ticketOrder struct {
-	Event      string       `json:"event"`
-	Tickets    []ticketPick `json:"tickets"`
-	Items      []itemPick   `json:"items"`
-	Tier       string       `json:"tier"`
-	TierAmount string       `json:"tierAmount"`
+	Event   string       `json:"event"`
+	Tickets []ticketPick `json:"tickets"`
+	Items   []itemPick   `json:"items"`
+}
+
+func (m *Model) itemsBought(item, buyer string) int {
+	n := 0
+	for _, p := range m.Table("PAYMENT").Referencing("group", item) {
+		if p["person"] == buyer && p["status"] != "cancelled" {
+			n++
+		}
+	}
+	return n
 }
 
 type visitorTicketOrder struct {
@@ -221,6 +229,7 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 		}
 		edits = append(edits, Edit{Insert: "MEMBER", Row: row})
 	}
+	taking := map[string]int{}
 	for _, pick := range order.Items {
 		it, ok := items[pick.Item]
 		if !ok {
@@ -233,6 +242,10 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 		if count < 0 || count > ticketsMax {
 			return nil, nil, access.Invalid("choose between 0 and %d of %s", ticketsMax, it["name"])
 		}
+		taking[it["id"]] += count
+		if most, _ := strconv.Atoi(it["per_person"]); most > 0 && m.itemsBought(it["id"], buyer)+taking[it["id"]] > most {
+			return nil, nil, access.Invalid("take at most %d of %s", most, it["name"])
+		}
 		cents, err := paidCents(it, pick.Amount)
 		if err != nil {
 			return nil, nil, err
@@ -243,22 +256,6 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 				edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "group": it["id"], "amount": dollars(cents), "added": at}})
 			}
 		}
-	}
-	if order.Tier != "" {
-		i := slices.IndexFunc(m.sold(event["id"], "tier"), func(g store.Row) bool { return g["id"] == order.Tier })
-		if i < 0 {
-			return nil, nil, access.Invalid("%s doesn't offer that level of giving", event["name"])
-		}
-		tier := m.sold(event["id"], "tier")[i]
-		cents, err := paidCents(tier, order.TierAmount)
-		if err != nil {
-			return nil, nil, err
-		}
-		if cents < stripeMinCents {
-			return nil, nil, access.Invalid("give an amount at %s", tier["name"])
-		}
-		paid = append(paid, len(edits))
-		edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "group": tier["id"], "amount": dollars(cents), "added": at}})
 	}
 	if len(order.Tickets) > ticketsMax {
 		return nil, nil, access.Invalid("take at most %d tickets at once", ticketsMax)
@@ -417,6 +414,7 @@ type extSold struct {
 	Suggested bool   `json:"suggested,omitempty"`
 	Ages      string `json:"ages,omitempty"`
 	About     string `json:"about,omitempty"`
+	PerPerson string `json:"perPerson,omitempty"`
 }
 
 func (m *Model) soldToVisitors(event string) []extSold {
@@ -424,9 +422,9 @@ func (m *Model) soldToVisitors(event string) []extSold {
 	if g, _ := m.Table("GROUP").Get(event); g["sales_closed"] == "Yes" {
 		return out
 	}
-	for _, kind := range []string{"ticket", "item", "tier"} {
+	for _, kind := range []string{"ticket", "item"} {
 		for _, g := range m.sold(event, kind) {
-			out = append(out, extSold{ID: g["id"], Kind: kind, Name: g["name"], Price: g["price"], Suggested: g["pricing"] == "suggested", Ages: g["ages"], About: g["description"]})
+			out = append(out, extSold{ID: g["id"], Kind: kind, Name: g["name"], Price: g["price"], Suggested: g["pricing"] == "suggested", Ages: g["ages"], About: g["description"], PerPerson: g["per_person"]})
 		}
 	}
 	return out

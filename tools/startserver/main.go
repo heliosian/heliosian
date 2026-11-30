@@ -161,8 +161,8 @@ func readyTheGala(s *db.Store) {
 		{"kind": "ticket", "name": "Staff", "ages": "adults", "order": "c"},
 		{"kind": "item", "name": "Cover a staff ticket", "price": "75", "order": "d"},
 		{"kind": "item", "name": "Donation", "pricing": "suggested", "order": "e"},
-		{"kind": "tier", "name": "Friend", "price": "50", "order": "f"},
-		{"kind": "tier", "name": "Sponsor", "price": "250", "description": "Art supplies for a classroom", "order": "g"},
+		{"kind": "item", "name": "Friend", "price": "50", "per_person": "1", "order": "f"},
+		{"kind": "item", "name": "Sponsor", "price": "250", "per_person": "1", "description": "Art supplies for a classroom", "order": "g"},
 	} {
 		sold["parent"], sold["status"] = sampleGala, "open"
 		edits = append(edits, db.Edit{Insert: "GROUP", Row: sold})

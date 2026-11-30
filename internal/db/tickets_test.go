@@ -189,49 +189,33 @@ func TestGuestsAnswerTheQuestionsForTheirAge(t *testing.T) {
 	}
 }
 
-func TestABuyerGivesAtOneTier(t *testing.T) {
-	h := newInviteHarness(t)
-	ids := h.setup([]Edit{
-		{Insert: "GROUP", Row: map[string]any{"kind": "tier", "parent": h.event, "name": "Sponsor", "status": "open", "order": "a", "price": "250", "description": "Art supplies for a classroom"}},
-		{Insert: "GROUP", Row: map[string]any{"kind": "tier", "parent": h.event, "name": "Closed", "status": "closed", "order": "b", "price": "50"}},
-	})
-	if rec, _ := h.buy(rowan, map[string]any{"tier": ids[1]}); rec.Code == http.StatusOK {
-		t.Error("a tier no longer offered took a gift")
-	}
-	if rec, _ := h.buy(rowan, map[string]any{"tier": h.event}); rec.Code == http.StatusOK {
-		t.Error("something that isn't a tier took a gift")
-	}
-	rec, bought := h.buy(rowan, map[string]any{"tier": ids[0]})
-	if rec.Code != http.StatusOK || bought.Pay == "" {
-		t.Fatalf("giving at a tier answered %d %s", rec.Code, rec.Body)
-	}
-	if got := h.owed(ids[0]); len(got) != 1 || got[0] != "250" {
-		t.Errorf("the Sponsor gift is %v", got)
-	}
+func itemOrder(item string, quantity int) map[string]any {
+	return map[string]any{"items": []map[string]any{{"item": item, "quantity": quantity}}}
 }
 
-func TestABuyerChoosesWhatToGiveAtAnOpenTier(t *testing.T) {
+func TestAnAddOnIsHeldToItsMostPerPerson(t *testing.T) {
 	h := newInviteHarness(t)
 	ids := h.setup([]Edit{
-		{Insert: "GROUP", Row: map[string]any{"kind": "tier", "parent": h.event, "name": "Friend", "status": "open", "order": "a", "price": "50", "pricing": "suggested"}},
-		{Insert: "GROUP", Row: map[string]any{"kind": "tier", "parent": h.event, "name": "Sponsor", "status": "open", "order": "b", "price": "250"}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "item", "parent": h.event, "name": "Sponsor", "status": "open", "order": "a", "price": "250", "per_person": "1", "description": "Art supplies for a classroom"}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "item", "parent": h.event, "name": "Raffle", "status": "open", "order": "b", "price": "10", "per_person": "2"}},
 	})
-	for name, amount := range map[string]string{"nothing": "0", "less than Stripe takes": "0.25", "not an amount": "lots"} {
-		if rec, _ := h.buy(rowan, map[string]any{"tier": ids[0], "tierAmount": amount}); rec.Code == http.StatusOK {
-			t.Errorf("giving %s at an open tier went through", name)
-		}
+	if rec, _ := h.buy(rowan, itemOrder(ids[0], 2)); rec.Code == http.StatusOK {
+		t.Error("two of an add-on with a most of one went through")
 	}
-	if rec, _ := h.buy(rowan, map[string]any{"tier": ids[0], "tierAmount": "$120"}); rec.Code != http.StatusOK {
-		t.Fatalf("choosing what to give answered %d %s", rec.Code, rec.Body)
+	if rec, _ := h.buy(rowan, itemOrder(ids[0], 1)); rec.Code != http.StatusOK {
+		t.Fatalf("one of an add-on with a most of one answered %d %s", rec.Code, rec.Body)
 	}
-	if rec, _ := h.buy(rowan, map[string]any{"tier": ids[1], "tierAmount": "1"}); rec.Code != http.StatusOK {
-		t.Fatalf("a set tier answered %d %s", rec.Code, rec.Body)
+	if rec, _ := h.buy(rowan, itemOrder(ids[0], 1)); rec.Code == http.StatusOK {
+		t.Error("a second order went past an add-on's most of one")
 	}
-	if got := h.owed(ids[0]); len(got) != 1 || got[0] != "120" {
-		t.Errorf("the Friend gift is %v, want what the buyer chose", got)
+	if rec, _ := h.buy(rowan, itemOrder(ids[1], 2)); rec.Code != http.StatusOK {
+		t.Fatalf("two of an add-on with a most of two answered %d %s", rec.Code, rec.Body)
 	}
-	if got := h.owed(ids[1]); len(got) != 1 || got[0] != "250" {
-		t.Errorf("the Sponsor gift is %v, want its set price whatever amount came with it", got)
+	if rec, _ := h.buy(rowan, itemOrder(ids[1], 1)); rec.Code == http.StatusOK {
+		t.Error("a third went past an add-on's most of two")
+	}
+	if got := h.owed(ids[0]); len(got) != 1 || got[0] != "250" {
+		t.Errorf("the Sponsor add-on is %v", got)
 	}
 }
 
@@ -321,6 +305,34 @@ func TestAnEventsHostsKeepItsTicketsAndAddOns(t *testing.T) {
 	}
 }
 
+func TestAnAddOnBoughtIsClosedNotDeleted(t *testing.T) {
+	h := newInviteHarness(t)
+	ids := h.setup([]Edit{
+		{Insert: "GROUP", Row: map[string]any{"kind": "item", "parent": h.event, "name": "Sponsor", "status": "open", "order": "a", "price": "250"}},
+	})
+	if rec, _ := h.buy(rowan, itemOrder(ids[0], 1)); rec.Code != http.StatusOK {
+		t.Fatalf("buying an add-on answered %d %s", rec.Code, rec.Body)
+	}
+	event, _ := h.s.Model().Table("GROUP").Get(h.event)
+	apply(t, h.s, []Edit{{Insert: "MEMBER", Row: map[string]any{"group": event["managed_by"], "person": parent, "member": "yes"}}})
+	write := func(edit Edit) error {
+		_, err := Write(t.Context(), h.s, access.Actor{Email: "x@example.org"}, Env{Viewer: parent, Now: testNow}, Batch{Batch: []Edit{edit}})
+		return err
+	}
+	if err := write(Edit{Delete: ids[0]}); err == nil || !strings.Contains(err.Error(), "may not remove") {
+		t.Errorf("deleting an add-on someone bought answered %v", err)
+	}
+	if err := write(Edit{Set: ids[0], Cells: map[string]any{"status": "closed"}}); err != nil {
+		t.Fatalf("the host can't take an add-on someone bought off sale: %v", err)
+	}
+	if got := h.owed(ids[0]); len(got) != 1 || got[0] != "250" {
+		t.Errorf("what was bought of a closed add-on is %v", got)
+	}
+	if rec, _ := h.buy(rowan, itemOrder(ids[0], 1)); rec.Code == http.StatusOK {
+		t.Error("a closed add-on sold again")
+	}
+}
+
 func TestAnEventsHostsTakeItsTicketsOffSale(t *testing.T) {
 	h := newInviteHarness(t)
 	ts := h.ticketTypes()
@@ -359,9 +371,9 @@ func TestAPassedEventsTicketsStayAsTheyWere(t *testing.T) {
 	}
 	apply(t, h.s, []Edit{{Set: h.event, Cells: map[string]any{"start": "2026-09-01 18:00", "end": "2026-09-01 21:00"}}})
 	for name, edit := range map[string]Edit{
-		"repriced a ticket":     {Set: ids[0], Cells: map[string]any{"price": "20"}},
-		"took a ticket away":    {Delete: ids[0]},
-		"added a donation tier": {Insert: "GROUP", Row: map[string]any{"kind": "tier", "parent": h.event, "name": "Friend", "status": "open", "order": "b", "added_by": staff}},
+		"repriced a ticket":  {Set: ids[0], Cells: map[string]any{"price": "20"}},
+		"took a ticket away": {Delete: ids[0]},
+		"added an add-on":    {Insert: "GROUP", Row: map[string]any{"kind": "item", "parent": h.event, "name": "Friend", "status": "open", "order": "b", "added_by": staff}},
 	} {
 		if _, err := write(staff, edit); err == nil {
 			t.Errorf("the host of a passed event %s", name)

@@ -3,6 +3,7 @@ import {api} from '/api.js';
 import {el, svg, button, toast} from '/elements.js';
 import {lookWords} from '/themes.js';
 import {personQuestions, questionField, replyKey} from '/questionfields.js';
+import {addonRow} from '/addons.js';
 
 const household = '(or (= person @viewer) (in person (household @viewer)))';
 
@@ -25,65 +26,7 @@ export function ticketLabel(t) {
 }
 
 export function sellable(row) {
-  return {id: row.id, kind: row.kind, name: row.name, cents: centsOf(row.price) || 0, suggested: row.pricing === 'suggested', ages: row.ages || '', about: row.description || '', anyAmount: row.kind === 'item' && (row.pricing === 'suggested' || !row.price)};
-}
-
-function tierWords(t) {
-  return t.suggested ? t.name : `${t.name} · ${money(t.cents)}`;
-}
-
-export function tierChoices(tiers, name, rows, tally, amounts) {
-  const list = el('div', 'tickets-tiers');
-  list.setAttribute('role', 'radiogroup');
-  list.setAttribute('aria-label', 'Donation tiers');
-  let chosen = '';
-  const given = {};
-  const choice = t => {
-    const label = el('label', 'tickets-tier');
-    const radio = el('input');
-    radio.type = 'radio';
-    radio.name = name;
-    radio.checked = !t;
-    const text = el('span', 'tickets-tier-words');
-    text.append(el('span', 'tickets-tier-name', t ? tierWords(t) : 'No donation tier'));
-    if (t && t.about) {
-      text.append(el('span', 'tickets-tier-about', t.about));
-    }
-    if (t && t.suggested) {
-      const input = el('input', 'tickets-amount tickets-tier-amount');
-      input.inputMode = 'decimal';
-      input.placeholder = '$0';
-      input.value = t.cents ? String(t.cents / 100) : '';
-      input.hidden = true;
-      input.addEventListener('input', tally);
-      given[t.id] = input;
-      amounts.push(input);
-      text.append(input);
-    }
-    radio.addEventListener('change', () => {
-      chosen = t ? t.id : '';
-      for (const [id, input] of Object.entries(given)) {
-        input.hidden = id !== chosen;
-      }
-      tally();
-    });
-    label.append(radio, text);
-    return label;
-  };
-  list.append(choice(null), ...tiers.map(choice));
-  rows.push({pick: () => {
-    const t = tiers.find(x => x.id === chosen);
-    if (!t) {
-      return null;
-    }
-    if (!t.suggested) {
-      return {tier: t.id, cents: t.cents};
-    }
-    const amount = given[t.id].value.trim();
-    const cents = centsOf(amount || 0) || 0;
-    return cents >= 50 ? {tier: t.id, tierAmount: amount, cents} : null;
-  }});
-  return list;
+  return {id: row.id, kind: row.kind, name: row.name, cents: centsOf(row.price) || 0, suggested: row.pricing === 'suggested', ages: row.ages || '', about: row.description || '', most: Number(row.per_person) || 0, anyAmount: row.kind === 'item' && (row.pricing === 'suggested' || !row.price)};
 }
 
 export function agesFit(type, kid) {
@@ -92,14 +35,14 @@ export function agesFit(type, kid) {
 
 async function load(inv) {
   const id = JSON.stringify(inv.id);
-  const sold = `(select GROUP.id (= parent ${id}) (in kind "ticket" "item" "tier"))`;
+  const sold = `(select GROUP.id (= parent ${id}) (in kind "ticket" "item"))`;
   const a = await queries({
-    sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item" "tier") (= status "open")) (order order asc) (columns kind name price pricing ages description))`,
+    sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item") (= status "open")) (order order asc) (columns kind name price pricing ages description per_person))`,
     people: `(from PERSON (where (or (= id @viewer) (in id (household @viewer)))) (order name_sort asc) (columns name_show child))`,
     students: `(from PERSON (where (or (= id @viewer) (in id (household @viewer))) (student id)) (columns name_show))`,
     me: '(from PERSON (where (= id @viewer)) (columns name_show))',
     held: `(from MEMBER (where (in group ${sold}) (= member "yes") (or ${household} (= guest_of @viewer))) (include person) (columns group person guest_of))`,
-    paid: `(from PAYMENT (where (in group ${sold}) (or (= person @viewer) (in person (household @viewer)))) (columns group for amount status))`,
+    paid: `(from PAYMENT (where (in group ${sold}) (or (= person @viewer) (in person (household @viewer)))) (columns group person for amount status))`,
     event: `(from GROUP (where (= id ${id})) (columns sales_closed))`,
   });
   a.me = a.me.result[0];
@@ -112,13 +55,13 @@ async function load(inv) {
     closed: rowsOf(a.event, 'GROUP')[0].sales_closed === 'Yes',
     types: sold_.filter(t => t.kind === 'ticket'),
     items: sold_.filter(t => t.kind === 'item'),
-    tiers: sold_.filter(t => t.kind === 'tier'),
     people: rowsOf(a.people, 'PERSON').map(p => ({id: p.id, name: p.name_show})).sort((x, y) => (y.id === a.me) - (x.id === a.me)),
     student: students.has(a.me),
     may: (type, person) => agesFit(type, kids.has(person)),
     held: rowsOf(a.held, 'MEMBER').map(m => ({...m, name: names[m.person] || 'A guest', pay: payments.find(p => p.group === m.group && p.for === m.person)})),
     owed: payments.filter(p => !p.status),
     extras: payments.filter(p => !p.for),
+    me: a.me,
   };
 }
 
@@ -127,7 +70,7 @@ export function ticketsPanel(inv, details) {
   box.hidden = true;
   const slots = new Map();
   load(inv).then(d => {
-    if (!d.types.length && !d.items.length && !d.tiers.length) {
+    if (!d.types.length && !d.items.length) {
       return;
     }
     box.hidden = false;
@@ -163,7 +106,7 @@ function paint(box, inv, d, slots, details) {
   box.replaceChildren();
   const words = lookWords(inv.look);
   const typeOf = id => d.types.find(t => t.id === id);
-  const itemOf = id => d.items.find(t => t.id === id) || d.tiers.find(t => t.id === id);
+  const itemOf = id => d.items.find(t => t.id === id);
   for (const node of slots.values()) {
     node.replaceChildren();
   }
@@ -329,7 +272,7 @@ function paint(box, inv, d, slots, details) {
     }
     home.append(adds);
   }
-  if (d.items.length || d.tiers.length) {
+  if (d.items.length) {
     const support = el('section', 'tickets-support');
     const head = el('div', 'tickets-support-head');
     const mark = el('span', 'tickets-support-mark');
@@ -338,32 +281,17 @@ function paint(box, inv, d, slots, details) {
     titles.append(el('div', 'tickets-support-title', words.support), el('div', 'tickets-support-note', words.supportNote));
     head.append(mark, titles);
     support.append(head);
-    if (d.tiers.length) {
-      support.append(tierChoices(d.tiers, 'tickets-tier', rows, tally, amounts));
-    }
+    const list = el('div', 'tickets-addons');
     for (const it of d.items) {
-      const row = el('div', 'tickets-item');
-      const icon = el('span', 'tickets-item-mark');
-      icon.append(svg(it.anyAmount ? 'heart' : 'ticket'));
-      if (it.anyAmount) {
-        const amount = amountInput(0);
-        row.append(icon, el('span', 'tickets-item-name', it.name), amount);
-        rows.push({pick: () => (centsOf(amount.value) > 0 ? {item: {item: it.id, amount: amount.value.trim()}, cents: centsOf(amount.value)} : null)});
-      } else {
-        let n = 0;
-        const count = el('strong', 'tickets-count', '0');
-        const step = delta => () => {
-          n = Math.max(0, Math.min(20, n + delta));
-          count.textContent = String(n);
-          tally();
-        };
-        const stepper = el('div', 'tickets-stepper');
-        stepper.append(button('−', null, 'button button-secondary button-small', step(-1)), count, button('+', null, 'button button-secondary button-small', step(1)));
-        row.append(icon, el('span', 'tickets-item-name', `${it.name} · ${money(it.cents)}`), stepper);
-        rows.push({pick: () => (n ? {item: {item: it.id, quantity: n}, cents: it.cents, quantity: n} : null)});
+      const left = it.most ? it.most - d.extras.filter(x => x.group === it.id && x.person === d.me).length : 0;
+      if (it.most && left < 1) {
+        continue;
       }
-      support.append(row);
+      const row = addonRow({...it, most: left}, tally, amounts);
+      list.append(row.node);
+      rows.push(row);
     }
+    support.append(list);
     for (const x of d.extras) {
       support.append(el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${paid(x)}`));
     }
@@ -380,8 +308,7 @@ function paint(box, inv, d, slots, details) {
       return;
     }
     const picks = rows.map(r => r.pick()).filter(Boolean);
-    const tier = picks.find(p => p.tier);
-    const order = {event: inv.id, tickets: picks.filter(p => p.ticket).map(p => p.ticket), items: picks.filter(p => p.item).map(p => p.item), tier: tier ? tier.tier : '', tierAmount: tier ? tier.tierAmount || '' : ''};
+    const order = {event: inv.id, tickets: picks.filter(p => p.ticket).map(p => p.ticket), items: picks.filter(p => p.item).map(p => p.item)};
     if (order.tickets.some(t => 'name' in t && !t.name)) {
       toast('Give each guest a name.');
       return;

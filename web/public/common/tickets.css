@@ -4,9 +4,7 @@
 
 .tickets-support-head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
 
-.tickets-support-mark, .tickets-item-mark { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 50%; background: var(--accent-wash, var(--input)); color: var(--brand); }
-
-.tickets-support-mark { width: 44px; height: 44px; }
+.tickets-support-mark { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; background: var(--accent-wash, var(--input)); color: var(--brand); }
 
 .tickets-support-mark svg { width: 22px; height: 22px; }
 
@@ -14,15 +12,33 @@
 
 .tickets-support-note { font-size: 13.5px; color: var(--muted); }
 
-.tickets-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.tickets-addons { display: flex; flex-direction: column; gap: 6px; }
 
-.tickets-item-mark { width: 34px; height: 34px; }
+.tickets-addon { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; }
 
-.tickets-item-mark svg { width: 17px; height: 17px; }
+.tickets-addon:has(input:checked) { border-color: var(--brand); background: var(--accent-wash, var(--input)); }
 
-.tickets-item-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.tickets-addon-pick { position: relative; display: flex; flex: 1; align-items: flex-start; gap: 12px; min-width: 0; cursor: pointer; }
 
-.tickets-item .tickets-amount { width: 96px; }
+.tickets-addon-pick input[type="checkbox"] { position: absolute; opacity: 0; pointer-events: none; }
+
+.tickets-addon-check { display: grid; flex-shrink: 0; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--line); border-radius: 50%; color: transparent; }
+
+.tickets-addon-check svg { width: 14px; height: 14px; }
+
+.tickets-addon:has(input:checked) .tickets-addon-check { border-color: var(--brand); background: var(--brand); color: #fff; }
+
+.tickets-addon-pick:has(input:focus-visible) .tickets-addon-check { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.tickets-addon-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.tickets-addon-name { font-weight: 600; overflow-wrap: anywhere; }
+
+.tickets-addon-about { color: var(--muted); font-size: 13px; }
+
+.tickets-addon .tickets-amount { flex-shrink: 0; width: 96px; }
+
+.tickets-addon .tickets-stepper { flex-shrink: 0; }
 
 .tickets-total { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 10px; background: var(--accent-wash, var(--input)); }
 
@@ -55,22 +71,6 @@
 .tickets-none[hidden] { display: none; }
 
 .tickets-amount { width: 76px; text-align: right; }
-
-.tickets-tiers { display: flex; flex-direction: column; gap: 6px; }
-
-.tickets-tier { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
-
-.tickets-tier:has(input:checked) { border-color: var(--brand); background: var(--accent-wash, var(--input)); }
-
-.tickets-tier input { margin: 3px 0 0; accent-color: var(--brand); }
-
-.tickets-tier-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-
-.tickets-tier-name { font-weight: 600; }
-
-.tickets-tier-about { color: var(--muted); font-size: 13px; }
-
-.tickets-tier .tickets-tier-amount { width: 110px; margin-top: 6px; text-align: left; }
 
 .tickets-stepper { display: flex; align-items: center; gap: 8px; }
 
@@ -107,6 +107,10 @@
 .tickets-window-item-price { flex-shrink: 0; color: var(--muted); font-size: 13px; }
 
 .tickets-window-item.is-draft { outline: 1px dashed var(--line); outline-offset: -1px; }
+
+.tickets-window-item[draggable="true"] { cursor: grab; }
+
+.tickets-window-item.is-dragging { opacity: 0.4; }
 
 .tickets-window-item.is-draft .tickets-window-item-name { font-style: italic; }
 

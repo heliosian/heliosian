@@ -128,7 +128,7 @@ func (m *Model) owedRows(ids []string) []store.Row {
 func (m *Model) paymentLine(row store.Row) stripe.Line {
 	g, _ := m.Table("GROUP").Get(row["group"])
 	name := cmp.Or(row["name"], g["name"])
-	if g["kind"] == "ticket" || g["kind"] == "item" || g["kind"] == "tier" {
+	if g["kind"] == "ticket" || g["kind"] == "item" {
 		event, _ := m.Table("GROUP").Get(g["parent"])
 		name = event["name"] + " · " + g["name"]
 	}
@@ -145,7 +145,7 @@ func (c *Checkout) paidReturn(m *Model, ids []string) string {
 			continue
 		}
 		g, ok := m.Table("GROUP").Get(row["group"])
-		if g["kind"] == "ticket" || g["kind"] == "item" || g["kind"] == "tier" {
+		if g["kind"] == "ticket" || g["kind"] == "item" {
 			event, _ := m.Table("GROUP").Get(g["parent"])
 			app := "when"
 			if event["theme"] != "" {

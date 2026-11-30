@@ -121,7 +121,7 @@ What the invitation's pages call things, in the theme's own voice. They show on 
 - `coming`: the guest list's title for the guests, standard `Who’s coming` (the hosts' own stays Guest list). A space party might say `Who’s beaming down`.
 - `yes`, `maybe`, `no`: the answers, on the RSVP buttons, the guest list's sections and the answers in the hosts' table, like `I’m in`, `Maybe`, `Can’t make it`.
 - `none`: a guest who hasn't answered yet, standard `No response`, like `Still orbiting`.
-- `support`, `supportNote`: the heading over the donation tiers and add-ons in the RSVP box and the line under it, standard `Additional Support` and `Help enhance the event experience.` An invitation's hosts can reword both in Edit Tickets.
+- `support`, `supportNote`: the heading over the add-ons in the RSVP box and the line under it, standard `Additional Support` and `Help enhance the event experience.` An invitation's hosts can reword both in Edit Tickets.
 
 Keep each short; they sit on buttons.
 

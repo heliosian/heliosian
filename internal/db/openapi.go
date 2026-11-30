@@ -530,11 +530,9 @@ func spec() schema {
 							}}},
 							"amount": schema{"type": "string", "description": "What to pay, in dollars, where the ticket's pricing is suggested."},
 						}}},
-						"tier":       schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "A level of giving, a GROUP of kind tier under the event, paid at its price; at most one."},
-						"tierAmount": schema{"type": "string", "description": "What to give, in dollars, at least $0.50, where the tier's pricing is suggested."},
 						"items": schema{"type": "array", "items": schema{"type": "object", "required": []string{"item"}, "properties": schema{
 							"item":     schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "The item, a GROUP of kind item under the event."},
-							"quantity": schema{"type": "integer", "minimum": 0, "description": "How many, for an item at a set price."},
+							"quantity": schema{"type": "integer", "minimum": 0, "description": "How many, for an item at a set price; with what the caller already bought, at most its per_person."},
 							"amount":   schema{"type": "string", "description": "What to pay, in dollars, where the item's pricing is suggested."},
 						}}},
 					},
