@@ -108,6 +108,7 @@ export async function loadModel() {
     linkedHosted: `(from GROUP @g (where ${linkedInvitation} (runs_list @g)) (columns kind))`,
     linkedPages: `(from INVITE_PAGE (where (in group (select GROUP.id ${linkedInvitation}))) (order order asc) (columns group order title body background picture))`,
     linkedHosts: `(from EFFECTIVE_MEMBER (where (in group (select GROUP.managed_by ${linkedInvitation}))) (columns group person))`,
+    highlights: `(from PHOTO (where ready (in highlight (select GROUP.id ${linkedInvitation}))) (order order asc) (columns highlight))`,
   }), directory()]);
   const viewer = visitor ? {id: '', name_show: ''} : rowsOf(a.viewer, 'PERSON')[0];
   const admin = a.admin.result.length > 0;
@@ -142,11 +143,13 @@ export async function loadModel() {
   const linkedRows = rowsOf(a.linked, 'GROUP');
   const pageRows = rowsOf(a.linkedPages, 'INVITE_PAGE');
   const hostRows = rowsOf(a.linkedHosts, 'EFFECTIVE_MEMBER');
+  const highlightRows = rowsOf(a.highlights, 'PHOTO');
   for (const c of celebrations) {
     const row = linkedRows.find(g => g.id === c.invitation);
     c.inv = row ? inviteOf(row, a.linkedHosted.result.includes(row.id)) : null;
     if (c.inv) {
       c.inv.pages = pageRows.filter(p => p.group === c.inv.id).map(pageOf);
+      c.inv.highlights = highlightRows.filter(p => p.highlight === c.inv.id).map(p => ({id: p.id, thumb: `${pictureRoot}${p.id}/thumbnail`, image: `${pictureRoot}${p.id}/image`}));
       c.inv.hostNames = hostRows.filter(m => m.group === c.inv.managers).map(m => nameOf(m.person)).filter(Boolean);
     }
     c.look = c.inv ? c.inv.look : null;
@@ -366,6 +369,13 @@ export function parties(id) {
 
 export function partyPath(p) {
   return p.path;
+}
+
+export function highlightYears(c) {
+  if (c.inv && c.inv.highlights.length) {
+    return [c];
+  }
+  return state.model.celebrations.filter(x => x.inv && x.inv.highlights.length && x.start && x.start < c.start);
 }
 
 export function celebrationLabel(c) {

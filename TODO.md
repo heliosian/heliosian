@@ -6,6 +6,10 @@ Last verified: bff8f634
 
 # Helios When
 
+# Helios Gather
+- Try a real Google Photos pick on the live Gather
+  After deploy, try one real Choose from Google Photos pick on the live Gather and confirm the copies land (the Google Cloud setup is already done).
+
 # Helios Loop
 
 # Helios Celebrate

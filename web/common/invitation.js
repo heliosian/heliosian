@@ -13,19 +13,20 @@ import {whereWords} from '/envelope.js';
 import {inviteHead} from '/sidebar.js';
 import {lookWords, lookFrom} from '/themes.js';
 
-export const invitationColumns = '(columns name subtitle managed_by start end all_day location place description theme envelope seal liner design card_picture backdrop_picture hosted_by path slug status rsvp_yes rsvp_no rsvp_maybe maybe visible_to members_visible_to when_href)';
+export const invitationColumns = '(columns name subtitle managed_by start end all_day location place description theme envelope seal liner design card_picture backdrop_picture hosted_by path slug status rsvp_yes rsvp_no rsvp_maybe maybe visible_to members_visible_to when_href album)';
 export const mineOrHousehold = '(or (= person @viewer) (in person (household @viewer)))';
 export const gatherInvitation = '(= kind "event") (not (blank theme))';
 
 export async function invitationRow(key) {
   const lower = JSON.stringify(key.toLowerCase());
+  const named = /^grp[0-9A-Za-z]{11}$/.test(key) ? `(= id ${JSON.stringify(key)})` : `(= slug ${lower})`;
   const a = await queries({
-    group: `(from GROUP @g (where (= kind "event") (or (= id ${JSON.stringify(key)}) (= slug ${lower}))) ${invitationColumns})`,
+    group: `(from GROUP @g (where (= kind "event") ${named}) ${invitationColumns})`,
     alias: `(from ALIAS (where (= alias ${lower})) (columns target))`,
   });
-  const named = rowsOf(a.group, 'GROUP')[0];
-  if (named) {
-    return named;
+  const found = rowsOf(a.group, 'GROUP')[0];
+  if (found) {
+    return found;
   }
   const alias = rowsOf(a.alias, 'ALIAS')[0];
   if (!alias) {
@@ -62,7 +63,7 @@ export function inviteOf(g, hosting) {
     path: g.path || `/g/${g.id}`,
     passed: eventPassed(g.start, g.end),
     slug: g.slug || '', status: g.status || '', rsvpYes: g.rsvp_yes || '', rsvpNo: g.rsvp_no || '', rsvpMaybe: g.rsvp_maybe || '', maybe: g.maybe === 'Yes' && Boolean(g.rsvp_maybe),
-    listShown: Boolean(g.members_visible_to), anyoneWithLink: Boolean(g.visible_to) && g.visible_to !== g.id, whenHref: g.when_href || '', host: hosting, managers: g.managed_by || '', hostNames: [], pageWords: '',
+    listShown: Boolean(g.members_visible_to), anyoneWithLink: Boolean(g.visible_to) && g.visible_to !== g.id, whenHref: g.when_href || '', album: g.album || '', host: hosting, managers: g.managed_by || '', hostNames: [], pageWords: '',
   };
 }
 

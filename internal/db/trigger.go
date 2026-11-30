@@ -63,6 +63,7 @@ var deleteTriggers = []stagedTrigger{
 	{table: "QUESTION", fire: deleteReferencing("ANSWER", "question")},
 	{table: "GROUP", fire: deleteReferencing("COMMENT", "group")},
 	{table: "GROUP", fire: deleteReferencing("INVITE_PAGE", "group")},
+	{table: "GROUP", fire: deleteReferencing("PHOTO", "highlight")},
 	{table: "THEME", fire: themeInUse},
 	{table: "THEME", fire: deleteReferencing("THEME_PICTURE", "theme")},
 	{table: "COMMENT", fire: deleteReferencing("COMMENT", "reply_to")},

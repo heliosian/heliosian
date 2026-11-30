@@ -33,6 +33,7 @@ import (
 	"heliosian/internal/env"
 	"heliosian/internal/feedback"
 	"heliosian/internal/geocode"
+	"heliosian/internal/googlephotos"
 	"heliosian/internal/intercept"
 	"heliosian/internal/logging"
 	"heliosian/internal/mail"
@@ -179,6 +180,9 @@ func localCore(dir *data.Dir, bucket *blob.Bucket) *app.Core {
 	intercept.Install(intercept.GitHubHost, intercept.GitHub())
 	intercept.Install(intercept.CloudBuildHost, intercept.CloudBuild())
 	intercept.Install(intercept.CloudRunHost, intercept.CloudRun())
+	accounts, picker := intercept.Photos()
+	intercept.Install(googlephotos.AccountsHost, accounts)
+	intercept.Install(googlephotos.Host, picker)
 	intercept.Install(stripe.Host, intercept.Stripe("https://celebrate."+app.DevDomain+":"+app.Port()+db.StripeHookPath, "sample"))
 	githubKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -212,6 +216,7 @@ func localCore(dir *data.Dir, bucket *blob.Bucket) *app.Core {
 		Ops:           app.OpsDeps(&feedback.GitHubApp{ID: "sample", PrivateKey: githubKey}, "sample"),
 		Hooks:         ops.Hooks{GitHubSecret: []byte("sample"), Audience: "https://admin." + app.DevDomain + ":" + app.Port() + ops.BuildHookPath, PushAccount: "sample@example.org"},
 		Stripe:        &stripe.Client{Key: "sample", WebhookSecret: "sample"},
+		Photos:        &googlephotos.Client{ClientID: "sample"},
 	})
 	core.Data.Refresh()
 	core.Search.StartMaking("sample")

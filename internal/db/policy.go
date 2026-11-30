@@ -238,16 +238,18 @@ const PolicySource = `
         (or (and (= @p.parent.kind "celebration") (superseded @p.parent))
             (and (= @p.parent.kind "category") (= @p.parent.parent.kind "celebration") (superseded @p.parent.parent))))))
 
-; the viewer may change @ph: a picture of themselves or someone in their family, of a group they manage or run, or, unless a guest, of a wiki page
+; the viewer may change @ph: a picture of themselves or someone in their family, of a group they manage or run, a highlight of an event they run, or, unless a guest, of a wiki page
 (define (edits_photo @ph)
   (or (and (not (blank @ph.person)) (self_or_household @ph.person))
       (and (not (blank @ph.group)) (or (manages @ph.group) (runs_list @ph.group)))
+      (and (not (blank @ph.highlight)) (= @ph.highlight.kind "event") (runs_list @ph.highlight))
       (and (not (blank @ph.document)) (= @ph.document.kind "wiki") (!= @viewer.source "guest"))))
 
-; the viewer may see @ph: its person, its group or its wiki page
+; the viewer may see @ph: its person, its group, the event it is a highlight of or its wiki page
 (define (photo_visible @ph)
   (or (and (not (blank @ph.person)) (person_visible @ph.person))
       (and (not (blank @ph.group)) (visible @ph.group))
+      (and (not (blank @ph.highlight)) (visible @ph.highlight))
       (and (not (blank @ph.document)) (document_visible @ph.document))))
 
 ; the viewer sees @ph whole, its re-encode beside its crop: it is of them or someone in their family, or of a group they manage
@@ -469,10 +471,10 @@ const PolicySource = `
 (read PERSON_EMAIL (person_visible person))
 ; every column of an email
 (read PERSON_EMAIL (id person address primary source guest) true)
-; the photos of people, groups and wiki pages the viewer may see
+; the photos of people, groups, events' highlights and wiki pages the viewer may see
 (read PHOTO (photo_visible @row))
 ; every column of a photo but its original, its re-encode and its crop
-(read PHOTO (id person group document order crop_left crop_top crop_width crop_height thumbnail image ready) true)
+(read PHOTO (id person group document highlight order crop_left crop_top crop_width crop_height thumbnail image ready) true)
 ; a photo's re-encode and crop, to its person and their family, or its group's managers
 (read PHOTO (reencode crop) (photo_whole @row))
 ; add a picture of oneself, someone in one's family, a family one manages, or a wiki page
@@ -548,7 +550,7 @@ const PolicySource = `
 (read GROUP
   (id parent kind status slug name subtitle description color flyer share_picture pronunciation url listed
    default order visible_to members_visible_to managed_by address phone posting replying unsubscribed join adding
-   eligible notify capacity minimum waitlist rsvp_yes rsvp_no rsvp_maybe maybe chair_offers leads audience hidden_for guests_invited_by auto_invite remind_days remind_after_days resend_days invite_subject invite_message invite_picture theme envelope seal liner hosted_by invitation sales_closed design card_picture backdrop_picture priority price unit parent_ticket_required
+   eligible notify capacity minimum waitlist rsvp_yes rsvp_no rsvp_maybe maybe chair_offers leads audience hidden_for guests_invited_by auto_invite remind_days remind_after_days resend_days invite_subject invite_message invite_picture theme envelope seal liner hosted_by invitation sales_closed design card_picture backdrop_picture album priority price unit parent_ticket_required
    parent_attendance restriction start end all_day timing location place added_by added path href who_href loop_href when_href team_href celebrate_href)
   true)
 ; whether a family's adults all share their address and phone, to its members
@@ -1364,6 +1366,8 @@ const PolicySource = `
 (set GROUP.hosted_by (and (= @old.kind "event") (runs_list @old)))
 (set GROUP.card_picture_original (and (= @old.kind "event") (runs_list @old)))
 (set GROUP.backdrop_picture_original (and (= @old.kind "event") (runs_list @old)))
+; an event's hosts link the album that holds every photo of it
+(set GROUP.album (and (= @old.kind "event") (runs_list @old)))
 ; an event's hosts let its guests answer Maybe, or stop offering it
 (set GROUP.maybe (and (= @old.kind "event") (runs_list @old)))
 ; an event's hosts give its invitation a question

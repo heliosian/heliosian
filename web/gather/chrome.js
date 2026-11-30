@@ -1,6 +1,6 @@
 import {el, link, svg, button, toast} from '/elements.js';
 import {initShell, appSymbol} from '/shell.js';
-import {me, findInvite, pagesOf, movePage, state} from './state.js';
+import {me, findInvite, pagesOf, movePage, highlightsOf, state} from './state.js';
 import {invitationHead, topbarLine, guestListWords, guestListShown} from '/invitation.js';
 import {openThemeManager} from './thememanager.js';
 import {load, navigate} from '/router.js';
@@ -85,6 +85,10 @@ document.addEventListener('click', ev => {
   }
 });
 
+function photosShown(inv) {
+  return inv.host || Boolean(inv.album) || highlightsOf(inv).length > 0;
+}
+
 function phoneNav(nav, key, inv) {
   const base = `/g/${encodeURIComponent(key)}`;
   const path = location.pathname;
@@ -99,6 +103,9 @@ function phoneNav(nav, key, inv) {
     navigate(base);
   });
   nav.append(rsvp, navLink(base, 'Invitation', 'mail', path === base || path.startsWith(`${base}/p/`)));
+  if (photosShown(inv)) {
+    nav.append(navLink(`${base}/photos`, 'Photos', 'image', path === `${base}/photos`));
+  }
   if (guestListShown(inv)) {
     nav.append(navLink(`${base}/guests`, guestListWords(inv), 'groups', path === `${base}/guests`));
   }
@@ -121,6 +128,9 @@ function inviteNav(nav, key, inv) {
     pages.append(a);
   }
   nav.append(pages);
+  if (photosShown(inv)) {
+    nav.append(navLink(`${base}/photos`, 'Photos', 'image', path === `${base}/photos`));
+  }
   if (guestListShown(inv)) {
     nav.append(navLink(`${base}/guests`, guestListWords(inv), 'groups', path === `${base}/guests`));
   }

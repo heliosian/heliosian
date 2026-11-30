@@ -28,8 +28,13 @@ export async function postPhoto(of, name) {
   }
   appendPicture(form, 'photo', name);
   const stored = await api('POST', '/api/do/photo', form);
-  await new Promise((resolve, reject) => {
-    const events = new EventSource(`/api/blob/${stored.result[0]}/image`);
+  await pictureMade(stored.result[0]);
+  return stored;
+}
+
+export function pictureMade(photo) {
+  return new Promise((resolve, reject) => {
+    const events = new EventSource(`/api/blob/${photo}/image`);
     events.onmessage = event => {
       events.close();
       const {error} = JSON.parse(event.data);
@@ -44,7 +49,6 @@ export async function postPhoto(of, name) {
       reject(new Error('Could not finish saving that picture.'));
     };
   });
-  return stored;
 }
 
 export async function postFlyer(group, name) {

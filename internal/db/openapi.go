@@ -326,18 +326,19 @@ func spec() schema {
 		"/api/do/photo": schema{
 			"post": schema{
 				"tags":    []string{"do"},
-				"summary": "Add a photo of a person, a group or a wiki page",
+				"summary": "Add a photo of a person, a group or a wiki page, or an event's highlight",
 				"requestBody": schema{"required": true, "content": schema{"multipart/form-data": schema{"schema": schema{
 					"type": "object",
 					"properties": schema{
 						"person": schema{"type": "string", "pattern": idPattern(PersonPrefix)}, "group": schema{"type": "string", "pattern": idPattern(GroupPrefix)},
 						"document":  schema{"type": "string", "pattern": idPattern(DocumentPrefix)},
+						"highlight": schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "The event it is a highlight of, added after its other highlights."},
 						"photo":     schema{"type": "string", "contentMediaType": "application/octet-stream"},
 						"stock":     schema{"type": "string", "pattern": idPattern(StockPrefix), "description": "A stock picture someone imported, in place of photo."},
 						"crop_left": crop, "crop_top": crop, "crop_width": crop, "crop_height": crop,
 					},
 				}}}},
-				"responses": refusals(schema{"200": answers("The new PHOTO and the original's hash.", "Stored"), "400": failure("Not an image, no picture imported for the stock ID, a bad crop box, or not exactly one of person, group and document.")}),
+				"responses": refusals(schema{"200": answers("The new PHOTO and the original's hash.", "Stored"), "400": failure("Not an image, no picture imported for the stock ID, a bad crop box, or not exactly one of person, group, document and highlight.")}),
 			},
 		},
 		"/api/do/flyer": schema{
@@ -525,6 +526,53 @@ func spec() schema {
 					}}}},
 					"400": failure("None of the payments is owed and the caller's to pay."),
 				}),
+			},
+		},
+		"/api/do/highlights-sign-in": schema{
+			"post": schema{
+				"tags":        []string{"do"},
+				"summary":     "Start choosing an event's highlights in Google Photos",
+				"description": "For whoever may add the event's highlights, answers the Google sign-in address that asks to see the photos they pick, which sends the browser back to Gather's /photos/connected with a token and the event as its state.",
+				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": schema{"type": "object", "required": []string{"group"}, "properties": schema{"group": schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "The event."}}}}}},
+				"responses": refusals(schema{"200": schema{"description": "The sign-in address.", "content": schema{"application/json": schema{"schema": schema{
+					"type":       "object",
+					"properties": schema{"url": schema{"type": "string"}},
+				}}}}}),
+			},
+		},
+		"/api/do/highlights-pick": schema{
+			"post": schema{
+				"tags":        []string{"do"},
+				"summary":     "Open Google Photos' picker for an event's highlights",
+				"description": "Opens a Google Photos picker session with the token the sign-in gave and answers its address. Once the photos are picked, the server copies each, at most 2048 pixels on its long side, into a PHOTO naming the event in highlight, after its other highlights, leaving out one it already has; videos are skipped.",
+				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": schema{
+					"type":     "object",
+					"required": []string{"group", "token"},
+					"properties": schema{
+						"group": schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "The event."},
+						"token": schema{"type": "string", "description": "The access token Google's sign-in sent back, held in memory only while the picks are copied."},
+					},
+				}}}},
+				"responses": refusals(schema{"200": schema{"description": "The picker's address.", "content": schema{"application/json": schema{"schema": schema{
+					"type":       "object",
+					"properties": schema{"picker": schema{"type": "string"}},
+				}}}}}),
+			},
+		},
+		"/api/do/highlights-status": schema{
+			"post": schema{
+				"tags":        []string{"do"},
+				"summary":     "How the caller's latest pick of an event's highlights stands",
+				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": schema{"type": "object", "required": []string{"group"}, "properties": schema{"group": schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "The event."}}}}}},
+				"responses": refusals(schema{"200": schema{"description": "Its state - blank for none, picking, copying, done, expired or failed - how many photos were picked and how many are copied so far, and what failed.", "content": schema{"application/json": schema{"schema": schema{
+					"type": "object",
+					"properties": schema{
+						"state":  schema{"type": "string", "enum": []string{"", "picking", "copying", "done", "expired", "failed"}},
+						"picked": schema{"type": "integer"},
+						"copied": schema{"type": "integer"},
+						"error":  schema{"type": "string"},
+					},
+				}}}}}),
 			},
 		},
 		"/api/do/person-at": schema{

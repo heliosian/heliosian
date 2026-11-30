@@ -5,9 +5,10 @@ import {gradebandsOf} from '/gradebands.js';
 import {loadThemes, forgetThemes} from '/themes.js';
 import {keyBetween} from '/order.js';
 import {postTheme} from '/themeupload.js';
+import {pictureMade} from '/images.js';
 import {invitationColumns as columns, mineOrHousehold, gatherInvitation, invitationRow, inviteOf, lookThemes, answerAs, fetchPages} from '/invitation.js';
 
-export const state = {model: null, pages: {}};
+export const state = {model: null, pages: {}, highlights: {}};
 
 const byKey = new Map();
 const hostedByMe = '(in managed_by (select EFFECTIVE_MEMBER.group (= person @viewer)))';
@@ -114,6 +115,43 @@ export async function loadPages(inv) {
 
 export function pagesOf(inv) {
   return state.pages[inv.id] || [];
+}
+
+export async function loadHighlights(inv) {
+  const a = await queries({photos: `(from PHOTO (where (= highlight ${JSON.stringify(inv.id)})) (order order asc) (columns order ready))`});
+  state.highlights[inv.id] = rowsOf(a.photos, 'PHOTO').map(p => ({id: p.id, order: p.order, ready: p.ready === 'Yes', thumb: `/api/blob/${p.id}/thumbnail`, image: `/api/blob/${p.id}/image`}));
+  return state.highlights[inv.id];
+}
+
+export function highlightsOf(inv) {
+  return (state.highlights[inv.id] || []).filter(p => inv.host || p.ready);
+}
+
+export async function setAlbum(inv, album) {
+  await write([{set: inv.id, cells: {album}}]);
+  inv.album = album;
+}
+
+export async function uploadHighlight(inv, file) {
+  const form = new FormData();
+  form.append('highlight', inv.id);
+  form.append('photo', file, file.name || 'photo');
+  const stored = await api('POST', '/api/do/photo', form);
+  await pictureMade(stored.result[0]);
+}
+
+export async function removeHighlight(inv, id) {
+  await write([{delete: id}]);
+  state.highlights[inv.id] = highlightsOf(inv).filter(p => p.id !== id);
+}
+
+export async function moveHighlight(inv, id, ids) {
+  const byId = new Map(highlightsOf(inv).map(p => [p.id, p]));
+  const at = ids.indexOf(id);
+  const order = keyBetween(at > 0 ? byId.get(ids[at - 1]).order : undefined, at < ids.length - 1 ? byId.get(ids[at + 1]).order : undefined);
+  byId.get(id).order = order;
+  state.highlights[inv.id] = ids.map(x => byId.get(x));
+  await write([{set: id, cells: {order}}]);
 }
 
 export async function savePage(inv, page, body) {

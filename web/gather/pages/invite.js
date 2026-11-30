@@ -5,7 +5,8 @@ import {appOrigin} from '/origins.js';
 import {openSheet, fillDeck} from '/sheets.js';
 import {fetchInvites as fetchGuestList} from '/guestlist.js';
 import {guestListSection, inviteHostCall, comingCard} from '/invites.js';
-import {findInvite, fetchInvite, me, loadPages, pagesOf, state} from '../state.js';
+import {findInvite, fetchInvite, me, loadPages, pagesOf, loadHighlights, state} from '../state.js';
+import {photosBody} from './photos.js';
 import {loadDetails, noteOpened, asEvent, rsvpPanel, guestListWords, deckOf, cardWords} from '/invitation.js';
 import {openPageEditor} from '../pageeditor.js';
 import {andList} from '/andlist.js';
@@ -28,6 +29,10 @@ function drawSection(inv, key, section, pageId) {
   }
   sidebarIn(inv.look);
   loadPages(inv).then(renderChrome);
+  loadHighlights(inv).then(renderChrome);
+  if (section === 'photos') {
+    return sectionPage(inv, 'Photos', photosBody(inv));
+  }
   if (section === 'guests') {
     return sectionPage(inv, guestListWords(inv), guestsBody(inv));
   }

@@ -46,7 +46,7 @@ func TestReadableContentCanBeReused(t *testing.T) {
 	if _, err := Write(context.Background(), s, access.Actor{Email: "rowan.ashdown@example.org"}, env, Batch{Batch: []Edit{{Insert: "PHOTO", Row: map[string]any{"person": parent, "original": ids[0]}}}}); err != nil {
 		t.Fatalf("reuse readable content: %v", err)
 	}
-	photo, _ := s.Model().Table("PHOTO").Find(parent, "", "", ids[0])
+	photo, _ := s.Model().Table("PHOTO").Find(parent, "", "", "", ids[0])
 	if err := s.Model().Authorize(env, Change{Table: "PHOTO", Old: photo, New: store.Row{"id": photo["id"], "person": parent, "original": ids[0], "order": "a"}}); err != nil {
 		t.Fatalf("reorder a photo: %v", err)
 	}

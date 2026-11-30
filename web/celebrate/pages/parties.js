@@ -1,4 +1,4 @@
-import {state, parties, whenParts, currentCelebration, celebrationCalendarLink, celebrationUpcoming, categoriesOf, partiesPath, invitationPath, invitationPageId, shownInvitation, celebrationLabel, celebration, shownCelebration} from '../state.js';
+import {state, parties, whenParts, highlightYears, currentCelebration, celebrationCalendarLink, celebrationUpcoming, categoriesOf, partiesPath, invitationPath, invitationPageId, shownInvitation, celebrationLabel, celebration, shownCelebration} from '../state.js';
 import {el, svg, button, toast} from '/elements.js';
 import {visitorRsvp} from '/visitorrsvp.js';
 import {appOrigin} from '/origins.js';
@@ -15,6 +15,7 @@ import {themed} from '/themes.js';
 import {inviteCard} from '/envelope.js';
 import {openSheet, fillDeck} from '/sheets.js';
 import {loadDetails, noteOpened, rsvpPanel, deckOf, cardWords} from '/invitation.js';
+import {openPhotoLightbox} from '/crop.js';
 
 export function signInPanel(title, words, label) {
   const panel = el('div', 'panel sign-in-panel');
@@ -135,10 +136,92 @@ function invitationSection(inv, part) {
   return section;
 }
 
+const highlightsShown = 8;
+
+function gatherPhotos(inv) {
+  return appOrigin('gather') + inv.path + '/photos';
+}
+
+function highlightYear(y) {
+  const year = el('div', 'past-year');
+  const top = el('div', 'past-year-head');
+  top.append(el('h2', 'past-year-title', celebrationLabel(y)));
+  const links = el('div', 'past-year-links');
+  if (!visitor) {
+    const more = el('a', 'button button-small button-secondary', y.inv.highlights.length > highlightsShown ? `All ${y.inv.highlights.length} highlights` : 'Highlights on Gather');
+    more.href = gatherPhotos(y.inv);
+    links.append(more);
+  }
+  if (y.inv.album) {
+    const album = el('a', 'button button-small');
+    album.append(svg('image'), el('span', '', 'See every photo'));
+    album.href = y.inv.album;
+    album.target = '_blank';
+    album.rel = 'noopener';
+    links.append(album);
+  }
+  top.append(links);
+  const strip = el('div', 'past-strip');
+  for (const photo of y.inv.highlights.slice(0, highlightsShown)) {
+    const b = el('button', 'past-photo');
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Open full size');
+    const img = el('img');
+    img.src = photo.thumb;
+    img.alt = '';
+    img.loading = 'lazy';
+    b.append(img);
+    b.addEventListener('click', () => openPhotoLightbox(photo.image));
+    strip.append(b);
+  }
+  year.append(top, strip);
+  return year;
+}
+
+export function highlightsBand(c) {
+  const years = highlightYears(c);
+  if (!years.length) {
+    return null;
+  }
+  const own = years[0].id === c.id;
+  const band = themedPage('past-highlights');
+  const head = el('div', 'page-head');
+  head.append(pageHeadMain(own ? 'Highlights' : 'Highlights from past years', 'Photos'));
+  band.append(head);
+  const shown = el('div', 'past-years');
+  const show = focus => shown.replaceChildren(...years.filter(y => !focus || y.id === focus).map(highlightYear));
+  if (years.length > 1) {
+    const chips = el('div', 'past-chips');
+    const chip = (label, focus) => {
+      const b = el('button', 'past-chip' + (focus ? '' : ' is-active'), label);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        for (const other of chips.children) {
+          other.classList.toggle('is-active', other === b);
+        }
+        show(focus);
+      });
+      return b;
+    };
+    chips.append(chip('All years', ''), ...years.map(y => chip(celebrationLabel(y), y.id)));
+    band.append(chips);
+  }
+  show('');
+  band.append(shown);
+  return band;
+}
+
 export function invitationPage() {
   const inv = shownInvitation();
   setTitle(inv.name);
-  return invitationSection(inv, 'card');
+  const section = invitationSection(inv, 'card');
+  const band = highlightsBand(celebration(shownCelebration()));
+  if (!band) {
+    return section;
+  }
+  const page = el('div', 'invitation-page');
+  page.append(section, band);
+  return page;
 }
 
 export function rsvpPage() {
@@ -234,5 +317,11 @@ export function partiesPage() {
   paint();
   page.append(bar, list);
   setSearch('Search parties by title, host, or keyword…', searchParties);
-  return page;
+  const band = c && !c.inv ? highlightsBand(c) : null;
+  if (!band) {
+    return page;
+  }
+  const wrap = el('div', 'parties-page');
+  wrap.append(page, band);
+  return wrap;
 }

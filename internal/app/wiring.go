@@ -27,6 +27,7 @@ import (
 	"heliosian/internal/env"
 	"heliosian/internal/feedback"
 	"heliosian/internal/geocode"
+	"heliosian/internal/googlephotos"
 	"heliosian/internal/hosts"
 	"heliosian/internal/imagesearch"
 	"heliosian/internal/intercept"
@@ -74,6 +75,7 @@ type Config struct {
 	Ops           ops.Deps
 	Hooks         ops.Hooks
 	Stripe        *stripe.Client
+	Photos        *googlephotos.Client
 }
 
 type appSpec struct {
@@ -210,6 +212,7 @@ func NewCore(cfg Config) *Core {
 	whenPages.Register(calendarMux)
 	gatherMux := http.NewServeMux()
 	serve.Pages(gatherMux, "web/gather/index.html", "/{$}", "/g/{key}", "/g/{key}/{section...}")
+	serve.Pages(gatherMux, "web/gather/connected.html", db.HighlightsConnectedPath)
 	whenPages.RegisterGather(gatherMux)
 	invitationArt.RegisterThemes(celebrateMux)
 	invitations := db.RegisterInvitations(calendarMux, api, dataStore, pictures, tokens, db.InvitationConfig{
@@ -242,6 +245,7 @@ func NewCore(cfg Config) *Core {
 	feedback.Register(api, cfg.Domain, appNameOf)
 	db.Register(api, dataStore, pictures, tokens)
 	checkout.RegisterAPI(api, tokens)
+	db.NewHighlights(dataStore, pictures, db.HighlightsConfig{Photos: cfg.Photos, Origin: hosts.Origin(cfg.Domain)}).Register(api, tokens)
 	db.RegisterSearch(api, dataStore, search, tokens)
 	geocode.NewSuggestions(cfg.Geocoder).Register(api)
 	db.RegisterCompose(api, dataStore, cfg.Composer, tokens)
@@ -312,6 +316,7 @@ func (c *Core) Aliased() map[string]http.Handler {
 func Production(domain, site string) (*http.Server, *db.Store) {
 	cloud := os.Getenv("K_SERVICE") != ""
 	payments := &stripe.Client{Key: env.Required("STRIPE_KEY"), WebhookSecret: env.Required("STRIPE_WEBHOOK_SECRET")}
+	client := env.Required("GOOGLE_CLIENT_ID")
 	if !cloud {
 		intercept.Install(mail.Host, intercept.Mail(localMail))
 	}
@@ -358,9 +363,9 @@ func Production(domain, site string) (*http.Server, *db.Store) {
 		Ops:           OpsDeps(github, env.Required("ANTHROPIC_ADMIN_KEY")),
 		Hooks:         ops.Hooks{GitHubSecret: []byte(env.Required("GITHUB_WEBHOOK_SECRET")), Audience: "https://admin." + site + ops.BuildHookPath, PushAccount: runtimeAccount},
 		Stripe:        payments,
+		Photos:        &googlephotos.Client{ClientID: client},
 	})
 	muxes := core.Muxes()
-	client := env.Required("GOOGLE_CLIENT_ID")
 	auths := map[string]*auth.Auth{}
 	for _, a := range core.apps {
 		gate := auth.New(domain, client, []byte(sessionKey), auth.Login{Title: a.Title}, core.SignedIn, []string{OptInPath}, core.Sessions)

@@ -50,7 +50,7 @@ func TestVisitorsSeePartiesButNoPeople(t *testing.T) {
 	}
 	apply(t, s, []Edit{{Set: tacoNight, Cells: map[string]any{"visible_to": ""}}, {Set: gala, Cells: map[string]any{"visible_to": gala}}})
 	a = s.Model().visitorAnswer()
-	if slices.Contains(a.Results["parties"], tacoNight) || len(a.Results["linked"]) != 0 {
+	if slices.Contains(a.Results["parties"], tacoNight) || slices.Contains(a.Results["linked"], gala) {
 		t.Errorf("a hidden party or an invite-only invitation shows to visitors: %v", a.Results)
 	}
 }

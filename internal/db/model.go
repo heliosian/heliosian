@@ -436,13 +436,13 @@ func checkEmails(people Sheet) error {
 func checkPhotos(people Sheet) error {
 	for _, row := range people["PHOTO"].rows {
 		of := 0
-		for _, col := range []string{"person", "group", "document"} {
+		for _, col := range []string{"person", "group", "document", "highlight"} {
 			if row[col] != "" {
 				of++
 			}
 		}
 		if of != 1 {
-			return fmt.Errorf("PHOTO %s: a photo is of one person, group or wiki page", row["id"])
+			return fmt.Errorf("PHOTO %s: a photo is of one person, group or wiki page, or one event's highlight", row["id"])
 		}
 	}
 	return nil

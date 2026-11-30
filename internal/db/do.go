@@ -49,13 +49,13 @@ func registerDo(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens
 			return
 		}
 		of := map[string]string{}
-		for _, col := range []string{"person", "group", "document"} {
+		for _, col := range []string{"person", "group", "document", "highlight"} {
 			if v := r.FormValue(col); v != "" {
 				of[col] = v
 			}
 		}
 		if len(of) != 1 {
-			serve.Error(w, r, access.Invalid("a photo is of a person, a group or a wiki page: send one of them"))
+			serve.Error(w, r, access.Invalid("a photo is of a person, a group or a wiki page, or an event's highlight: send one of them"))
 			return
 		}
 		box, err := formBox(r)
@@ -84,7 +84,10 @@ func registerDo(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens
 		for k, v := range row {
 			cells[k] = v
 		}
-		if of["document"] == "" {
+		switch {
+		case of["highlight"] != "":
+			cells["order"] = m.highlightOrders(of["highlight"], 1)[0]
+		case of["document"] == "":
 			cells["order"] = m.firstOrder(of["person"], of["group"])
 		}
 		ids, hash, err := writeUpload(r.Context(), s, pics, actor, env, img, func(content string) Edit {
@@ -593,7 +596,7 @@ func (m *Model) pagePhoto(document string, up upload) (string, string, bool) {
 	if !ok {
 		return "", "", false
 	}
-	photo, ok := m.Table("PHOTO").Find("", "", document, content["id"])
+	photo, ok := m.Table("PHOTO").Find("", "", document, "", content["id"])
 	return photo["id"], content["hash"], ok
 }
 
