@@ -26,7 +26,7 @@
 
 .count-row.is-no .count-row-mark { background: var(--no-wash, #f7eeee); }
 
-.count-row.is-no .count-row-mark, .count-row.is-no .count-row-count { color: #b3261e; }
+.count-row.is-no .count-row-mark, .count-row.is-no .count-row-count { color: var(--no-text, #b3261e); }
 
 .count-row.is-waiting .count-row-mark { background: var(--accent-wash, #eef6f5); color: var(--ticket-text, var(--brand)); }
 

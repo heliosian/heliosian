@@ -1137,13 +1137,59 @@ body.is-themed .app-shell .button:not(.button-secondary):hover { filter: brightn
   --line: color-mix(in srgb, var(--paper-ink) 22%, transparent);
   --card: color-mix(in srgb, var(--paper-ink) 4%, var(--paper-solid));
   --control-line: color-mix(in srgb, var(--paper-ink) 30%, transparent);
-  --yes-text: #5ad08f;
-  --yes-wash: color-mix(in srgb, #5ad08f 18%, transparent);
-  --no-text: #ff6b6b;
-  --no-wash: color-mix(in srgb, #ff6b6b 18%, transparent);
-  --maybe-text: #f5c84b;
-  --maybe-wash: color-mix(in srgb, #f5c84b 18%, transparent);
+  --input: color-mix(in srgb, var(--ink) 8%, transparent);
+  --wash: var(--input);
+  --card-wash: var(--input);
+  --field: var(--card);
+  --lift-ink: var(--ink);
+  --brand: color-mix(in srgb, var(--accent) 40%, var(--ink));
+  --brand-dark: var(--brand);
+  --brand-ink: var(--brand);
+  --disc: color-mix(in srgb, var(--paper-solid) 85%, transparent);
+  --disc-hover: var(--card);
+  --disc-ink: var(--ink);
+  --yes-text: color-mix(in srgb, #3fc97c 55%, var(--ink));
+  --yes-wash: color-mix(in srgb, var(--yes-text) 18%, transparent);
+  --no-text: color-mix(in srgb, #ff5252 70%, var(--ink));
+  --no-wash: color-mix(in srgb, var(--no-text) 18%, transparent);
+  --maybe-text: color-mix(in srgb, #f0b429 50%, var(--ink));
+  --maybe-wash: color-mix(in srgb, var(--maybe-text) 18%, transparent);
   --accent-wash: color-mix(in srgb, var(--accent) 18%, transparent);
+  --glass-soft: color-mix(in srgb, var(--ink) 5%, transparent);
+  --glass: color-mix(in srgb, var(--ink) 8%, transparent);
+  --glass-mid: color-mix(in srgb, var(--ink) 10%, transparent);
+  --glass-strong: color-mix(in srgb, var(--ink) 12%, transparent);
+  --glass-bright: color-mix(in srgb, var(--ink) 14%, transparent);
+  --hollow: transparent;
+  --picked: color-mix(in srgb, var(--accent) 18%, transparent);
+  --teal-wash: color-mix(in srgb, var(--accent) 10%, transparent);
+  --teal-line: color-mix(in srgb, var(--accent) 35%, transparent);
+  --include-wash: color-mix(in srgb, var(--yes-text) 10%, transparent);
+  --include-line: color-mix(in srgb, var(--yes-text) 40%, transparent);
+  --go-band: color-mix(in srgb, var(--yes-text) 10%, transparent);
+  --exclude-wash: color-mix(in srgb, var(--no-text) 10%, transparent);
+  --exclude-line: color-mix(in srgb, var(--no-text) 40%, transparent);
+  --danger-ink: var(--no-text);
+  --amber-band: color-mix(in srgb, var(--maybe-text) 10%, transparent);
+  --amber-line: color-mix(in srgb, var(--maybe-text) 40%, transparent);
+  --amber-text: var(--maybe-text);
+  --invite-wash: color-mix(in srgb, var(--maybe-text) 10%, transparent);
+  --invite-line: color-mix(in srgb, var(--maybe-text) 50%, transparent);
+  --warn-wash: color-mix(in srgb, var(--maybe-text) 12%, transparent);
+  --warn-text: var(--maybe-text);
+  --wait-band: color-mix(in srgb, var(--maybe-text) 10%, transparent);
+  --wait-ink: var(--maybe-text);
+  --soft-ink: var(--muted);
+  --muted-strong: var(--muted);
+  --faint: var(--muted);
+  --hairline: var(--line);
+  --outline: var(--control-line);
+  --dash-line: var(--control-line);
+  --field-line: var(--control-line);
+  --brand-text: var(--brand);
+  --ticket-text: var(--brand);
+  --title: var(--ink);
+  --subtitle: var(--brand);
 }
 
 .themed-panel { position: relative; padding: 40px 40px 36px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: var(--card-radius); background: var(--paper); color: var(--paper-ink); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); overflow: hidden; }
@@ -1178,7 +1224,13 @@ body.is-themed .app-shell .themed-panel .page-head-switch { color: var(--paper-i
 
 .themed-panel .select-pill svg:last-child { color: inherit; }
 
-.themed-panel .select-pill option { color: var(--ink); }
+.themed-panel .button.button-secondary { color: var(--ink); }
+
+.themed-panel option { background: var(--card); color: var(--ink); }
+
+.themed-panel .rsvp-mini-no:not(.is-on) { --tone: var(--no-text); }
+
+.themed-panel .tickets-addon:has(input:checked) .tickets-addon-check, .themed-panel .ticket-mark { color: var(--paper-solid); }
 
 .themed-panel .panel { border-color: color-mix(in srgb, var(--paper-ink) 20%, transparent); background: color-mix(in srgb, var(--paper-ink) 5%, transparent); color: var(--paper-ink); }
 
@@ -1186,7 +1238,7 @@ body.is-themed .app-shell .themed-panel .page-head-switch { color: var(--paper-i
 
 .themed-panel .card-slot::before { background: color-mix(in srgb, var(--accent) 45%, var(--paper)); }
 
-.themed-panel .hero-image-menu { background: var(--card); }
+.themed-panel .hero-image-menu { --ink: var(--paper-ink); --muted: color-mix(in srgb, var(--paper-ink) 75%, transparent); --input: color-mix(in srgb, var(--paper-ink) 8%, transparent); --brand: color-mix(in srgb, var(--accent) 40%, var(--paper-ink)); background: var(--card); color: var(--ink); }
 
 .themed-panel :is(.card, .person-card, .side-card, .family-row) { border-color: var(--line); background: var(--card); color: var(--ink); }
 
