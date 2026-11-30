@@ -25,7 +25,7 @@ func queuedInvitations(t *testing.T, people ...string) (*Invitations, *data.Dir,
 	group := ids[0]
 	apply(t, s, invitationEdits(group, staff, "invitation", people, time.Now()))
 	recorder := mailtest.NewRecorder(mailtest.From)
-	iv := &Invitations{s: s, pics: newPictures(s), config: InvitationConfig{Sender: recorder.Mailgun, GatherSender: mailtest.NewRecorder(gatherFrom).Mailgun, ReplyTo: whenReply, Origin: testOrigin}}
+	iv := &Invitations{s: s, pics: newPictures(s), config: InvitationConfig{Sender: recorder.Mailgun, ReplyTo: whenReply, Origin: testOrigin}}
 	return iv, dir, recorder, group
 }
 
@@ -468,5 +468,35 @@ func TestStudentInvitationsCopyParentsWithoutTheirOwnCopy(t *testing.T) {
 				t.Error("calendar invite on yes lost the original organizer")
 			}
 		})
+	}
+}
+
+func TestCalendarInviteIsBrandedForItsApp(t *testing.T) {
+	for _, themed := range []bool{false, true} {
+		iv, _, plain, group := queuedInvitations(t, parent)
+		name, origin, other, otherOrigin := "Helios When", "https://when.test", "Helios Gather", "https://gather.test"
+		if themed {
+			apply(t, iv.s, []Edit{{Set: group, Cells: map[string]any{"theme": larpTheme}}})
+			name, origin, other, otherOrigin = "Helios Gather", "https://gather.test", "Helios When", "https://when.test"
+		}
+		m := iv.s.Model()
+		g, _ := m.Table("GROUP").Get(group)
+		iv.calendarInvite(context.Background(), m, g, parent)
+		msgs := plain.Wait(t, 1)
+		if got := strings.Trim(msgs[0].FromName, `"`); got != name {
+			t.Errorf("themed=%t: from name %q, want %q", themed, got, name)
+		}
+		body := html.UnescapeString(msgs[0].HTML)
+		for _, want := range []string{"Sent by " + name, origin} {
+			if !strings.Contains(body, want) {
+				t.Errorf("themed=%t: missing %q in %s", themed, want, body)
+			}
+		}
+		if strings.Contains(body, "Sent by "+other) || strings.Contains(body, otherOrigin+"\"") || strings.Contains(body, otherOrigin+"/brand") {
+			t.Errorf("themed=%t: %s branding leaks into %s", themed, other, body)
+		}
+		if len(msgs[0].Attachments) != 1 || !strings.Contains(string(msgs[0].Attachments[0].Content), "//"+name+"//") {
+			t.Errorf("themed=%t: calendar attachment is not from %s", themed, name)
+		}
 	}
 }

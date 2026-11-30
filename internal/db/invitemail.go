@@ -23,6 +23,22 @@ const whenUID = "@when.heliosian.com"
 
 var whenBrand = mail.Brand{Name: "Helios When", Color: "#1f4d53", Tagline: "the school year, day by day"}
 
+var gatherBrand = mail.Brand{Name: "Helios Gather", Color: "#1f4d53", Tagline: "invitations in an envelope"}
+
+func brandOf(g store.Row) mail.Brand {
+	if g["theme"] != "" {
+		return gatherBrand
+	}
+	return whenBrand
+}
+
+func (iv *Invitations) appOf(g store.Row) string {
+	if g["theme"] != "" {
+		return "gather"
+	}
+	return "when"
+}
+
 var queuedKinds = []string{"invitation", "resend", "reminder", "update", "post", "thanks"}
 
 const inviteProgressBatch = 50
@@ -140,10 +156,7 @@ func (iv *Invitations) organizer(token string) string {
 }
 
 func (iv *Invitations) linkFor(m *Model, g store.Row, person, token string) string {
-	app := "when"
-	if g["theme"] != "" {
-		app = "gather"
-	}
+	app := iv.appOf(g)
 	if p, ok := m.Table("PERSON").Get(person); ok && p["source"] == "guest" {
 		return iv.config.Origin(app) + "/ext/" + token
 	}
@@ -228,12 +241,12 @@ func (iv *Invitations) calendarEvent(m *Model, g store.Row, person, token, link 
 	}
 	hosts := joinNames(m.namesOf(m.hostsOf(g)))
 	if hosts == "" {
-		hosts = whenBrand.Name
+		hosts = brandOf(g).Name
 	}
 	if original, ok := m.copiesOf(g["id"])[person]; ok {
 		token = original["token"]
 	}
-	organizer := mail.AddressOf(iv.senderFor(g).From())
+	organizer := mail.AddressOf(iv.config.Sender.From())
 	if token != "" {
 		organizer = mail.AddressOf(iv.organizer(token))
 	}
@@ -291,16 +304,19 @@ func (iv *Invitations) sendCopy(ctx context.Context, m *Model, g, msg, r store.R
 	out.To = []string{address}
 	out.CC = cc
 	out.ReplyTo = replyTo
-	out.FromName = cmp.Or(g["hosted_by"], joinNames(m.namesOf(hosts)))
-	if out.FromName != "" && g["theme"] != "" {
-		out.FromName += " via Gather"
+	out.FromName = brandOf(g).Name
+	if host := cmp.Or(g["hosted_by"], joinNames(m.namesOf(hosts))); host != "" {
+		out.FromName = host
+		if g["theme"] != "" {
+			out.FromName += " via Gather"
+		}
 	}
-	out.Headers = map[string]string{"Message-Id": mail.MessageID(r["id"], iv.senderFor(g).From())}
+	out.Headers = map[string]string{"Message-Id": mail.MessageID(r["id"], iv.config.Sender.From())}
 	attach := len(cc) == 0 && msg["kind"] != "post" && msg["kind"] != "thanks"
 	if e, ok := iv.calendarEvent(m, g, person, r["token"], link); ok && attach {
-		out.Attachments = []mail.Attachment{mail.Calendar{Product: whenBrand.Name, Method: method, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
+		out.Attachments = []mail.Attachment{mail.Calendar{Product: brandOf(g).Name, Method: method, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
 	}
-	mailer := iv.senderFor(g)
+	mailer := iv.config.Sender
 	sender := mailer.From()
 	if err := mailer.SendCopy(ctx, sender, append([]string{address}, cc...), []byte(mail.Compose(sender, out)), r["id"]); err != nil {
 		return nil, err
@@ -592,7 +608,7 @@ func rgba(hex string, alpha float64) string {
 
 func (iv *Invitations) letter(g store.Row, link string) mail.Letter {
 	day, hours := dayAndHours(g)
-	return mail.Letter{Brand: whenBrand, Base: iv.config.Origin("when"), Title: g["name"], When: strings.TrimSpace(day + " " + hours), Where: whereWords(g), Path: link, Picture: iv.cardOf(g)}
+	return mail.Letter{Brand: brandOf(g), Base: iv.config.Origin(iv.appOf(g)), Title: g["name"], When: strings.TrimSpace(day + " " + hours), Where: whereWords(g), Path: link, Picture: iv.cardOf(g)}
 }
 
 func (iv *Invitations) cardOf(g store.Row) string {
@@ -734,20 +750,16 @@ func (m *Model) invitedWithCalendar(g store.Row, person string) bool {
 	return ok && r["sent"] != "" && len(m.addresses(m.studentCC(person, msg))) == 0
 }
 
-func (iv *Invitations) senderFor(g store.Row) *mail.Mailgun {
-	if g["theme"] != "" {
-		return iv.config.GatherSender
-	}
-	return iv.config.Sender
-}
-
 func (iv *Invitations) sendNow(ctx context.Context, m *Model, g store.Row, kind string, to []string, msg mail.Message) {
 	msg.To = m.addresses(to)
+	if msg.FromName == "" {
+		msg.FromName = brandOf(g).Name
+	}
 	if len(msg.To) == 0 {
 		return
 	}
 	log := slog.With("group", g["id"], "kind", kind, "subject", msg.Subject)
-	if err := m.sendShared(ctx, iv.s, iv.senderFor(g), invitationsJob, g["id"], kind, to, msg); err != nil {
+	if err := m.sendShared(ctx, iv.s, iv.config.Sender, invitationsJob, g["id"], kind, to, msg); err != nil {
 		log.Error("invitations: mail not sent", "error", err)
 		return
 	}
@@ -803,7 +815,7 @@ func (iv *Invitations) calendarInvite(ctx context.Context, m *Model, g store.Row
 	l.Calendar = e.GoogleLink()
 	subject := "Calendar invite: " + g["name"]
 	msg := l.Message(subject, nil, nil, nil)
-	msg.Attachments = []mail.Attachment{mail.Calendar{Product: whenBrand.Name, Method: mail.MethodRequest, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
+	msg.Attachments = []mail.Attachment{mail.Calendar{Product: brandOf(g).Name, Method: mail.MethodRequest, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
 	iv.sendNow(ctx, m, g, "calendar", []string{person}, msg)
 }
 

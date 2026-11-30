@@ -35,14 +35,13 @@ type inviteHarness struct {
 	event  string
 }
 
-const gatherFrom = "Helios Gather <gather@example.org>"
-
 func newInviteHarness(t *testing.T) *inviteHarness {
 	t.Helper()
 	s := sample(t)
-	h := &inviteHarness{t: t, s: s, mux: http.NewServeMux(), sender: mailtest.NewRecorder(mailtest.From), gather: mailtest.NewRecorder(gatherFrom)}
+	h := &inviteHarness{t: t, s: s, mux: http.NewServeMux(), sender: mailtest.NewRecorder(mailtest.From)}
+	h.gather = h.sender
 	iv := RegisterInvitations(h.mux, h.mux, s, newPictures(s), testTokens, InvitationConfig{
-		Sender: h.sender.Mailgun, GatherSender: h.gather.Mailgun, ReplyTo: whenReply, SigningKey: loopSigningKey, Origin: func(app string) string { return "https://" + app + ".test" },
+		Sender: h.sender.Mailgun, ReplyTo: whenReply, SigningKey: loopSigningKey, Origin: func(app string) string { return "https://" + app + ".test" },
 	})
 	iv.Start()
 	start := time.Now().In(School).AddDate(0, 0, 30).Format("2006-01-02") + " 18:00"
@@ -217,7 +216,7 @@ func TestAGatherInvitationComesFromGather(t *testing.T) {
 		t.Fatalf("the host sends: %d %s", rec.Code, rec.Body)
 	}
 	var got mail.Message
-	h.waitFor("the invitation through Gather's sender", func() bool {
+	h.waitFor("the invitation through the shared sender", func() bool {
 		for _, m := range h.gather.Messages() {
 			if slices.Contains(m.To, rowan) {
 				got = m
@@ -226,7 +225,7 @@ func TestAGatherInvitationComesFromGather(t *testing.T) {
 		}
 		return false
 	})
-	if m := h.copyOf(parent); got.Headers["Message-Id"] != mail.MessageID(m["id"], gatherFrom) || !slices.ContainsFunc(got.ReplyTo, func(a string) bool { return strings.Contains(a, "when+") }) {
+	if m := h.copyOf(parent); got.Headers["Message-Id"] != mail.MessageID(m["id"], mailtest.From) || !slices.ContainsFunc(got.ReplyTo, func(a string) bool { return strings.Contains(a, "when+") }) {
 		t.Errorf("the Gather invitation: id %q, reply-to %v", got.Headers["Message-Id"], got.ReplyTo)
 	}
 	if strings.Trim(got.FromName, `"`) != "The Movie Crew via Gather" {
@@ -234,11 +233,6 @@ func TestAGatherInvitationComesFromGather(t *testing.T) {
 	}
 	if !slices.Contains(got.ReplyTo, `"Maya Lindqvist" <`+maya+`>`) {
 		t.Errorf("the Gather invitation replies to %v, not the host by name", got.ReplyTo)
-	}
-	for _, m := range h.sender.Messages() {
-		if slices.Contains(m.To, rowan) {
-			t.Errorf("a Gather invitation went out from When's address: %q", m.Subject)
-		}
 	}
 }
 

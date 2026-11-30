@@ -288,7 +288,7 @@ func (iv *Invitations) visitorConfirmation(ctx context.Context, m *Model, g stor
 		e.RSVP = false
 		l.Calendar = e.GoogleLink()
 		msg = l.Message("Your RSVP: "+g["name"], nil, nil, nil)
-		msg.Attachments = []mail.Attachment{mail.Calendar{Product: whenBrand.Name, Method: mail.MethodRequest, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
+		msg.Attachments = []mail.Attachment{mail.Calendar{Product: brandOf(g).Name, Method: mail.MethodRequest, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
 	}
 	iv.sendNow(ctx, m, g, "notice", []string{person}, msg)
 }
