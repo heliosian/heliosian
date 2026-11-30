@@ -4,7 +4,7 @@ import {pictureMade} from '/images.js';
 import {openPhotoLightbox} from '/crop.js';
 import {popup} from '/modal.js';
 import {load as reload} from '/router.js';
-import {loadHighlights, highlightsOf, setAlbum, uploadHighlight, removeHighlight, moveHighlight} from '../state.js';
+import {loadHighlights, highlightsOf, hasPhotos, setAlbum, uploadHighlight, removeHighlight, moveHighlight} from '../state.js';
 
 const watchEvery = 1500;
 const signInPatience = 30 * 60 * 1000;
@@ -271,10 +271,16 @@ function photosView(inv) {
   return [head, wall];
 }
 
-export function photosBody(inv) {
+export function photosBody(inv, base) {
   const body = el('div', 'photos-body');
   body.append(el('p', 'highlight-empty', 'Loading…'));
-  loadHighlights(inv).then(() => body.replaceChildren(...photosView(inv)), err => body.replaceChildren(el('p', 'save-status error', 'Couldn’t load the photos: ' + err.message)));
+  loadHighlights(inv).then(() => {
+    if (!inv.host && !hasPhotos(inv) && body.isConnected) {
+      location.replace(base);
+      return;
+    }
+    body.replaceChildren(...photosView(inv));
+  }, err => body.replaceChildren(el('p', 'save-status error', 'Couldn’t load the photos: ' + err.message)));
   return body;
 }
 

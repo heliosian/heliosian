@@ -32,7 +32,7 @@ function drawSection(inv, key, section, pageId) {
   loadPages(inv).then(renderChrome);
   loadHighlights(inv).then(renderChrome);
   if (section === 'photos') {
-    return sectionPage(inv, key, 'Photos', photosBody(inv));
+    return sectionPage(inv, key, 'Photos', photosBody(inv, `/g/${encodeURIComponent(key)}`));
   }
   if (section === 'guests') {
     return sectionPage(inv, key, guestListWords(inv), guestsBody(inv));

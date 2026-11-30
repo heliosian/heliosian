@@ -127,6 +127,10 @@ export function highlightsOf(inv) {
   return (state.highlights[inv.id] || []).filter(p => inv.host || p.ready);
 }
 
+export function hasPhotos(inv) {
+  return Boolean(inv.album) || highlightsOf(inv).some(p => p.ready);
+}
+
 export async function setAlbum(inv, album) {
   await write([{set: inv.id, cells: {album}}]);
   inv.album = album;
