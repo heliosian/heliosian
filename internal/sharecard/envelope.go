@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"strings"
 
 	"golang.org/x/image/draw"
@@ -41,6 +42,36 @@ func polygon(points ...float32) func(p iconPath) {
 	}
 }
 
+type point struct{ x, y float64 }
+
+func maskOf(b image.Rectangle, shape func(p iconPath)) *image.Alpha {
+	mask := image.NewAlpha(b)
+	fill(mask, color.Opaque, shape)
+	return mask
+}
+
+func shade(dst *image.RGBA, within *image.Alpha, a, b, toward point, width, strength float64) {
+	dx, dy := b.x-a.x, b.y-a.y
+	length := math.Hypot(dx, dy)
+	nx, ny := -dy/length, dx/length
+	if (toward.x-a.x)*nx+(toward.y-a.y)*ny < 0 {
+		nx, ny = -nx, -ny
+	}
+	for y := range EnvelopeHeight {
+		for x := range EnvelopeWidth {
+			px, py := float64(x)+0.5-a.x, float64(y)+0.5-a.y
+			along := (px*dx + py*dy) / (length * length)
+			away := px*nx + py*ny
+			if along < 0 || along > 1 || away < 0 || away >= width {
+				continue
+			}
+			keep := 1 - strength*math.Pow(1-away/width, 2)*float64(within.AlphaAt(x, y).A)/0xff
+			c := dst.RGBAAt(x, y)
+			dst.SetRGBA(x, y, color.RGBA{uint8(float64(c.R) * keep), uint8(float64(c.G) * keep), uint8(float64(c.B) * keep), c.A})
+		}
+	}
+}
+
 func centered(d *font.Drawer, text string, cx, baseline int) {
 	w := d.MeasureString(text).Round()
 	d.Dot = fixed.P(cx-w/2, baseline)
@@ -62,8 +93,17 @@ func DrawEnvelope(e Envelope) ([]byte, error) {
 	shadow := color.RGBA{0, 0, 0, 0x22}
 	fill(img, shadow, func(p iconPath) { p.roundRect(x0+6, y0+14, x1-x0, y1-y0, 14, true) })
 	fill(img, e.Body, func(p iconPath) { p.roundRect(x0, y0, x1-x0, y1-y0, 14, true) })
-	fill(img, e.Flap, polygon(x0, y0, x1, y0, cx, y0-210))
-	fill(img, e.Liner, polygon(x0+26, y0, x1-26, y0, cx, y0-180))
+	above := maskOf(img.Bounds(), polygon(x0, 0, x1, 0, x1, y0, x0, y0))
+	shade(img, above, point{x0, y0}, point{cx, y0 - 210}, point{x0, 0}, 16, 0.18)
+	shade(img, above, point{cx, y0 - 210}, point{x1, y0}, point{x1, 0}, 16, 0.18)
+	band := color.RGBA{uint8(int(e.Flap.R) * 4 / 5), uint8(int(e.Flap.G) * 4 / 5), uint8(int(e.Flap.B) * 4 / 5), e.Flap.A}
+	fill(img, band, polygon(x0, y0, x1, y0, cx, y0-210))
+	liner := polygon(x0+56, y0, x1-56, y0, cx, y0-180)
+	fill(img, e.Liner, liner)
+	lining := maskOf(img.Bounds(), liner)
+	shade(img, lining, point{x0 + 56, y0}, point{cx, y0 - 180}, point{cx, y0}, 22, 0.16)
+	shade(img, lining, point{cx, y0 - 180}, point{x1 - 56, y0}, point{cx, y0}, 22, 0.16)
+	shade(img, lining, point{x0 + 56, y0}, point{x1 - 56, y0}, point{cx, 0}, 40, 0.22)
 
 	card := image.Rect(206, 110, 866, 640)
 	fill(img, shadow, func(p iconPath) {
@@ -121,9 +161,17 @@ func DrawEnvelope(e Envelope) ([]byte, error) {
 	fill(img, e.Accent, func(p iconPath) { p.roundRect(cx-42, float32(rule), 84, 4, 2, true) })
 
 	mid := float32(y0+y1) / 2
+	pocket := maskOf(img.Bounds(), func(p iconPath) { p.roundRect(x0, y0, x1-x0, y1-y0, 14, true) })
+	shade(img, pocket, point{x0, y0 + 6}, point{cx - 10, float64(mid) + 40}, point{cx, y0}, 20, 0.16)
+	shade(img, pocket, point{x1, y0 + 6}, point{cx + 10, float64(mid) + 40}, point{cx, y0}, 20, 0.16)
 	fill(img, e.Side, polygon(x0, y0+6, x0, y1, cx-10, mid+40))
 	fill(img, e.Side, polygon(x1, y0+6, x1, y1, cx+10, mid+40))
+	shade(img, pocket, point{x0, y1}, point{cx, y0 + 150}, point{x0, y0}, 18, 0.16)
+	shade(img, pocket, point{cx, y0 + 150}, point{x1, y1}, point{x1, y0}, 18, 0.16)
 	fill(img, e.Front, polygon(x0, y1, x1, y1, cx, y0+150))
+	crease := color.NRGBA{0xff, 0xff, 0xff, 0x38}
+	fill(img, crease, func(p iconPath) { p.line(x0+2, y1-1, cx, y0+151, 2) })
+	fill(img, crease, func(p iconPath) { p.line(cx, y0+151, x1-2, y1-1, 2) })
 
 	sealY := float32(y0 + 170)
 	fill(img, shadow, func(p iconPath) { p.circle(cx+2, sealY+5, 50, true) })
