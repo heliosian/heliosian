@@ -18,6 +18,7 @@ This kit holds everything needed to make one:
 
 1. Copy `my-theme` and edit its `theme.json`, or hand this whole kit to an AI with the prompt at the end of this file. To start from the theme an invitation already uses, open its editor in Gather, go to **Theme** and click **Download theme**: the kit comes with that theme and its pictures in `my-theme/`.
 2. Open `preview.html` in Chrome, Edge, Firefox or Safari, click **Choose a theme folder**, and pick the theme's folder. Fix whatever it lists, then choose the folder again to check.
+   A theme already in Gather can also be changed setting by setting in Gather itself: **Customize theme** on the editor's **Theme** page.
 3. In Gather, open an invitation's editor, go to **Theme**, click **Replace theme** (or pick **Upload a theme** under **Change theme**), and drop in the theme's folder, a zip of it, or its `theme.json` with its pictures. Gather finds the theme file and the pictures it names, leaves out everything else, and draws the invitation in it.
 
 Only your own invitations can use a theme you upload. Uploading again with the same `key` replaces it, and every invitation in it changes with it.
@@ -79,6 +80,7 @@ The sticker that closes the envelope.
 - `accent`: the color for highlights: the line under the title, the hosts and the guests' buttons.
 - `accentInk`: text on the accent color.
 - `radius`, `padding`, `width`, `minHeight`: its shape and size. `padding` keeps the words clear of the art. Raise its top or bottom when pictures sit there.
+- `phonePadding`: the card's `padding` on a screen 600 pixels wide or less, standard `56px 26px 48px`.
 - `align`: `center` or `left`.
 - `details`: how the date and the place sit under the line beneath the title. `stacked` puts the day, the hours and the place one under another. `side-by-side` puts them in two columns with a thin line between: the day and the hours under a calendar icon, and the place's name and address (or the street and the town) under a map pin, the icons in the kicker's color. On a phone the two columns stack. The link preview picture lays them out the same way. The text settings `day`, `hours` and `place` style them either way.
 - `border`, `shadow`: CSS `border` and `box-shadow`.
@@ -116,12 +118,20 @@ The highlights on the invitation's Photos page in Gather, and those from past ye
 
 ### `words`
 
-What the invitation's pages call things, in the theme's own voice. They show on Gather, on Helios Celebrate and on the page a guest from outside opens; the invitation email keeps the standard words.
+What the invitation's pages and its email call things, in the theme's own voice. They show on Gather, on Helios Celebrate and on the page a guest from outside opens.
 
 - `coming`: the guest list's title for the guests, standard `Who’s coming` (the hosts' own stays Guest list). A space party might say `Who’s beaming down`.
 - `yes`, `maybe`, `no`: the answers, on the RSVP buttons, the guest list's sections and the answers in the hosts' table, like `I’m in`, `Maybe`, `Can’t make it`.
 - `none`: a guest who hasn't answered yet, standard `No response`, like `Still orbiting`.
 - `support`, `supportNote`: the heading over the add-ons in the RSVP box and the line under it, standard `Additional Support` and `Help enhance the event experience.` An invitation's hosts can reword both in Edit Tickets.
+
+- `sealHint`: the line under the sealed envelope, standard `Tap the seal to open`.
+- `hostedBy`: the words before the hosts' names on the card, the sidebar, the link preview and the email, standard `Hosted by`, like `Beamed in by`.
+- `cancelled`: the banner on a cancelled invitation's card, standard `This event has been cancelled`.
+- `rsvpAsk`, `rsvpTitle`: the RSVP box's heading before everyone has answered and after, standard `Will you be there?` and `Your RSVP`.
+- `rsvpSent`, `rsvpSentNote`: the folded RSVP box once every answer is in, standard `RSVP sent` and `Your answers are in. Change them any time.`
+- `emailOpen`, `emailCalendar`, `emailMap`: the invitation email's open button and its calendar and map links, standard `Open your invitation`, `Add to Google Calendar` and `View location`.
+- `emailRsvpFor`, `emailFor`: the email's line under its card and its line at the foot, where `{names}` stands for the guests it is for, standard `RSVP for {names}` and `This invitation is for {names}. Please don’t forward it.`
 
 Keep each short; they sit on buttons.
 
@@ -137,6 +147,7 @@ Gather checks a theme when it's uploaded and refuses it with the reason if:
 - A `text` color isn't `ink`, `accent` or `#rrggbb`.
 - `photos.tilt` isn't an angle in degrees, like `2.5deg` or `0deg`.
 - `text.day.format` names a part in braces that isn't one of `{weekday}`, `{wkd}`, `{month}`, `{mon}`, `{day}` or `{year}`.
+- `words.emailRsvpFor` or `words.emailFor` names a part in braces other than `{names}`.
 - A `url(...)` points anywhere but a picture in the theme's folder or a `data:` address. Write a picture by its file name alone, like `url("card-top.jpg")`. No web addresses.
 - A picture the theme names is missing, or two pictures share its name.
 - `theme.json` is longer than 50,000 characters once its JPEG, PNG, GIF and WebP pictures are moved into files (Pictures, below). Inline SVG drawings stay in it, so keep them small.

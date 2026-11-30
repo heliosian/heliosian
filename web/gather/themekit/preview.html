@@ -190,6 +190,13 @@ function check(theme, pictures) {
       problems.push(`text.day.format names {${part}}; it takes ${rules.dateParts.map(p => `{${p}}`).join(', ')}.`);
     }
   }
+  for (const words of [whole.words.emailRsvpFor, whole.words.emailFor]) {
+    for (const [, part] of words.matchAll(/\{([^{}]*)\}/g)) {
+      if (part !== 'names') {
+        problems.push(`The email's words name {${part}}; they take only {names}.`);
+      }
+    }
+  }
   for (const path of rules.mailPaths) {
     if (!anyHex.test(at(whole, path) || '')) {
       problems.push(`${path} has no #rrggbb color. The invitation email is drawn from it; end a gradient or picture with a color layer.`);

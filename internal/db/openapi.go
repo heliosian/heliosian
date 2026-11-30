@@ -421,6 +421,27 @@ func spec() schema {
 				"responses": refusals(schema{"200": answers("The THEME, then each row the upload wrote.", "Stored"), "400": failure("No theme file or more than one, the theme breaks the standard, or a picture it names is missing or not an image.")}),
 			},
 		},
+		"/api/do/theme-design": schema{
+			"post": schema{
+				"tags":        []string{"do"},
+				"summary":     "Save a Gather theme's design from the theme editor, in place or as the caller's own copy",
+				"description": "The design is the theme's JSON with only what differs from the standard (GET /open/theme-standard), naming pictures by file name. In place, it replaces the theme's name, blurb and design, takes the pictures sent and drops those the design no longer names; only Gather's admins may. As a copy, it makes a new theme of the caller's own under the same key, or that key with -copy after it, keeping the pictures the design still names.",
+				"requestBody": schema{"required": true, "content": schema{"multipart/form-data": schema{"schema": schema{
+					"type":     "object",
+					"required": []string{"theme", "name", "design"},
+					"properties": schema{
+						"theme":  schema{"type": "string", "description": "The THEME the editor opened."},
+						"name":   schema{"type": "string"},
+						"blurb":  schema{"type": "string"},
+						"design": schema{"type": "string", "description": "The design as JSON."},
+						"copy":   schema{"type": "string", "enum": []string{"yes"}, "description": "yes to save a copy of the caller's own and leave the theme as it is."},
+						"event":  schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "With copy, the event whose theme becomes the copy in the same write, with its envelope, seal and liner where they named the theme copied."},
+						"file":   schema{"type": "array", "items": schema{"type": "string", "contentMediaType": "image/*"}, "description": "New pictures, each sent under the file name the design names it by."},
+					},
+				}}}},
+				"responses": refusals(schema{"200": answers("The THEME saved: the theme itself, or the copy.", "Stored"), "400": failure("The design breaks the standard, or names a picture neither the theme nor the request has.")}),
+			},
+		},
 		"/api/do/pronunciation": schema{
 			"post": schema{
 				"tags":    []string{"do"},

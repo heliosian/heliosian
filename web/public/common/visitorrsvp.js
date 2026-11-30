@@ -117,7 +117,7 @@ export function visitorRsvp(view, base, look) {
       panel.hidden = true;
       return;
     }
-    panel.append(el('h2', 'visitor-title', 'Will you be there?'));
+    panel.append(el('h2', 'visitor-title', words.rsvpAsk));
     panel.append(labeled('Your name', input(state.name, 'text', 'Sam Rivera', v => {
       state.name = v;
     })), labeled('Your email', input(state.email, 'email', 'sam@heliosschool.org', v => {

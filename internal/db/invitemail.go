@@ -299,7 +299,9 @@ func (iv *Invitations) sendCopy(ctx context.Context, m *Model, g, msg, r store.R
 			return nil, err
 		}
 	default:
-		out = iv.note(m, g, msg, from, person, words, link)
+		if out, err = iv.note(m, g, msg, from, person, words, link); err != nil {
+			return nil, err
+		}
 	}
 	out.To = []string{address}
 	out.CC = cc
@@ -376,11 +378,14 @@ func (iv *Invitations) invitation(m *Model, g store.Row, kind, person, token, li
 		}
 	}
 	message := strings.TrimSpace(g["invite_message"])
+	hostedBy, rsvpFor, open := "Hosted by", "RSVP for "+joinNames(names)+" here", "Open the invitation"
+	if card != nil {
+		hostedBy, rsvpFor, open = designValue(card, "words.hostedBy"), namedWords(card, "words.emailRsvpFor", names), designValue(card, "words.emailOpen")
+	}
 	hosting := ""
 	if by := cmp.Or(g["hosted_by"], joinNames(m.namesOf(m.hostsOf(g)))); by != "" {
-		hosting = "Hosted by " + by
+		hosting = hostedBy + " " + by
 	}
-	rsvpFor := "RSVP for " + joinNames(names) + " here"
 	var text strings.Builder
 	if message != "" {
 		fmt.Fprintf(&text, "%s\n\n", message)
@@ -397,7 +402,7 @@ func (iv *Invitations) invitation(m *Model, g store.Row, kind, person, token, li
 	if description != "" {
 		fmt.Fprintf(&text, "\n%s\n", description)
 	}
-	fmt.Fprintf(&text, "\n%s\nOpen the invitation: %s\n", rsvpFor, link)
+	fmt.Fprintf(&text, "\n%s\n%s: %s\n", rsvpFor, open, link)
 	if where := whereWords(g); where != "" {
 		fmt.Fprintf(&text, "\n%s\n", where)
 	}
@@ -409,7 +414,7 @@ func (iv *Invitations) invitation(m *Model, g store.Row, kind, person, token, li
 		text.WriteString("\nThe invite attached puts it on your calendar.\n")
 	}
 	if card != nil {
-		h, err := iv.gatherLetter(m, g, card, gatherLetter{kind: kind, intro: intro, message: message, day: day, hours: hours, description: description, hosting: hosting, person: person, token: token, link: link, names: names, attached: attached})
+		h, err := iv.gatherLetter(m, g, card, gatherLetter{kind: kind, intro: intro, message: message, day: day, hours: hours, description: description, hosting: hosting, rsvpFor: rsvpFor, person: person, token: token, link: link, names: names, attached: attached})
 		return mail.Message{Subject: subject, Text: text.String(), HTML: h}, err
 	}
 	esc := html.EscapeString
@@ -451,6 +456,10 @@ func (iv *Invitations) invitation(m *Model, g store.Row, kind, person, token, li
 	return mail.Message{Subject: subject, Text: text.String(), HTML: h.String()}, nil
 }
 
+func namedWords(card map[string]any, path string, names []string) string {
+	return strings.ReplaceAll(designValue(card, path), "{names}", joinNames(names))
+}
+
 func roleColor(card map[string]any, role string) (string, error) {
 	switch c := designValue(card, "text."+role+".color"); c {
 	case "ink", "accent":
@@ -461,9 +470,9 @@ func roleColor(card map[string]any, role string) (string, error) {
 }
 
 type gatherLetter struct {
-	kind, intro, message, day, hours, description, hosting, person, token, link string
-	names                                                                       []string
-	attached                                                                    bool
+	kind, intro, message, day, hours, description, hosting, rsvpFor, person, token, link string
+	names                                                                                []string
+	attached                                                                             bool
 }
 
 func (iv *Invitations) gatherLetter(m *Model, g store.Row, card map[string]any, l gatherLetter) (string, error) {
@@ -501,7 +510,7 @@ func (iv *Invitations) gatherLetter(m *Model, g store.Row, card map[string]any, 
 	if top != "" {
 		fmt.Fprintf(&h, `<p style="margin:0 0 24px;font-size:17px;line-height:1.6;text-align:center;white-space:pre-wrap;color:%s">%s</p>`, colors["pageInk"], esc(top))
 	}
-	open := fmt.Sprintf(`<a href="%s" style="display:inline-block;padding:14px 34px;border-radius:999px;background:%s;color:%s;font-size:14px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;text-decoration:none"><span style="color:%s;text-decoration:none">Open your invitation</span></a>`, esc(l.link), colors["accent"], colors["accentInk"], colors["accentInk"])
+	open := fmt.Sprintf(`<a href="%s" style="display:inline-block;padding:14px 34px;border-radius:999px;background:%s;color:%s;font-size:14px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;text-decoration:none"><span style="color:%s;text-decoration:none">%s</span></a>`, esc(l.link), colors["accent"], colors["accentInk"], colors["accentInk"], esc(designValue(card, "words.emailOpen")))
 	fmt.Fprintf(&h, `<p style="margin:0 0 30px;text-align:center">%s</p>`, open)
 	wide := func(src string) {
 		fmt.Fprintf(&h, `<a href="%s" style="display:block;margin:0 0 24px;text-decoration:none"><img src="%s" width="560" alt="%s" style="display:block;width:100%%;height:auto;border:0"></a>`, esc(l.link), esc(src), esc(g["name"]))
@@ -533,7 +542,7 @@ func (iv *Invitations) gatherLetter(m *Model, g store.Row, card map[string]any, 
 		h.WriteString(`</td>`)
 		fmt.Fprintf(&h, `<td align="right" valign="middle" style="padding:18px 0;border-top:1px solid %s;white-space:nowrap">`, rule)
 		if href != "" {
-			fmt.Fprintf(&h, `<a href="%s" style="color:%s;font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;text-decoration:none"><span style="color:%s;text-decoration:none">%s</span></a>`, esc(href), colors["accent"], colors["accent"], action)
+			fmt.Fprintf(&h, `<a href="%s" style="color:%s;font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;text-decoration:none"><span style="color:%s;text-decoration:none">%s</span></a>`, esc(href), colors["accent"], colors["accent"], esc(action))
 		}
 		h.WriteString(`</td></tr>`)
 	}
@@ -542,19 +551,19 @@ func (iv *Invitations) gatherLetter(m *Model, g store.Row, card map[string]any, 
 	if e, ok := iv.calendarEvent(m, g, l.person, "", l.link); ok {
 		calendar = e.GoogleLink()
 	}
-	detail("🗓", l.day, l.hours, calendar, "Add to Google Calendar")
+	detail("🗓", l.day, l.hours, calendar, designValue(card, "words.emailCalendar"))
 	if where := placeLines(g); len(where) > 0 {
 		second := ""
 		if len(where) > 1 {
 			second = where[1]
 		}
-		detail("📍", where[0], second, "https://www.google.com/maps/search/?api=1&query="+url.QueryEscape(mapQuery(g)), "View location")
+		detail("📍", where[0], second, "https://www.google.com/maps/search/?api=1&query="+url.QueryEscape(mapQuery(g)), designValue(card, "words.emailMap"))
 	}
 	h.WriteString(`</table>`)
 	fmt.Fprintf(&h, `<p style="margin:26px 0 0;text-align:center">%s</p>`, open)
-	fmt.Fprintf(&h, `<p style="margin:10px 0 0;font-size:14px;line-height:1.4;text-align:center;color:%s">RSVP for %s</p>`, colors["ink"], esc(joinNames(l.names)))
+	fmt.Fprintf(&h, `<p style="margin:10px 0 0;font-size:14px;line-height:1.4;text-align:center;color:%s">%s</p>`, colors["ink"], esc(l.rsvpFor))
 	h.WriteString(`</td></tr></table>`)
-	fmt.Fprintf(&h, `<p style="margin:22px 0 0;font-size:13px;line-height:1.5;text-align:center;color:%s">This invitation is for %s. Please don’t forward it.`, colors["pageInk"], esc(joinNames(l.names)))
+	fmt.Fprintf(&h, `<p style="margin:22px 0 0;font-size:13px;line-height:1.5;text-align:center;color:%s">%s`, colors["pageInk"], esc(namedWords(card, "words.emailFor", l.names)))
 	if l.attached {
 		h.WriteString(`<br>The invite attached puts it on your calendar.`)
 	}
@@ -624,17 +633,26 @@ func (iv *Invitations) cardOf(g store.Row) string {
 	return iv.config.Origin("gather") + "/open/share/drawn/" + g["id"] + ".png"
 }
 
-func (iv *Invitations) note(m *Model, g, msg store.Row, from, person, words, link string) mail.Message {
+func (iv *Invitations) note(m *Model, g, msg store.Row, from, person, words, link string) (mail.Message, error) {
 	l := iv.letter(g, link)
 	l.Heading = msg["subject"]
 	l.Intro = fmt.Sprintf("A message from %s about %s:", m.nameOf(from), g["name"])
 	l.Note = words
 	waiting := false
+	said := map[string]string{"yes": "Yes", "maybe": "Maybe", "no": "No", "": "No response yet"}
+	if g["theme"] != "" {
+		card, err := cardDesign(m, lookOf(g))
+		if err != nil {
+			return mail.Message{}, err
+		}
+		for answer, path := range map[string]string{"yes": "words.yes", "maybe": "words.maybe", "no": "words.no", "": "words.none"} {
+			said[answer] = designValue(card, path)
+		}
+	}
 	for _, p := range m.householdOnList(g, person) {
 		answer := m.answerOf(g, p)
-		word := map[string]string{"yes": "Yes", "no": "No"}[answer]
-		if word == "" {
-			word = "No response yet"
+		word := said[answer]
+		if answer == "" {
 			waiting = true
 		}
 		name := m.nameOf(p)
@@ -648,7 +666,7 @@ func (iv *Invitations) note(m *Model, g, msg store.Row, from, person, words, lin
 		l.Button = "RSVP now"
 		l.Footnote = "Someone in your household has not answered yet - the hosts would love to know."
 	}
-	return l.Message("["+g["name"]+"] "+msg["subject"], nil, nil, nil)
+	return l.Message("["+g["name"]+"] "+msg["subject"], nil, nil, nil), nil
 }
 
 func (iv *Invitations) cancellation(m *Model, g, msg store.Row, from, person, words, link string) mail.Message {

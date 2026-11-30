@@ -1,6 +1,6 @@
 import {el, svg} from '/elements.js';
 import {andList} from '/andlist.js';
-import {themed, wrapped, wordless, sealMark, kickerWords, lookTheme} from '/themes.js';
+import {themed, wrapped, wordless, sealMark, kickerWords, lookTheme, lookWords} from '/themes.js';
 
 export function dayIn(look, start) {
   const [year, month, day] = (start || '').slice(0, 10).split('-').map(Number);
@@ -84,7 +84,7 @@ export function sealedEnvelope(look, name, to, onOpen) {
   seal.setAttribute('aria-label', 'Open the invitation');
   env.append(seal);
   const address = el('p', 'env-address');
-  address.append(el('span', 'env-to', to), el('span', 'env-hint', 'Tap the seal to open'));
+  address.append(el('span', 'env-to', to), el('span', 'env-hint', lookWords(look).sealHint));
   stage.append(env, address);
   const open = () => {
     if (stage.classList.contains('is-opening')) {
@@ -112,7 +112,7 @@ export function inviteCard(words) {
   art.setAttribute('aria-hidden', 'true');
   const body = el('div', 'card-body');
   if (words.cancelled) {
-    body.append(el('p', 'card-cancelled', 'This event has been cancelled'));
+    body.append(el('p', 'card-cancelled', lookWords(words.look).cancelled));
   }
   body.append(el('p', 'card-kicker', kickerWords(words.look)), el('h1', 'card-title', words.name));
   if (words.subtitle) {
@@ -130,7 +130,7 @@ export function inviteCard(words) {
   }
   const hosts = hostLine(words.hostedBy, words.hosts);
   if (hosts) {
-    body.append(el('p', 'card-hosts', 'Hosted by ' + hosts));
+    body.append(el('p', 'card-hosts', `${lookWords(words.look).hostedBy} ${hosts}`));
   }
   if (!wordless(words.look)) {
     card.append(art, body);

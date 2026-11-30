@@ -1,5 +1,5 @@
 import {el, link, svg} from '/elements.js';
-import {themed, sealMark} from '/themes.js';
+import {themed, sealMark, lookWords} from '/themes.js';
 import {mapQuery, splitAddress, oneLine, dayIn, hostLine} from '/envelope.js';
 import {appOrigin} from '/origins.js';
 
@@ -41,7 +41,7 @@ export function inviteHead({href, name, look, start, hours, calendar, place, loc
   }
   const by = hostLine(hostedBy, hosts);
   if (by) {
-    head.append(el('div', 'nav-invite-sub', 'Hosted by ' + by));
+    head.append(el('div', 'nav-invite-sub', `${lookWords(look).hostedBy} ${by}`));
   }
   return head;
 }

@@ -7,6 +7,7 @@ import {miniEnvelope} from '/envelope.js';
 import {me, removeTheme, uploadTheme} from './state.js';
 import {deleteThemeWords, cardOnBackdrop} from './editor.js';
 import {themeUpload} from '/themeupload.js';
+import {openThemeEditor} from './themeeditor.js';
 
 async function allThemes() {
   const a = await queries({
@@ -47,6 +48,7 @@ function themeRow(t, redraw) {
     toast(message);
     redraw();
   }).catch(err => toast(err.message));
+  actions.append(button('Customize', 'gear', 'button button-secondary', () => openThemeEditor(t.id, {from: 'manage', onSaved: redraw})));
   actions.append(button('Rename', 'edit', 'button button-secondary', () => renamePopup(t, () => act(() => Promise.resolve(), `Renamed ${t.name}`))));
   if (t.owner) {
     actions.append(button('Make public', '', 'button button-secondary', () => act(() => write([{set: t.id, cells: {added_by: ''}}]), `${t.name} is public`)));

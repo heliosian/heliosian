@@ -11,6 +11,8 @@ Last verified: bff8f634
   After deploy, try one real Choose from Google Photos pick on the live Gather and confirm the copies land (the Google Cloud setup is already done).
 - Match Edit Photos help to the album button
   Gather's Edit Photos window says guests get "See every photo", but the button is labeled "See album". Make the help text match.
+- Preload /addons.js in Gather and Celebrate
+  Gather's and Celebrate's `index.html` don't preload `/addons.js`, which their `app.js` imports, so `TestEveryPagePreloadsItsWholeModuleGraph` in `internal/app` fails. Add the `modulepreload` line to both.
 
 # Helios Loop
 

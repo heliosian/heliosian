@@ -4,7 +4,7 @@ Helios Gather draws an invitation as an envelope that opens to a card. A Gather 
 
 ## Designs
 
-A design is a `THEME` row: the site's own, or one a host uploaded for their own invitations. `docs/gather/themes.md` covers where themes live, how they're uploaded and checked, and the kit they're made from. `plain`, a blank white card, is what Create Your Own starts from.
+A design is a `THEME` row: the site's own, or one a host uploaded for their own invitations. `docs/gather/themes.md` covers where themes live, how they're uploaded, checked and customized setting by setting in Gather, and the kit they're made from. `plain`, a blank white card, is what Create Your Own starts from.
 
 An invitation's look is several columns of its `GROUP`, all set by its hosts (`runs_list` in the policies):
 

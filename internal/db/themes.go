@@ -95,6 +95,7 @@ type gatherDesign struct {
 		AccentInk  string `json:"accentInk"`
 		Radius     string `json:"radius"`
 		Padding    string `json:"padding"`
+		PhonePad   string `json:"phonePadding"`
 		Align      string `json:"align"`
 		Details    string `json:"details"`
 		Width      string `json:"width"`
@@ -142,13 +143,25 @@ type gatherDesign struct {
 		Tilt    string `json:"tilt"`
 	} `json:"photos"`
 	Words struct {
-		Coming      string `json:"coming"`
-		Yes         string `json:"yes"`
-		Maybe       string `json:"maybe"`
-		No          string `json:"no"`
-		None        string `json:"none"`
-		Support     string `json:"support"`
-		SupportNote string `json:"supportNote"`
+		Coming       string `json:"coming"`
+		Yes          string `json:"yes"`
+		Maybe        string `json:"maybe"`
+		No           string `json:"no"`
+		None         string `json:"none"`
+		Support      string `json:"support"`
+		SupportNote  string `json:"supportNote"`
+		SealHint     string `json:"sealHint"`
+		HostedBy     string `json:"hostedBy"`
+		Cancelled    string `json:"cancelled"`
+		RsvpAsk      string `json:"rsvpAsk"`
+		RsvpTitle    string `json:"rsvpTitle"`
+		RsvpSent     string `json:"rsvpSent"`
+		RsvpSentNote string `json:"rsvpSentNote"`
+		EmailOpen    string `json:"emailOpen"`
+		EmailCal     string `json:"emailCalendar"`
+		EmailMap     string `json:"emailMap"`
+		EmailRsvpFor string `json:"emailRsvpFor"`
+		EmailFor     string `json:"emailFor"`
 	} `json:"words"`
 }
 
@@ -252,6 +265,13 @@ func standardDesign(over map[string]any) error {
 	for _, m := range datePart.FindAllStringSubmatch(d.Text.Day.Format, -1) {
 		if _, ok := dateLayouts[m[1]]; !ok {
 			return fmt.Errorf("text.day.format names {%s}; it takes {%s}", m[1], strings.Join(dateParts, "}, {"))
+		}
+	}
+	for _, w := range []string{d.Words.EmailRsvpFor, d.Words.EmailFor} {
+		for _, m := range datePart.FindAllStringSubmatch(w, -1) {
+			if m[1] != "names" {
+				return fmt.Errorf("the email's words name {%s}; they take only {names}", m[1])
+			}
 		}
 	}
 	merged := mergedDesign(themeBase, over)
@@ -398,6 +418,10 @@ type shownTheme struct {
 func (a *InvitationArt) RegisterThemes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /open/themes", a.themes)
 	mux.HandleFunc("GET /open/theme-kit.zip", a.themeKit)
+	mux.HandleFunc("GET /open/theme-standard", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(themeBaseJSON)
+	})
 	mux.HandleFunc("GET "+themePictureRoute+"{id}", a.themePicture)
 }
 
@@ -559,10 +583,13 @@ func rewriteStrings(v any, f func(string) string) any {
 	return v
 }
 
-func (t *themeUpload) filePictures(files []droppedFile) error {
+func (t *themeUpload) filePictures(files []droppedFile, kept []string) error {
 	taken := map[string]bool{}
 	for _, f := range files {
 		taken[f.name] = true
+	}
+	for _, name := range kept {
+		taken[name] = true
 	}
 	byURL := map[string]string{}
 	var bad error
@@ -635,39 +662,46 @@ func readThemeUpload(r *http.Request) (themeUpload, error) {
 	if err := standardDesign(d); err != nil {
 		return themeUpload{}, access.Invalid("%v", err)
 	}
-	if err := t.filePictures(files); err != nil {
+	if err := t.withPictures(files, nil); err != nil {
 		return themeUpload{}, err
 	}
-	whole, err := json.Marshal(d)
+	return t, nil
+}
+
+func (t *themeUpload) withPictures(files []droppedFile, kept []string) error {
+	if err := t.filePictures(files, kept); err != nil {
+		return err
+	}
+	whole, err := json.Marshal(t.design)
 	if err != nil {
-		return themeUpload{}, err
+		return err
 	}
 	if n := len([]rune(string(whole))); n > store.CellLimit {
-		return themeUpload{}, access.Invalid("the design is %d characters long, even with its pictures moved into files; a theme's design holds at most %d - make its inline drawings smaller, or save them as PNG files beside theme.json", n, store.CellLimit)
+		return access.Invalid("the design is %d characters long, even with its pictures moved into files; a theme's design holds at most %d - make its inline drawings smaller, or save them as PNG files beside theme.json", n, store.CellLimit)
 	}
-	named, _ := pictureNames(d)
+	named, _ := pictureNames(t.design)
 	for _, f := range files {
 		if !slices.Contains(named, f.name) {
 			continue
 		}
 		if _, twice := t.pictures[f.name]; twice {
-			return themeUpload{}, access.Invalid("there are two pictures named %s; keep one", f.name)
+			return access.Invalid("there are two pictures named %s; keep one", f.name)
 		}
 		mimeType := http.DetectContentType(f.content)
 		if _, ok := blob.ImageExtensions[mimeType]; !ok {
-			return themeUpload{}, access.Invalid("%s is %s, not a supported picture", f.name, mimeType)
+			return access.Invalid("%s is %s, not a supported picture", f.name, mimeType)
 		}
 		if err := blob.Check(f.content); err != nil {
-			return themeUpload{}, access.Invalid("could not read %s: %v", f.name, err)
+			return access.Invalid("could not read %s: %v", f.name, err)
 		}
 		t.pictures[f.name] = upload{content: f.content, mimeType: mimeType}
 	}
 	for _, name := range named {
-		if _, ok := t.pictures[name]; !ok {
-			return themeUpload{}, access.Invalid("the design names %s; drop it in with the theme", name)
+		if _, ok := t.pictures[name]; !ok && !slices.Contains(kept, name) {
+			return access.Invalid("the design names %s; drop it in with the theme", name)
 		}
 	}
-	return t, nil
+	return nil
 }
 
 func (m *Model) gatherAdmin(ctx context.Context, env Env) (bool, error) {

@@ -6,7 +6,7 @@
   "seal": {"color": "#8e1f2c", "ink": "#ffffff", "shape": "circle", "text": "initial", "picture": "none"},
   "card": {
     "background": "#ffffff", "ink": "#333333", "accent": "#555555", "accentInk": "#ffffff",
-    "radius": "6px", "padding": "72px 48px 64px", "align": "center", "details": "stacked", "width": "560px", "minHeight": "560px",
+    "radius": "6px", "padding": "72px 48px 64px", "phonePadding": "56px 26px 48px", "align": "center", "details": "stacked", "width": "560px", "minHeight": "560px",
     "border": "none", "shadow": "0 24px 50px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.1)",
     "art": "none", "artMask": "none", "artOpacity": "1",
     "frame": {"inset": "0", "border": "none", "shadow": "none"}
@@ -22,5 +22,9 @@
     "rule": {"width": "84px", "height": "2px", "style": "solid", "color": "accent"}
   },
   "photos": {"frame": "#fdfcf8", "ink": "#2f3a5c", "font": "Caveat, 'Bradley Hand', 'Segoe Print', cursive", "size": "20px", "radius": "2px", "padding": "10px 10px 0", "shadow": "0 2px 4px rgba(0, 0, 0, 0.18), 0 10px 24px rgba(0, 0, 0, 0.22)", "tilt": "2.5deg"},
-  "words": {"coming": "Who’s coming", "yes": "Yes", "maybe": "Maybe", "no": "No", "none": "No response", "support": "Additional Support", "supportNote": "Help enhance the event experience."}
+  "words": {"coming": "Who’s coming", "yes": "Yes", "maybe": "Maybe", "no": "No", "none": "No response", "support": "Additional Support", "supportNote": "Help enhance the event experience.",
+    "sealHint": "Tap the seal to open", "hostedBy": "Hosted by", "cancelled": "This event has been cancelled",
+    "rsvpAsk": "Will you be there?", "rsvpTitle": "Your RSVP", "rsvpSent": "RSVP sent", "rsvpSentNote": "Your answers are in. Change them any time.",
+    "emailOpen": "Open your invitation", "emailCalendar": "Add to Google Calendar", "emailMap": "View location", "emailRsvpFor": "RSVP for {names}", "emailFor": "This invitation is for {names}. Please don’t forward it."
+  }
 }

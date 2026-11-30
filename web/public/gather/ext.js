@@ -151,7 +151,8 @@ function guestForm(status) {
 function rsvpPanel() {
   const panel = el('section', 'invite-panel');
   const waiting = people().some(p => !p.answer);
-  panel.append(el('h2', 'invite-panel-title', waiting ? 'Will you be there?' : 'Your RSVP'));
+  const words = lookWords(lookOf());
+  panel.append(el('h2', 'invite-panel-title', waiting ? words.rsvpAsk : words.rsvpTitle));
   const status = el('p', 'reply-status');
   const everyone = people();
   panel.append(...replyRows(details(), h => answerRow(everyone.find(p => p.key === h.id), status), load), status);

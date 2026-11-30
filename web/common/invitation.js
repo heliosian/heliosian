@@ -336,7 +336,8 @@ function rsvpSent(inv, details, redraw, slot, guests) {
   const mark = el('span', 'reply-sent-mark');
   mark.append(svg('check'));
   const title = el('div', 'reply-sent-title');
-  title.append(el('div', 'side-title', 'RSVP sent'), el('div', 'reply-sent-note', 'Your answers are in. Change them any time.'));
+  const words = lookWords(inv.look);
+  title.append(el('div', 'side-title', words.rsvpSent), el('div', 'reply-sent-note', words.rsvpSentNote));
   head.append(mark, title, button('Edit', 'edit', 'button button-secondary button-small', () => openRsvp(inv, details, redraw)));
   const list = el('ul', 'reply-sent-list');
   for (const person of details.household.filter(p => p.answer)) {
@@ -371,13 +372,14 @@ function openRsvp(inv, details, redraw) {
     redraw();
   };
   body.append(rsvpForm(inv, details, again));
-  popup('Your RSVP', body);
+  popup(lookWords(inv.look).rsvpTitle, body);
 }
 
 function rsvpForm(inv, details, redraw, slot, guests) {
   const panel = el('section', 'side-card reply-panel');
   const waiting = details.household.filter(p => !p.answer).length;
-  panel.append(el('div', 'side-title', waiting ? 'Will you be there?' : 'Your RSVP'));
+  const words = lookWords(inv.look);
+  panel.append(el('div', 'side-title', waiting ? words.rsvpAsk : words.rsvpTitle));
   if (!inv.rsvpYes || !inv.rsvpNo) {
     panel.append(el('p', 'hint', 'This invitation takes answers once it goes out.'));
     return panel;

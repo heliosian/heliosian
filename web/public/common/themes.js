@@ -30,7 +30,7 @@ function cssVars(t) {
     '--env': t.envelope.body, '--env-side': t.envelope.side, '--env-front': t.envelope.front, '--env-flap': t.envelope.flap, '--liner': t.envelope.liner, '--env-radius': t.envelope.radius,
     '--seal': t.seal.color, '--seal-ink': t.seal.ink, '--seal-radius': sealRadius[t.seal.shape], '--seal-outline': t.seal.shape === 'stamp' ? '2px dashed currentColor' : 'none', '--seal-picture': t.seal.picture,
     '--paper': t.card.background, '--paper-solid': solidOf(t.card.background), '--paper-ink': t.card.ink, '--accent': t.card.accent, '--accent-ink': t.card.accentInk,
-    '--card-radius': t.card.radius, '--card-padding': t.card.padding, '--card-align': t.card.align, '--card-items': t.card.align === 'left' ? 'flex-start' : 'center',
+    '--card-radius': t.card.radius, '--card-padding': t.card.padding, '--card-phone-padding': t.card.phonePadding, '--card-align': t.card.align, '--card-items': t.card.align === 'left' ? 'flex-start' : 'center',
     '--card-width': t.card.width, '--card-min': t.card.minHeight, '--card-border': t.card.border, '--card-shadow': t.card.shadow,
     '--card-art': t.card.art, '--art-mask': t.card.artMask, '--art-opacity': t.card.artOpacity,
     '--frame-inset': t.card.frame.inset, '--frame-border': t.card.frame.border, '--frame-shadow': t.card.frame.shadow,
@@ -120,7 +120,10 @@ export function lookFrom({theme = '', envelope = '', seal = '', liner = '', desi
   return {theme, envelope, seal, liner, design: design ? JSON.parse(design) : {}, cardPicture, backdrop};
 }
 
-export const standardWords = {coming: 'Who’s coming', yes: 'Yes', maybe: 'Maybe', no: 'No', none: 'No response', support: 'Additional Support', supportNote: 'Help enhance the event experience.'};
+export const standardWords = {
+  coming: 'Who’s coming', yes: 'Yes', maybe: 'Maybe', no: 'No', none: 'No response', support: 'Additional Support', supportNote: 'Help enhance the event experience.',
+  sealHint: 'Tap the seal to open', hostedBy: 'Hosted by', cancelled: 'This event has been cancelled', rsvpAsk: 'Will you be there?', rsvpTitle: 'Your RSVP', rsvpSent: 'RSVP sent', rsvpSentNote: 'Your answers are in. Change them any time.',
+};
 
 export function lookWords(look) {
   return lookTheme(look).words;

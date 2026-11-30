@@ -12,6 +12,7 @@ import {deleteInvitation} from '/guestpopups.js';
 import {andList} from '/andlist.js';
 import {miniEnvelope, sealedEnvelope, inviteCard, whereWords} from '/envelope.js';
 import {themeUpload} from '/themeupload.js';
+import {openThemeEditor} from './themeeditor.js';
 
 function sidePages(panels) {
   const wrap = el('div', 'editor-pages');
@@ -755,7 +756,27 @@ export async function openEditor(inv) {
     download.href = `/open/theme-kit.zip?theme=${encodeURIComponent(chosen.theme)}`;
     download.download = '';
     download.append(svg('download'), el('span', '', 'Download theme'));
-    tools.append(download, button('Replace theme', 'upload', 'button button-secondary', () => upload.click()), button('Change theme', 'edit', 'button button-secondary', () => {
+    const customizeTheme = button('Customize theme', 'gear', 'button button-secondary', () => openThemeEditor(chosen.theme, {
+      from: 'invitation',
+      event: inv ? inv.id : '',
+      sample: {...sample(), name: title(), place: place.value.trim(), location: location.value.trim(), description: summary.value.trim(), hosts: [hostedBy.words()].filter(Boolean)},
+      onSaved: (id, copied) => {
+        if (copied) {
+          for (const part of ['envelope', 'seal', 'liner']) {
+            if (chosen[part] === chosen.theme) {
+              chosen[part] = id;
+            }
+          }
+          chosen.theme = id;
+        }
+        for (const p of Object.values(pickers)) {
+          p.refresh();
+        }
+        marks();
+        paintTheme();
+      },
+    }));
+    tools.append(customizeTheme, download, button('Replace theme', 'upload', 'button button-secondary', () => upload.click()), button('Change theme', 'edit', 'button button-secondary', () => {
       themeChosen = false;
       paintTheme();
     }));

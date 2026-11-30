@@ -38,6 +38,7 @@ func registerDo(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens
 	registerWiki(mux, s, pics, tokens)
 	registerSubscription(mux, s, tokens)
 	registerThemeUpload(mux, s, pics, tokens)
+	registerThemeDesign(mux, s, pics, tokens)
 	mux.HandleFunc("POST /api/do/photo", func(w http.ResponseWriter, r *http.Request) {
 		env, actor, ok := caller(w, r, s.Model(), tokens)
 		if !ok {
