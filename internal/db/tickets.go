@@ -13,7 +13,6 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/mail"
-	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
 
@@ -80,12 +79,6 @@ func (m *Model) itemsBought(item, buyer string) int {
 	return n
 }
 
-type visitorTicketOrder struct {
-	ticketOrder
-	Name  string `json:"name"`
-	Email string `json:"email"`
-}
-
 type ticketsBought struct {
 	Tickets int    `json:"tickets"`
 	Pay     string `json:"pay,omitempty"`
@@ -131,6 +124,15 @@ func (m *Model) declined(p store.Row) bool {
 	}
 	no, ok := m.Table("MEMBER").Find(event["rsvp_no"], p["for"])
 	return ok && memberAs(no) == "yes" && no["added"] >= p["added"]
+}
+
+func (m *Model) holdsTicket(event, person string) bool {
+	for _, t := range m.Table("GROUP").Referencing("parent", event) {
+		if row, ok := m.Table("MEMBER").Find(t["id"], person); ok && t["kind"] == "ticket" && row["member"] == "yes" {
+			return true
+		}
+	}
+	return false
 }
 
 func (m *Model) ticketHolder(event, person string) bool {
@@ -706,56 +708,6 @@ func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row,
 		l.Picture = ""
 	}
 	iv.sendNow(ctx, m, g, "notice", []string{buyer}, l.Message(subject, nil, nil, nil))
-}
-
-func (iv *Invitations) visitorTickets(w http.ResponseWriter, r *http.Request) {
-	var order visitorTicketOrder
-	if !serve.Decode(w, r, &order) {
-		return
-	}
-	check := visitorOrder{Name: order.Name, Email: order.Email, People: []string{order.Name}}
-	address, err := check.checked()
-	if err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	now := time.Now()
-	key := r.PathValue("key")
-	if err := iv.limits.check(address, key, now); err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	m := iv.s.Model()
-	g, ok := m.publicInvitation(key)
-	if !ok {
-		serve.Error(w, r, access.Missing("that invitation is not open to everyone"))
-		return
-	}
-	buyer := m.personAt(address)
-	if buyer == "" {
-		ids, err := Write(r.Context(), iv.s, access.System(ticketSystem), Env{System: ticketSystem, Now: now}, Batch{Batch: []Edit{
-			{Insert: "PERSON", As: "buyer", Row: map[string]any{"source": "guest", "name_long_override": check.Name}},
-			{Insert: "PERSON_EMAIL", Row: map[string]any{"person": "@buyer", "address": address, "primary": true, "source": "guest"}},
-		}})
-		if err != nil {
-			serve.Error(w, r, err)
-			return
-		}
-		buyer = ids[0]
-	}
-	for i, t := range order.Tickets {
-		order.Tickets[i].Person = ""
-		if strings.EqualFold(strings.Join(strings.Fields(t.Name), " "), check.Name) {
-			order.Tickets[i].Person, order.Tickets[i].Name = buyer, ""
-		}
-	}
-	order.Event = g["id"]
-	bought, err := iv.sell(r.Context(), g["id"], buyer, order.ticketOrder, now)
-	if err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	serve.Write(w, r, http.StatusOK, bought)
 }
 
 type extSold struct {

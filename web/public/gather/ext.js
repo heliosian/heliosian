@@ -6,7 +6,6 @@ import {sealedEnvelope, inviteCard} from '/envelope.js';
 import {replyKey, replyRows} from '/questionfields.js';
 import {openSheet, fillDeck} from '/sheets.js';
 import {visitorRsvp} from '/visitorrsvp.js';
-import {visitorTickets} from '/visitortickets.js';
 const token = location.pathname.split('/').filter(Boolean).pop();
 const preview = location.pathname.startsWith('/preview/');
 const visitor = document.documentElement.hasAttribute('data-visitor') && location.pathname.startsWith('/g/');
@@ -260,7 +259,7 @@ function paint() {
   };
   const fill = () => {
     paintDeck();
-    side.replaceChildren(...(view.cancelled ? [] : visitor ? [visitorRsvp(view, api, lookOf()), visitorTickets(view, api)] : view.past ? [notesPanel()] : [rsvpPanel(), notesPanel()]));
+    side.replaceChildren(...(view.cancelled ? [] : visitor ? [visitorRsvp(view, api, lookOf())] : view.past ? [notesPanel()] : [rsvpPanel(), notesPanel()]));
   };
   if (opened) {
     fill();

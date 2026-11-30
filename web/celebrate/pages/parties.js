@@ -1,7 +1,6 @@
 import {state, parties, whenParts, highlightYears, currentCelebration, celebrationCalendarLink, celebrationUpcoming, categoriesOf, partiesPath, invitationPath, invitationPageId, shownInvitation, celebrationLabel, celebration, shownCelebration} from '../state.js';
 import {el, svg, button, toast} from '/elements.js';
 import {visitorRsvp} from '/visitorrsvp.js';
-import {visitorTickets} from '/visitortickets.js';
 import {appOrigin} from '/origins.js';
 import {dropMenu} from '/invites.js';
 import {openCelebration} from '../edit.js';
@@ -26,7 +25,7 @@ export function signInPanel(title, words, label) {
 
 function visitorRsvpPanel(inv) {
   const holder = el('div', 'visitor-rsvp-holder');
-  api('GET', `/open/invitation/${inv.id}`).then(view => holder.replaceChildren(visitorRsvp(view, `/open/invitation/${inv.id}`, inv.look), visitorTickets(view, `/open/invitation/${inv.id}`))).catch(err => toast(err.message));
+  api('GET', `/open/invitation/${inv.id}`).then(view => holder.replaceChildren(visitorRsvp(view, `/open/invitation/${inv.id}`, inv.look))).catch(err => toast(err.message));
   return holder;
 }
 

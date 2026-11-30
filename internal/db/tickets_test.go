@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -250,43 +251,91 @@ func TestSuggestedPricesTakeWhatTheBuyerChooses(t *testing.T) {
 	}
 }
 
-func TestVisitorsBuyTicketsOnAPublicInvitation(t *testing.T) {
+func TestVisitorsTakeTicketsAsTheyAnswer(t *testing.T) {
 	h := newVisitorHarness(t)
 	h.iv.config.PayKey = testPayKey
 	ids := apply(t, h.s, []Edit{
 		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": gala, "name": "Audience", "status": "open", "price": "20", "pricing": "suggested", "ages": "adults"}},
 		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": gala, "name": "Kids", "status": "open", "ages": "kids"}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "item", "parent": gala, "name": "Friend", "status": "open", "price": "50"}},
 	})
-	post := func(body any) *httptest.ResponseRecorder {
-		raw, _ := json.Marshal(body)
-		rec := httptest.NewRecorder()
-		h.mux.ServeHTTP(rec, httptest.NewRequest("POST", "/open/invitation/spring-gala/tickets", strings.NewReader(string(raw))))
-		return rec
+	audience, kids, friend := ids[0], ids[1], ids[2]
+	send := func(name, email, answer string, guests, tickets, items []map[string]any) (*httptest.ResponseRecorder, ticketsBought) {
+		h.iv.limits = newVisitorLimits()
+		rec := h.post(map[string]any{"name": name, "email": email, "answer": answer, "guests": guests, "tickets": tickets, "items": items})
+		var bought ticketsBought
+		json.Unmarshal(rec.Body.Bytes(), &bought)
+		return rec, bought
 	}
-	rec := post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "tickets": []map[string]any{{"type": ids[0], "name": "Sam Rivera", "amount": "30"}, {"type": ids[0], "name": "Alex Rivera"}}})
-	var bought ticketsBought
-	json.Unmarshal(rec.Body.Bytes(), &bought)
+	sam := func() string {
+		email, ok := h.s.Model().Table("PERSON_EMAIL").Find("sam@example.com", "Yes")
+		if !ok {
+			return ""
+		}
+		return email["person"]
+	}
+	alex := []map[string]any{{"name": "Alex Rivera"}}
+	for what, got := range map[string]*httptest.ResponseRecorder{
+		"a child on an adults' ticket": first(send("Sam Rivera", "sam@example.com", "yes", []map[string]any{{"name": "Jo", "child": true}}, []map[string]any{{"type": audience, "person": "guest0"}}, nil)),
+		"a ticket while saying no":     first(send("Sam Rivera", "sam@example.com", "no", nil, []map[string]any{{"type": audience, "person": ""}}, nil)),
+		"two tickets for one person":   first(send("Sam Rivera", "sam@example.com", "yes", nil, []map[string]any{{"type": audience, "person": ""}, {"type": kids, "person": ""}}, nil)),
+		"a ticket for a directory ID":  first(send("Sam Rivera", "sam@example.com", "yes", nil, []map[string]any{{"type": audience, "person": parent}}, nil)),
+		"an adult on a kids' ticket":   first(send("Maya Lindqvist", "maya.lindqvist@example.org", "yes", nil, []map[string]any{{"type": kids, "person": ""}}, nil)),
+	} {
+		if got.Code == http.StatusOK {
+			t.Errorf("%s went through", what)
+		}
+	}
+	if sam() != "" {
+		t.Error("a refused order saved the RSVP anyway")
+	}
+	rec, bought := send("Sam Rivera", "sam@example.com", "yes", alex,
+		[]map[string]any{{"type": audience, "person": "", "amount": "30"}, {"type": audience, "person": "guest0", "amount": "25"}},
+		[]map[string]any{{"item": friend, "quantity": 1}})
 	if rec.Code != http.StatusOK || bought.Tickets != 2 || bought.Pay == "" {
-		t.Fatalf("a visitor buying answered %d %s", rec.Code, rec.Body)
+		t.Fatalf("answering with tickets: %d %s", rec.Code, rec.Body)
 	}
 	m := h.s.Model()
-	email, _ := m.Table("PERSON_EMAIL").Find("sam@example.com", "Yes")
-	buyer := email["person"]
-	if row, ok := m.Table("MEMBER").Find(ids[0], buyer); !ok || row["member"] != "yes" {
-		t.Error("the buyer named themselves and holds no ticket")
+	buyer := sam()
+	g, _ := m.Table("GROUP").Get(gala)
+	guests := m.broughtGuests(g, buyer)
+	if m.answerOf(g, buyer) != "yes" || len(guests) != 1 {
+		t.Fatalf("the buyer answers %q with guests %v", m.answerOf(g, buyer), guests)
 	}
-	if rec := post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "tickets": []map[string]any{{"type": ids[1], "name": "Pat"}}}); rec.Code != http.StatusOK {
-		t.Errorf("a visitor's guest, not said to be a child, couldn't pick the kids' ticket: %d %s", rec.Code, rec.Body)
+	for _, who := range []string{buyer, guests[0]} {
+		if row, ok := m.Table("MEMBER").Find(audience, who); !ok || row["member"] != "yes" {
+			t.Errorf("%s holds no ticket", m.nameOf(who))
+		}
 	}
-	if rec := post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "tickets": []map[string]any{{"type": ids[0], "name": "Jo", "child": true}}}); rec.Code == http.StatusOK {
-		t.Error("a visitor put a child on an adults' ticket")
+	owed := 0
+	for _, p := range m.Table("PAYMENT").All() {
+		if p["person"] == buyer && p["status"] == "" {
+			owed += centsOf(p["amount"])
+		}
 	}
-	if rec := post(map[string]any{"name": "Maya Lindqvist", "email": "maya.lindqvist@example.org", "tickets": []map[string]any{{"type": ids[1], "name": "Maya Lindqvist"}}}); rec.Code == http.StatusOK {
-		t.Error("a signed-out order put an adult in the directory on a kids' ticket")
+	if owed != 10500 {
+		t.Errorf("the buyer owes %d cents, not 10500", owed)
 	}
-	if rec := post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "tickets": []map[string]any{{"type": ids[0], "person": parent}}}); rec.Code == http.StatusOK {
-		t.Error("a visitor gave a ticket to someone in the directory by ID")
+
+	if rec, _ := send("Sam Rivera", "sam@example.com", "yes", alex, []map[string]any{{"type": audience, "person": "guest0", "amount": "25"}}, nil); rec.Code == http.StatusOK || !strings.Contains(rec.Body.String(), "Alex Rivera already has a ticket") {
+		t.Errorf("a second ticket for the same guest answered %d %s", rec.Code, rec.Body)
 	}
+	if rec, _ := send("Sam Rivera", "sam@example.com", "yes", alex, nil, nil); rec.Code != http.StatusOK {
+		t.Fatalf("answering again: %d %s", rec.Code, rec.Body)
+	}
+	if again := h.s.Model().broughtGuests(g, buyer); !slices.Equal(again, guests) {
+		t.Errorf("the same guest named again became %v, was %v", again, guests)
+	}
+	if rec, _ := send("Sam Rivera", "sam@example.com", "yes", []map[string]any{{"name": "Pat"}}, []map[string]any{{"type": kids, "person": "guest0"}}, nil); rec.Code != http.StatusOK {
+		t.Fatalf("a guest not said to be a child on the kids' ticket: %d %s", rec.Code, rec.Body)
+	}
+	if now := h.s.Model().broughtGuests(g, buyer); len(now) != 2 || !slices.Contains(now, guests[0]) {
+		t.Errorf("a guest holding a ticket was taken off the list: %v", now)
+	}
+}
+
+func first(rec *httptest.ResponseRecorder, _ ticketsBought) *httptest.ResponseRecorder {
+	return rec
 }
 
 func TestAnEventsHostsKeepItsTicketsAndAddOns(t *testing.T) {

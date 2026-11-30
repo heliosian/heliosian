@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -35,7 +36,6 @@ func (iv *Invitations) RegisterVisitorPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /open/invitation/{key}/picture/{part}", iv.visitorPicture)
 	mux.HandleFunc("GET /open/invitation/{key}/page/{page}/picture", iv.visitorPagePicture)
 	mux.HandleFunc("POST /open/invitation/{key}/rsvp", iv.visitorRSVP)
-	mux.HandleFunc("POST /open/invitation/{key}/tickets", iv.visitorTickets)
 }
 
 func (iv *Invitations) visitorView(w http.ResponseWriter, r *http.Request) {
@@ -93,18 +93,48 @@ type visitorGuest struct {
 	Child bool   `json:"child"`
 }
 
+type visitorTicket struct {
+	Type   string `json:"type"`
+	Person string `json:"person"`
+	Amount string `json:"amount"`
+}
+
 type visitorAnswerAsk struct {
-	Name    string         `json:"name"`
-	Email   string         `json:"email"`
-	Answer  string         `json:"answer"`
-	Guests  []visitorGuest `json:"guests"`
-	Replies []extReply     `json:"replies"`
+	Name    string          `json:"name"`
+	Email   string          `json:"email"`
+	Answer  string          `json:"answer"`
+	Guests  []visitorGuest  `json:"guests"`
+	Replies []extReply      `json:"replies"`
+	Tickets []visitorTicket `json:"tickets"`
+	Items   []itemPick      `json:"items"`
+}
+
+func (ask visitorAnswerAsk) ordering() bool {
+	return len(ask.Tickets)+len(ask.Items) > 0
+}
+
+func (ask visitorAnswerAsk) holders() (map[string]bool, error) {
+	people := map[string]bool{"": true}
+	for i := range ask.Guests {
+		people["guest"+strconv.Itoa(i)] = true
+	}
+	holding := map[string]bool{}
+	for _, t := range ask.Tickets {
+		if !people[t.Person] || holding[t.Person] {
+			return nil, access.Invalid("take at most one ticket each, for yourself or a guest you're bringing")
+		}
+		holding[t.Person] = true
+	}
+	if len(ask.Tickets) > 0 && ask.Answer != "yes" {
+		return nil, access.Invalid("tickets are for those coming; answer yes to take one")
+	}
+	return holding, nil
 }
 
 func (iv *Invitations) visitorRSVP(w http.ResponseWriter, r *http.Request) {
 	var ask visitorAnswerAsk
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, queryLimit)).Decode(&ask); err != nil {
-		serve.Error(w, r, access.Invalid("send {\"name\", \"email\", \"answer\", \"guests\", \"replies\"}: %v", err))
+		serve.Error(w, r, access.Invalid("send {\"name\", \"email\", \"answer\", \"guests\", \"replies\", \"tickets\", \"items\"}: %v", err))
 		return
 	}
 	order := visitorOrder{Name: ask.Name, Email: ask.Email, People: []string{ask.Name}}
@@ -132,16 +162,36 @@ func (iv *Invitations) visitorRSVP(w http.ResponseWriter, r *http.Request) {
 		serve.Error(w, r, err)
 		return
 	}
-	if err := iv.visitorAnswer(r, key, address, ask, order.People, now); err != nil {
+	bought, err := iv.visitorAnswer(r, key, address, ask, order.People, now)
+	if err != nil {
 		serve.Error(w, r, err)
 		return
 	}
-	slog.InfoContext(r.Context(), "invitations: answered signed out", "invitation", key, "answer", ask.Answer, "people", len(order.People))
-	serve.Write(w, r, http.StatusOK, map[string]bool{"ok": true})
+	slog.InfoContext(r.Context(), "invitations: answered signed out", "invitation", key, "answer", ask.Answer, "people", len(order.People), "tickets", bought.Tickets)
+	serve.Write(w, r, http.StatusOK, bought)
 }
 
-func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask visitorAnswerAsk, names []string, now time.Time) error {
-	_, err := iv.s.Transact(r.Context(), access.System(visitorReplies), func(tx *store.Tx[Model]) error {
+func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask visitorAnswerAsk, names []string, now time.Time) (ticketsBought, error) {
+	holding, err := ask.holders()
+	if err != nil {
+		return ticketsBought{}, err
+	}
+	var held map[string]int
+	if ask.ordering() {
+		iv.config.Checkout.places.Lock()
+		defer iv.config.Checkout.places.Unlock()
+		picks := []ticketPick{}
+		for _, t := range ask.Tickets {
+			picks = append(picks, ticketPick{Type: t.Type, Amount: t.Amount})
+		}
+		if held, err = iv.heldForFree(r.Context(), picks); err != nil {
+			return ticketsBought{}, err
+		}
+	}
+	var event, buyer string
+	var payments []string
+	_, err = iv.s.Transact(r.Context(), access.System(visitorReplies), func(tx *store.Tx[Model]) error {
+		event, buyer, payments = "", "", nil
 		m := iv.s.In(tx)
 		g, ok := m.publicInvitation(key)
 		if !ok || g["status"] == "cancelled" {
@@ -153,8 +203,15 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 		if ask.Answer != "yes" && ask.Answer != "no" && !(ask.Answer == "maybe" && g["maybe"] == "Yes") {
 			return access.Invalid("answer yes or no, not %q", ask.Answer)
 		}
-		if len(ask.Guests) > 0 && !m.visitorsBringGuests(g) {
-			return access.Forbidden("this invitation doesn't take guests")
+		for i := range ask.Guests {
+			if !m.visitorsBringGuests(g) && !holding["guest"+strconv.Itoa(i)] {
+				return access.Forbidden("this invitation doesn't take guests")
+			}
+		}
+		if ask.ordering() {
+			if err := onSale(g, now); err != nil {
+				return err
+			}
 		}
 		at := stamp(now)
 		edits := answerGroupEdits(g)
@@ -170,7 +227,14 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 			family = f["id"]
 		}
 		if !strings.HasPrefix(person, "@") && m.keptOff(g, person) {
+			if ask.ordering() {
+				return access.Forbidden("we couldn't take that order; contact the hosts")
+			}
 			return nil
+		}
+		personAt := -1
+		if person == "@visitor" {
+			personAt = slices.IndexFunc(edits, func(e Edit) bool { return e.As == "visitor" })
 		}
 		if strings.HasPrefix(person, "@") {
 			edits = append(edits, Edit{Insert: "MEMBER", Row: map[string]any{"group": g["id"], "person": person, "member": "yes", "added_by": person, "added": at}})
@@ -181,25 +245,47 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 			edits = append(edits, invitationEdits(g["id"], "", "skip", []string{person}, now)...)
 		}
 		edits = append(edits, m.answerEdits(g, person, ask.Answer, person, now)...)
+		kept := map[int]string{}
 		for _, old := range m.broughtGuests(g, person) {
+			p, _ := m.Table("PERSON").Get(old)
+			again := -1
+			for i, guest := range ask.Guests {
+				if _, taken := kept[i]; !taken && strings.EqualFold(m.nameOf(old), names[i+1]) && guest.Child == (p["child"] == "Yes") {
+					again = i
+					break
+				}
+			}
+			if again >= 0 {
+				kept[again] = old
+				continue
+			}
+			if m.holdsTicket(g["id"], old) {
+				continue
+			}
 			edits = append(edits, m.clearAnswerEdits(g, old)...)
 			if row, ok := m.Table("MEMBER").Find(g["id"], old); ok {
 				edits = append(edits, Edit{Delete: row["id"]})
 			}
 		}
 		people := map[string]string{"": person}
+		guestAt := map[int]int{}
 		for i, guest := range ask.Guests {
-			as := "guest" + strconv.Itoa(i)
-			row := map[string]any{"source": "guest", "name_long_override": names[i+1]}
-			if guest.Child {
-				row["child"] = true
+			who, ok := kept[i]
+			if !ok {
+				as := "guest" + strconv.Itoa(i)
+				row := map[string]any{"source": "guest", "name_long_override": names[i+1]}
+				if guest.Child {
+					row["child"] = true
+				}
+				guestAt[i] = len(edits)
+				who = "@" + as
+				edits = append(edits,
+					Edit{Insert: "PERSON", As: as, Row: row},
+					Edit{Insert: "MEMBER", Row: map[string]any{"group": g["id"], "person": who, "member": "yes", "guest_of": person, "added_by": person, "added": at}},
+				)
 			}
-			edits = append(edits,
-				Edit{Insert: "PERSON", As: as, Row: row},
-				Edit{Insert: "MEMBER", Row: map[string]any{"group": g["id"], "person": "@" + as, "member": "yes", "guest_of": person, "added_by": person, "added": at}},
-			)
-			edits = append(edits, m.answerEdits(g, "@"+as, ask.Answer, person, now)...)
-			people["guest"+strconv.Itoa(i)] = "@" + as
+			edits = append(edits, m.answerEdits(g, who, ask.Answer, person, now)...)
+			people["guest"+strconv.Itoa(i)] = who
 		}
 		replies, err := m.visitorReplyEdits(g, ask.Replies, people, &family, person, at)
 		if err != nil {
@@ -213,10 +299,70 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 			)
 		}
 		edits = append(edits, replies...)
-		_, err = stageEdits(iv.s, tx, Env{System: visitorReplies, Now: now}, edits, "visitor rsvp", true)
+		written, err := stageEdits(iv.s, tx, Env{System: visitorReplies, Now: now}, edits, "visitor rsvp", true)
+		if err != nil || !ask.ordering() {
+			return err
+		}
+		if personAt >= 0 {
+			person = written[personAt]
+		}
+		ids := map[string]string{"": person}
+		typed := map[string]string{"": names[0]}
+		for i := range ask.Guests {
+			slot := "guest" + strconv.Itoa(i)
+			ids[slot], typed[slot] = people[slot], names[i+1]
+			if n, ok := guestAt[i]; ok {
+				ids[slot] = written[n]
+			}
+		}
+		event, buyer = g["id"], person
+		payments, err = iv.stageVisitorOrder(tx, event, buyer, ask, ids, typed, held, now)
 		return err
 	})
-	return err
+	if err != nil {
+		return ticketsBought{}, err
+	}
+	bought := ticketsBought{Tickets: len(ask.Tickets)}
+	if event == "" {
+		return bought, nil
+	}
+	if len(payments) > 0 {
+		bought.Pay = PayPath(iv.config.PayKey, payments)
+	}
+	m := iv.s.Model()
+	g, _ := m.Table("GROUP").Get(event)
+	go iv.ticketsLetter(context.WithoutCancel(r.Context()), m, g, buyer, payments, now)
+	return bought, nil
+}
+
+func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer string, ask visitorAnswerAsk, ids, typed map[string]string, held map[string]int, now time.Time) ([]string, error) {
+	m := iv.s.In(tx)
+	g, _ := m.Table("GROUP").Get(event)
+	order := ticketOrder{Event: event, Items: ask.Items}
+	for _, t := range ask.Tickets {
+		holder := ids[t.Person]
+		if m.ticketHolder(event, holder) {
+			return nil, access.Invalid("%s already has a ticket. Choose No ticket for them to send your RSVP. If it isn't paid yet, pay from the link in your tickets email.", typed[t.Person])
+		}
+		kind, ok := m.Table("GROUP").Get(t.Type)
+		if p, _ := m.Table("PERSON").Get(holder); ok && !agesFit(kind["ages"], m.isKid(holder), p["source"] == "guest") {
+			return nil, access.Invalid("%s can't hold a %s ticket", typed[t.Person], kind["name"])
+		}
+		order.Tickets = append(order.Tickets, ticketPick{Type: t.Type, Person: holder, Amount: t.Amount})
+	}
+	edits, paid, err := m.ticketEdits(g, buyer, order, stamp(now), held)
+	if err != nil {
+		return nil, err
+	}
+	written, err := stageEdits(iv.s, tx, Env{System: ticketSystem, Viewer: buyer, Now: now}, edits, "tickets", true)
+	if err != nil {
+		return nil, err
+	}
+	payments := []string{}
+	for _, i := range paid {
+		payments = append(payments, written[i])
+	}
+	return payments, nil
 }
 
 func (m *Model) visitorReplyEdits(g store.Row, replies []extReply, people map[string]string, familyID *string, by, at string) ([]Edit, error) {

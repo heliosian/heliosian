@@ -1,6 +1,7 @@
 import {el, svg} from '/elements.js';
 import {lookWords} from '/themes.js';
 import {replyKey, personBlock, familyBlock, missingNote} from '/questionfields.js';
+import {visitorTickets, unpaidNotice, amountOk, money} from '/visitortickets.js';
 
 function input(value, type, placeholder, onInput) {
   const node = el('input', 'visitor-input');
@@ -20,10 +21,18 @@ function labeled(label, node) {
 
 export function visitorRsvp(view, base, look) {
   const panel = el('section', 'visitor-rsvp');
-  const state = {name: '', email: '', answer: '', guests: [], replies: {}, sent: false, error: ''};
+  const state = {name: '', email: '', answer: '', ticket: {type: '', amount: ''}, guests: [], replies: {}, sent: false, bought: 0, error: ''};
   const words = lookWords(look);
   const answers = [['yes', words.yes], ...(view.maybe ? [['maybe', words.maybe]] : []), ['no', words.no]];
   const asksKids = view.questions.some(q => q.asked === 'kids' || q.asked === 'adults');
+  const tickets = visitorTickets(view);
+  let tally = () => {};
+  let support = tickets.support(words, () => tally());
+  const coming = () => state.answer === 'yes';
+  const takesGuests = () => view.guests || (coming() && tickets.types.length > 0);
+  const sending = () => (view.guests || coming() ? state.guests : []);
+  const holders = () => (coming() ? [{slot: '', pick: state.ticket}, ...state.guests.map((g, i) => ({slot: 'guest' + i, pick: g.ticket}))] : [])
+    .map(h => ({...h, picked: tickets.picked(h.pick)})).filter(h => h.picked);
   const details = () => ({
     questions: view.questions,
     replies: state.replies,
@@ -45,20 +54,44 @@ export function visitorRsvp(view, base, look) {
 
   const submit = async button => {
     state.error = '';
+    const chosen = holders();
+    const typed = [...chosen.map(h => h.picked.amount), ...support.amounts.map(i => i.value)];
+    if (typed.some(v => !amountOk(v))) {
+      state.error = 'Write each amount as dollars, like 25 or 25.50.';
+      paint();
+      return;
+    }
     button.disabled = true;
     try {
       const res = await fetch(base + '/rsvp', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
           name: state.name, email: state.email, answer: state.answer,
-          guests: state.guests.map(g => ({name: g.name, child: g.child})),
+          guests: sending().map(g => ({name: g.name, child: g.child})),
           replies: Object.values(state.replies),
+          tickets: chosen.map(h => ({type: h.picked.type, person: h.slot, amount: h.picked.amount})),
+          items: support.picks().map(p => p.item),
         }),
       });
       if (!res.ok) {
         throw new Error((await res.text()) || 'Something went wrong; try again.');
       }
+      const bought = await res.json();
+      if (bought.pay) {
+        location.href = bought.pay;
+        return;
+      }
       state.sent = true;
+      state.bought = bought.tickets;
+      state.ticket = {type: '', amount: ''};
+      for (const g of state.guests) {
+        g.ticket = {type: '', amount: ''};
+      }
+      if (!view.guests) {
+        state.guests = [];
+        state.replies = Object.fromEntries(Object.entries(state.replies).filter(([, r]) => !r.person.startsWith('guest')));
+      }
+      support = tickets.support(words, () => tally());
     } catch (err) {
       state.error = err.message;
     }
@@ -68,7 +101,7 @@ export function visitorRsvp(view, base, look) {
   const thanks = () => {
     const word = answers.find(a => a[0] === state.answer)[1];
     panel.append(el('h2', 'visitor-title', 'Thanks for your RSVP'),
-      el('p', 'visitor-note', `${state.name.trim()}, you answered ${word}${state.guests.length ? ` for you and ${state.guests.length === 1 ? 'your guest' : `your ${state.guests.length} guests`}` : ''}. We've emailed ${state.email.trim()} a confirmation with a link to change it.`));
+      el('p', 'visitor-note', `${state.name.trim()}, you answered ${word}${sending().length ? ` for you and ${sending().length === 1 ? 'your guest' : `your ${sending().length} guests`}` : ''}. We've emailed ${state.email.trim()} a confirmation with a link to change it.${state.bought ? ' Your tickets are in a second email.' : ''}`));
     const again = el('button', 'visitor-link', 'Change my RSVP');
     again.type = 'button';
     again.addEventListener('click', () => {
@@ -80,21 +113,9 @@ export function visitorRsvp(view, base, look) {
 
   const guestRow = (g, i) => {
     const row = el('div', 'visitor-guest');
-    row.append(input(g.name, 'text', 'Guest’s name', v => {
+    row.append(input(g.name, 'text', g.child ? 'Child’s name' : 'Guest’s name', v => {
       g.name = v;
     }));
-    if (asksKids) {
-      const child = el('label', 'visitor-child');
-      const box = el('input');
-      box.type = 'checkbox';
-      box.checked = g.child;
-      box.addEventListener('change', () => {
-        g.child = box.checked;
-        paint();
-      });
-      child.append(box, el('span', '', 'Child'));
-      row.append(child);
-    }
     const remove = el('button', 'visitor-remove', '×');
     remove.type = 'button';
     remove.title = 'Remove this guest';
@@ -107,8 +128,21 @@ export function visitorRsvp(view, base, look) {
     return row;
   };
 
+  const addGuest = (text, child) => {
+    const add = el('button', 'visitor-link', text);
+    add.type = 'button';
+    add.addEventListener('click', () => {
+      state.guests.push({name: '', child, ticket: tickets.fresh(child)});
+      paint();
+      const fields = panel.querySelectorAll('.visitor-guest .visitor-input');
+      fields[fields.length - 1].focus();
+    });
+    return add;
+  };
+
   const paint = () => {
     panel.replaceChildren();
+    tally = () => {};
     if (state.sent) {
       thanks();
       return;
@@ -116,6 +150,10 @@ export function visitorRsvp(view, base, look) {
     if (view.past) {
       panel.hidden = true;
       return;
+    }
+    const unpaid = unpaidNotice();
+    if (unpaid) {
+      panel.append(unpaid);
     }
     panel.append(el('h2', 'visitor-title', words.rsvpAsk));
     panel.append(labeled('Your name', input(state.name, 'text', 'Sam Rivera', v => {
@@ -140,30 +178,35 @@ export function visitorRsvp(view, base, look) {
       choices.append(b);
     }
     panel.append(choices);
+    if (coming() && tickets.types.length) {
+      panel.append(tickets.row(state.ticket, false, true, () => tally()));
+    }
     const d = details();
     const mine = personBlock(d, d.household[0], redraw);
     if (mine) {
       panel.append(mine);
     }
-    if (view.guests && state.answer !== 'no') {
+    if (takesGuests() && state.answer !== 'no') {
       const box = el('div', 'visitor-guests');
       box.append(el('h3', 'visitor-subtitle', 'Bringing anyone?'));
       state.guests.forEach((g, i) => {
         box.append(guestRow(g, i));
+        if (coming() && tickets.fitting(g.child).length) {
+          box.append(tickets.row(g.ticket, g.child, view.guests, () => tally()));
+        }
         const block = personBlock(d, d.household[i + 1], redraw);
         if (block) {
           box.append(block);
         }
       });
-      const add = el('button', 'visitor-link', '+ Add a guest');
-      add.type = 'button';
-      add.addEventListener('click', () => {
-        state.guests.push({name: '', child: false});
-        paint();
-        const fields = panel.querySelectorAll('.visitor-guest .visitor-input');
-        fields[fields.length - 1].focus();
-      });
-      box.append(add);
+      const children = tickets.types.length ? view.guests || tickets.fitting(true).length > 0 : asksKids;
+      const adds = el('div', 'visitor-add-guests');
+      if (children) {
+        adds.append(addGuest('+ Add Adult Guest', false), addGuest('+ Add Child Guest', true));
+      } else {
+        adds.append(addGuest(tickets.types.length ? '+ Add Adult Guest' : '+ Add a guest', false));
+      }
+      box.append(adds);
       panel.append(box);
     }
     for (const node of [familyBlock(d, redraw), missingNote(d)]) {
@@ -171,11 +214,25 @@ export function visitorRsvp(view, base, look) {
         panel.append(node);
       }
     }
+    if (support.node) {
+      panel.append(support.node);
+    }
+    const total = el('div', 'tickets-total');
+    if (tickets.selling) {
+      panel.append(total);
+    }
     const send = el('button', 'visitor-send', 'Send RSVP');
     send.type = 'button';
     send.disabled = !state.answer;
     send.addEventListener('click', () => submit(send));
     panel.append(send);
+    tally = () => {
+      const picks = [...holders().map(h => h.picked), ...support.picks()];
+      const sum = picks.reduce((n, p) => n + (p.cents || 0) * (p.quantity || 1), 0);
+      total.replaceChildren(el('strong', '', 'Total'), el('strong', 'tickets-total-sum', money(sum)));
+      send.textContent = sum ? 'Send RSVP and pay' : 'Send RSVP';
+    };
+    tally();
     if (state.error) {
       panel.append(el('p', 'visitor-error', state.error));
     }
