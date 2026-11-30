@@ -106,6 +106,14 @@
 
 .tickets-window-item-price { flex-shrink: 0; color: var(--muted); font-size: 13px; }
 
+.tickets-window-item.is-draft { outline: 1px dashed var(--line); outline-offset: -1px; }
+
+.tickets-window-item.is-draft .tickets-window-item-name { font-style: italic; }
+
+.tickets-window-sale { margin-bottom: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+
+.tickets-closed { margin: 0 0 10px; }
+
 .tickets-window-add { align-self: flex-start; margin-top: 8px; }
 
 .tickets-window-add.is-on { border-color: var(--brand); }

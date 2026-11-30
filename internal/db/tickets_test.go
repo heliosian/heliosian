@@ -321,6 +321,33 @@ func TestAnEventsHostsKeepItsTicketsAndAddOns(t *testing.T) {
 	}
 }
 
+func TestAnEventsHostsTakeItsTicketsOffSale(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	write := func(viewer string, cells map[string]any) error {
+		_, err := Write(t.Context(), h.s, access.Actor{Email: "x@example.org"}, Env{Viewer: viewer, Now: testNow}, Batch{Batch: []Edit{{Set: h.event, Cells: cells}}})
+		return err
+	}
+	if err := write(parent, map[string]any{"sales_closed": true}); err == nil {
+		t.Error("someone who doesn't host the event took its tickets off sale")
+	}
+	if err := write(staff, map[string]any{"sales_closed": true}); err != nil {
+		t.Fatalf("the host can't take the tickets off sale: %v", err)
+	}
+	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.adult, "person": parent}}}); rec.Code == http.StatusOK {
+		t.Error("a ticket sold while sales were closed")
+	}
+	if sold := h.s.Model().soldToVisitors(h.event); len(sold) != 0 {
+		t.Errorf("visitors are offered %v while sales are closed", sold)
+	}
+	if err := write(staff, map[string]any{"sales_closed": false}); err != nil {
+		t.Fatalf("the host can't put the tickets back on sale: %v", err)
+	}
+	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.adult, "person": parent}}}); rec.Code != http.StatusOK {
+		t.Errorf("a ticket back on sale answered %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestAPassedEventsTicketsStayAsTheyWere(t *testing.T) {
 	h := newInviteHarness(t)
 	write := func(viewer string, edits ...Edit) ([]string, error) {

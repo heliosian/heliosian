@@ -27,6 +27,10 @@ function priceWords(g) {
   return g.pricing === 'suggested' ? `$${g.price}+` : `$${g.price}`;
 }
 
+function blank(cells) {
+  return Object.values(cells).every(v => !v);
+}
+
 export function openTicketsWindow(inv) {
   const wrap = el('div', 'tickets-window');
   const side = el('div', 'tickets-window-side');
@@ -38,7 +42,16 @@ export function openTicketsWindow(inv) {
   let payments = [];
   let selected = '';
   let form = null;
+  let drafts = [];
+  let edits = {};
+  let wording = null;
+  let drafted = 0;
+  let wasOnSale = true;
+  let onSale = true;
   const live = () => sold.filter(g => g.status !== 'closed');
+  const draftOf = key => drafts.find(d => d.key === key);
+  const rowOf = id => live().find(x => x.id === id);
+  const current = key => draftOf(key) || {...rowOf(key), ...edits[key]};
   const load = async () => {
     const id = JSON.stringify(inv.id);
     const all = `(select GROUP.id (= parent ${id}) (in kind "ticket" "item" "tier"))`;
@@ -46,15 +59,23 @@ export function openTicketsWindow(inv) {
       sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item" "tier")) (order order asc) (columns kind name price pricing ages capacity description order status))`,
       holders: `(from MEMBER (where (in group ${all}) (= member "yes")) (include person) (columns group person))`,
       paid: `(from PAYMENT (where (in group ${all})) (columns group for amount status))`,
+      event: `(from GROUP (where (= id ${id})) (columns sales_closed))`,
     });
+    wasOnSale = rowsOf(a.event, 'GROUP')[0].sales_closed !== 'Yes';
+    onSale = wasOnSale;
     const names = Object.fromEntries(Object.values((a.holders.resources || {}).PERSON || {}).map(p => [p.id, p.name_show || 'A guest']));
     payments = rowsOf(a.paid, 'PAYMENT').filter(p => p.status !== 'cancelled');
     held = rowsOf(a.holders, 'MEMBER').map(m => ({...m, name: names[m.person] || 'A guest', pay: payments.find(p => p.group === m.group && p.for === m.person)}));
     sold = rowsOf(a.sold, 'GROUP');
+    for (const id of Object.keys(edits)) {
+      if (!rowOf(id)) {
+        delete edits[id];
+      }
+    }
   };
-  const save = async edits => {
+  const save = async batch => {
     try {
-      await write(edits);
+      await write(batch);
       return true;
     } catch (err) {
       toast(err.message);
@@ -74,8 +95,7 @@ export function openTicketsWindow(inv) {
       const open = checkbox('Buyers choose what to pay', g.pricing === 'suggested', 'The amount only suggests what to give; buyers choose their own, at least $0.50. Leave the amount blank for no suggestion.');
       const about = textarea(g.description, 3);
       const cells = () => ({name: name.value.trim(), price: amount(price.value), pricing: open.input.checked ? 'suggested' : '', description: about.value.trim()});
-      const changed = () => Object.entries(cells()).filter(([k, v]) => v !== (g[k] || ''));
-      return {parts: [top, open.wrap, field('What it pays for', about, 'Optional, shown beside the tier, like “Art supplies for a classroom”.')], cells, changed, name, tier: true};
+      return {parts: [top, open.wrap, field('What it pays for', about, 'Optional, shown beside the tier, like “Art supplies for a classroom”.')], cells, name};
     }
     const suggested = checkbox('Buyers choose what to pay', g.pricing === 'suggested', 'The price only suggests what to pay: buyers may pay more, less, or nothing.');
     const parts = [top, suggested.wrap];
@@ -92,8 +112,7 @@ export function openTicketsWindow(inv) {
       parts.push(el('hr', 'tickets-window-rule'), bottom);
     }
     const cells = () => ({name: name.value.trim(), price: amount(price.value), pricing: suggested.input.checked ? 'suggested' : '', ...(who ? {ages: who.value, capacity: cap.value.trim()} : {})});
-    const changed = () => Object.entries(cells()).filter(([k, v]) => v !== (g[k] || ''));
-    return {parts, cells, changed, name};
+    return {parts, cells, name};
   };
   const holderBox = g => {
     const box = el('div', 'tickets-window-holders');
@@ -117,23 +136,67 @@ export function openTicketsWindow(inv) {
     box.append(head);
     return box;
   };
-  const leave = () => !form || !form.changed().length || confirm('Discard your unsaved changes?');
-  const choose = key => {
-    if (key === selected || !leave()) {
+  const design = () => inv.look.design || {};
+  const ownWords = () => design().words || {};
+  const keep = () => {
+    if (!form) {
       return;
     }
+    const cells = form.cells();
+    if (selected === 'wording') {
+      const own = ownWords();
+      wording = Object.entries(cells).some(([k, v]) => v !== (own[k] || '')) ? cells : null;
+      return;
+    }
+    const draft = draftOf(selected);
+    if (draft) {
+      Object.assign(draft, cells);
+      return;
+    }
+    const row = rowOf(selected);
+    const changed = Object.entries(cells).filter(([k, v]) => v !== (row[k] || ''));
+    if (changed.length) {
+      edits[selected] = Object.fromEntries(changed);
+    } else {
+      delete edits[selected];
+    }
+  };
+  const pending = () => drafts.some(d => !blank(draftCells(d))) || Object.keys(edits).length > 0 || wording !== null || onSale !== wasOnSale;
+  const draftCells = d => {
+    const {key, kind, ...cells} = d;
+    return cells;
+  };
+  const choose = key => {
+    if (key === selected) {
+      return;
+    }
+    keep();
     selected = key;
     paint();
   };
-  const design = () => inv.look.design || {};
+  const add = kind => {
+    keep();
+    const draft = {key: `draft-${++drafted}`, kind};
+    drafts.push(draft);
+    selected = draft.key;
+    paint();
+  };
+  const watch = card => {
+    const sync = () => {
+      keep();
+      paintSide();
+    };
+    card.addEventListener('input', sync);
+    card.addEventListener('change', sync);
+    card.addEventListener('click', sync);
+  };
   const wordingForm = () => {
     const words = lookWords(inv.look);
-    const own = design().words || {};
-    const title = text(own.support || '', {placeholder: words.support, maxLength: 140});
-    const note = text(own.supportNote || '', {placeholder: words.supportNote, maxLength: 140});
+    const shown = wording || ownWords();
+    const title = text(shown.support || '', {placeholder: words.support, maxLength: 140});
+    const note = text(shown.supportNote || '', {placeholder: words.supportNote, maxLength: 140});
     const cells = () => ({support: title.value.trim(), supportNote: note.value.trim()});
-    const changed = () => Object.entries(cells()).filter(([k, v]) => v !== (own[k] || ''));
-    return {parts: [field('Heading', title, 'Leave it blank for the standard words.'), field('Note under it', note)], cells, changed, name: title, wording: true};
+    return {parts: [field('Heading', title, 'Leave it blank for the standard words.'), field('Note under it', note)], cells, name: title};
   };
   const paintWording = () => {
     form = wordingForm();
@@ -141,12 +204,13 @@ export function openTicketsWindow(inv) {
     head.append(svg('heart'), el('h3', 'tickets-window-title', 'Additional Support wording'));
     const card = el('div', 'tickets-window-card');
     card.append(el('p', 'hint', 'What the box of donation tiers and add-ons says to guests above them.'), ...form.parts);
+    watch(card);
     main.replaceChildren(head, card);
   };
-  const saveWording = async () => {
+  const designEdit = () => {
     const next = {...design()};
     const words = {...(next.words || {})};
-    for (const [k, v] of Object.entries(form.cells())) {
+    for (const [k, v] of Object.entries(wording)) {
       if (v) {
         words[k] = v;
       } else {
@@ -158,31 +222,32 @@ export function openTicketsWindow(inv) {
     } else {
       delete next.words;
     }
-    const raw = Object.keys(next).length ? JSON.stringify(next) : '';
-    if (!await save([{set: inv.id, cells: {design: raw}}])) {
-      return false;
-    }
-    inv.look.design = next;
-    toast('Saved.');
-    return true;
+    return next;
   };
   const paintMain = () => {
     if (selected === 'wording') {
       paintWording();
       return;
     }
-    const isNew = selected.startsWith('new-');
-    const g = isNew ? {kind: selected.slice(4)} : live().find(x => x.id === selected);
+    const draft = draftOf(selected);
+    const g = current(selected);
     form = fields(g);
     const head = el('div', 'tickets-window-head');
-    head.append(svg(kinds[g.kind].icon), el('h3', 'tickets-window-title', isNew ? `New ${kinds[g.kind].one.toLowerCase()}` : g.name || kinds[g.kind].one));
+    head.append(svg(kinds[g.kind].icon), el('h3', 'tickets-window-title', draft ? `New ${kinds[g.kind].one.toLowerCase()}` : rowOf(selected).name || kinds[g.kind].one));
     const card = el('div', 'tickets-window-card');
     card.append(...form.parts);
-    if (!isNew) {
+    if (!draft) {
       card.append(holderBox(g));
     }
+    watch(card);
     main.replaceChildren(head, card);
-    if (isNew) {
+    if (draft) {
+      main.append(button('Discard', 'trash', 'link-button tickets-window-remove', () => {
+        drafts = drafts.filter(d => d !== draft);
+        form = null;
+        selected = '';
+        paint();
+      }));
       form.name.focus();
       return;
     }
@@ -192,6 +257,7 @@ export function openTicketsWindow(inv) {
       }
       if (await save([{delete: g.id}])) {
         toast(`${g.name || 'It'} is removed.`);
+        delete edits[g.id];
         form = null;
         selected = '';
         await load();
@@ -199,71 +265,114 @@ export function openTicketsWindow(inv) {
       }
     }));
   };
+  const sideItem = (key, kind, shown, draft) => {
+    const item = el('button', 'tickets-window-item' + (draft ? ' is-draft' : '') + (selected === key ? ' is-on' : ''));
+    item.type = 'button';
+    item.append(svg(kinds[kind].icon), el('span', 'tickets-window-item-name', shown.name || `New ${kinds[kind].one.toLowerCase()}`), el('span', 'tickets-window-item-price', draft ? 'Not saved' : priceWords(shown)));
+    item.addEventListener('click', () => choose(key));
+    return item;
+  };
   const paintSide = () => {
-    side.replaceChildren();
+    const sale = checkbox('Tickets on sale', onSale, onSale ? 'Guests can buy everything listed here.' : 'Nobody can buy anything here until you turn this back on.');
+    sale.wrap.classList.add('tickets-window-sale');
+    sale.input.addEventListener('change', () => {
+      onSale = sale.input.checked;
+      paintSide();
+    });
+    side.replaceChildren(sale.wrap);
     for (const kind of ['ticket', 'item', 'tier']) {
       side.append(el('div', 'tickets-window-heading', kinds[kind].title));
       const list = el('div', 'tickets-window-list');
       for (const g of live().filter(x => x.kind === kind)) {
-        const item = el('button', 'tickets-window-item' + (selected === g.id ? ' is-on' : ''));
-        item.type = 'button';
-        item.append(svg(kinds[kind].icon), el('span', 'tickets-window-item-name', g.name || kinds[kind].one), el('span', 'tickets-window-item-price', priceWords(g)));
-        item.addEventListener('click', () => choose(g.id));
-        list.append(item);
+        list.append(sideItem(g.id, kind, current(g.id), false));
       }
-      side.append(list, button(kinds[kind].add, 'plus', 'button button-secondary button-small tickets-window-add' + (selected === 'new-' + kind ? ' is-on' : ''), () => choose('new-' + kind)));
+      for (const d of drafts.filter(x => x.kind === kind)) {
+        list.append(sideItem(d.key, kind, {...d}, true));
+      }
+      side.append(list, button(kinds[kind].add, 'plus', 'button button-secondary button-small tickets-window-add', () => add(kind)));
     }
     side.append(el('div', 'tickets-window-heading', 'Wording'));
-    const wording = el('button', 'tickets-window-item' + (selected === 'wording' ? ' is-on' : ''));
-    wording.type = 'button';
-    wording.append(svg('heart'), el('span', 'tickets-window-item-name', lookWords(inv.look).support));
-    wording.addEventListener('click', () => choose('wording'));
-    side.append(wording);
+    const words = el('button', 'tickets-window-item' + (selected === 'wording' ? ' is-on' : ''));
+    words.type = 'button';
+    words.append(svg('heart'), el('span', 'tickets-window-item-name', (wording && wording.support) || lookWords(inv.look).support));
+    words.addEventListener('click', () => choose('wording'));
+    side.append(words);
   };
   const paint = () => {
-    const rows = live();
-    if (!selected || (selected !== 'wording' && !selected.startsWith('new-') && !rows.some(g => g.id === selected))) {
-      selected = rows.length ? rows[0].id : 'new-ticket';
+    const valid = selected === 'wording' || draftOf(selected) || rowOf(selected);
+    if (!valid) {
+      const rows = live();
+      if (rows.length) {
+        selected = rows[0].id;
+      } else if (drafts.length) {
+        selected = drafts[0].key;
+      } else {
+        add('ticket');
+        return;
+      }
     }
     paintSide();
     paintMain();
   };
-  const submit = async () => {
-    if (form.wording) {
-      return saveWording();
-    }
-    const cells = form.cells();
+  const problem = (g, cells) => {
     if (!cells.name) {
-      toast('Give it a name.');
-      return false;
+      return 'Give it a name.';
     }
-    if (form.tier && cells.pricing !== 'suggested' && !(Number(cells.price) >= 0.5)) {
-      toast('Give the tier an amount of at least $0.50.');
-      return false;
+    if (g.kind === 'tier' && cells.pricing !== 'suggested' && !(Number(cells.price) >= 0.5)) {
+      return 'Give the tier an amount of at least $0.50.';
     }
-    if (selected.startsWith('new-')) {
-      const rows = live();
-      const order = keyBetween(rows.length ? rows[rows.length - 1].order : null, null);
-      const row = {kind: selected.slice(4), parent: inv.id, status: 'open', order, added_by: me().id, added: sheetStamp().slice(0, 10)};
-      for (const [k, v] of Object.entries(cells)) {
+    return '';
+  };
+  const submit = async () => {
+    keep();
+    const adding = drafts.filter(d => !blank(draftCells(d)));
+    const checks = [...adding.map(d => [d.key, d, draftCells(d)]), ...Object.keys(edits).map(id => [id, rowOf(id), current(id)])];
+    for (const [key, g, cells] of checks) {
+      const wrong = problem(g, cells);
+      if (wrong) {
+        selected = key;
+        paint();
+        toast(wrong);
+        return false;
+      }
+    }
+    const batch = [];
+    const rows = live();
+    let last = rows.length ? rows[rows.length - 1].order : null;
+    for (const d of adding) {
+      last = keyBetween(last, null);
+      const row = {kind: d.kind, parent: inv.id, status: 'open', order: last, added_by: me().id, added: sheetStamp().slice(0, 10)};
+      for (const [k, v] of Object.entries(draftCells(d))) {
         if (v) {
           row[k] = v;
         }
       }
-      if (!await save([{insert: 'GROUP', row}])) {
-        return false;
-      }
-      toast(`${cells.name} is on sale.`);
+      batch.push({insert: 'GROUP', row});
+    }
+    for (const [id, cells] of Object.entries(edits)) {
+      batch.push({set: id, cells});
+    }
+    const next = wording ? designEdit() : null;
+    const event = {};
+    if (next) {
+      event.design = Object.keys(next).length ? JSON.stringify(next) : '';
+    }
+    if (onSale !== wasOnSale) {
+      event.sales_closed = !onSale;
+    }
+    if (Object.keys(event).length) {
+      batch.push({set: inv.id, cells: event});
+    }
+    if (!batch.length) {
       return true;
     }
-    const changes = form.changed();
-    if (!changes.length) {
-      return true;
-    }
-    if (!await save([{set: selected, cells: Object.fromEntries(changes)}])) {
+    if (!await save(batch)) {
       return false;
     }
-    toast('Saved.');
+    if (next) {
+      inv.look.design = next;
+    }
+    toast(adding.length && onSale ? `${adding.map(d => d.name).join(', ')} ${adding.length === 1 ? 'is' : 'are'} on sale.` : 'Saved.');
     return true;
   };
   const saving = button('Save changes', null, 'button', async () => {
@@ -277,7 +386,8 @@ export function openTicketsWindow(inv) {
   });
   const shut = popup('Edit tickets', wrap, {wide: true}).shut;
   foot.append(button('Cancel', null, 'button button-secondary', () => {
-    if (leave()) {
+    keep();
+    if (!pending() || confirm('Discard your unsaved changes?')) {
       shut();
     }
   }), saving);

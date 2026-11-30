@@ -100,6 +100,7 @@ async function load(inv) {
     me: '(from PERSON (where (= id @viewer)) (columns name_show))',
     held: `(from MEMBER (where (in group ${sold}) (= member "yes") (or ${household} (= guest_of @viewer))) (include person) (columns group person guest_of))`,
     paid: `(from PAYMENT (where (in group ${sold}) (or (= person @viewer) (in person (household @viewer)))) (columns group for amount status))`,
+    event: `(from GROUP (where (= id ${id})) (columns sales_closed))`,
   });
   a.me = a.me.result[0];
   const sold_ = rowsOf(a.sold, 'GROUP').map(sellable);
@@ -108,6 +109,7 @@ async function load(inv) {
   const kids = new Set([...students, ...rowsOf(a.people, 'PERSON').filter(p => p.child === 'Yes').map(p => p.id)]);
   const payments = rowsOf(a.paid, 'PAYMENT').filter(p => p.status !== 'cancelled');
   return {
+    closed: rowsOf(a.event, 'GROUP')[0].sales_closed === 'Yes',
     types: sold_.filter(t => t.kind === 'ticket'),
     items: sold_.filter(t => t.kind === 'item'),
     tiers: sold_.filter(t => t.kind === 'tier'),
@@ -144,6 +146,17 @@ export function ticketsPanel(inv, details) {
 
 function paid(pay) {
   return !pay ? 'Free' : pay.status === 'paid' ? 'Paid' : 'Not paid yet';
+}
+
+function owedButton(d) {
+  const due = d.owed.reduce((n, p) => n + centsOf(p.amount), 0);
+  return button(`Pay ${money(due)} owed`, 'ticket', 'button button-secondary tickets-owed', async () => {
+    try {
+      location.href = (await api('POST', '/api/do/checkout', {payments: d.owed.map(p => p.id)})).pay;
+    } catch (err) {
+      toast(err.message);
+    }
+  });
 }
 
 function paint(box, inv, d, slots, details) {
@@ -226,6 +239,9 @@ function paint(box, inv, d, slots, details) {
       node.append(el('div', 'tickets-slot-held', `${t ? t.name : 'Ticket'} ticket · ${paid(has.pay)}`));
       continue;
     }
+    if (d.closed) {
+      continue;
+    }
     const choices = d.types.filter(t => d.may(t, person));
     if (choices.length) {
       const label = el('span', 'tickets-slot-label');
@@ -238,6 +254,16 @@ function paint(box, inv, d, slots, details) {
   for (const h of d.held.filter(x => !household.has(x.person))) {
     const t = typeOf(h.group);
     home.append(el('div', 'tickets-slot-held', `${h.name} · ${t ? t.name : 'Ticket'} ticket · ${paid(h.pay)}`));
+  }
+  if (d.closed) {
+    box.append(el('p', 'hint tickets-closed', 'Tickets aren’t on sale right now.'));
+    for (const x of d.extras) {
+      box.append(el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${paid(x)}`));
+    }
+    if (d.owed.length) {
+      box.append(owedButton(d));
+    }
+    return;
   }
   const guests = el('div', 'tickets-guests');
   home.append(guests);
@@ -344,14 +370,7 @@ function paint(box, inv, d, slots, details) {
     box.append(support);
   }
   if (d.owed.length) {
-    const due = d.owed.reduce((n, p) => n + centsOf(p.amount), 0);
-    box.append(button(`Pay ${money(due)} owed`, 'ticket', 'button button-secondary tickets-owed', async () => {
-      try {
-        location.href = (await api('POST', '/api/do/checkout', {payments: d.owed.map(p => p.id)})).pay;
-      } catch (err) {
-        toast(err.message);
-      }
-    }));
+    box.append(owedButton(d));
   }
   box.append(total, go);
   tally();

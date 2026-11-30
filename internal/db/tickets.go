@@ -293,7 +293,7 @@ func (iv *Invitations) sell(ctx context.Context, event, buyer string, order tick
 	_, err := iv.s.Transact(ctx, access.System(ticketSystem), func(tx *store.Tx[Model]) error {
 		m := iv.s.In(tx)
 		g, ok := m.Table("GROUP").Get(event)
-		if !ok || g["status"] != "open" {
+		if !ok || g["status"] != "open" || g["sales_closed"] == "Yes" {
 			return access.Forbidden("that event isn't taking tickets")
 		}
 		if last := cmp.Or(g["end"], g["start"]); last != "" && last[:min(len(last), len(DateLayout))] < now.In(School).Format(DateLayout) {
@@ -421,6 +421,9 @@ type extSold struct {
 
 func (m *Model) soldToVisitors(event string) []extSold {
 	out := []extSold{}
+	if g, _ := m.Table("GROUP").Get(event); g["sales_closed"] == "Yes" {
+		return out
+	}
 	for _, kind := range []string{"ticket", "item", "tier"} {
 		for _, g := range m.sold(event, kind) {
 			out = append(out, extSold{ID: g["id"], Kind: kind, Name: g["name"], Price: g["price"], Suggested: g["pricing"] == "suggested", Ages: g["ages"], About: g["description"]})

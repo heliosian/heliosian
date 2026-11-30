@@ -1202,8 +1202,10 @@ const PolicySource = `
 ; name the event a celebration is drawn from
 (set GROUP.invitation (and (admin_of "celebrate") (= @new.kind "celebration")
                            (or (blank @new.invitation) (and (= @new.invitation.kind "event") (not (blank @new.invitation.theme))))))
-; put a celebration's party tickets on sale or take them off
-(set GROUP.sales_closed (and (= @old.kind "celebration") (runs_celebration @old)))
+; put a celebration's party tickets, or an event's tickets, on sale or take them off
+(set GROUP.sales_closed
+  (or (and (= @old.kind "celebration") (runs_celebration @old))
+      (and (= @old.kind "event") (runs_list @old))))
 ; name the group of those coming to a party
 (set GROUP.rsvp_yes (and (= @old.kind "party") (runs_celebration @old)))
 ; name the group of those not coming to a party
