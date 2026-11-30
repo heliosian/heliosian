@@ -16,10 +16,10 @@ This kit holds everything needed to make one:
 
 ## Making a theme
 
-1. Copy `my-theme` and edit its `theme.json`, or hand this whole kit to an AI with the prompt at the end of this file. To start from the theme an invitation already uses, open its editor in Gather, go to **Theme** and click **Download theme**: the kit comes with that theme and its pictures in `my-theme/`.
+1. Copy `my-theme` and edit its `theme.json`, or hand this whole kit to an AI with the prompt at the end of this file. To start from the theme an invitation already uses, open its editor in Gather, go to **Theme**, click **Customize theme** and then **Download theme**: the kit comes with that theme and its pictures in `my-theme/`.
 2. Open `preview.html` in Chrome, Edge, Firefox or Safari, click **Choose a theme folder**, and pick the theme's folder. Fix whatever it lists, then choose the folder again to check.
    A theme already in Gather can also be changed setting by setting in Gather itself: **Customize theme** on the editor's **Theme** page.
-3. In Gather, open an invitation's editor, go to **Theme**, click **Replace theme** (or pick **Upload a theme** under **Change theme**), and drop in the theme's folder, a zip of it, or its `theme.json` with its pictures. Gather finds the theme file and the pictures it names, leaves out everything else, and draws the invitation in it.
+3. In Gather, open an invitation's editor, go to **Theme**, click **Switch theme** beside the theme's name, pick **Upload a theme**, and drop in the theme's folder, a zip of it, or its `theme.json` with its pictures. Gather finds the theme file and the pictures it names, leaves out everything else, and draws the invitation in it.
 
 Only your own invitations can use a theme you upload. Uploading again with the same `key` replaces it, and every invitation in it changes with it.
 

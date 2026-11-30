@@ -366,6 +366,52 @@ function names(list) {
   return list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
 }
 
+const picks = [
+  ['.env-seal, .nav-invite-tile', 'Seal', ['seal.']],
+  ['.env-flap-in', 'Liner', ['envelope.liner']],
+  ['.env-flap-out', 'Envelope flap', ['envelope.flap', 'envelope.radius']],
+  ['.env-pocket', 'Envelope front and sides', ['envelope.front', 'envelope.side', 'envelope.radius']],
+  ['.env-back', 'Envelope back', ['envelope.body', 'envelope.radius']],
+  ['.env-to', 'Words on the background', ['page.ink', 'fonts.display']],
+  ['.env-hint', 'Under the sealed envelope', ['words.sealHint', 'page.muted']],
+  ['.card-kicker, .te-mail-kicker', 'Line above the title', ['text.kicker.']],
+  ['.card-title, .card-subtitle', 'Title', ['text.title.', 'fonts.display']],
+  ['.card-rule', 'Line under the title', ['text.rule.']],
+  ['.card-detail > svg', 'Date and place layout', ['card.details']],
+  ['.card-day', 'Day', ['text.day.']],
+  ['.card-hours', 'Hours', ['text.hours.']],
+  ['.card-place', 'Place', ['text.place.']],
+  ['.card-message', 'Message', ['text.message.', 'fonts.body']],
+  ['.card-hosts, .te-mail-hosts, .te-side-by', 'Hosted by', ['text.hosts.', 'words.hostedBy']],
+  ['.card-cancelled', 'Cancelled banner', ['words.cancelled']],
+  ['.invite-card', 'Card', ['card.']],
+  ['.te-rsvp-button', 'RSVP answers', ['words.yes', 'words.maybe', 'words.no', 'card.accent', 'card.accentInk']],
+  ['.te-rsvp-title', 'RSVP box headings', ['words.rsvpAsk', 'words.rsvpTitle']],
+  ['.te-rsvp-sent', 'RSVP sent', ['words.rsvpSent']],
+  ['.te-rsvp-extra', 'Add-ons', ['words.support']],
+  ['.te-rsvp-list', 'Guest list words', ['words.coming', 'words.none', 'words.yes', 'words.maybe', 'words.no']],
+  ['.te-mail-open', 'Email button', ['words.emailOpen', 'card.accent', 'card.accentInk']],
+  ['.te-mail-actions', 'Email links', ['words.emailCalendar', 'words.emailMap', 'card.accent']],
+  ['.te-mail-for', 'Email: under the button', ['words.emailRsvpFor']],
+  ['.te-mail-foot', 'Email: at the foot', ['words.emailFor', 'page.ink']],
+  ['.te-mail-paper', 'Email card', ['card.background', 'card.ink', 'card.radius', 'fonts.']],
+  ['.te-mail', 'Email background', ['page.backdrop']],
+  ['.polaroid', 'Photo prints', ['photos.']],
+  ['.te-side-coming', 'Guest list title', ['words.coming', 'sidebar.']],
+  ['.te-side', 'Sidebar', ['sidebar.']],
+  ['.te-page-pick, .te-stage', 'Page behind the card', ['page.', 'fonts.']],
+];
+
+function pickAt(target, stage) {
+  for (let at = target; at && at !== stage.parentElement; at = at.parentElement) {
+    const pick = picks.find(([selector]) => at.matches(selector));
+    if (pick) {
+      return {label: pick[1], prefixes: pick[2]};
+    }
+  }
+  return null;
+}
+
 function previewParts(t, sample) {
   const look = {theme: preview};
   const words = lookWords(look);
@@ -378,7 +424,6 @@ function previewParts(t, sample) {
     return box;
   };
   const sealed = sealedEnvelope(look, sample.name, 'Sam Rivera and family', () => {});
-  sealed.inert = true;
   const opened = miniEnvelope(look, sample.name);
   opened.classList.add('te-opened');
   part('envelope', 'Envelope, sealed and opened', sealed, opened);
@@ -421,14 +466,14 @@ function previewParts(t, sample) {
   tile.append(el('span', 'env-seal', sealMark(look, sample.name)));
   const head = el('div', 'te-side-head');
   head.append(tile, el('strong', '', sample.name));
-  const item = (label, on) => {
-    const row = el('div', 'te-side-item', label);
+  const item = (label, on, className = '') => {
+    const row = el('div', `te-side-item ${className}`, label);
     if (on) {
       row.style.background = t.sidebar.active;
     }
     return row;
   };
-  side.append(head, el('div', 'te-side-by', `${words.hostedBy} ${sample.hosts.join(', ')}`), item('Invitation', true), item(words.coming), item('Photos'));
+  side.append(head, el('div', 'te-side-by', `${words.hostedBy} ${sample.hosts.join(', ')}`), item('Invitation', true), item(words.coming, false, 'te-side-coming'), item('Photos'));
   part('sidebar', 'Sidebar', side);
   return parts;
 }
@@ -511,7 +556,16 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
       addThemes([t]);
       themed(stage, {theme: preview});
       const parts = previewParts(lookTheme({theme: preview}), words);
-      stage.replaceChildren(...Object.values(parts));
+      const page = el('button', 'te-page-pick', 'Page behind the card');
+      page.type = 'button';
+      stage.replaceChildren(page, ...Object.values(parts));
+      for (const [selector, label] of picks) {
+        for (const piece of stage.querySelectorAll(selector.replace(', .te-stage', ''))) {
+          piece.tabIndex = 0;
+          piece.setAttribute('role', 'button');
+          piece.setAttribute('aria-label', `Show the settings for ${label}`);
+        }
+      }
       for (const f of fields.values()) {
         f.control.paint?.(resolved(String(valueAt(f.path)), address));
       }
@@ -541,6 +595,27 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
     const std = get(standard, path);
     f.standard.textContent = status === 'standard' ? '' : `Standard: ${Array.isArray(std) ? std.join(', ') || 'none' : std}`;
     f.standard.title = f.standard.textContent;
+    const value = valueAt(path);
+    f.value.textContent = Array.isArray(value) ? value.join(', ') || 'none' : String(value);
+    f.value.title = f.value.textContent;
+    f.value.setAttribute('aria-label', `${f.label}: ${f.value.textContent}`);
+    const paint = swatchOf(f.kind, value);
+    f.swatch.hidden = !paint;
+    f.swatch.style.background = paint ? resolved(paint, address) : '';
+  };
+  const refreshAll = () => {
+    for (const path of fields.keys()) {
+      refresh(path);
+    }
+  };
+  const swatchOf = (kind, value) => {
+    if (kind === 'color' || kind === 'paint') {
+      return value === 'none' ? '' : value;
+    }
+    if (kind === 'textcolor') {
+      return value === 'ink' ? valueAt('card.ink') : value === 'accent' ? valueAt('card.accent') : value;
+    }
+    return '';
   };
   const counts = () => {
     for (const g of groups.values()) {
@@ -554,19 +629,37 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
       g.count.textContent = [tally.theme && `${tally.theme} set by theme`, tally.changed && `${tally.changed} changed`].filter(Boolean).join(' · ');
     }
   };
+  let focus = null;
+  const focusBar = el('div', 'te-focus');
+  focusBar.hidden = true;
+  const focused = path => !focus || focus.prefixes.some(p => path === p || path.startsWith(p));
   const filter = () => {
+    focusBar.hidden = !focus;
+    if (focus) {
+      focusBar.replaceChildren(el('span', '', 'Showing the settings for '), el('strong', '', focus.label), button('Show all', 'close', 'link-button', () => {
+        focus = null;
+        filter();
+      }));
+    }
     const wanted = search.value.toLowerCase().split(/\s+/).filter(Boolean);
     for (const g of groups.values()) {
       let any = false;
       for (const path of g.paths) {
         const f = fields.get(path);
         const words = `${f.label} ${g.title} ${f.line || ''} ${path}`.toLowerCase();
-        const shown = (showing === 'all' || statusOf(path) === showing) && wanted.every(w => words.includes(w));
+        const shown = focused(path) && (showing === 'all' || statusOf(path) === showing) && wanted.every(w => words.includes(w));
         f.row.hidden = !shown;
         any ||= shown;
       }
       g.box.hidden = !any;
-      if (wanted.length || showing !== 'all') {
+      for (const head of g.box.querySelectorAll('.te-line')) {
+        let shown = false;
+        for (let at = head.nextElementSibling; at && !at.matches('.te-line'); at = at.nextElementSibling) {
+          shown ||= !at.hidden;
+        }
+        head.hidden = !shown;
+      }
+      if (wanted.length || showing !== 'all' || focus) {
         g.box.open = any;
       }
     }
@@ -577,7 +670,7 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
     } else {
       put(work, path, value);
     }
-    refresh(path);
+    refreshAll();
     counts();
     repaint();
   };
@@ -594,7 +687,6 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
   const list = el('div', 'te-sections');
   for (const section of Object.keys(standard)) {
     const box = el('details', 'te-section');
-    box.open = section === 'page' || section === 'card';
     const summary = el('summary', 'te-section-head');
     const count = el('span', 'te-section-count');
     summary.append(el('span', 'te-section-name', sections[section] || section), count);
@@ -613,7 +705,27 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
       const ctl = control(kind, options, valueAt(path), v => change(path, v), (file, current) => pickPicture(path, file, current));
       const head = el('div', 'te-field-head');
       const badge = el('span', 'te-badge');
-      head.append(el('span', 'te-field-label', label), badge);
+      const swatch = el('span', 'te-swatch');
+      const value = el('button', 'te-value');
+      value.type = 'button';
+      value.setAttribute('aria-expanded', 'false');
+      const edit = el('div', 'te-edit');
+      edit.hidden = true;
+      const pencil = button('', 'edit', 'te-pencil', () => {
+        edit.hidden = !edit.hidden;
+        fieldRow.classList.toggle('is-editing', !edit.hidden);
+        pencil.setAttribute('aria-expanded', String(!edit.hidden));
+        if (!edit.hidden) {
+          edit.querySelector('input:not([type=color]), select, textarea')?.focus();
+        }
+      });
+      pencil.setAttribute('aria-label', `Edit ${label}`);
+      pencil.title = `Edit ${label}`;
+      pencil.setAttribute('aria-expanded', 'false');
+      value.addEventListener('click', () => value.setAttribute('aria-expanded', String(value.classList.toggle('is-full'))));
+      const shown = el('span', 'te-shown');
+      shown.append(swatch, value);
+      head.append(el('span', 'te-field-label', label), shown, badge, pencil);
       const reset = button('Reset', 'repeat', 'link-button', () => {
         if (has(design, path)) {
           put(work, path, structuredClone(get(design, path)));
@@ -621,7 +733,7 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
           drop(work, path);
         }
         ctl.set(valueAt(path));
-        refresh(path);
+        refreshAll();
         counts();
         repaint();
       });
@@ -629,7 +741,7 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
       const clear = button('Use standard', '', 'link-button', () => {
         drop(work, path);
         ctl.set(valueAt(path));
-        refresh(path);
+        refreshAll();
         counts();
         repaint();
       });
@@ -639,15 +751,16 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
       tools.append(standardLine, reset, clear);
       const fieldRow = el('div', 'te-field');
       fieldRow.dataset.path = path;
-      fieldRow.append(head, ctl.box);
+      edit.append(ctl.box);
       if (hint) {
-        fieldRow.append(el('small', 'te-hint', hint));
+        edit.append(el('small', 'te-hint', hint));
       }
-      fieldRow.append(tools);
+      edit.append(tools);
+      fieldRow.append(head, edit);
       fieldRow.addEventListener('focusin', () => stage.querySelector(`[data-part="${partOf(path)}"]`)?.scrollIntoView({block: 'nearest', behavior: 'smooth'}));
       box.append(fieldRow);
       g.paths.push(path);
-      fields.set(path, {path, label, line, row: fieldRow, badge, reset, clear, standard: standardLine, control: ctl});
+      fields.set(path, {path, label, line, kind, row: fieldRow, badge, reset, clear, standard: standardLine, control: ctl, value, swatch});
       refresh(path);
     }
     list.append(box);
@@ -669,7 +782,7 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
   note.textContent = {
     here: row.added_by ? `Saving changes ${row.name} for every invitation drawn in it.` : `Saving changes ${row.name} for everyone: every invitation drawn in it changes at once.`,
     copy: `Saving makes a copy of ${row.name} that’s yours alone, as if you’d uploaded it, and this invitation switches to it. ${row.name} stays as it is for everyone else.`,
-    ask: `Save the original to change every invitation drawn in ${row.name}${row.added_by ? '' : ', whoever made it'}; or save a copy that’s yours alone, and only this invitation switches to it.`,
+    ask: `Save changes every invitation drawn in ${row.name}${row.added_by ? '' : ', whoever made it'}. To change only this invitation, use ▾ beside Save for a copy that’s yours alone.`,
   }[mode];
   const legend = el('div', 'te-legend');
   for (const [status, words] of [['theme', 'the theme sets it'], ['standard', 'the theme leaves it out, so Gather’s standard applies'], ['changed', 'you changed it; not saved yet']]) {
@@ -679,9 +792,37 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
     legend.append(item);
   }
   const top = el('div', 'te-top');
+  const download = el('a', 'link-button te-download');
+  download.href = `/open/theme-kit.zip?theme=${encodeURIComponent(row.id)}`;
+  download.download = '';
+  download.title = 'The theme as saved, with its pictures, in the kit for making themes';
+  download.append(svg('download'), el('span', '', 'Download theme'));
   top.append(field('Name', name, '', true), field('Blurb', blurb, 'The line under its name in the Theme picker.'));
   const editor = el('div', 'te-fields');
-  editor.append(note, top, legend, search, chips, list);
+  editor.append(note, top, legend, search, chips, focusBar, list);
+  const pickFrom = target => {
+    focus = pickAt(target, stage);
+    search.value = '';
+    showing = 'all';
+    for (const c of chips.children) {
+      c.classList.toggle('is-on', c === chips.firstChild);
+    }
+    filter();
+    focusBar.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  };
+  stage.addEventListener('click', ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    pickFrom(ev.target);
+  }, true);
+  stage.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') {
+      return;
+    }
+    ev.preventDefault();
+    ev.stopPropagation();
+    pickFrom(ev.target);
+  }, true);
   const side = el('div', 'te-preview');
   side.append(stage);
   const layout = el('div', 'theme-editor');
@@ -713,11 +854,7 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
   };
   openModal(`Customize ${row.name}`, [layout], {
     wide: 'table',
-    saveLabel: {here: 'Save', copy: 'Save as my copy', ask: 'Save the original'}[mode],
-    alternate: mode === 'ask' ? {label: 'Save as my copy', onClick: ev => {
-      copying = true;
-      ev.target.closest('form').requestSubmit();
-    }} : undefined,
+    saveLabel: {here: 'Save', copy: 'Save as my copy', ask: 'Save'}[mode],
     submit: async () => {
       try {
         return await save();
@@ -731,5 +868,76 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
       onSaved(saved.id, saved.copied);
     },
   });
+  footer(download, mode === 'ask' ? to => {
+    copying = to;
+  } : null);
   repaint();
+}
+
+function footer(download, toCopy) {
+  const form = document.querySelector('#modal');
+  form.classList.add('modal-theme-editor');
+  const actions = form.querySelector('.modal-actions');
+  const save = actions.querySelector('button[type=submit]');
+  const cancel = actions.querySelector('.button-secondary');
+  const right = el('span', 'te-actions-right');
+  save.replaceWith(right);
+  right.append(save, cancel);
+  actions.prepend(download);
+  if (!toCopy) {
+    return;
+  }
+  save.title = 'Save the original, for every invitation drawn in it';
+  save.addEventListener('click', () => toCopy(false));
+  const split = el('span', 'te-split');
+  const menu = el('div', 'te-split-menu');
+  menu.hidden = true;
+  const caret = button('', 'chevron-down', 'button te-split-caret', () => {
+    if (!menu.hidden) {
+      close();
+      return;
+    }
+    menu.hidden = false;
+    caret.setAttribute('aria-expanded', 'true');
+    document.addEventListener('keydown', escape, true);
+  });
+  caret.setAttribute('aria-label', 'More ways to save');
+  caret.setAttribute('aria-haspopup', 'menu');
+  caret.setAttribute('aria-expanded', 'false');
+  menu.setAttribute('role', 'menu');
+  const close = () => {
+    menu.hidden = true;
+    caret.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('keydown', escape, true);
+  };
+  const escape = ev => {
+    if (!menu.isConnected) {
+      document.removeEventListener('keydown', escape, true);
+      return;
+    }
+    if (ev.key !== 'Escape') {
+      return;
+    }
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    close();
+    caret.focus();
+  };
+  const copy = button('Save as my copy', 'copy', 'te-split-item', () => {
+    close();
+    if (!form.reportValidity()) {
+      return;
+    }
+    toCopy(true);
+    form.requestSubmit();
+  });
+  copy.setAttribute('role', 'menuitem');
+  menu.append(copy);
+  save.replaceWith(split);
+  split.append(save, caret, menu);
+  form.addEventListener('click', ev => {
+    if (!split.contains(ev.target) && !menu.hidden) {
+      close();
+    }
+  });
 }

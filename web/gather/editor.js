@@ -13,6 +13,7 @@ import {andList} from '/andlist.js';
 import {miniEnvelope, sealedEnvelope, inviteCard, whereWords} from '/envelope.js';
 import {themeUpload} from '/themeupload.js';
 import {openThemeEditor} from './themeeditor.js';
+import {queries, rowsOf} from '/rail.js';
 
 function sidePages(panels) {
   const wrap = el('div', 'editor-pages');
@@ -645,6 +646,7 @@ export async function openEditor(inv) {
     repaintEnvelope();
   };
   let themeChosen = Boolean(inv && look.theme);
+  let switching = false;
   const own = el('button', 'theme-tile build-own');
   own.type = 'button';
   const ownArt = el('div', 'build-own-art');
@@ -661,11 +663,18 @@ export async function openEditor(inv) {
     marks();
     paintTheme();
   };
-  pickers.theme = picker('Theme', t => cardOnBackdrop({...sample(), look: {theme: t.id}, name: title()}), pick, true, plainTheme() ? [own, upload] : [upload], id => {
-    for (const part of ['theme', 'envelope', 'seal', 'liner']) {
-      if (chosen[part] === id) {
-        chosen[part] = part === 'theme' ? defaultTheme() : '';
-      }
+  pickers.theme = picker('Theme', t => cardOnBackdrop({...sample(), look: {theme: t.id}, name: title()}), pick, true, plainTheme() ? [own, upload] : [upload], async id => {
+    const touched = ['theme', 'envelope', 'seal', 'liner'].filter(part => chosen[part] === id);
+    const saved = inv && touched.length ? rowsOf((await queries({g: `(from GROUP (where (= id "${inv.id}")) (columns theme envelope seal liner))`})).g, 'GROUP')[0] : null;
+    if (saved) {
+      await loadThemes(touched.map(part => saved[part]).filter(Boolean));
+    }
+    for (const part of touched) {
+      chosen[part] = saved ? saved[part] || '' : part === 'theme' ? defaultTheme() : '';
+    }
+    if (touched.includes('theme') && !saved) {
+      switching = false;
+      themeArea.querySelector('.theme-back')?.remove();
     }
     for (const p of Object.values(pickers)) {
       p.refresh();
@@ -745,17 +754,30 @@ export async function openEditor(inv) {
     revealSubs();
     if (!themeChosen) {
       themeArea.replaceChildren(pickers.theme.wrap);
+      if (switching) {
+        themeArea.prepend(button('Back', 'chevron-left', 'link-button theme-back', () => {
+          switching = false;
+          themeChosen = true;
+          paintTheme();
+        }));
+      }
       return;
     }
+    switching = false;
     const t = themes().find(x => x.id === chosen.theme);
     const head = el('div', 'theme-head');
     const words = el('div', 'theme-head-words');
-    words.append(el('span', 'theme-head-label', 'Theme'), el('span', 'theme-head-name', isPlain(chosen.theme) ? 'Your own' : t.name));
+    const switchTheme = button('', 'repeat', 'theme-head-switch', () => {
+      themeChosen = false;
+      switching = true;
+      paintTheme();
+    });
+    switchTheme.setAttribute('aria-label', 'Switch theme');
+    switchTheme.title = 'Switch theme';
+    const named = el('span', 'theme-head-named');
+    named.append(el('span', 'theme-head-name', isPlain(chosen.theme) ? 'Your own' : t.name), switchTheme);
+    words.append(el('span', 'theme-head-label', 'Theme'), named);
     const tools = el('div', 'theme-head-tools');
-    const download = el('a', 'button button-secondary');
-    download.href = `/open/theme-kit.zip?theme=${encodeURIComponent(chosen.theme)}`;
-    download.download = '';
-    download.append(svg('download'), el('span', '', 'Download theme'));
     const customizeTheme = button('Customize theme', 'gear', 'button button-secondary', () => openThemeEditor(chosen.theme, {
       from: 'invitation',
       event: inv ? inv.id : '',
@@ -776,13 +798,10 @@ export async function openEditor(inv) {
         paintTheme();
       },
     }));
-    tools.append(customizeTheme, download, button('Replace theme', 'upload', 'button button-secondary', () => upload.click()), button('Change theme', 'edit', 'button button-secondary', () => {
-      themeChosen = false;
-      paintTheme();
-    }));
+    tools.append(customizeTheme);
     head.append(words, tools);
     const preview = themeScene({...sample(), look: lookNow(), name: title()});
-    themeArea.replaceChildren(head, el('p', 'theme-hint', 'Change its card, background, colors, fonts and envelope from the pages under Theme, or download the theme with the kit for making one, edit it by hand or with AI, and replace it with your version.'), preview);
+    themeArea.replaceChildren(head, el('p', 'theme-hint', 'Change this invitation’s card, background, colors, fonts and envelope from the pages under Theme, or Customize theme to change any setting of the theme itself. To use a theme file, Switch theme and pick Upload a theme.'), preview);
   }
   pages = sidePages([
     {label: 'Details', icon: 'list', fields: [field('Above the title', kicker, 'The small line over the title on the card. Leave it blank for the theme’s own.'), field('Title', name, '', true), field('Subtitle', subtitle, 'A line under the title on the card. Leave it blank for none.'), when, field('Place', place, 'The name of the place, if it has one.'), field('Address', location, 'Where guests go. Maps and calendars use it.'), field('Summary', summaryWithAI(summary, () => {
