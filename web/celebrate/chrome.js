@@ -1,4 +1,4 @@
-import {state, me, anyAllowance, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, guestsPath, questionsPath, notesPath, rsvpPath} from './state.js';
+import {state, me, anyAllowance, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, guestsPath, questionsPath, notesPath, rsvpPath, photosPath, highlightYears} from './state.js';
 import {el, svg, link, button} from '/elements.js';
 import {initShell, appSymbol} from '/shell.js';
 import {initResults, showResults, closeResults, resultDay} from '/searchmenu.js';
@@ -210,6 +210,17 @@ function yearSwitch() {
   return holder;
 }
 
+function photosShown() {
+  const c = celebration(shownCelebration());
+  return Boolean(c) && highlightYears(c).length > 0;
+}
+
+function photosLink() {
+  const a = link(photosPath(), location.pathname === photosPath() ? 'is-active' : '');
+  a.append(svg('image'), el('span', '', 'Photos'));
+  return a;
+}
+
 function invitationNav(nav, inv) {
   const head = invitationHead({...inv, hostedBy: '', hostNames: []}, invitationPath(''));
   if (state.model.celebrations.length > 1) {
@@ -224,6 +235,9 @@ function invitationNav(nav, inv) {
     const a = link(invitationPath(page.id), onInvitation() && invitationPageId() === page.id ? 'is-active' : '');
     a.append(svg('doc'), el('span', '', page.title));
     pages.append(a);
+  }
+  if (photosShown()) {
+    pages.append(photosLink());
   }
   if (guestListShown(inv)) {
     const a = link(guestsPath(), location.pathname === guestsPath() ? 'is-active' : '');
@@ -245,6 +259,8 @@ function fillNav(nav) {
   topbarLine(inv);
   if (inv) {
     invitationNav(nav, inv);
+  } else if (photosShown()) {
+    nav.append(photosLink());
   }
   for (const item of navItems()) {
     nav.append(navLink(item));
@@ -279,6 +295,9 @@ function fillTabbar(bar) {
   }
   if (parties().length) {
     bar.append(tab(partiesPath(), 'app', 'Parties', active('/')));
+  }
+  if (photosShown()) {
+    bar.append(tab(photosPath(), 'image', 'Photos', location.pathname === photosPath()));
   }
   if (hostedParties().length) {
     bar.append(tab('/hosting', 'star', 'Host', location.pathname === '/hosting'));

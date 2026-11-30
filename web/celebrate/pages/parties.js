@@ -136,10 +136,22 @@ function invitationSection(inv, part) {
   return section;
 }
 
-const highlightsShown = 8;
-
 function gatherPhotos(inv) {
   return appOrigin('gather') + inv.path + '/photos';
+}
+
+function polaroid(photo, i) {
+  const b = el('button', 'polaroid');
+  b.type = 'button';
+  b.style.setProperty('--tilt', `${[-2.5, 1.5, -1, 2.5, -2, 1, -1.5, 2][i % 8]}deg`);
+  b.setAttribute('aria-label', 'Open full size');
+  const img = el('img');
+  img.src = photo.thumb;
+  img.alt = '';
+  img.loading = 'lazy';
+  b.append(img);
+  b.addEventListener('click', () => openPhotoLightbox(photo.image));
+  return b;
 }
 
 function highlightYear(y) {
@@ -148,7 +160,7 @@ function highlightYear(y) {
   top.append(el('h2', 'past-year-title', celebrationLabel(y)));
   const links = el('div', 'past-year-links');
   if (!visitor) {
-    const more = el('a', 'button button-small button-secondary', y.inv.highlights.length > highlightsShown ? `All ${y.inv.highlights.length} highlights` : 'Highlights on Gather');
+    const more = el('a', 'button button-small button-secondary', 'Highlights on Gather');
     more.href = gatherPhotos(y.inv);
     links.append(more);
   }
@@ -161,33 +173,25 @@ function highlightYear(y) {
     links.append(album);
   }
   top.append(links);
-  const strip = el('div', 'past-strip');
-  for (const photo of y.inv.highlights.slice(0, highlightsShown)) {
-    const b = el('button', 'past-photo');
-    b.type = 'button';
-    b.setAttribute('aria-label', 'Open full size');
-    const img = el('img');
-    img.src = photo.thumb;
-    img.alt = '';
-    img.loading = 'lazy';
-    b.append(img);
-    b.addEventListener('click', () => openPhotoLightbox(photo.image));
-    strip.append(b);
-  }
-  year.append(top, strip);
+  const wall = el('div', 'polaroids');
+  wall.append(...y.inv.highlights.map(polaroid));
+  year.append(top, wall);
   return year;
 }
 
-export function highlightsBand(c) {
-  const years = highlightYears(c);
-  if (!years.length) {
-    return null;
-  }
-  const own = years[0].id === c.id;
-  const band = themedPage('past-highlights');
+export function photosPage() {
+  setTitle('Photos');
+  const c = celebration(shownCelebration());
+  const years = c ? highlightYears(c) : [];
+  const page = themedPage('photos-page');
+  const own = years.length > 0 && years[0].id === c.id;
   const head = el('div', 'page-head');
-  head.append(pageHeadMain(own ? 'Highlights' : 'Highlights from past years', 'Photos'));
-  band.append(head);
+  head.append(pageHeadMain(own ? 'Highlights' : 'Highlights from past years', c ? c.title : 'Photos'));
+  page.append(head);
+  if (!years.length) {
+    page.append(el('p', 'panel-empty', 'No photos yet.'));
+    return page;
+  }
   const shown = el('div', 'past-years');
   const show = focus => shown.replaceChildren(...years.filter(y => !focus || y.id === focus).map(highlightYear));
   if (years.length > 1) {
@@ -204,24 +208,17 @@ export function highlightsBand(c) {
       return b;
     };
     chips.append(chip('All years', ''), ...years.map(y => chip(celebrationLabel(y), y.id)));
-    band.append(chips);
+    page.append(chips);
   }
   show('');
-  band.append(shown);
-  return band;
+  page.append(shown);
+  return page;
 }
 
 export function invitationPage() {
   const inv = shownInvitation();
   setTitle(inv.name);
-  const section = invitationSection(inv, 'card');
-  const band = highlightsBand(celebration(shownCelebration()));
-  if (!band) {
-    return section;
-  }
-  const page = el('div', 'invitation-page');
-  page.append(section, band);
-  return page;
+  return invitationSection(inv, 'card');
 }
 
 export function rsvpPage() {
@@ -317,11 +314,5 @@ export function partiesPage() {
   paint();
   page.append(bar, list);
   setSearch('Search parties by title, host, or keyword…', searchParties);
-  const band = c && !c.inv ? highlightsBand(c) : null;
-  if (!band) {
-    return page;
-  }
-  const wrap = el('div', 'parties-page');
-  wrap.append(page, band);
-  return wrap;
+  return page;
 }

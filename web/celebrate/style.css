@@ -1299,9 +1299,7 @@ body.is-themed .app-shell .themed-panel .page-head-switch { color: var(--paper-i
 
 .themed-panel .family-said:is(.is-none, .is-invited) { background: color-mix(in srgb, var(--paper-ink) 10%, transparent); color: var(--muted); }
 
-.past-highlights { margin-top: 28px; }
-
-.past-highlights:not(.themed-panel) { padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.photos-page .panel-empty { margin: 16px 0 0; }
 
 .past-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 
@@ -1311,21 +1309,21 @@ body.is-themed .app-shell .themed-panel .page-head-switch { color: var(--paper-i
 
 .past-chip.is-active { border-color: var(--accent); background: var(--accent); color: var(--card, #fff); }
 
-.past-year-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 20px 0 12px; }
+.past-year-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 28px 0 18px; }
 
 .past-year-title { margin: 0; font-size: 20px; }
 
 .past-year-links { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.past-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.polaroids { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 28px 22px; padding: 4px 6px 12px; }
 
-.past-photo { display: block; padding: 0; border: 0; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; background: none; cursor: zoom-in; }
+.polaroid { display: block; padding: 10px 10px 42px; border: 0; border-radius: 2px; background: #fdfcf8; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18), 0 10px 24px rgba(0, 0, 0, 0.22); transform: rotate(var(--tilt, 0deg)); transition: transform 0.2s ease, box-shadow 0.2s ease; cursor: zoom-in; }
 
-.past-photo img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.25s ease; }
+.polaroid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #e9e6dd; }
 
-.past-photo:hover img { transform: scale(1.04); }
+.polaroid:hover, .polaroid:focus-visible { transform: rotate(0deg) scale(1.04); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2), 0 18px 36px rgba(0, 0, 0, 0.28); }
 
 @media (max-width: 700px) {
-  .past-highlights:not(.themed-panel) { padding: 16px; }
-  .past-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .polaroids { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+  .polaroid { padding: 7px 7px 28px; }
 }

@@ -406,6 +406,10 @@ export function questionsPath() {
   return celebrationBase(celebration(shownCelebration())) + '/questions';
 }
 
+export function photosPath() {
+  return celebrationBase(celebration(shownCelebration())) + '/photos';
+}
+
 export function notesPath() {
   return celebrationBase(celebration(shownCelebration())) + '/notes';
 }

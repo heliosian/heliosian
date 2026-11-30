@@ -8,7 +8,7 @@ import {visitor} from '/api.js';
 import {el, toast} from '/elements.js';
 import {initModal, openModal} from '/modal.js';
 import {startApp, load, loadRow, notFound} from '/router.js';
-import {partiesPage, invitationPage, rsvpPage, signInPanel} from './pages/parties.js';
+import {partiesPage, invitationPage, rsvpPage, photosPage, signInPanel} from './pages/parties.js';
 import {partyPage} from './pages/party.js';
 import {myPage} from './pages/my.js';
 import {hostingPage} from './pages/hosting.js';
@@ -66,6 +66,9 @@ const routes = {
     if (!c) {
       return notFound('That celebration');
     }
+    if (parts[2] === 'photos') {
+      return photosPage();
+    }
     if (!c.inv || parts[2] === 'parties') {
       return partiesPage();
     }
@@ -75,6 +78,7 @@ const routes = {
     return (hostPages[parts[2]] || invitationPage)();
   },
   rsvp: () => (shownInvitation() ? rsvpPage() : partiesPage()),
+  photos: () => photosPage(),
   g: party,
   my: membersOnly(parts => {
     if (!parts[1]) {
