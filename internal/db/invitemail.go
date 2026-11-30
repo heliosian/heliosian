@@ -803,17 +803,22 @@ func (iv *Invitations) calendarInvite(ctx context.Context, m *Model, g store.Row
 		token = original["token"]
 	}
 	link := iv.guestLink(m, g, person, token)
-	e, ok := iv.calendarEvent(m, g, person, "", link)
-	if !ok {
-		return
-	}
-	e.RSVP = false
 	l := iv.letter(g, link)
 	l.Heading = "It's on your calendar"
 	l.Intro = fmt.Sprintf("Here's the calendar invite for %s - accept it and it's on your calendar.", g["name"])
 	l.Button = "See the event"
-	l.Calendar = e.GoogleLink()
 	subject := "Calendar invite: " + g["name"]
+	ticketNotice := iv.rsvpTicketNotice(m, g, person, &l)
+	e, ok := iv.calendarEvent(m, g, person, "", l.Path)
+	if !ok {
+		return
+	}
+	e.RSVP = false
+	if ticketNotice {
+		subject = l.Heading + ": " + g["name"]
+		e.Description = l.Heading + "\n" + l.Intro + "\n\n" + e.Description
+	}
+	l.Calendar = e.GoogleLink()
 	msg := l.Message(subject, nil, nil, nil)
 	msg.Attachments = []mail.Attachment{mail.Calendar{Product: brandOf(g).Name, Method: mail.MethodRequest, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
 	iv.sendNow(ctx, m, g, "calendar", []string{person}, msg)

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"heliosian/internal/access"
+	"heliosian/internal/mail"
 	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
@@ -110,6 +111,80 @@ func (m *Model) ticketHolder(event, person string) bool {
 		}
 	}
 	return false
+}
+
+func (iv *Invitations) rsvpTicketNotice(m *Model, g store.Row, person string, l *mail.Letter) bool {
+	children := m.Table("GROUP").Referencing("parent", g["id"])
+	if len(children) == 0 {
+		return false
+	}
+	p, _ := m.Table("PERSON").Get(person)
+	kid, visitor := m.isKid(person), p["source"] == "guest"
+	paidType, freeType, available := false, false, false
+	for _, ticket := range children {
+		if ticket["kind"] != "ticket" {
+			continue
+		}
+		if row, ok := m.Table("MEMBER").Find(ticket["id"], person); ok && memberAs(row) == "yes" {
+			payment, billed := m.paymentFor(ticket, person)
+			if !billed || payment["status"] == "paid" {
+				return false
+			}
+			l.Heading = "Your ticket still needs payment"
+			l.Intro = "Your RSVP was recorded. A ticket is reserved for you and payment is still due."
+			l.Picture = ""
+			if payment["person"] == person && payment["status"] == "" {
+				l.Pay = "Pay for your ticket"
+				l.PayLink = iv.config.Origin("celebrate") + PayPath(iv.config.PayKey, []string{payment["id"]})
+			}
+			return true
+		}
+		if ticket["status"] != "open" || !agesFit(ticket["ages"], kid, visitor) {
+			continue
+		}
+		if centsOf(ticket["price"]) > 0 && !variablePrice(ticket) {
+			paidType = true
+		} else {
+			freeType = true
+		}
+		capacity, _ := strconv.Atoi(ticket["capacity"])
+		available = available || capacity <= 0 || m.directMemberCount(ticket["id"]) < capacity
+	}
+	if !paidType {
+		return false
+	}
+	l.Heading = "You don't have a ticket yet"
+	l.Intro = "Your RSVP was recorded. You need to buy and pay for a ticket to attend."
+	if freeType {
+		l.Intro = "Your RSVP was recorded. Choose a ticket for yourself and pay if your selection has a price."
+	}
+	l.Picture = ""
+	_, public := m.publicInvitation(g["id"])
+	switch {
+	case g["sales_closed"] == "Yes" || g["status"] != "open" || passed(g, time.Now()):
+		l.Intro = "Your RSVP was recorded. You need a ticket to attend. Ticket sales are closed."
+	case !available:
+		l.Intro = "Your RSVP was recorded. You need a ticket to attend. Tickets are currently sold out."
+	case m.students()[person]:
+		l.Intro = "Your RSVP was recorded. Ask a parent to buy your ticket."
+		if freeType {
+			l.Intro = "Your RSVP was recorded. Ask a parent to get your ticket and pay if it has a price."
+		}
+	case visitor && !public || g["theme"] == "":
+		l.Intro += " Contact the hosts for tickets."
+	default:
+		purchase := iv.config.Origin(iv.appOf(g)) + g["path"]
+		button := "Buy tickets"
+		if freeType {
+			button = "Get tickets"
+		}
+		if l.Path == purchase {
+			l.Button = button
+		} else {
+			l.Pay, l.PayLink = button, purchase
+		}
+	}
+	return true
 }
 
 func agesFit(ages string, kid, guest bool) bool {
@@ -326,6 +401,7 @@ func (iv *Invitations) sell(ctx context.Context, event, buyer string, order tick
 func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row, buyer string, payments []string, now time.Time) {
 	lines := []string{}
 	total := 0
+	unpaidTicket := false
 	for _, t := range m.sold(g["id"], "ticket") {
 		for _, mem := range m.Table("MEMBER").Referencing("group", t["id"]) {
 			if mem["member"] != "yes" || (mem["added_by"] != buyer && mem["person"] != buyer) {
@@ -337,12 +413,16 @@ func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row,
 	for _, id := range payments {
 		row, _ := m.Table("PAYMENT").Get(id)
 		total += centsOf(row["amount"])
+		if row["for"] != "" && row["status"] == "" {
+			unpaidTicket = true
+		}
 		if row["for"] == "" {
 			it, _ := m.Table("GROUP").Get(row["group"])
 			lines = append(lines, fmt.Sprintf("%s · $%s", it["name"], row["amount"]))
 		}
 	}
 	l := iv.letter(g, iv.config.Origin(iv.appOf(g))+g["path"])
+	subject := "Your tickets: " + g["name"]
 	l.Heading = "Your tickets"
 	l.Intro = fmt.Sprintf("%s - here's what you have for %s.", m.greeting(buyer), g["name"])
 	l.Rows = [][2]string{{"Tickets", strings.Join(lines, "\n")}}
@@ -353,7 +433,13 @@ func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row,
 		l.PayLink = iv.config.Origin("celebrate") + PayPath(iv.config.PayKey, payments)
 		l.Footnote = "If you've already paid, Stripe has emailed your receipt and there's nothing more to do."
 	}
-	iv.sendNow(ctx, m, g, "notice", []string{buyer}, l.Message("Your tickets: "+g["name"], nil, nil, nil))
+	if unpaidTicket {
+		subject = "Pay for your tickets to " + g["name"]
+		l.Heading = "Pay for your tickets"
+		l.Intro = fmt.Sprintf("Your order for %s includes tickets that still need payment. Pay below to complete your purchase.", g["name"])
+		l.Picture = ""
+	}
+	iv.sendNow(ctx, m, g, "notice", []string{buyer}, l.Message(subject, nil, nil, nil))
 }
 
 func (iv *Invitations) visitorTickets(w http.ResponseWriter, r *http.Request) {

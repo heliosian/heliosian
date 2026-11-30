@@ -82,7 +82,7 @@ func TestTicketsGoToEligibleNamedHoldersAndAreOwedByTheBuyer(t *testing.T) {
 	}
 	h.waitFor("the tickets letter", func() bool {
 		for _, msg := range h.sender.Messages() {
-			if strings.Contains(msg.Subject, "Your tickets") && strings.Contains(msg.Text, "Pay $1345") {
+			if strings.HasPrefix(msg.Subject, "Pay for your tickets to ") && strings.Contains(msg.Text, "Pay $1345") {
 				return true
 			}
 		}

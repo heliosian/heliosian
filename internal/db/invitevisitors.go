@@ -285,13 +285,24 @@ func (iv *Invitations) visitorConfirmation(ctx context.Context, m *Model, g stor
 	l.Heading = "Thanks for your RSVP"
 	l.Intro = fmt.Sprintf("You answered %s to %s. To change your answer, your guests or your answers to the hosts' questions, open your invitation.", answerWord(answer), g["name"])
 	l.Button = "Open your invitation"
-	msg := l.Message("Your RSVP: "+g["name"], nil, nil, nil)
-	if e, ok := iv.calendarEvent(m, g, person, "", link); ok && answer == "yes" {
-		e.RSVP = false
-		l.Calendar = e.GoogleLink()
-		msg = l.Message("Your RSVP: "+g["name"], nil, nil, nil)
-		msg.Attachments = []mail.Attachment{mail.Calendar{Product: brandOf(g).Name, Method: mail.MethodRequest, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
+	subject := "Your RSVP: " + g["name"]
+	var attachments []mail.Attachment
+	if answer == "yes" {
+		ticketNotice := iv.rsvpTicketNotice(m, g, person, &l)
+		if ticketNotice {
+			subject = l.Heading + ": " + g["name"]
+		}
+		if e, ok := iv.calendarEvent(m, g, person, "", l.Path); ok {
+			e.RSVP = false
+			if ticketNotice {
+				e.Description = l.Heading + "\n" + l.Intro + "\n\n" + e.Description
+			}
+			l.Calendar = e.GoogleLink()
+			attachments = []mail.Attachment{mail.Calendar{Product: brandOf(g).Name, Method: mail.MethodRequest, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
+		}
 	}
+	msg := l.Message(subject, nil, nil, nil)
+	msg.Attachments = attachments
 	iv.sendNow(ctx, m, g, "notice", []string{person}, msg)
 }
 
