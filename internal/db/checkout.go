@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"heliosian/internal/access"
@@ -27,6 +28,8 @@ const (
 	stripeSystem = "stripe"
 	payPrefix    = "pay|"
 	metadataMax  = 490
+	// Stripe's shortest checkout is 30 minutes.
+	checkoutHold = 31 * time.Minute
 )
 
 type CheckoutConfig struct {
@@ -38,6 +41,7 @@ type CheckoutConfig struct {
 type Checkout struct {
 	s      *Store
 	config CheckoutConfig
+	places sync.Mutex
 }
 
 func NewCheckout(s *Store, config CheckoutConfig) *Checkout {
@@ -177,7 +181,7 @@ func (c *Checkout) pay(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, back, http.StatusSeeOther)
 		return
 	}
-	url, err := c.open(r.Context(), m, owed, back, r.URL.Path)
+	url, err := c.open(r.Context(), ids, back, r.URL.Path)
 	if err != nil {
 		serve.Error(w, r, err)
 		return
@@ -185,7 +189,11 @@ func (c *Checkout) pay(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, url, http.StatusSeeOther)
 }
 
-func (c *Checkout) open(ctx context.Context, m *Model, owed []store.Row, back, link string) (string, error) {
+func (c *Checkout) open(ctx context.Context, ids []string, back, link string) (string, error) {
+	c.places.Lock()
+	defer c.places.Unlock()
+	m := c.s.Model()
+	owed := m.owedRows(ids)
 	opened := []string{}
 	for _, row := range owed {
 		if row["stripe_checkout"] != "" && !slices.Contains(opened, row["stripe_checkout"]) {
@@ -195,52 +203,154 @@ func (c *Checkout) open(ctx context.Context, m *Model, owed []store.Row, back, l
 	if len(owed) > checkoutLinesMax {
 		return "", access.Invalid("that's more than %d things to pay at once; pay them from each purchase's email", checkoutLinesMax)
 	}
+	live := []stripe.Session{}
 	for _, id := range opened {
 		session, err := c.config.Stripe.Get(ctx, id)
 		if err != nil {
 			return "", err
 		}
-		covers := metadataPayments(session.Metadata)
 		switch session.Status {
 		case "complete":
+			covers := metadataPayments(session.Metadata)
 			owed = slices.DeleteFunc(owed, func(row store.Row) bool { return slices.Contains(covers, row["id"]) })
 		case "open":
-			if sameSet(covers, owed) {
-				return session.URL, nil
-			}
-			if _, err := c.config.Stripe.Expire(ctx, id); err != nil {
-				return "", err
-			}
+			live = append(live, session)
 		}
 	}
 	if len(owed) == 0 {
 		return back, nil
 	}
-	ids := []string{}
+	payable, limited, err := c.payable(ctx, m, owed)
+	if err != nil {
+		return "", err
+	}
+	reuse := ""
+	for _, session := range live {
+		if reuse == "" && sameSet(metadataPayments(session.Metadata), payable) {
+			reuse = session.URL
+			continue
+		}
+		if _, err := c.config.Stripe.Expire(ctx, session.ID); err != nil {
+			return "", err
+		}
+	}
+	if reuse != "" {
+		return reuse, nil
+	}
+	if len(payable) == 0 {
+		return "", access.Refuse(http.StatusConflict, "These tickets can't be paid for right now: they are sold out, someone else is paying for the last place, or their holder isn't coming. A place held in someone's checkout frees up within about half an hour.")
+	}
+	paying := []string{}
 	lines := []stripe.Line{}
-	for _, row := range owed {
-		ids = append(ids, row["id"])
+	for _, row := range payable {
+		paying = append(paying, row["id"])
 		lines = append(lines, m.paymentLine(row))
 	}
-	session, err := c.config.Stripe.Create(ctx, stripe.Checkout{
-		Email:    m.addressOf(owed[0]["person"]),
+	ask := stripe.Checkout{
+		Email:    m.addressOf(payable[0]["person"]),
 		Lines:    lines,
 		Success:  back + "?paid=1",
 		Cancel:   back + "?unpaid=" + strings.TrimPrefix(link, "/open/pay/"),
-		Metadata: paymentMetadata(ids),
-	})
+		Metadata: paymentMetadata(paying),
+	}
+	if limited {
+		ask.Expires = time.Now().Add(checkoutHold)
+	}
+	session, err := c.config.Stripe.Create(ctx, ask)
 	if err != nil {
 		return "", err
 	}
 	edits := []Edit{}
-	for _, id := range ids {
+	for _, id := range paying {
 		edits = append(edits, Edit{Set: id, Cells: map[string]any{"stripe_checkout": session.ID}})
 	}
 	if _, err := Write(ctx, c.s, access.System(stripeSystem), Env{System: stripeSystem, Now: time.Now()}, Batch{Batch: edits}); err != nil {
 		return "", err
 	}
-	slog.InfoContext(ctx, "checkout: opened", "session", session.ID, "payments", len(ids))
+	slog.InfoContext(ctx, "checkout: opened", "session", session.ID, "payments", len(paying))
 	return session.URL, nil
+}
+
+func (c *Checkout) payable(ctx context.Context, m *Model, owed []store.Row) (out []store.Row, limited bool, err error) {
+	asked := map[string]bool{}
+	for _, row := range owed {
+		asked[row["id"]] = true
+	}
+	left := map[string]int{}
+	for _, row := range owed {
+		if !m.tentative(row) {
+			out = append(out, row)
+			continue
+		}
+		if m.declined(row) {
+			continue
+		}
+		g, _ := m.Table("GROUP").Get(row["group"])
+		capacity, _ := strconv.Atoi(g["capacity"])
+		if capacity <= 0 {
+			out = append(out, row)
+			continue
+		}
+		if _, counted := left[g["id"]]; !counted {
+			held, err := c.inCheckout(ctx, m, g["id"], asked)
+			if err != nil {
+				return nil, false, err
+			}
+			left[g["id"]] = capacity - m.placesTaken(g["id"]) - held
+		}
+		if left[g["id"]] > 0 {
+			left[g["id"]]--
+			out = append(out, row)
+			limited = true
+		}
+	}
+	return out, limited, nil
+}
+
+func (c *Checkout) inCheckout(ctx context.Context, m *Model, ticket string, except map[string]bool) (int, error) {
+	holding := map[string]bool{}
+	held := 0
+	for _, row := range m.Table("PAYMENT").Referencing("group", ticket) {
+		id := row["stripe_checkout"]
+		if id == "" || except[row["id"]] || !m.tentative(row) {
+			continue
+		}
+		live, asked := holding[id]
+		if !asked {
+			session, err := c.config.Stripe.Get(ctx, id)
+			if err != nil {
+				return 0, err
+			}
+			live = session.Status != "expired"
+			holding[id] = live
+		}
+		if live {
+			held++
+		}
+	}
+	return held, nil
+}
+
+// The caller holds places, so no new checkout opens between closing these and cancelling their payments.
+func (c *Checkout) closeCheckouts(ctx context.Context, rows []store.Row) error {
+	for _, row := range rows {
+		if row["stripe_checkout"] == "" {
+			continue
+		}
+		session, err := c.config.Stripe.Get(ctx, row["stripe_checkout"])
+		if err != nil {
+			return err
+		}
+		switch session.Status {
+		case "complete":
+			return access.Refuse(http.StatusConflict, "a payment for that ticket has gone through or is processing, so it can't be changed")
+		case "open":
+			if _, err := c.config.Stripe.Expire(ctx, session.ID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func sameSet(ids []string, rows []store.Row) bool {

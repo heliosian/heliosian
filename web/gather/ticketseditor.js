@@ -39,6 +39,7 @@ export function openTicketsWindow(inv) {
   let sold = [];
   let held = [];
   let payments = [];
+  let billed = new Set();
   let selected = '';
   let form = null;
   let drafts = [];
@@ -60,12 +61,13 @@ export function openTicketsWindow(inv) {
     const a = await queries({
       sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item")) (order order asc) (columns kind name price pricing ages capacity description per_person order status))`,
       holders: `(from MEMBER (where (in group ${all}) (= member "yes")) (include person) (columns group person))`,
-      paid: `(from PAYMENT (where (in group ${all})) (columns group for amount status))`,
+      paid: `(from PAYMENT (where (in group ${all})) (columns group for amount status stripe_invoice))`,
       event: `(from GROUP (where (= id ${id})) (columns sales_closed))`,
     });
     wasOnSale = rowsOf(a.event, 'GROUP')[0].sales_closed !== 'Yes';
     onSale = wasOnSale;
     const names = Object.fromEntries(Object.values((a.holders.resources || {}).PERSON || {}).map(p => [p.id, p.name_show || 'A guest']));
+    billed = new Set(rowsOf(a.paid, 'PAYMENT').map(p => p.group));
     payments = rowsOf(a.paid, 'PAYMENT').filter(p => p.status !== 'cancelled');
     held = rowsOf(a.holders, 'MEMBER').map(m => ({...m, name: names[m.person] || 'A guest', pay: payments.find(p => p.group === m.group && p.for === m.person)}));
     sold = rowsOf(a.sold, 'GROUP');
@@ -126,7 +128,9 @@ export function openTicketsWindow(inv) {
     const head = el('div', 'tickets-window-holders-head');
     if (g.kind === 'ticket') {
       const mine = held.filter(h => h.group === g.id);
-      head.append(svg('groups'), el('span', '', mine.length ? `${mine.length} held` : 'None held yet'));
+      const unpaid = mine.filter(h => h.pay && !h.pay.status && !h.pay.stripe_invoice).length;
+      const words = [mine.length - unpaid ? `${mine.length - unpaid} held` : '', unpaid ? `${unpaid} picked, not paid` : ''].filter(Boolean).join(' · ');
+      head.append(svg('groups'), el('span', '', words || 'None held yet'));
       box.append(head);
       for (const h of mine) {
         const state = !h.pay ? 'free' : `$${h.pay.amount} · ${h.pay.status === 'paid' ? 'paid' : 'not paid yet'}`;
@@ -257,7 +261,7 @@ export function openTicketsWindow(inv) {
       return;
     }
     main.append(button(kinds[g.kind].remove, 'trash', 'link-button tickets-window-remove', async () => {
-      const sold = held.some(h => h.group === g.id) || payments.some(p => p.group === g.id);
+      const sold = held.some(h => h.group === g.id) || billed.has(g.id);
       const asked = sold
         ? `Remove ${g.name || 'this'}? Some have already been bought, so it comes off sale and leaves this list, and what was bought stays, still to be paid where it isn’t yet.`
         : `Remove ${g.name || 'this'}? It comes off sale.`;

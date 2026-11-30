@@ -218,7 +218,7 @@ func NewCore(cfg Config) *Core {
 	checkout.RegisterPay(gatherMux)
 	invitationArt.RegisterThemes(celebrateMux)
 	invitations := db.RegisterInvitations(calendarMux, api, dataStore, pictures, tokens, db.InvitationConfig{
-		Sender: cfg.CalendarMail.Sender, ReplyTo: cfg.CalendarMail.ReplyTo, SigningKey: cfg.CalendarMail.SigningKey, Origin: hosts.Origin(cfg.Domain), PayKey: payKey.Sum(nil),
+		Sender: cfg.CalendarMail.Sender, ReplyTo: cfg.CalendarMail.ReplyTo, SigningKey: cfg.CalendarMail.SigningKey, Origin: hosts.Origin(cfg.Domain), PayKey: payKey.Sum(nil), Checkout: checkout,
 	})
 	invitations.RegisterGuestPages(gatherMux)
 	invitations.RegisterVisitorPages(gatherMux)

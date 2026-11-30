@@ -37,28 +37,41 @@ async function load(inv) {
   const id = JSON.stringify(inv.id);
   const sold = `(select GROUP.id (= parent ${id}) (in kind "ticket" "item"))`;
   const a = await queries({
-    sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item") (= status "open")) (order order asc) (columns kind name price pricing ages description per_person))`,
+    sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item")) (order order asc) (columns kind name price pricing ages description per_person status))`,
     people: `(from PERSON (where (or (= id @viewer) (in id (household @viewer)))) (order name_sort asc) (columns name_show child))`,
     students: `(from PERSON (where (or (= id @viewer) (in id (household @viewer))) (student id)) (columns name_show))`,
     me: '(from PERSON (where (= id @viewer)) (columns name_show))',
     held: `(from MEMBER (where (in group ${sold}) (= member "yes") (or ${household} (= guest_of @viewer))) (include person) (columns group person guest_of))`,
-    paid: `(from PAYMENT (where (in group ${sold}) (or (= person @viewer) (in person (household @viewer)))) (columns group person for amount status))`,
+    guests: `(from MEMBER (where (= group ${id}) (= member "yes") (= guest_of @viewer) (in person (select MEMBER.person (= group ${JSON.stringify(inv.rsvpYes)})))) (include person) (columns person))`,
+    paid: `(from PAYMENT (where (in group ${sold}) (or (= person @viewer) (in person (household @viewer)))) (columns group person for amount added status stripe_invoice))`,
+    declined: `(from MEMBER (where (= group ${JSON.stringify(inv.rsvpNo)}) (= member "yes")) (columns person added))`,
     event: `(from GROUP (where (= id ${id})) (columns sales_closed))`,
   });
   a.me = a.me.result[0];
-  const sold_ = rowsOf(a.sold, 'GROUP').map(sellable);
-  const names = Object.fromEntries([...rowsOf(a.people, 'PERSON'), ...Object.values((a.held.resources || {}).PERSON || {})].map(p => [p.id, p.name_show]));
+  const sold_ = rowsOf(a.sold, 'GROUP').map(row => ({...sellable(row), retired: row.status !== 'open'}));
+  const guestPeople = Object.values((a.guests.resources || {}).PERSON || {});
+  const names = Object.fromEntries([...rowsOf(a.people, 'PERSON'), ...Object.values((a.held.resources || {}).PERSON || {}), ...guestPeople].map(p => [p.id, p.name_show]));
   const students = new Set(a.students.result);
-  const kids = new Set([...students, ...rowsOf(a.people, 'PERSON').filter(p => p.child === 'Yes').map(p => p.id)]);
-  const payments = rowsOf(a.paid, 'PAYMENT').filter(p => p.status !== 'cancelled');
+  const kids = new Set([...students, ...[...rowsOf(a.people, 'PERSON'), ...guestPeople].filter(p => p.child === 'Yes').map(p => p.id)]);
+  const outside = new Set(guestPeople.filter(p => p.source === 'guest').map(p => p.id));
+  const soldOut = students.has(a.me) ? [] : (await api('POST', '/api/do/sold-out-tickets', {event: inv.id})).soldOut;
+  const declined = new Map(rowsOf(a.declined, 'MEMBER').map(m => [m.person, m.added]));
+  const billed = rowsOf(a.paid, 'PAYMENT').filter(p => p.status !== 'cancelled');
+  const dropping = billed.filter(p => tentative(p) && p.for && (declined.get(p.for) || '') >= p.added);
+  const payments = billed.filter(p => !dropping.includes(p));
+  const held = rowsOf(a.held, 'MEMBER').filter(m => !dropping.some(p => p.group === m.group && p.for === m.person))
+    .map(m => ({...m, name: names[m.person] || 'A guest', pay: payments.find(p => p.group === m.group && p.for === m.person)}));
   return {
     closed: rowsOf(a.event, 'GROUP')[0].sales_closed === 'Yes',
-    types: sold_.filter(t => t.kind === 'ticket'),
-    items: sold_.filter(t => t.kind === 'item'),
+    types: sold_.filter(t => t.kind === 'ticket' && !t.retired),
+    retired: sold_.filter(t => t.retired && held.some(h => h.group === t.id)),
+    items: sold_.filter(t => t.kind === 'item' && !t.retired),
     people: rowsOf(a.people, 'PERSON').map(p => ({id: p.id, name: p.name_show})).sort((x, y) => (y.id === a.me) - (x.id === a.me)),
     student: students.has(a.me),
-    may: (type, person) => agesFit(type, kids.has(person)),
-    held: rowsOf(a.held, 'MEMBER').map(m => ({...m, name: names[m.person] || 'A guest', pay: payments.find(p => p.group === m.group && p.for === m.person)})),
+    guests: rowsOf(a.guests, 'MEMBER').map(m => ({id: m.person, name: names[m.person] || 'A guest'})),
+    soldOut: new Set(soldOut),
+    may: (type, person) => agesFit(type, kids.has(person)) || (type.ages === 'kids' && outside.has(person)),
+    held,
     owed: payments.filter(p => !p.status),
     extras: payments.filter(p => !p.for),
     me: a.me,
@@ -70,7 +83,7 @@ export function ticketsPanel(inv, details) {
   box.hidden = true;
   const slots = new Map();
   load(inv).then(d => {
-    if (!d.types.length && !d.items.length) {
+    if (!d.types.length && !d.items.length && !d.held.some(h => tentative(h.pay))) {
       return;
     }
     box.hidden = false;
@@ -91,21 +104,31 @@ function paid(pay) {
   return !pay ? 'Free' : pay.status === 'paid' ? 'Paid' : 'Not paid yet';
 }
 
-function owedButton(d) {
-  const due = d.owed.reduce((n, p) => n + centsOf(p.amount), 0);
+function tentative(pay) {
+  return Boolean(pay) && !pay.status && !pay.stripe_invoice;
+}
+
+function payable(d) {
+  return d.owed.filter(p => !(tentative(p) && p.for && d.soldOut.has(p.group)));
+}
+
+function owedButton(d, owed) {
+  const due = owed.reduce((n, p) => n + centsOf(p.amount), 0);
   return button(`Pay ${money(due)} owed`, 'ticket', 'button button-secondary tickets-owed', async () => {
     try {
-      location.href = (await api('POST', '/api/do/checkout', {payments: d.owed.map(p => p.id)})).pay;
+      location.href = (await api('POST', '/api/do/checkout', {payments: owed.map(p => p.id)})).pay;
     } catch (err) {
       toast(err.message);
     }
   });
 }
 
-function paint(box, inv, d, slots, details) {
+function paint(box, inv, loaded, slots, details) {
+  let d = loaded;
   box.replaceChildren();
   const words = lookWords(inv.look);
   const typeOf = id => d.types.find(t => t.id === id);
+  const heldType = id => typeOf(id) || d.retired.find(t => t.id === id);
   const itemOf = id => d.items.find(t => t.id === id);
   for (const node of slots.values()) {
     node.replaceChildren();
@@ -143,12 +166,30 @@ function paint(box, inv, d, slots, details) {
     amounts.push(input);
     return input;
   };
-  const holderRow = (label, choices, holder) => {
-    const row = el('div', 'tickets-row');
+  const ticketLabelOf = () => {
+    const label = el('span', 'tickets-slot-label');
+    label.append(svg('ticket'), el('span', '', 'Ticket'));
+    return label;
+  };
+  const typeSelect = choices => {
     const pick = el('select', 'tickets-type');
+    pick.setAttribute('aria-label', 'Ticket');
     for (const t of choices) {
-      pick.append(new Option(ticketLabel(t), t.id));
+      const gone = d.soldOut.has(t.id);
+      const option = new Option(gone ? `${ticketLabel(t)} · sold out` : ticketLabel(t), t.id);
+      option.disabled = gone;
+      pick.append(option);
     }
+    return pick;
+  };
+  const holderRow = (choices, holder, optional) => {
+    const row = el('div', 'tickets-row');
+    const pick = typeSelect(choices);
+    if (optional) {
+      pick.prepend(new Option('No ticket', ''));
+    }
+    const open = [...pick.options].find(o => !o.disabled);
+    pick.value = optional || !open ? '' : open.value;
     const amount = amountInput(0);
     amount.hidden = true;
     pick.addEventListener('change', () => {
@@ -157,7 +198,7 @@ function paint(box, inv, d, slots, details) {
       amount.value = t && t.suggested && t.cents ? String(t.cents / 100) : '';
       tally();
     });
-    row.append(label, pick, amount);
+    row.append(ticketLabelOf(), pick, amount);
     row.entry = {
       pick: () => {
         const t = typeOf(pick.value);
@@ -172,40 +213,135 @@ function paint(box, inv, d, slots, details) {
     pick.dispatchEvent(new Event('change'));
     return row;
   };
+  const owed = el('div', 'tickets-owed-slot');
+  const paintOwed = () => {
+    const due = payable(d);
+    owed.replaceChildren(...(due.length ? [owedButton(d, due)] : []));
+  };
+  const changeable = has => tentative(has.pay) && d.people.some(p => p.id === has.pay.person);
+  const unpaidRow = (has, redraw) => {
+    const wrap = el('div', 'tickets-pending');
+    const row = el('div', 'tickets-row');
+    const current = heldType(has.group);
+    const choices = [...(current.retired ? [current] : []), ...d.types.filter(t => t.id === has.group || (!d.closed && d.may(t, has.person)))];
+    const pick = typeSelect(choices);
+    pick.prepend(new Option('No ticket', ''));
+    const mine = [...pick.options].find(o => o.value === has.group);
+    mine.disabled = false;
+    pick.value = has.group;
+    const amount = el('input', 'tickets-amount');
+    amount.inputMode = 'decimal';
+    amount.placeholder = '$0';
+    amount.value = has.pay.amount.replace(/[$\s]/g, '');
+    amount.hidden = !current.suggested;
+    amount.disabled = d.closed || current.retired;
+    let unsaved = false;
+    const change = async () => {
+      unsaved = false;
+      const t = typeOf(pick.value);
+      const value = t && t.suggested ? amount.value.trim() || '0' : '';
+      if (!amountOk(value)) {
+        toast('Write each amount as dollars, like 25 or 25.50.');
+        redraw();
+        return;
+      }
+      if (t && !(t.suggested ? centsOf(value) : t.cents) && !confirm('A free ticket can’t be changed here once you take it. Take it?')) {
+        redraw();
+        return;
+      }
+      pick.disabled = true;
+      amount.disabled = true;
+      try {
+        await api('POST', '/api/do/change-ticket', {event: inv.id, person: has.person, type: pick.value, amount: value});
+        toast(pick.value ? 'Ticket changed.' : 'Ticket removed.');
+      } catch (err) {
+        toast(err.message);
+      }
+      try {
+        d = await load(inv);
+      } catch (err) {
+        toast(err.message);
+        return;
+      }
+      redraw();
+      paintOwed();
+    };
+    pick.addEventListener('change', () => {
+      const t = typeOf(pick.value);
+      amount.hidden = !(t && t.suggested);
+      if (t && t.suggested) {
+        amount.value = t.cents ? String(t.cents / 100) : '';
+        if (!t.cents) {
+          unsaved = true;
+          amount.disabled = false;
+          amount.focus();
+          return;
+        }
+      }
+      change();
+    });
+    amount.addEventListener('change', change);
+    const left = e => {
+      if (unsaved && e.relatedTarget !== pick && e.relatedTarget !== amount) {
+        change();
+      }
+    };
+    pick.addEventListener('blur', left);
+    amount.addEventListener('blur', left);
+    row.append(ticketLabelOf(), pick, amount);
+    wrap.append(row, el('div', 'tickets-slot-held', d.soldOut.has(has.group) ? 'Sold out · can’t be paid unless a place opens' : 'Not paid yet · not held until paid'));
+    return wrap;
+  };
+  const ticketSlot = (node, person, name) => {
+    let entry = null;
+    const redraw = () => {
+      if (entry) {
+        rows.splice(rows.indexOf(entry), 1);
+        entry = null;
+      }
+      node.replaceChildren();
+      const has = d.held.find(h => h.person === person);
+      const who = name ? [el('div', 'tickets-slot-name', name)] : [];
+      if (has && changeable(has)) {
+        node.append(...who, unpaidRow(has, redraw));
+      } else if (has) {
+        const t = heldType(has.group);
+        node.append(el('div', 'tickets-slot-held', `${name ? `${name} · ` : ''}${t ? t.name : 'Ticket'} ticket · ${paid(has.pay)}`));
+      } else {
+        const choices = d.closed ? [] : d.types.filter(t => d.may(t, person));
+        if (choices.length) {
+          const row = holderRow(choices, () => ({person}), true);
+          entry = row.entry;
+          node.append(...who, row);
+        }
+      }
+      tally();
+    };
+    redraw();
+  };
   for (const [person, node] of slots) {
-    if (!person) {
-      continue;
-    }
-    const has = d.held.find(h => h.person === person);
-    if (has) {
-      const t = typeOf(has.group);
-      node.append(el('div', 'tickets-slot-held', `${t ? t.name : 'Ticket'} ticket · ${paid(has.pay)}`));
-      continue;
-    }
-    if (d.closed) {
-      continue;
-    }
-    const choices = d.types.filter(t => d.may(t, person));
-    if (choices.length) {
-      const label = el('span', 'tickets-slot-label');
-      label.append(svg('ticket'), el('span', '', 'Ticket'));
-      node.append(holderRow(label, choices, () => ({person})));
+    if (person) {
+      ticketSlot(node, person);
     }
   }
   const home = slots.get('') || box;
   const household = new Set(d.people.map(p => p.id));
-  for (const h of d.held.filter(x => !household.has(x.person))) {
-    const t = typeOf(h.group);
-    home.append(el('div', 'tickets-slot-held', `${h.name} · ${t ? t.name : 'Ticket'} ticket · ${paid(h.pay)}`));
+  const others = new Map([
+    ...d.held.filter(h => !slots.has(h.person) && (!household.has(h.person) || changeable(h))).map(h => [h.person, h.name]),
+    ...d.guests.filter(g => !slots.has(g.id) && !household.has(g.id) && !d.closed && d.types.some(t => d.may(t, g.id))).map(g => [g.id, g.name]),
+  ]);
+  for (const [person, name] of others) {
+    const node = el('div', 'tickets-guest-line');
+    home.append(node);
+    ticketSlot(node, person, name);
   }
   if (d.closed) {
     box.append(el('p', 'hint tickets-closed', 'Tickets aren’t on sale right now.'));
     for (const x of d.extras) {
       box.append(el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${paid(x)}`));
     }
-    if (d.owed.length) {
-      box.append(owedButton(d));
-    }
+    paintOwed();
+    box.append(owed);
     return;
   }
   const guests = el('div', 'tickets-guests');
@@ -233,12 +369,10 @@ function paint(box, inv, d, slots, details) {
     });
     line.append(face, name, remove);
     const answers = {};
-    const label = el('span', 'tickets-slot-label');
-    label.append(svg('ticket'), el('span', '', 'Ticket'));
-    row = holderRow(label, choices, () => ({
+    row = holderRow(choices, () => ({
       name: name.value.trim(), ...(child ? {child: true} : {}),
       answers: Object.entries(answers).filter(([, v]) => v).map(([question, value]) => ({question, value})),
-    }));
+    }), false);
     const ticket = el('div', 'reply-ticket-line');
     const mark = el('span', 'reply-sent-said is-yes');
     mark.append(svg('check'));
@@ -297,10 +431,8 @@ function paint(box, inv, d, slots, details) {
     }
     box.append(support);
   }
-  if (d.owed.length) {
-    box.append(owedButton(d));
-  }
-  box.append(total, go);
+  paintOwed();
+  box.append(owed, total, go);
   tally();
   const submit = async () => {
     if (amounts.some(i => i.isConnected && !i.hidden && !amountOk(i.value))) {

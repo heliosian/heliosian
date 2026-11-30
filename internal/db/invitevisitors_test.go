@@ -24,7 +24,7 @@ func newVisitorHarness(t *testing.T) *visitorHarness {
 	t.Helper()
 	s := sample(t)
 	gather := mailtest.NewRecorder(mailtest.From)
-	iv := &Invitations{s: s, pics: newPictures(s), limits: newVisitorLimits(), config: InvitationConfig{Sender: gather.Mailgun, ReplyTo: whenReply, Origin: testOrigin}}
+	iv := &Invitations{s: s, pics: newPictures(s), limits: newVisitorLimits(), config: InvitationConfig{Checkout: NewCheckout(s, CheckoutConfig{}), Sender: gather.Mailgun, ReplyTo: whenReply, Origin: testOrigin}}
 	mux := http.NewServeMux()
 	iv.RegisterVisitorPages(mux)
 	apply(t, s, []Edit{

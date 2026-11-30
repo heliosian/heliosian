@@ -15,8 +15,10 @@ import (
 	"time"
 
 	"heliosian/internal/access"
+	"heliosian/internal/intercept"
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
+	"heliosian/internal/stripe"
 	"heliosian/internal/testkit/mailtest"
 )
 
@@ -33,6 +35,8 @@ type inviteHarness struct {
 	sender *mailtest.Recorder
 	gather *mailtest.Recorder
 	event  string
+
+	checkout *Checkout
 }
 
 func newInviteHarness(t *testing.T) *inviteHarness {
@@ -40,7 +44,10 @@ func newInviteHarness(t *testing.T) *inviteHarness {
 	s := sample(t)
 	h := &inviteHarness{t: t, s: s, mux: http.NewServeMux(), sender: mailtest.NewRecorder(mailtest.From)}
 	h.gather = h.sender
+	intercept.Install(stripe.Host, intercept.Stripe("http://127.0.0.1:1"+StripeHookPath, testHookSecret))
+	h.checkout = NewCheckout(s, CheckoutConfig{Stripe: &stripe.Client{Key: "test", WebhookSecret: testHookSecret}, Key: testPayKey, Origin: testOrigin})
 	iv := RegisterInvitations(h.mux, h.mux, s, newPictures(s), testTokens, InvitationConfig{
+		Checkout: h.checkout, PayKey: testPayKey,
 		Sender: h.sender.Mailgun, ReplyTo: whenReply, SigningKey: loopSigningKey, Origin: func(app string) string { return "https://" + app + ".test" },
 	})
 	iv.Start()

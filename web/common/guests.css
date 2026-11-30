@@ -538,7 +538,19 @@ button.rsvp-row-said:hover strong { text-decoration: underline; text-underline-o
 
 .tickets-guest-slot { display: flex; flex-direction: column; gap: 0; padding-bottom: 12px; }
 
-.tickets-guest-slot > .tickets-slot-held { padding: 10px 0; border-top: 1px solid var(--line); }
+.tickets-guest-line { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+
+.tickets-slot-name { font-size: 14px; font-weight: 600; }
+
+.tickets-pending { display: flex; flex-direction: column; gap: 4px; }
+
+.tickets-guest-line .tickets-row { justify-content: flex-start; flex-wrap: nowrap; gap: 10px; }
+
+.tickets-slot .tickets-amount, .tickets-guest-line .tickets-amount { flex-shrink: 0; }
+
+.tickets-guest-line .tickets-type { flex: 1; min-width: 0; padding: 8px 10px; }
+
+.tickets-owed-slot:empty { display: none; }
 
 .tickets-guest-slot .tickets-guests { display: flex; flex-direction: column; }
 

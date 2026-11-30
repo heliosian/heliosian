@@ -65,6 +65,7 @@ func (iv *Invitations) run() {
 }
 
 func (iv *Invitations) pass(ctx context.Context) {
+	iv.dropDeclined(ctx)
 	iv.autoInvite(ctx)
 	iv.autoRemind(ctx)
 	iv.sendQueued(ctx)

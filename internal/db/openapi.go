@@ -236,6 +236,8 @@ func spec() schema {
 		}}}},
 	}
 	schemas["Written"] = schema{"type": "object", "properties": schema{"result": schema{"type": "array", "items": schema{"type": "string"}, "description": "The ID each write touched."}}}
+	schemas["Empty"] = schema{"type": "object"}
+	schemas["Places"] = schema{"type": "object", "properties": schema{"soldOut": schema{"type": "array", "items": schema{"type": "string"}, "description": "The sold-out tickets' IDs."}}}
 	schemas["Stored"] = schema{"type": "object", "properties": schema{
 		"result": schema{"type": "array", "items": schema{"type": "string"}},
 		"hash":   schema{"type": "string", "description": "The SHA-256 of the stored file."},
@@ -530,11 +532,40 @@ func spec() schema {
 				"responses": refusals(schema{"200": answers("The parent DOCUMENT and the page image's hash.", "Stored"), "400": failure("A stale source PDF, inconsistent page numbers, or an invalid PNG.")}),
 			},
 		},
+		"/api/do/change-ticket": schema{
+			"post": schema{
+				"tags":        []string{"do"},
+				"summary":     "Switch or drop an unpaid ticket",
+				"description": "Switches someone's ticket that is still unpaid and not invoiced to another of the event's tickets, or drops it: its payment is cancelled and any open checkout naming it expired. Only the household paying for it may. Switching needs tickets on sale; a paid or free ticket is refused, as is one whose payment has gone through or is processing.",
+				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": schema{
+					"type":     "object",
+					"required": []string{"event", "person"},
+					"properties": schema{
+						"event":  schema{"type": "string", "pattern": idPattern(GroupPrefix)},
+						"person": schema{"type": "string", "pattern": idPattern(PersonPrefix), "description": "Who holds the unpaid ticket."},
+						"type":   schema{"type": "string", "description": "The ticket to switch to; blank drops it."},
+						"amount": schema{"type": "string", "description": "What to pay, in dollars, where the ticket's pricing is suggested."},
+					},
+				}}}},
+				"responses": refusals(schema{"200": answers("Changed.", "Empty"), "400": failure("A ticket the event doesn't sell, not for their age, or sold out."), "409": failure("No unpaid ticket there, or its payment is going through.")}),
+			},
+		},
+		"/api/do/sold-out-tickets": schema{
+			"post": schema{
+				"tags":        []string{"do"},
+				"summary":     "Which of an event's tickets are sold out",
+				"description": "Lists the event's tickets with a limit whose places are all taken by paid or free tickets.",
+				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": schema{
+					"type": "object", "required": []string{"event"}, "properties": schema{"event": schema{"type": "string", "pattern": idPattern(GroupPrefix)}},
+				}}}},
+				"responses": refusals(schema{"200": answers("The sold-out tickets, in soldOut.", "Places")}),
+			},
+		},
 		"/api/do/buy-tickets": schema{
 			"post": schema{
 				"tags":        []string{"do"},
 				"summary":     "Buy an event's tickets and items",
-				"description": "Takes the event's tickets for people in the caller's household, of each ticket's ages, or for guests named here (a guest marked child takes no adults' ticket), at most one each and while there is room, and its items, paying a ticket's or item's price or, where its pricing is suggested, the amount given (nothing, or at least $0.50). Writes a membership of the ticket for each, and a payment the caller owes for each one that costs something, all at once, and mails the caller what they have; answers a pay link for those payments.",
+				"description": "Takes the event's tickets for people in the caller's household or guests the caller brought, of each ticket's ages, or for guests named here (a guest marked child takes no adults' ticket), at most one each and while there is room (a ticket not yet paid for takes no place), and its items, paying a ticket's or item's price or, where its pricing is suggested, the amount given (nothing, or at least $0.50). Writes a membership of the ticket for each, and a payment the caller owes for each one that costs something, all at once, and mails the caller what they have; answers a pay link for those payments.",
 				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": schema{
 					"type":     "object",
 					"required": []string{"event"},
@@ -542,7 +573,7 @@ func spec() schema {
 						"event": schema{"type": "string", "pattern": idPattern(GroupPrefix)},
 						"tickets": schema{"type": "array", "items": schema{"type": "object", "required": []string{"type"}, "properties": schema{
 							"type":   schema{"type": "string", "pattern": idPattern(GroupPrefix), "description": "The ticket, a GROUP of kind ticket under the event."},
-							"person": schema{"type": "string", "pattern": idPattern(PersonPrefix), "description": "Who holds it, in the caller's household."},
+							"person": schema{"type": "string", "pattern": idPattern(PersonPrefix), "description": "Who holds it, in the caller's household or a guest the caller brought."},
 							"name":   schema{"type": "string", "description": "A guest's name, in place of person."},
 							"child":  schema{"type": "boolean", "description": "The named guest is a child."},
 							"answers": schema{"type": "array", "description": "The named guest's answers to the event's questions for them.", "items": schema{"type": "object", "required": []string{"question", "value"}, "properties": schema{

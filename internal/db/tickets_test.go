@@ -36,6 +36,13 @@ func (h *inviteHarness) buy(as string, order map[string]any) (*httptest.Response
 	return rec, bought
 }
 
+func (h *inviteHarness) pay(group string) {
+	h.t.Helper()
+	for _, p := range h.s.Model().Table("PAYMENT").Referencing("group", group) {
+		h.setup([]Edit{{Set: p["id"], Cells: map[string]any{"status": "paid"}}})
+	}
+}
+
 func (h *inviteHarness) owed(group string) []string {
 	out := []string{}
 	for _, p := range h.s.Model().Table("PAYMENT").Referencing("group", group) {
@@ -112,6 +119,7 @@ func TestTicketsRefuseTheIneligibleTheTakenAndTheFull(t *testing.T) {
 	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.pwyw, "person": student}}}); rec.Code == http.StatusOK {
 		t.Error("a student who holds a ticket took another")
 	}
+	h.pay(ts.childcare)
 	if rec, _ := h.buy(maya, map[string]any{"tickets": []map[string]any{{"type": ts.childcare, "name": "Kit"}}}); rec.Code == http.StatusOK {
 		t.Error("a full ticket sold another")
 	}

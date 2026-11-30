@@ -37,6 +37,7 @@ type Checkout struct {
 	Success  string
 	Cancel   string
 	Metadata map[string]string
+	Expires  time.Time
 }
 
 type Session struct {
@@ -88,6 +89,9 @@ func (c *Client) Create(ctx context.Context, co Checkout) (Session, error) {
 		"cancel_url":              {co.Cancel},
 		"customer_email":          {co.Email},
 		"payment_method_types[0]": {"card"},
+	}
+	if !co.Expires.IsZero() {
+		form.Set("expires_at", strconv.FormatInt(co.Expires.Unix(), 10))
 	}
 	for i, l := range co.Lines {
 		prefix := fmt.Sprintf("line_items[%d]", i)
