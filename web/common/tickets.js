@@ -142,6 +142,7 @@ function paint(box, inv, loaded, slots, details) {
   const total = el('div', 'tickets-total');
   const go = button('Get Tickets', 'ticket', 'button tickets-go', () => submit());
   go.append(svg('arrow'));
+  const owed = el('div', 'tickets-owed-slot');
   const tally = () => {
     let cents = 0;
     let count = 0;
@@ -152,11 +153,15 @@ function paint(box, inv, loaded, slots, details) {
         cents += pick.cents * (pick.quantity || 1);
       }
     }
+    const due = payable(d);
+    const all = count + due.length;
+    const sum = cents + due.reduce((n, p) => n + centsOf(p.amount), 0);
     const label = el('span', 'tickets-total-label');
-    label.append(el('strong', '', 'Total'), el('span', '', ` (${count} ${count === 1 ? 'item' : 'items'})`));
-    total.replaceChildren(label, el('strong', 'tickets-total-sum', money(cents)));
-    go.querySelector('span').textContent = cents ? 'Continue to Payment' : 'Get Tickets';
+    label.append(el('strong', '', 'Total'), el('span', '', ` (${all} ${all === 1 ? 'item' : 'items'})`));
+    total.replaceChildren(label, el('strong', 'tickets-total-sum', money(sum)));
+    go.querySelector('span').textContent = count && sum ? 'Continue to Payment' : 'Get Tickets';
     go.disabled = !count;
+    owed.replaceChildren(...(due.length && !count ? [owedButton(d, due)] : []));
   };
   const amountInput = cents => {
     const input = el('input', 'tickets-amount');
@@ -211,11 +216,6 @@ function paint(box, inv, loaded, slots, details) {
     pick.dispatchEvent(new Event('change'));
     return row;
   };
-  const owed = el('div', 'tickets-owed-slot');
-  const paintOwed = () => {
-    const due = payable(d);
-    owed.replaceChildren(...(due.length ? [owedButton(d, due)] : []));
-  };
   const changeable = has => tentative(has.pay) && d.people.some(p => p.id === has.pay.person);
   const unpaidRow = (has, redraw) => {
     const wrap = el('div', 'tickets-pending');
@@ -261,7 +261,6 @@ function paint(box, inv, loaded, slots, details) {
         return;
       }
       redraw();
-      paintOwed();
     };
     pick.addEventListener('change', () => {
       const t = typeOf(pick.value);
@@ -337,7 +336,7 @@ function paint(box, inv, loaded, slots, details) {
     for (const x of d.extras) {
       box.append(el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${paid(x)}`));
     }
-    paintOwed();
+    tally();
     box.append(owed);
     return;
   }
@@ -430,7 +429,6 @@ function paint(box, inv, loaded, slots, details) {
     }
     box.append(support);
   }
-  paintOwed();
   box.append(owed, total, go);
   tally();
   const submit = async () => {
@@ -444,7 +442,7 @@ function paint(box, inv, loaded, slots, details) {
       return;
     }
     const picks = rows.map(r => r.pick()).filter(Boolean);
-    const order = {event: inv.id, tickets: picks.filter(p => p.ticket).map(p => p.ticket), items: picks.filter(p => p.item).map(p => p.item)};
+    const order = {event: inv.id, tickets: picks.filter(p => p.ticket).map(p => p.ticket), items: picks.filter(p => p.item).map(p => p.item), owed: payable(d).map(p => p.id)};
     if (order.tickets.some(t => 'name' in t && !t.name)) {
       toast('Give each guest a name.');
       return;

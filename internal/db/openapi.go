@@ -587,10 +587,11 @@ func spec() schema {
 							"quantity": schema{"type": "integer", "minimum": 0, "description": "How many, for an item at a set price; with what the caller already bought, at most its per_person."},
 							"amount":   schema{"type": "string", "description": "What to pay, in dollars, where the item's pricing is suggested."},
 						}}},
+						"owed": schema{"type": "array", "description": "Unpaid payments of the caller's household to pay in the same checkout; any that aren't theirs or aren't owed are left out.", "items": schema{"type": "string", "pattern": idPattern(PaymentPrefix)}},
 					},
 				}}}},
 				"responses": refusals(schema{
-					"200": schema{"description": "How many tickets, and the pay link when anything is owed.", "content": schema{"application/json": schema{"schema": schema{
+					"200": schema{"description": "How many tickets, and the pay link when anything is owed, covering this order's payments and the owed ones named.", "content": schema{"application/json": schema{"schema": schema{
 						"type":       "object",
 						"properties": schema{"tickets": schema{"type": "integer"}, "pay": schema{"type": "string"}},
 					}}}},

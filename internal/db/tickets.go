@@ -67,6 +67,7 @@ type ticketOrder struct {
 	Event   string       `json:"event"`
 	Tickets []ticketPick `json:"tickets"`
 	Items   []itemPick   `json:"items"`
+	Owed    []string     `json:"owed"`
 }
 
 func (m *Model) itemsBought(item, buyer string) int {
@@ -619,6 +620,11 @@ func (iv *Invitations) buyTickets(ctx context.Context, m *Model, env Env, actor 
 	if err := iv.mayBuy(ctx, m, env, order.Event); err != nil {
 		return ticketsBought{}, err
 	}
+	owed, err := m.owedBy(ctx, env, order.Owed)
+	if err != nil {
+		return ticketsBought{}, err
+	}
+	order.Owed = owed
 	return iv.sell(ctx, order.Event, env.Viewer, order, time.Now())
 }
 
@@ -657,8 +663,8 @@ func (iv *Invitations) sell(ctx context.Context, event, buyer string, order tick
 	if err != nil {
 		return ticketsBought{}, err
 	}
-	if len(payments) > 0 {
-		bought.Pay = PayPath(iv.config.PayKey, payments)
+	if due := append(slices.Clone(payments), order.Owed...); len(due) > 0 {
+		bought.Pay = PayPath(iv.config.PayKey, due)
 	}
 	m := iv.s.Model()
 	g, _ := m.Table("GROUP").Get(event)

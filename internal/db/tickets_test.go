@@ -98,6 +98,23 @@ func TestTicketsGoToEligibleNamedHoldersAndAreOwedByTheBuyer(t *testing.T) {
 	})
 }
 
+func TestANewOrderPaysWhatIsAlreadyOwedToo(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	h.buy(rowan, order(ts.adult, parent))
+	earlier := h.s.Model().Table("PAYMENT").Referencing("group", ts.adult)[0]["id"]
+	got := map[string]any{"tickets": []map[string]any{{"type": ts.childcare, "person": student}}, "owed": []string{earlier}}
+	rec, bought := h.buy(rowan, got)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("buying answered %d %s", rec.Code, rec.Body)
+	}
+	now := h.s.Model().Table("PAYMENT").Referencing("group", ts.childcare)[0]["id"]
+	ids, ok := payToken(h.checkout.config.Key, strings.TrimPrefix(bought.Pay, "/open/pay/"))
+	if !ok || !slices.Equal(ids, []string{now, earlier}) {
+		t.Errorf("the pay link covers %v, not %v", ids, []string{now, earlier})
+	}
+}
+
 func TestTicketsRefuseTheIneligibleTheTakenAndTheFull(t *testing.T) {
 	h := newInviteHarness(t)
 	ts := h.ticketTypes()
