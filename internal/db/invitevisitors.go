@@ -189,9 +189,10 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 		}
 	}
 	var event, buyer string
-	var payments []string
+	var payments, notes []string
+	var taken int
 	_, err = iv.s.Transact(r.Context(), access.System(visitorReplies), func(tx *store.Tx[Model]) error {
-		event, buyer, payments = "", "", nil
+		event, buyer, payments, notes, taken = "", "", nil, nil, 0
 		m := iv.s.In(tx)
 		g, ok := m.publicInvitation(key)
 		if !ok || g["status"] == "cancelled" {
@@ -203,14 +204,23 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 		if ask.Answer != "yes" && ask.Answer != "no" && !(ask.Answer == "maybe" && g["maybe"] == "Yes") {
 			return access.Invalid("answer yes or no, not %q", ask.Answer)
 		}
+		ticketGuests := false
 		for i := range ask.Guests {
-			if !m.visitorsBringGuests(g) && !holding["guest"+strconv.Itoa(i)] {
-				return access.Forbidden("this invitation doesn't take guests")
+			if !m.visitorsBringGuests(g) {
+				if !holding["guest"+strconv.Itoa(i)] {
+					return access.Forbidden("this invitation doesn't take guests")
+				}
+				ticketGuests = true
 			}
 		}
-		if ask.ordering() {
+		ordering := ask.ordering()
+		if ordering {
 			if err := onSale(g, now); err != nil {
-				return err
+				if ticketGuests {
+					return err
+				}
+				ordering = false
+				notes = []string{"Tickets aren’t on sale right now, so none were added."}
 			}
 		}
 		at := stamp(now)
@@ -228,7 +238,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 		}
 		if !strings.HasPrefix(person, "@") && m.keptOff(g, person) {
 			if ask.ordering() {
-				return access.Forbidden("we couldn't take that order; contact the hosts")
+				notes = []string{"We couldn’t add your tickets or support. Contact the hosts."}
 			}
 			return nil
 		}
@@ -300,7 +310,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 		}
 		edits = append(edits, replies...)
 		written, err := stageEdits(iv.s, tx, Env{System: visitorReplies, Now: now}, edits, "visitor rsvp", true)
-		if err != nil || !ask.ordering() {
+		if err != nil || !ordering {
 			return err
 		}
 		if personAt >= 0 {
@@ -316,14 +326,14 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 			}
 		}
 		event, buyer = g["id"], person
-		payments, err = iv.stageVisitorOrder(tx, event, buyer, ask, ids, typed, held, now)
+		payments, taken, notes, err = iv.stageVisitorOrder(tx, event, buyer, ask, ids, typed, held, now)
 		return err
 	})
 	if err != nil {
 		return ticketsBought{}, err
 	}
-	bought := ticketsBought{Tickets: len(ask.Tickets)}
-	if event == "" {
+	bought := ticketsBought{Tickets: taken, Notes: notes}
+	if event == "" || (taken == 0 && len(payments) == 0) {
 		return bought, nil
 	}
 	if len(payments) > 0 {
@@ -335,34 +345,61 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 	return bought, nil
 }
 
-func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer string, ask visitorAnswerAsk, ids, typed map[string]string, held map[string]int, now time.Time) ([]string, error) {
+func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer string, ask visitorAnswerAsk, ids, typed map[string]string, held map[string]int, now time.Time) (payments []string, taken int, notes []string, err error) {
 	m := iv.s.In(tx)
 	g, _ := m.Table("GROUP").Get(event)
 	order := ticketOrder{Event: event, Items: ask.Items}
+	taking := map[string]int{}
 	for _, t := range ask.Tickets {
 		holder := ids[t.Person]
+		skippable := t.Person == "" || m.visitorsBringGuests(g)
 		if m.ticketHolder(event, holder) {
-			return nil, access.Invalid("%s already has a ticket. Choose No ticket for them to send your RSVP. If it isn't paid yet, pay from the link in your tickets email.", typed[t.Person])
+			picks := m.tentativePicks(event, holder)
+			if len(picks) != 1 || picks[0]["group"] != t.Type || picks[0]["person"] != buyer {
+				notes = append(notes, fmt.Sprintf("%s already has a ticket, so we didn’t add another.", typed[t.Person]))
+			} else if cents, ok := amountCents(t.Amount); t.Amount != "" && !(ok && cents == centsOf(picks[0]["amount"])) {
+				notes = append(notes, fmt.Sprintf("%s already has this ticket, unpaid, at $%s, and we didn’t change the amount. You can pay it from the link in your tickets email.", typed[t.Person], picks[0]["amount"]))
+			} else {
+				payments = append(payments, picks[0]["id"])
+			}
+			continue
 		}
 		kind, ok := m.Table("GROUP").Get(t.Type)
 		if p, _ := m.Table("PERSON").Get(holder); ok && !agesFit(kind["ages"], m.isKid(holder), p["source"] == "guest") {
-			return nil, access.Invalid("%s can't hold a %s ticket", typed[t.Person], kind["name"])
+			if !skippable {
+				return nil, 0, nil, access.Invalid("%s can't hold a %s ticket", typed[t.Person], kind["name"])
+			}
+			notes = append(notes, fmt.Sprintf("%s can’t hold a %s ticket, so none was added for them.", typed[t.Person], kind["name"]))
+			continue
 		}
+		if ok && kind["parent"] == event && skippable {
+			cents, err := paidCents(kind, t.Amount)
+			if err != nil {
+				return nil, 0, nil, err
+			}
+			if !m.hasRoom(kind, taking[t.Type]+1, cents, held) {
+				notes = append(notes, fmt.Sprintf("%s tickets are sold out, so %s doesn’t have one.", kind["name"], typed[t.Person]))
+				continue
+			}
+		}
+		taking[t.Type]++
 		order.Tickets = append(order.Tickets, ticketPick{Type: t.Type, Person: holder, Amount: t.Amount})
+	}
+	if len(order.Tickets)+len(order.Items) == 0 {
+		return payments, 0, notes, nil
 	}
 	edits, paid, err := m.ticketEdits(g, buyer, order, stamp(now), held)
 	if err != nil {
-		return nil, err
+		return nil, 0, nil, err
 	}
 	written, err := stageEdits(iv.s, tx, Env{System: ticketSystem, Viewer: buyer, Now: now}, edits, "tickets", true)
 	if err != nil {
-		return nil, err
+		return nil, 0, nil, err
 	}
-	payments := []string{}
 	for _, i := range paid {
 		payments = append(payments, written[i])
 	}
-	return payments, nil
+	return payments, len(order.Tickets), notes, nil
 }
 
 func (m *Model) visitorReplyEdits(g store.Row, replies []extReply, people map[string]string, familyID *string, by, at string) ([]Edit, error) {

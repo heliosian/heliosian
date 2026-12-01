@@ -3,7 +3,7 @@ import {api} from '/api.js';
 import {el, svg, button, toast} from '/elements.js';
 import {lookWords} from '/themes.js';
 import {personQuestions, questionField, replyKey} from '/questionfields.js';
-import {addonRow} from '/addons.js';
+import {addonRow, likelyTicket} from '/addons.js';
 
 const household = '(or (= person @viewer) (in person (household @viewer)))';
 
@@ -71,6 +71,7 @@ async function load(inv) {
     guests: rowsOf(a.guests, 'MEMBER').map(m => ({id: m.person, name: names[m.person] || 'A guest'})),
     soldOut: new Set(soldOut),
     may: (type, person) => agesFit(type, kids.has(person)) || (type.ages === 'kids' && outside.has(person)),
+    child: person => kids.has(person),
     held,
     owed: payments.filter(p => !p.status),
     extras: payments.filter(p => !p.for),
@@ -182,14 +183,11 @@ function paint(box, inv, loaded, slots, details) {
     }
     return pick;
   };
-  const holderRow = (choices, holder, optional) => {
+  const holderRow = (choices, holder, child) => {
     const row = el('div', 'tickets-row');
     const pick = typeSelect(choices);
-    if (optional) {
-      pick.prepend(new Option('No ticket', ''));
-    }
-    const open = [...pick.options].find(o => !o.disabled);
-    pick.value = optional || !open ? '' : open.value;
+    const open = likelyTicket(choices.filter(t => !d.soldOut.has(t.id)), child);
+    pick.value = open ? open.id : '';
     const amount = amountInput(0);
     amount.hidden = true;
     pick.addEventListener('change', () => {
@@ -225,7 +223,6 @@ function paint(box, inv, loaded, slots, details) {
     const current = heldType(has.group);
     const choices = [...(current.retired ? [current] : []), ...d.types.filter(t => t.id === has.group || (!d.closed && d.may(t, has.person)))];
     const pick = typeSelect(choices);
-    pick.prepend(new Option('No ticket', ''));
     const mine = [...pick.options].find(o => o.value === has.group);
     mine.disabled = false;
     pick.value = has.group;
@@ -253,7 +250,7 @@ function paint(box, inv, loaded, slots, details) {
       amount.disabled = true;
       try {
         await api('POST', '/api/do/change-ticket', {event: inv.id, person: has.person, type: pick.value, amount: value});
-        toast(pick.value ? 'Ticket changed.' : 'Ticket removed.');
+        toast('Ticket changed.');
       } catch (err) {
         toast(err.message);
       }
@@ -310,7 +307,7 @@ function paint(box, inv, loaded, slots, details) {
       } else {
         const choices = d.closed ? [] : d.types.filter(t => d.may(t, person));
         if (choices.length) {
-          const row = holderRow(choices, () => ({person}), true);
+          const row = holderRow(choices, () => ({person}), d.child(person));
           entry = row.entry;
           node.append(...who, row);
         }
@@ -372,7 +369,7 @@ function paint(box, inv, loaded, slots, details) {
     row = holderRow(choices, () => ({
       name: name.value.trim(), ...(child ? {child: true} : {}),
       answers: Object.entries(answers).filter(([, v]) => v).map(([question, value]) => ({question, value})),
-    }), false);
+    }), child);
     const ticket = el('div', 'reply-ticket-line');
     const mark = el('span', 'reply-sent-said is-yes');
     mark.append(svg('check'));
@@ -395,6 +392,8 @@ function paint(box, inv, loaded, slots, details) {
       draw();
       card.append(block);
     }
+    row.entry.unpicked = () => card.isConnected && !row.entry.pick();
+    row.entry.who = () => name.value.trim() || 'your guest';
     guests.append(card);
     name.focus();
   };
@@ -437,6 +436,11 @@ function paint(box, inv, loaded, slots, details) {
   const submit = async () => {
     if (amounts.some(i => i.isConnected && !i.hidden && !amountOk(i.value))) {
       toast('Write each amount as dollars, like 25 or 25.50.');
+      return;
+    }
+    const bare = rows.find(r => r.unpicked && r.unpicked());
+    if (bare) {
+      toast(`Choose a ticket for ${bare.who()}.`);
       return;
     }
     const picks = rows.map(r => r.pick()).filter(Boolean);

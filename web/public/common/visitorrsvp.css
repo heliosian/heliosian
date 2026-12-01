@@ -39,6 +39,12 @@
 
 .visitor-send:disabled { opacity: 0.5; cursor: default; }
 
+.visitor-note[hidden] { display: none; }
+
+.visitor-send:is(a) { text-align: center; text-decoration: none; }
+
 .visitor-note { margin: 0; font-size: 13px; color: var(--muted); }
 
 .visitor-error { margin: 0; font-size: 13px; color: var(--alert, #b3261e); }
+
+.visitor-warning { color: var(--ink); font-weight: 600; }

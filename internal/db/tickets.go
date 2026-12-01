@@ -80,8 +80,9 @@ func (m *Model) itemsBought(item, buyer string) int {
 }
 
 type ticketsBought struct {
-	Tickets int    `json:"tickets"`
-	Pay     string `json:"pay,omitempty"`
+	Tickets int      `json:"tickets"`
+	Pay     string   `json:"pay,omitempty"`
+	Notes   []string `json:"notes,omitempty"`
 }
 
 func (m *Model) sold(event, kind string) []store.Row {
@@ -719,6 +720,7 @@ type extSold struct {
 	Ages      string `json:"ages,omitempty"`
 	About     string `json:"about,omitempty"`
 	PerPerson string `json:"perPerson,omitempty"`
+	SoldOut   bool   `json:"soldOut,omitempty"`
 }
 
 func (m *Model) soldToVisitors(event string) []extSold {
@@ -728,7 +730,8 @@ func (m *Model) soldToVisitors(event string) []extSold {
 	}
 	for _, kind := range []string{"ticket", "item"} {
 		for _, g := range m.sold(event, kind) {
-			out = append(out, extSold{ID: g["id"], Kind: kind, Name: g["name"], Price: g["price"], Suggested: g["pricing"] == "suggested", Ages: g["ages"], About: g["description"], PerPerson: g["per_person"]})
+			out = append(out, extSold{ID: g["id"], Kind: kind, Name: g["name"], Price: g["price"], Suggested: g["pricing"] == "suggested", Ages: g["ages"], About: g["description"], PerPerson: g["per_person"],
+				SoldOut: kind == "ticket" && !m.hasRoom(g, 1, 1, nil)})
 		}
 	}
 	return out

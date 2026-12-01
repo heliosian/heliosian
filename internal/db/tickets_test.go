@@ -276,11 +276,9 @@ func TestVisitorsTakeTicketsAsTheyAnswer(t *testing.T) {
 	}
 	alex := []map[string]any{{"name": "Alex Rivera"}}
 	for what, got := range map[string]*httptest.ResponseRecorder{
-		"a child on an adults' ticket": first(send("Sam Rivera", "sam@example.com", "yes", []map[string]any{{"name": "Jo", "child": true}}, []map[string]any{{"type": audience, "person": "guest0"}}, nil)),
-		"a ticket while saying no":     first(send("Sam Rivera", "sam@example.com", "no", nil, []map[string]any{{"type": audience, "person": ""}}, nil)),
-		"two tickets for one person":   first(send("Sam Rivera", "sam@example.com", "yes", nil, []map[string]any{{"type": audience, "person": ""}, {"type": kids, "person": ""}}, nil)),
-		"a ticket for a directory ID":  first(send("Sam Rivera", "sam@example.com", "yes", nil, []map[string]any{{"type": audience, "person": parent}}, nil)),
-		"an adult on a kids' ticket":   first(send("Maya Lindqvist", "maya.lindqvist@example.org", "yes", nil, []map[string]any{{"type": kids, "person": ""}}, nil)),
+		"a ticket while saying no":    first(send("Sam Rivera", "sam@example.com", "no", nil, []map[string]any{{"type": audience, "person": ""}}, nil)),
+		"two tickets for one person":  first(send("Sam Rivera", "sam@example.com", "yes", nil, []map[string]any{{"type": audience, "person": ""}, {"type": kids, "person": ""}}, nil)),
+		"a ticket for a directory ID": first(send("Sam Rivera", "sam@example.com", "yes", nil, []map[string]any{{"type": audience, "person": parent}}, nil)),
 	} {
 		if got.Code == http.StatusOK {
 			t.Errorf("%s went through", what)
@@ -288,6 +286,19 @@ func TestVisitorsTakeTicketsAsTheyAnswer(t *testing.T) {
 	}
 	if sam() != "" {
 		t.Error("a refused order saved the RSVP anyway")
+	}
+	for what, ask := range map[string]struct {
+		name, email string
+		guests      []map[string]any
+		pick        map[string]any
+	}{
+		"a child on an adults' ticket": {"Lee Park", "lee@example.com", []map[string]any{{"name": "Jo", "child": true}}, map[string]any{"type": audience, "person": "guest0"}},
+		"an adult on a kids' ticket":   {"Maya Lindqvist", "maya.lindqvist@example.org", nil, map[string]any{"type": kids, "person": ""}},
+	} {
+		rec, got := send(ask.name, ask.email, "yes", ask.guests, []map[string]any{ask.pick}, nil)
+		if rec.Code != http.StatusOK || got.Tickets != 0 || got.Pay != "" || len(got.Notes) != 1 || !strings.Contains(got.Notes[0], "can’t hold") {
+			t.Errorf("%s answered %d %s", what, rec.Code, rec.Body)
+		}
 	}
 	rec, bought := send("Sam Rivera", "sam@example.com", "yes", alex,
 		[]map[string]any{{"type": audience, "person": "", "amount": "30"}, {"type": audience, "person": "guest0", "amount": "25"}},
@@ -317,8 +328,14 @@ func TestVisitorsTakeTicketsAsTheyAnswer(t *testing.T) {
 		t.Errorf("the buyer owes %d cents, not 10500", owed)
 	}
 
-	if rec, _ := send("Sam Rivera", "sam@example.com", "yes", alex, []map[string]any{{"type": audience, "person": "guest0", "amount": "25"}}, nil); rec.Code == http.StatusOK || !strings.Contains(rec.Body.String(), "Alex Rivera already has a ticket") {
-		t.Errorf("a second ticket for the same guest answered %d %s", rec.Code, rec.Body)
+	if rec, again := send("Sam Rivera", "sam@example.com", "yes", alex, []map[string]any{{"type": kids, "person": "guest0"}}, nil); rec.Code != http.StatusOK || again.Tickets != 0 || again.Pay != "" || len(again.Notes) != 1 || !strings.HasPrefix(again.Notes[0], "Alex Rivera already has a ticket") {
+		t.Errorf("another ticket for the same guest answered %d %s", rec.Code, rec.Body)
+	}
+	if rec, again := send("Sam Rivera", "sam@example.com", "yes", alex, []map[string]any{{"type": audience, "person": "guest0", "amount": "50"}}, nil); rec.Code != http.StatusOK || again.Tickets != 0 || again.Pay != "" || len(again.Notes) != 1 || !strings.Contains(again.Notes[0], "at $25") {
+		t.Errorf("sending an unpaid ticket again at another amount answered %d %s", rec.Code, rec.Body)
+	}
+	if rec, again := send("Sam Rivera", "sam@example.com", "yes", alex, []map[string]any{{"type": audience, "person": "guest0", "amount": "25"}}, nil); rec.Code != http.StatusOK || again.Tickets != 0 || again.Pay == "" || len(again.Notes) != 0 {
+		t.Errorf("sending the same unpaid ticket again answered %d %s", rec.Code, rec.Body)
 	}
 	if rec, _ := send("Sam Rivera", "sam@example.com", "yes", alex, nil, nil); rec.Code != http.StatusOK {
 		t.Fatalf("answering again: %d %s", rec.Code, rec.Body)
@@ -331,6 +348,29 @@ func TestVisitorsTakeTicketsAsTheyAnswer(t *testing.T) {
 	}
 	if now := h.s.Model().broughtGuests(g, buyer); len(now) != 2 || !slices.Contains(now, guests[0]) {
 		t.Errorf("a guest holding a ticket was taken off the list: %v", now)
+	}
+}
+
+func TestASoldOutTicketStillSavesTheVisitorsAnswer(t *testing.T) {
+	h := newVisitorHarness(t)
+	h.iv.config.PayKey = testPayKey
+	ids := apply(t, h.s, []Edit{{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": gala, "name": "Last", "status": "open", "capacity": "1"}}})
+	if rec := h.post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "answer": "yes", "tickets": []map[string]any{{"type": ids[0], "person": ""}}}); rec.Code != http.StatusOK {
+		t.Fatalf("taking the last place: %d %s", rec.Code, rec.Body)
+	}
+	if sold := h.s.Model().soldToVisitors(gala); !slices.ContainsFunc(sold, func(s extSold) bool { return s.ID == ids[0] && s.SoldOut }) {
+		t.Errorf("visitors aren't told it's sold out: %v", sold)
+	}
+	rec := h.post(map[string]any{"name": "Pat Chen", "email": "pat@example.com", "answer": "yes", "tickets": []map[string]any{{"type": ids[0], "person": ""}}})
+	var bought ticketsBought
+	json.Unmarshal(rec.Body.Bytes(), &bought)
+	if rec.Code != http.StatusOK || bought.Tickets != 0 || len(bought.Notes) != 1 || !strings.Contains(bought.Notes[0], "sold out") {
+		t.Fatalf("asking for a sold-out ticket: %d %s", rec.Code, rec.Body)
+	}
+	email, ok := h.s.Model().Table("PERSON_EMAIL").Find("pat@example.com", "Yes")
+	g, _ := h.s.Model().Table("GROUP").Get(gala)
+	if !ok || h.s.Model().answerOf(g, email["person"]) != "yes" {
+		t.Error("the answer was lost with the sold-out ticket")
 	}
 }
 

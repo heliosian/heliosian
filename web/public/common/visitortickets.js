@@ -1,5 +1,5 @@
 import {el, svg} from '/elements.js';
-import {addonRow} from '/addons.js';
+import {addonRow, likelyTicket} from '/addons.js';
 
 function cents(text) {
   const n = Number(String(text || '').replace(/[$,\s]/g, ''));
@@ -35,9 +35,9 @@ export function visitorTickets(view) {
     fitting,
     fresh: child => {
       const pick = {type: '', amount: ''};
-      const [first] = fitting(child);
-      if (first) {
-        choose(pick, first.id);
+      const likely = likelyTicket(fitting(child).filter(t => !t.soldOut), child);
+      if (likely) {
+        choose(pick, likely.id);
       }
       return pick;
     },
@@ -48,17 +48,16 @@ export function visitorTickets(view) {
       }
       return {type: t.id, cents: t.suggested ? cents(pick.amount.trim() || 0) : cents(t.price) || 0, amount: t.suggested ? pick.amount.trim() || '0' : ''};
     },
-    row: (pick, child, optional, changed) => {
+    row: (pick, child, changed) => {
       const row = el('div', 'tickets-row visitor-ticket');
       const words = el('span', 'visitor-ticket-label');
       words.append(svg('ticket'), el('span', '', 'Ticket'));
       const select = el('select', 'tickets-type');
       select.setAttribute('aria-label', 'Ticket');
-      if (optional) {
-        select.append(new Option('No ticket', ''));
-      }
       for (const t of fitting(child)) {
-        select.append(new Option(label(t), t.id));
+        const option = new Option(t.soldOut ? `${label(t)} · sold out` : label(t), t.id);
+        option.disabled = Boolean(t.soldOut);
+        select.append(option);
       }
       select.value = pick.type;
       const amount = el('input', 'tickets-amount');

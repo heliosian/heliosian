@@ -21,11 +21,12 @@ function labeled(label, node) {
 
 export function visitorRsvp(view, base, look) {
   const panel = el('section', 'visitor-rsvp');
-  const state = {name: '', email: '', answer: '', ticket: {type: '', amount: ''}, guests: [], replies: {}, sent: false, bought: 0, error: ''};
+  const state = {name: '', email: '', answer: '', ticket: null, guests: [], replies: {}, sent: false, bought: 0, notes: [], pay: '', error: ''};
   const words = lookWords(look);
   const answers = [['yes', words.yes], ...(view.maybe ? [['maybe', words.maybe]] : []), ['no', words.no]];
   const asksKids = view.questions.some(q => q.asked === 'kids' || q.asked === 'adults');
   const tickets = visitorTickets(view);
+  state.ticket = tickets.fresh(false);
   let tally = () => {};
   let support = tickets.support(words, () => tally());
   const coming = () => state.answer === 'yes';
@@ -61,6 +62,12 @@ export function visitorRsvp(view, base, look) {
       paint();
       return;
     }
+    const bare = !view.guests && sending().find((g, i) => !chosen.some(h => h.slot === 'guest' + i));
+    if (bare) {
+      state.error = `Choose a ticket for ${bare.name.trim() || 'your guest'}.`;
+      paint();
+      return;
+    }
     button.disabled = true;
     try {
       const res = await fetch(base + '/rsvp', {
@@ -77,16 +84,14 @@ export function visitorRsvp(view, base, look) {
         throw new Error((await res.text()) || 'Something went wrong; try again.');
       }
       const bought = await res.json();
-      if (bought.pay) {
+      if (bought.pay && !bought.notes) {
         location.href = bought.pay;
         return;
       }
       state.sent = true;
       state.bought = bought.tickets;
-      state.ticket = {type: '', amount: ''};
-      for (const g of state.guests) {
-        g.ticket = {type: '', amount: ''};
-      }
+      state.notes = bought.notes || [];
+      state.pay = bought.pay || '';
       if (!view.guests) {
         state.guests = [];
         state.replies = Object.fromEntries(Object.entries(state.replies).filter(([, r]) => !r.person.startsWith('guest')));
@@ -102,6 +107,12 @@ export function visitorRsvp(view, base, look) {
     const word = answers.find(a => a[0] === state.answer)[1];
     panel.append(el('h2', 'visitor-title', 'Thanks for your RSVP'),
       el('p', 'visitor-note', `${state.name.trim()}, you answered ${word}${sending().length ? ` for you and ${sending().length === 1 ? 'your guest' : `your ${sending().length} guests`}` : ''}. We've emailed ${state.email.trim()} a confirmation with a link to change it.${state.bought ? ' Your tickets are in a second email.' : ''}`));
+    panel.append(...state.notes.map(note => el('p', 'visitor-note visitor-warning', note)));
+    if (state.pay) {
+      const pay = el('a', 'button visitor-send', 'Pay Now');
+      pay.href = state.pay;
+      panel.append(pay);
+    }
     const again = el('button', 'visitor-link', 'Change my RSVP');
     again.type = 'button';
     again.addEventListener('click', () => {
@@ -179,7 +190,7 @@ export function visitorRsvp(view, base, look) {
     }
     panel.append(choices);
     if (coming() && tickets.types.length) {
-      panel.append(tickets.row(state.ticket, false, true, () => tally()));
+      panel.append(tickets.row(state.ticket, false, () => tally()));
     }
     const d = details();
     const mine = personBlock(d, d.household[0], redraw);
@@ -192,7 +203,7 @@ export function visitorRsvp(view, base, look) {
       state.guests.forEach((g, i) => {
         box.append(guestRow(g, i));
         if (coming() && tickets.fitting(g.child).length) {
-          box.append(tickets.row(g.ticket, g.child, view.guests, () => tally()));
+          box.append(tickets.row(g.ticket, g.child, () => tally()));
         }
         const block = personBlock(d, d.household[i + 1], redraw);
         if (block) {
@@ -226,11 +237,14 @@ export function visitorRsvp(view, base, look) {
     send.disabled = !state.answer;
     send.addEventListener('click', () => submit(send));
     panel.append(send);
+    const saved = el('p', 'visitor-note', 'Your RSVP is saved even if you don’t pay.');
+    panel.append(saved);
     tally = () => {
       const picks = [...holders().map(h => h.picked), ...support.picks()];
       const sum = picks.reduce((n, p) => n + (p.cents || 0) * (p.quantity || 1), 0);
       total.replaceChildren(el('strong', '', 'Total'), el('strong', 'tickets-total-sum', money(sum)));
       send.textContent = sum ? 'Send RSVP and pay' : 'Send RSVP';
+      saved.hidden = !sum;
     };
     tally();
     if (state.error) {

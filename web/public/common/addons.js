@@ -2,6 +2,10 @@ import {el, svg} from '/elements.js';
 
 const stepMax = 20;
 
+export function likelyTicket(types, child) {
+  return types.find(t => t.ages === (child ? 'kids' : 'adults')) || types.find(t => !t.ages);
+}
+
 function centsOf(text) {
   const n = Number(String(text || '').replace(/[$,\s]/g, ''));
   return Number.isFinite(n) ? Math.round(n * 100) : NaN;
