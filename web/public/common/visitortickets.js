@@ -1,30 +1,15 @@
 import {el, svg} from '/elements.js';
-import {addonRow, likelyTicket} from '/addons.js';
-
-function cents(text) {
-  const n = Number(String(text || '').replace(/[$,\s]/g, ''));
-  return Number.isFinite(n) ? Math.round(n * 100) : NaN;
-}
-
-export const amountOk = v => !v.trim() || /^\$?\s*(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(v.trim());
-
-export function money(c) {
-  return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
-}
+import {addonRow, likelyTicket, centsOf, ticketLabel} from '/addons.js';
 
 function label(t) {
-  const price = cents(t.price) || 0;
-  if (t.suggested) {
-    return `${t.name} · ${price ? `suggested ${money(price)}` : 'pay what you wish'}`;
-  }
-  return `${t.name} · ${price ? money(price) : 'free'}`;
+  return ticketLabel({name: t.name, cents: centsOf(t.price) || 0, suggested: t.suggested});
 }
 
 export function visitorTickets(view) {
   const types = (view.sold || []).filter(s => s.kind === 'ticket');
   const items = (view.sold || []).filter(s => s.kind === 'item');
   const fitting = child => types.filter(t => !child || t.ages !== 'adults');
-  const suggested = t => (t && t.suggested && cents(t.price) ? String(cents(t.price) / 100) : '');
+  const suggested = t => (t && t.suggested && centsOf(t.price) ? String(centsOf(t.price) / 100) : '');
   const choose = (pick, id) => {
     pick.type = id;
     pick.amount = suggested(types.find(t => t.id === id));
@@ -46,7 +31,7 @@ export function visitorTickets(view) {
       if (!t) {
         return null;
       }
-      return {type: t.id, cents: t.suggested ? cents(pick.amount.trim() || 0) : cents(t.price) || 0, amount: t.suggested ? pick.amount.trim() || '0' : ''};
+      return {type: t.id, cents: t.suggested ? centsOf(pick.amount.trim() || 0) : centsOf(t.price) || 0, amount: t.suggested ? pick.amount.trim() || '0' : ''};
     },
     row: (pick, child, changed) => {
       const row = el('div', 'tickets-row visitor-ticket');
@@ -86,7 +71,7 @@ export function visitorTickets(view) {
       const amounts = [];
       const node = el('div', 'visitor-support');
       const list = el('div', 'tickets-addons');
-      const rows = items.map(it => addonRow({id: it.id, name: it.name, cents: cents(it.price) || 0, about: it.about || '', most: Number(it.perPerson) || 0, anyAmount: it.suggested || !it.price}, changed, amounts));
+      const rows = items.map(it => addonRow({id: it.id, name: it.name, cents: centsOf(it.price) || 0, about: it.about || '', most: Number(it.perPerson) || 0, anyAmount: it.suggested || !it.price}, changed, amounts));
       list.append(...rows.map(r => r.node));
       node.append(el('h3', 'visitor-subtitle', words.support), el('p', 'visitor-note', words.supportNote), list);
       return {node: items.length ? node : null, amounts, picks: () => rows.map(r => r.pick()).filter(Boolean)};

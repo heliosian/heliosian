@@ -1,7 +1,8 @@
 import {el, svg} from '/elements.js';
 import {lookWords} from '/themes.js';
 import {replyKey, personBlock, familyBlock, missingNote} from '/questionfields.js';
-import {visitorTickets, unpaidNotice, amountOk, money} from '/visitortickets.js';
+import {amountOk, money} from '/addons.js';
+import {visitorTickets, unpaidNotice} from '/visitortickets.js';
 
 function input(value, type, placeholder, onInput) {
   const node = el('input', 'visitor-input');

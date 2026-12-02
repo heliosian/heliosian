@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func (h *inviteHarness) picks(person string) []string {
@@ -165,7 +166,7 @@ func TestAnsweringNoDropsTheUnpaidPick(t *testing.T) {
 	h.setup(answerGroupEdits(h.group()))
 	h.buy(rowan, order(ts.adult, parent))
 	pick := h.picks(parent)[0]
-	h.setup(h.s.Model().answerEdits(h.group(), parent, "no", parent, testNow.AddDate(1, 0, 0)))
+	h.setup(h.s.Model().answerEdits(h.group(), parent, "no", parent, time.Now()))
 	h.waitFor("the pick to drop", func() bool {
 		row, _ := h.s.Model().Table("PAYMENT").Get(pick)
 		return row["status"] == "cancelled" && !h.holds(ts.adult, parent)
@@ -185,6 +186,43 @@ func TestABuyersGuestCanPickAgainAfterDropping(t *testing.T) {
 	}
 	if rec, _ := h.buy(rowan, order(ts.pwyw, guest)); rec.Code != http.StatusOK {
 		t.Fatalf("picking again for a guest answered %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestANoRecordedBeforeTheStartStillCancelsAfterIt(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	h.setup(answerGroupEdits(h.group()))
+	_, bought := h.buy(rowan, order(ts.adult, parent))
+	pick := h.picks(parent)[0]
+	noAt := time.Now().Add(-2 * time.Minute).Truncate(time.Minute)
+	answers := h.s.Model().answerEdits(h.group(), parent, "no", parent, noAt)
+	for i := range answers {
+		if answers[i].Insert == "MEMBER" {
+			answers[i].Row["added"] = noAt.In(School).Format("2006-01-02 15:04")
+		}
+	}
+	edits := []Edit{
+		{Set: pick, Cells: map[string]any{"added": stamp(noAt)}},
+		{Set: h.event, Cells: map[string]any{"start": noAt.Add(time.Minute).In(School).Format("2006-01-02 15:04")}},
+	}
+	h.setup(append(edits, answers...))
+	rec := h.checkoutOf(bought.Pay)
+	if strings.Contains(rec.Header().Get("Location"), "/c/") || (rec.Code != http.StatusConflict && rec.Code != http.StatusSeeOther) {
+		t.Errorf("a pick declined before the start opened Stripe: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	h.waitFor("the pick to drop", func() bool {
+		row, _ := h.s.Model().Table("PAYMENT").Get(pick)
+		return row["status"] == "cancelled" && !h.holds(ts.adult, parent)
+	})
+}
+
+func TestAStartStoredWithSecondsClosesSales(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"start": "2026-01-01 18:00:30"}}})
+	if rec, _ := h.buy(rowan, order(ts.adult, parent)); rec.Code != http.StatusForbidden {
+		t.Fatalf("a past start with seconds answered %d %s", rec.Code, rec.Body)
 	}
 }
 

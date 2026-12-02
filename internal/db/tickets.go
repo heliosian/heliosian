@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"heliosian/internal/access"
+	"heliosian/internal/cells"
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
 )
@@ -118,14 +119,17 @@ func (m *Model) placesTaken(ticket string) int {
 	return n
 }
 
+// The No's own stamp decides, in whatever moment form the sheet stores, in school time. A worker or pay link that runs after the event passed still cancels a pick declined before then.
 func (m *Model) declined(p store.Row) bool {
 	t, _ := m.Table("GROUP").Get(p["group"])
 	event, _ := m.Table("GROUP").Get(t["parent"])
-	if event["rsvp_no"] == "" || m.ended(event, time.Now()) {
+	no, ok := m.Table("MEMBER").Find(event["rsvp_no"], p["for"])
+	if event["rsvp_no"] == "" || !ok || memberAs(no) != "yes" {
 		return false
 	}
-	no, ok := m.Table("MEMBER").Find(event["rsvp_no"], p["for"])
-	return ok && memberAs(no) == "yes" && no["added"] >= p["added"]
+	at, err := cells.WhenIn(no["added"], School)
+	bought, boughtErr := cells.WhenIn(p["added"], School)
+	return err == nil && boughtErr == nil && !at.Before(bought) && !passed(event, at)
 }
 
 func (m *Model) holdsTicket(event, person string) bool {
@@ -258,10 +262,6 @@ func paidCents(g store.Row, amount string) (int, error) {
 	return cents, nil
 }
 
-func dollars(cents int) string {
-	return strconv.FormatFloat(float64(cents)/100, 'f', -1, 64)
-}
-
 // ticketEdits writes an order for buyer: each ticket a membership of its type, for someone in the buyer's household or a guest
 // named here, of the ticket's ages, and with room; each paid ticket and item a payment the buyer owes. paid lists the payment edits.
 func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at string, held map[string]int) (edits []Edit, paid []int, err error) {
@@ -328,7 +328,7 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 		}
 		if cents > 0 {
 			paid = append(paid, len(edits))
-			edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": holder, "group": t["id"], "amount": dollars(cents), "added": at}})
+			edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": holder, "group": t["id"], "amount": dollarsOf(cents), "added": at}})
 		}
 		row := map[string]any{"group": t["id"], "person": holder, "member": "yes", "added_by": buyer, "added": at}
 		if !slices.Contains(household, holder) {
@@ -360,7 +360,7 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 		for range count {
 			if cents > 0 {
 				paid = append(paid, len(edits))
-				edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "group": it["id"], "amount": dollars(cents), "added": at}})
+				edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "group": it["id"], "amount": dollarsOf(cents), "added": at}})
 			}
 		}
 	}
@@ -450,7 +450,7 @@ func (iv *Invitations) changeTicket(ctx context.Context, m *Model, env Env, _ ac
 	checkout := iv.config.Checkout
 	checkout.places.Lock()
 	defer checkout.places.Unlock()
-	if g, _ := iv.s.Model().Table("GROUP").Get(ask.Event); iv.s.Model().ended(g, time.Now()) {
+	if g, _ := iv.s.Model().Table("GROUP").Get(ask.Event); passed(g, time.Now()) {
 		return none, access.Forbidden("this event has happened")
 	}
 	picks := iv.s.Model().tentativePicks(ask.Event, ask.Person)
@@ -523,7 +523,7 @@ func (m *Model) changeEdits(ask ticketChange, buyer string, picks []store.Row, h
 	edits := m.dropPicks(picks, t["id"])
 	at := stamp(now)
 	if cents > 0 {
-		edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": ask.Person, "group": t["id"], "amount": dollars(cents), "added": at}})
+		edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": ask.Person, "group": t["id"], "amount": dollarsOf(cents), "added": at}})
 	}
 	if _, kept := m.Table("MEMBER").Find(t["id"], ask.Person); !kept {
 		row := map[string]any{"group": t["id"], "person": ask.Person, "member": "yes", "added_by": buyer, "added": at}
@@ -610,7 +610,7 @@ func onSale(g store.Row, now time.Time) error {
 	if g["status"] != "open" || g["sales_closed"] == "Yes" {
 		return access.Forbidden("that event isn't taking tickets")
 	}
-	if last := cmp.Or(g["end"], g["start"]); last != "" && last[:min(len(last), len(DateLayout))] < now.In(School).Format(DateLayout) {
+	if passed(g, now) {
 		return access.Forbidden("this event has happened")
 	}
 	return nil
@@ -703,8 +703,8 @@ func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row,
 	l.Rows = [][2]string{{"Tickets", strings.Join(lines, "\n")}}
 	l.Button = "Open the invitation"
 	if total > 0 {
-		l.Rows = append(l.Rows, [2]string{"Total", "$" + dollars(total)})
-		l.Pay = "Pay $" + dollars(total)
+		l.Rows = append(l.Rows, [2]string{"Total", "$" + dollarsOf(total)})
+		l.Pay = "Pay $" + dollarsOf(total)
 		l.PayLink = iv.config.Origin("celebrate") + PayPath(iv.config.PayKey, payments)
 		l.Footnote = "If you've already paid, Stripe has emailed your receipt and there's nothing more to do."
 	}

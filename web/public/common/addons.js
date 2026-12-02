@@ -6,13 +6,22 @@ export function likelyTicket(types, child) {
   return types.find(t => t.ages === (child ? 'kids' : 'adults')) || types.find(t => !t.ages);
 }
 
-function centsOf(text) {
+export function centsOf(text) {
   const n = Number(String(text || '').replace(/[$,\s]/g, ''));
   return Number.isFinite(n) ? Math.round(n * 100) : NaN;
 }
 
-function money(c) {
-  return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+export function money(cents) {
+  return '$' + (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100));
+}
+
+export const amountOk = value => !value.trim() || /^\$?\s*(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(value.trim());
+
+export function ticketLabel(ticket) {
+  if (ticket.suggested) {
+    return `${ticket.name} · ${ticket.cents ? `suggested ${money(ticket.cents)}` : 'pay what you wish'}`;
+  }
+  return `${ticket.name} · ${ticket.cents ? money(ticket.cents) : 'free'}`;
 }
 
 function stepButton(words, label, run) {

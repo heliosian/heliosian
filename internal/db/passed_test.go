@@ -12,11 +12,13 @@ import (
 
 func TestAnEventPassesAtItsEndElseItsStartInSchoolTime(t *testing.T) {
 	at := func(s string) time.Time {
-		v, err := time.ParseInLocation("2006-01-02 15:04", s, School)
-		if err != nil {
-			t.Fatal(err)
+		for _, layout := range []string{"2006-01-02 15:04:05", "2006-01-02 15:04"} {
+			if v, err := time.ParseInLocation(layout, s, School); err == nil {
+				return v
+			}
 		}
-		return v
+		t.Fatalf("bad time %q", s)
+		return time.Time{}
 	}
 	for _, c := range []struct {
 		name       string
@@ -30,6 +32,10 @@ func TestAnEventPassesAtItsEndElseItsStartInSchoolTime(t *testing.T) {
 		{"after the end", "2026-10-01 10:00", "2026-10-01 14:00", at("2026-10-01 14:01"), true},
 		{"after the start with no end", "2026-10-01 10:00", "", at("2026-10-01 10:01"), true},
 		{"before the start with no end", "2026-10-01 10:00", "", at("2026-10-01 09:59"), false},
+		{"a second before a start stored with seconds", "2026-10-01 10:00:30", "", at("2026-10-01 10:00:29"), false},
+		{"the second a start stored with seconds passes", "2026-10-01 10:00:30", "", at("2026-10-01 10:00:30"), true},
+		{"a second before an end stored with seconds", "2026-10-01 10:00", "2026-10-01 14:00:30", at("2026-10-01 14:00:29"), false},
+		{"the second an end stored with seconds passes", "2026-10-01 10:00", "2026-10-01 14:00:30", at("2026-10-01 14:00:30"), true},
 		{"the end is a later day", "2026-10-01 10:00", "2026-10-03 12:00", at("2026-10-02 20:00"), false},
 		{"a whole day, that evening", "2026-10-01", "", at("2026-10-01 22:00"), false},
 		{"a whole day, the next midnight", "2026-10-01", "", at("2026-10-02 00:00"), true},

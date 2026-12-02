@@ -292,14 +292,18 @@ func (m *Model) ended(g store.Row, now time.Time) bool {
 	return ok && until.Before(now)
 }
 
+// A date alone includes that calendar day. A time, to the minute or the second, passes at that moment.
 func passed(g store.Row, now time.Time) bool {
 	for _, column := range []string{"end", "start"} {
-		if t, err := time.ParseInLocation("2006-01-02 15:04", g[column], School); err == nil {
-			return !now.Before(t)
+		cell := g[column]
+		at, err := cells.WhenIn(cell, School)
+		if err != nil {
+			continue
 		}
-		if t, err := time.ParseInLocation(DateLayout, g[column], School); err == nil {
-			return !now.Before(t.AddDate(0, 0, 1))
+		if _, err := time.ParseInLocation(DateLayout, cell, School); err == nil {
+			at = at.AddDate(0, 0, 1)
 		}
+		return !now.Before(at)
 	}
 	return false
 }

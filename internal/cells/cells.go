@@ -56,8 +56,12 @@ func URL(raw string, optional bool) error {
 }
 
 func When(cell string) (time.Time, error) {
+	return WhenIn(cell, time.UTC)
+}
+
+func WhenIn(cell string, loc *time.Location) (time.Time, error) {
 	for _, layout := range []string{StampFormat, dateTimeFormat, dateFormat} {
-		if t, err := time.Parse(layout, cell); err == nil {
+		if t, err := time.ParseInLocation(layout, cell, loc); err == nil {
 			return t, nil
 		}
 	}

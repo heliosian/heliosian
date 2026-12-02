@@ -3,27 +3,9 @@ import {api} from '/api.js';
 import {el, svg, button, toast} from '/elements.js';
 import {lookWords} from '/themes.js';
 import {personQuestions, questionField, replyKey} from '/questionfields.js';
-import {addonRow, likelyTicket} from '/addons.js';
+import {addonRow, likelyTicket, centsOf, money, amountOk, ticketLabel} from '/addons.js';
 
 const household = '(or (= person @viewer) (in person (household @viewer)))';
-
-const amountOk = v => !v.trim() || /^\$?\s*(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(v.trim());
-
-export function money(cents) {
-  return '$' + (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100));
-}
-
-export function centsOf(text) {
-  const n = Number(String(text || '').replace(/[$,\s]/g, ''));
-  return Number.isFinite(n) ? Math.round(n * 100) : NaN;
-}
-
-export function ticketLabel(t) {
-  if (t.suggested) {
-    return `${t.name} · ${t.cents ? `suggested ${money(t.cents)}` : 'pay what you wish'}`;
-  }
-  return `${t.name} · ${t.cents ? money(t.cents) : 'free'}`;
-}
 
 export function sellable(row) {
   return {id: row.id, kind: row.kind, name: row.name, cents: centsOf(row.price) || 0, suggested: row.pricing === 'suggested', ages: row.ages || '', about: row.description || '', most: Number(row.per_person) || 0, anyAmount: row.kind === 'item' && (row.pricing === 'suggested' || !row.price)};
