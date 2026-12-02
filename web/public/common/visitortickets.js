@@ -1,5 +1,5 @@
 import {el, svg} from '/elements.js';
-import {addonRow, likelyTicket, centsOf, ticketLabel} from '/addons.js';
+import {addonRow, agesFit, likelyTicket, centsOf, ticketLabel} from '/addons.js';
 
 function label(t) {
   return ticketLabel({name: t.name, cents: centsOf(t.price) || 0, suggested: t.suggested});
@@ -8,7 +8,7 @@ function label(t) {
 export function visitorTickets(view) {
   const types = (view.sold || []).filter(s => s.kind === 'ticket');
   const items = (view.sold || []).filter(s => s.kind === 'item');
-  const fitting = child => types.filter(t => !child || t.ages !== 'adults');
+  const fitting = child => types.filter(t => agesFit(t, child, true));
   const suggested = t => (t && t.suggested && centsOf(t.price) ? String(centsOf(t.price) / 100) : '');
   const choose = (pick, id) => {
     pick.type = id;

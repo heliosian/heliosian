@@ -3,16 +3,12 @@ import {api} from '/api.js';
 import {el, svg, button, toast} from '/elements.js';
 import {lookWords} from '/themes.js';
 import {personQuestions, questionField, replyKey} from '/questionfields.js';
-import {addonRow, likelyTicket, centsOf, money, amountOk, ticketLabel} from '/addons.js';
+import {addonRow, agesFit, likelyTicket, centsOf, money, amountOk, ticketLabel} from '/addons.js';
 
 const household = '(or (= person @viewer) (in person (household @viewer)))';
 
 export function sellable(row) {
   return {id: row.id, kind: row.kind, name: row.name, cents: centsOf(row.price) || 0, suggested: row.pricing === 'suggested', ages: row.ages || '', about: row.description || '', most: Number(row.per_person) || 0, anyAmount: row.kind === 'item' && (row.pricing === 'suggested' || !row.price)};
-}
-
-export function agesFit(type, kid) {
-  return type.ages === 'adults' ? !kid : type.ages === 'kids' ? kid : true;
 }
 
 async function load(inv) {
@@ -54,7 +50,7 @@ async function load(inv) {
     student: students.has(a.me),
     guests: rowsOf(a.guests, 'MEMBER').map(m => ({id: m.person, name: names[m.person] || 'A guest'})),
     soldOut: new Set(soldOut),
-    may: (type, person) => agesFit(type, kids.has(person)) || (type.ages === 'kids' && outside.has(person)),
+    may: (type, person) => agesFit(type, kids.has(person), outside.has(person)),
     child: person => kids.has(person),
     held,
     owed: payments.filter(p => !p.status && !(closed && tentative(p))),
@@ -326,7 +322,7 @@ function paint(box, inv, loaded, slots, details) {
   const guests = el('div', 'tickets-guests');
   home.append(guests);
   const addGuest = child => () => {
-    const choices = d.types.filter(t => !child || t.ages !== 'adults');
+    const choices = d.types.filter(t => agesFit(t, child, true));
     const card = el('div', 'tickets-guest-card');
     const line = el('div', 'reply-locked-line');
     const face = el('div', 'avatar reply-sent-avatar', '?');
@@ -382,7 +378,7 @@ function paint(box, inv, loaded, slots, details) {
   if (d.types.length) {
     const adds = el('div', 'tickets-add-guests');
     adds.append(button('Add Adult Guest', 'plus', 'button button-secondary tickets-add-guest', addGuest(false)));
-    if (d.types.some(t => t.ages !== 'adults')) {
+    if (d.types.some(t => agesFit(t, true, true))) {
       adds.append(button('Add Child Guest', 'plus', 'button button-secondary tickets-add-guest', addGuest(true)));
     }
     home.append(adds);

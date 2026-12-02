@@ -4,7 +4,8 @@ import {field, text, textarea, select} from '/form.js';
 import {queries, rowsOf} from '/rail.js';
 import {api} from '/api.js';
 import {addThemes, forgetThemes, refreshThemes, themed, sealMark, lookWords, lookTheme} from '/themes.js';
-import {sealedEnvelope, inviteCard, miniEnvelope} from '/envelope.js';
+import {sealedEnvelope, miniEnvelope, scaledCard} from '/envelope.js';
+import {andList} from '/andlist.js';
 import {state} from './state.js';
 
 const preview = 'theme-editor-preview';
@@ -347,25 +348,6 @@ function control(kind, options, value, onChange, pickPicture) {
   }};
 }
 
-function scaledCard(words, phone) {
-  const box = el('div', 'theme-card-preview te-card' + (phone ? ' is-phone' : ''));
-  const card = inviteCard(words);
-  box.append(card);
-  new ResizeObserver(() => {
-    if (!card.offsetWidth) {
-      return;
-    }
-    const scale = box.clientWidth / card.offsetWidth;
-    card.style.transform = `scale(${scale})`;
-    box.style.height = `${card.offsetHeight * scale}px`;
-  }).observe(box);
-  return box;
-}
-
-function names(list) {
-  return list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
-}
-
 const picks = [
   ['.env-seal, .nav-invite-tile', 'Seal', ['seal.']],
   ['.env-flap-in', 'Liner', ['envelope.liner']],
@@ -427,7 +409,7 @@ function previewParts(t, sample) {
   const opened = miniEnvelope(look, sample.name);
   opened.classList.add('te-opened');
   part('envelope', 'Envelope, sealed and opened', sealed, opened);
-  part('card', 'Card', scaledCard({...sample, look}), el('h3', 'te-part-label', 'On a phone'), scaledCard({...sample, look}, true));
+  part('card', 'Card', scaledCard({...sample, look}, 'te-card'), el('h3', 'te-part-label', 'On a phone'), scaledCard({...sample, look}, 'te-card is-phone'));
   const rsvp = el('div', 'te-rsvp');
   const answer = el('div', 'te-rsvp-row');
   answer.append(el('span', 'te-rsvp-name', 'Sam'), ...[words.yes, words.maybe, words.no].map((w, i) => el('span', 'te-rsvp-button' + (i === 0 ? ' is-on' : ''), w)));
@@ -450,7 +432,7 @@ function previewParts(t, sample) {
   const actions = el('div', 'te-mail-actions');
   actions.style.color = lastHex(t.card.accent);
   actions.append(el('span', '', words.emailCalendar), el('span', '', words.emailMap));
-  const guests = names(['Sam', 'Alex Rivera']);
+  const guests = andList(['Sam', 'Alex Rivera']);
   paper.append(el('div', 'te-mail-kicker', t.text.kicker.words), el('div', 'te-mail-title', sample.name), el('div', 'te-mail-hosts', `${words.hostedBy} ${sample.hosts.join(', ')}`), actions, open, el('div', 'te-mail-for', words.emailRsvpFor.replaceAll('{names}', guests)));
   const foot = el('div', 'te-mail-foot', words.emailFor.replaceAll('{names}', guests));
   foot.style.color = lastHex(t.page.ink);

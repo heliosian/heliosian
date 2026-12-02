@@ -145,6 +145,21 @@ export function inviteCard(words) {
   return card;
 }
 
+export function scaledCard(words, className = '') {
+  const box = el('div', 'theme-card-preview' + (className ? ' ' + className : ''));
+  const card = inviteCard(words);
+  box.append(card);
+  new ResizeObserver(() => {
+    if (!card.offsetWidth) {
+      return;
+    }
+    const scale = box.clientWidth / card.offsetWidth;
+    card.style.transform = `scale(${scale})`;
+    box.style.height = `${card.offsetHeight * scale}px`;
+  }).observe(box);
+  return box;
+}
+
 export function whereWords(w) {
   return [w.place, oneLine(w.location)].filter(Boolean).join(', ');
 }

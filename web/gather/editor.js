@@ -10,7 +10,7 @@ import {offerUpdate, hostsRow, menuButton} from '/invites.js';
 import {fetchInvites as fetchGuestList, cancelEvent} from '/guestlist.js';
 import {deleteInvitation} from '/guestpopups.js';
 import {andList} from '/andlist.js';
-import {miniEnvelope, sealedEnvelope, inviteCard, whereWords} from '/envelope.js';
+import {miniEnvelope, sealedEnvelope, scaledCard, whereWords} from '/envelope.js';
 import {themeUpload} from '/themeupload.js';
 import {openThemeEditor} from './themeeditor.js';
 import {queries, rowsOf} from '/rail.js';
@@ -188,7 +188,7 @@ function picker(label, drawTile, onPick, blurbs = true, lead = [], onRemove = nu
 function themeScene(words) {
   const scene = themed(el('div', 'theme-scene'), words.look);
   const card = el('div', 'theme-scene-card');
-  card.append(cardPreview(words));
+  card.append(scaledCard(words));
   const sealed = miniEnvelope(words.look, words.name);
   const open = miniEnvelope(words.look, words.name);
   open.classList.add('is-open');
@@ -200,7 +200,7 @@ function themeScene(words) {
 
 export function cardOnBackdrop(words) {
   const backdrop = themed(el('div', 'theme-tile-backdrop'), words.look);
-  backdrop.append(cardPreview(words));
+  backdrop.append(scaledCard(words));
   return backdrop;
 }
 
@@ -245,21 +245,6 @@ function themeSpec(t, words, onUse) {
     submit: () => t.id,
     afterSave: onUse,
   });
-}
-
-function cardPreview(words) {
-  const box = el('div', 'theme-card-preview');
-  const card = inviteCard(words);
-  box.append(card);
-  new ResizeObserver(() => {
-    if (!card.offsetWidth) {
-      return;
-    }
-    const scale = box.clientWidth / card.offsetWidth;
-    card.style.transform = `scale(${scale})`;
-    box.style.height = `${card.offsetHeight * scale}px`;
-  }).observe(box);
-  return box;
 }
 
 function hostsField(inv, hostedBy) {
@@ -451,7 +436,7 @@ function pictureField(label, inv, part, pictures, repaint) {
 function customizePage(inv, changes, pictures, template, lookNow, sample, repaintAll) {
   const preview = el('div', 'customize-preview');
   const repaint = () => {
-    preview.replaceChildren(cardPreview({...sample(), look: lookNow()}));
+    preview.replaceChildren(scaledCard({...sample(), look: lookNow()}));
     words.hidden = !pictures.card;
     repaintAll();
   };

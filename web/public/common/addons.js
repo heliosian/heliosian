@@ -2,6 +2,10 @@ import {el, svg} from '/elements.js';
 
 const stepMax = 20;
 
+export function agesFit(type, kid, guest) {
+  return type.ages === 'adults' ? !kid : type.ages === 'kids' ? kid || guest : true;
+}
+
 export function likelyTicket(types, child) {
   return types.find(t => t.ages === (child ? 'kids' : 'adults')) || types.find(t => !t.ages);
 }
