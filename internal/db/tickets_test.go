@@ -149,6 +149,18 @@ func TestTicketsRefuseTheIneligibleTheTakenAndTheFull(t *testing.T) {
 	}
 }
 
+func TestATicketTakenOffSaleStillCountsAsHeld(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.adult, "person": parent}}}); rec.Code != http.StatusOK {
+		t.Fatalf("buying answered %d %s", rec.Code, rec.Body)
+	}
+	h.setup([]Edit{{Set: ts.adult, Cells: map[string]any{"status": "closed"}}})
+	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.pwyw, "person": parent}}}); rec.Code == http.StatusOK {
+		t.Error("a person who holds a ticket taken off sale bought another")
+	}
+}
+
 func TestGuestsPickTheirTicketUnlessTheyAreChildren(t *testing.T) {
 	h := newInviteHarness(t)
 	ts := h.ticketTypes()

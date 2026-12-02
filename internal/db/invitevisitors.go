@@ -269,7 +269,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 				kept[again] = old
 				continue
 			}
-			if m.holdsTicket(g["id"], old) {
+			if m.ticketHolder(g["id"], old) {
 				continue
 			}
 			edits = append(edits, m.clearAnswerEdits(g, old)...)

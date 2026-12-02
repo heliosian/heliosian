@@ -132,17 +132,11 @@ func (m *Model) declined(p store.Row) bool {
 	return err == nil && boughtErr == nil && !at.Before(bought) && !passed(event, at)
 }
 
-func (m *Model) holdsTicket(event, person string) bool {
-	for _, t := range m.Table("GROUP").Referencing("parent", event) {
-		if row, ok := m.Table("MEMBER").Find(t["id"], person); ok && t["kind"] == "ticket" && row["member"] == "yes" {
-			return true
-		}
-	}
-	return false
-}
-
 func (m *Model) ticketHolder(event, person string) bool {
-	for _, t := range m.sold(event, "ticket") {
+	for _, t := range m.Table("GROUP").Referencing("parent", event) {
+		if t["kind"] != "ticket" {
+			continue
+		}
 		if row, ok := m.Table("MEMBER").Find(t["id"], person); ok && row["member"] == "yes" {
 			return true
 		}
