@@ -506,6 +506,54 @@ func TestAnOrOfProbesProbesEachBranch(t *testing.T) {
 	}
 }
 
+func TestAPrivateRosterAudienceStillShowsItsTickets(t *testing.T) {
+	s := sample(t)
+	const teacher = "per00000020007"
+	const listed = `(from MEMBER (where (or (in group (select GROUP.id (= kind "party"))) (in group (select GROUP.waitlist (= kind "party"))))) (include person))`
+	scanned := strings.Replace(listed, " (include person)", "", 1)
+	const guarded = `(from MEMBER (where (or (in id (select MEMBER.id (= person @viewer) (or (in group (select GROUP.id (= kind "party"))) (in group (select GROUP.waitlist (= kind "party")))))) (in id (select MEMBER.id (in person (household @viewer)) (or (in group (select GROUP.id (= kind "party"))) (in group (select GROUP.waitlist (= kind "party")))))) (in id (select MEMBER.id (= guest_of @viewer) (or (in group (select GROUP.id (= kind "party"))) (in group (select GROUP.waitlist (= kind "party")))))) (in group (select GROUP.id @g (= kind "party") (or (runs_celebration @g) (manages @g) (and (sees_members @g) (not (past_celebration_party @g)))))) (in group (select GROUP.id @w (in id (select GROUP.waitlist (= kind "party") (not (blank waitlist)))) (or (runs_celebration @w) (manages @w) (and (sees_members @w) (not (past_celebration_party @w)))))))))`
+	page, err := os.ReadFile(filepath.Join("..", "..", "web", "celebrate", "state.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(page), "tickets: '"+listed+"',") {
+		t.Fatal("Celebrate no longer scans every party and waitlist membership")
+	}
+	ticket := memberRow(t, s, tacoNight, parent)
+	holds := func(src string) bool {
+		t.Helper()
+		return slices.Contains(ids(as(t, s, teacher, src), "id"), ticket)
+	}
+	if !holds(scanned) || !holds(guarded) {
+		t.Fatal("with the roster open to everyone, the teacher does not see the ticket")
+	}
+	if len(as(t, s, teacher, `(from GROUP @g (where (= id "`+tacoNight+`") (or (runs_celebration @g) (manages @g) (past_celebration_party @g))))`)) != 0 {
+		t.Fatal("the teacher runs, manages or finds past the party, which hides the audience gap")
+	}
+	made := apply(t, s, []Edit{
+		{Insert: "GROUP", As: "aud", Row: map[string]any{"kind": "group", "name": "Roster Audience", "status": "open", "posting": "none", "replying": "none"}},
+		{Insert: "MEMBER", Row: map[string]any{"group": "@aud", "person": teacher, "member": "yes"}},
+		{Set: tacoNight, Cells: map[string]any{"members_visible_to": "@aud"}},
+	})
+	aud, ok := s.Model().Table("GROUP").Get(made[0])
+	party, _ := s.Model().Table("GROUP").Get(tacoNight)
+	if !ok || aud["visible_to"] != "" || aud["managed_by"] != "" || party["members_visible_to"] != made[0] || party["status"] != "open" {
+		t.Fatalf("audience %v, party members shown to %q", aud, party["members_visible_to"])
+	}
+	if len(as(t, s, teacher, `(from GROUP (where (= id "`+made[0]+`")))`)) != 0 {
+		t.Fatal("the teacher reads the roster audience")
+	}
+	if len(runAs(t, s.Model(), "", `(from EFFECTIVE_MEMBER (where (= group "`+made[0]+`") (= person "`+teacher+`")))`).Rows()) == 0 {
+		t.Fatal("the teacher is not in the roster audience")
+	}
+	if !holds(scanned) {
+		t.Error("the party scan dropped a ticket whose roster audience the viewer cannot read")
+	}
+	if holds(guarded) {
+		t.Error("a guarded sees_members check kept a ticket whose roster audience the viewer cannot read")
+	}
+}
+
 func TestASelectNamesItsRow(t *testing.T) {
 	m := sample(t).Model()
 	named := mustParse(t, `(from MEMBER (where (in group (select GROUP.id @f (= @f.kind "family")))))`)
