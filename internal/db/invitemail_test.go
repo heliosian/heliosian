@@ -107,7 +107,7 @@ func TestCelebrationInvitationsSendFamiliesToCelebrate(t *testing.T) {
 	if got := iv.guestLink(m, g, parent, "tok"); got != "https://celebrate.test/" {
 		t.Errorf("family: got %s", got)
 	}
-	if got := iv.guestLink(m, g, guest, "tok"); got != "https://gather.test/ext/tok" {
+	if got := iv.guestLink(m, g, guest, "tok"); got != "https://celebrate.test/ext/tok" {
 		t.Errorf("outside guest: got %s", got)
 	}
 	if got := iv.linkFor(m, g, staff, ""); got != "https://gather.test"+g["path"] {

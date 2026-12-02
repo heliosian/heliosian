@@ -215,7 +215,7 @@ function albumForm(inv, redraw) {
   save.type = 'submit';
   const row = el('div', 'album-input-row');
   row.append(input, save);
-  form.append(label, row, el('p', 'album-help', 'In Google Photos, open the album, choose Share and then Create link, and paste the link here. Everyone who can open this invitation gets See every photo.'));
+  form.append(label, row, el('p', 'album-help', 'In Google Photos, open the album, choose Share and then Create link, and paste the link here. Saving it adds a See album button on the Photos page.'));
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const url = input.value.trim();
