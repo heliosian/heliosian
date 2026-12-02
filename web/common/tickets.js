@@ -59,10 +59,12 @@ async function load(inv) {
   const billed = rowsOf(a.paid, 'PAYMENT').filter(p => p.status !== 'cancelled');
   const dropping = billed.filter(p => tentative(p) && p.for && (declined.get(p.for) || '') >= p.added);
   const payments = billed.filter(p => !dropping.includes(p));
+  const closed = rowsOf(a.event, 'GROUP')[0].sales_closed === 'Yes';
   const held = rowsOf(a.held, 'MEMBER').filter(m => !dropping.some(p => p.group === m.group && p.for === m.person))
-    .map(m => ({...m, name: names[m.person] || 'A guest', pay: payments.find(p => p.group === m.group && p.for === m.person)}));
+    .map(m => ({...m, name: names[m.person] || 'A guest', pay: payments.find(p => p.group === m.group && p.for === m.person)}))
+    .filter(m => !closed || !tentative(m.pay));
   return {
-    closed: rowsOf(a.event, 'GROUP')[0].sales_closed === 'Yes',
+    closed,
     types: sold_.filter(t => t.kind === 'ticket' && !t.retired),
     retired: sold_.filter(t => t.retired && held.some(h => h.group === t.id)),
     items: sold_.filter(t => t.kind === 'item' && !t.retired),
@@ -73,8 +75,8 @@ async function load(inv) {
     may: (type, person) => agesFit(type, kids.has(person)) || (type.ages === 'kids' && outside.has(person)),
     child: person => kids.has(person),
     held,
-    owed: payments.filter(p => !p.status),
-    extras: payments.filter(p => !p.for),
+    owed: payments.filter(p => !p.status && !(closed && tentative(p))),
+    extras: payments.filter(p => !p.for && !(closed && tentative(p))),
     me: a.me,
   };
 }
@@ -84,7 +86,7 @@ export function ticketsPanel(inv, details) {
   box.hidden = true;
   const slots = new Map();
   load(inv).then(d => {
-    if (!d.types.length && !d.items.length && !d.held.some(h => tentative(h.pay))) {
+    if (d.closed ? !d.held.length && !d.extras.length && !d.owed.length : !d.types.length && !d.items.length && !d.held.some(h => tentative(h.pay))) {
       return;
     }
     box.hidden = false;
@@ -332,7 +334,6 @@ function paint(box, inv, loaded, slots, details) {
     ticketSlot(node, person, name);
   }
   if (d.closed) {
-    box.append(el('p', 'hint tickets-closed', 'Tickets aren’t on sale right now.'));
     for (const x of d.extras) {
       box.append(el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${paid(x)}`));
     }

@@ -402,6 +402,10 @@ export function guestsPath() {
   return celebrationBase(celebration(shownCelebration())) + '/guests';
 }
 
+export function managePath() {
+  return celebrationBase(celebration(shownCelebration())) + '/manage';
+}
+
 export function questionsPath() {
   return celebrationBase(celebration(shownCelebration())) + '/questions';
 }
@@ -440,7 +444,7 @@ export function celebrationAt(path) {
     const p = partyAt(parts[1] || '');
     return p ? p.celebration : state.celebration;
   }
-  if (!parts.length || ['parties', 'guests', 'questions', 'notes'].includes(parts[0])) {
+  if (!parts.length || ['parties', 'guests', 'manage', 'questions', 'notes'].includes(parts[0])) {
     return state.model.latest;
   }
   return state.celebration;

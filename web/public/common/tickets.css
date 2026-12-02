@@ -114,8 +114,6 @@
 
 .tickets-window-sale { margin-bottom: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 
-.tickets-closed { margin: 0 0 10px; }
-
 .tickets-window-add { align-self: flex-start; margin-top: 8px; }
 
 .tickets-window-add.is-on { border-color: var(--brand); }

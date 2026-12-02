@@ -13,7 +13,7 @@ import {partyPage} from './pages/party.js';
 import {myPage} from './pages/my.js';
 import {hostingPage} from './pages/hosting.js';
 import {adminPage} from './pages/admin.js';
-import {guestsPage, questionsPage, notesPage} from './pages/guests.js';
+import {guestsPage, managePage, questionsPage, notesPage} from './pages/guests.js';
 
 setGuestHost({
   me,
@@ -56,7 +56,7 @@ function party(parts) {
   });
 }
 
-const hostPages = {guests: guestsPage, questions: questionsPage, notes: notesPage};
+const hostPages = {guests: guestsPage, manage: managePage, questions: questionsPage, notes: notesPage};
 
 const routes = {
   '': () => (shownInvitation() ? invitationPage() : partiesPage()),
@@ -89,6 +89,7 @@ const routes = {
   }),
   hosting: membersOnly(() => hostingPage()),
   guests: () => guestsPage(),
+  manage: () => managePage(),
   questions: () => questionsPage(),
   notes: () => notesPage(),
   admin: membersOnly(() => adminPage()),

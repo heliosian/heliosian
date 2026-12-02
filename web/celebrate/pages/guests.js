@@ -40,13 +40,7 @@ export function guestsPage() {
   }
   const e = asEvent(inv);
   const show = () => fetchInvites(e).then(view => {
-    if (!inv.host) {
-      page.replaceChildren(comingCard(e, view, show, `${inv.name} · ${guestListWords(inv)}`));
-      return;
-    }
-    const head = el('div', 'page-head');
-    head.append(pageHeadMain(guestListWords(inv), inv.name));
-    page.replaceChildren(head, view.list.some(r => r.invited) ? guestListSection(e, view, load) : inviteHostCall(e, view, load));
+    page.replaceChildren(comingCard(e, view, show, `${inv.name} · ${guestListWords(inv)}`));
   }, err => {
     page.replaceChildren(el('p', 'save-status error', 'Couldn’t load the guest list: ' + err.message));
   });
@@ -67,6 +61,18 @@ function hostPage(title, fill) {
   page.append(head, body);
   fill(inv, body);
   return page;
+}
+
+export function managePage() {
+  return hostPage('Manage list', (inv, body) => {
+    const e = asEvent(inv);
+    const show = () => fetchInvites(e).then(view => {
+      body.replaceChildren(view.list.some(r => r.invited) ? guestListSection(e, view, load) : inviteHostCall(e, view, load));
+    }, err => {
+      body.replaceChildren(el('p', 'save-status error', 'Couldn’t load the guest list: ' + err.message));
+    });
+    show();
+  });
 }
 
 export function questionsPage() {

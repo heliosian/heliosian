@@ -37,6 +37,9 @@ function drawSection(inv, key, section, pageId) {
   if (section === 'guests') {
     return sectionPage(inv, key, guestListWords(inv), guestsBody(inv));
   }
+  if (section === 'manage' && inv.host) {
+    return sectionPage(inv, key, 'Manage list', guestsBody(inv, true));
+  }
   if (section === 'questions' && inv.host) {
     const body = el('div');
     loadDetails(inv).then(details => body.replaceChildren(hostQuestions(inv, details)));
@@ -64,12 +67,12 @@ function sectionPage(inv, key, title, body) {
   return backdrop;
 }
 
-function guestsBody(inv) {
+function guestsBody(inv, manage = false) {
   const body = el('div', 'host-guests');
   const e = asEvent(inv);
   const refresh = () => load();
   fetchGuestList(e).then(view => {
-    if (!inv.host) {
+    if (!manage) {
       body.replaceChildren(comingCard(e, view, refresh));
       return;
     }

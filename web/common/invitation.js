@@ -81,7 +81,7 @@ export function asEvent(inv) {
 }
 
 export function guestListWords(inv) {
-  return inv.host ? 'Guest list' : lookWords(inv.look).coming;
+  return lookWords(inv.look).coming;
 }
 
 function answerGroupsOf(inv) {
