@@ -137,7 +137,7 @@ func (m *Model) ticketHolder(event, person string) bool {
 		if t["kind"] != "ticket" {
 			continue
 		}
-		if row, ok := m.Table("MEMBER").Find(t["id"], person); ok && row["member"] == "yes" {
+		if row, ok := m.Table("MEMBER").Find(t["id"], person); ok && memberAs(row) == "yes" {
 			return true
 		}
 	}
@@ -673,7 +673,7 @@ func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row,
 	unpaidTicket := false
 	for _, t := range m.sold(g["id"], "ticket") {
 		for _, mem := range m.Table("MEMBER").Referencing("group", t["id"]) {
-			if mem["member"] != "yes" || (mem["added_by"] != buyer && mem["person"] != buyer) {
+			if memberAs(mem) != "yes" || (mem["added_by"] != buyer && mem["person"] != buyer) {
 				continue
 			}
 			lines = append(lines, fmt.Sprintf("%s · %s", m.placeName(mem["person"]), t["name"]))
