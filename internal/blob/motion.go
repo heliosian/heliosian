@@ -30,15 +30,17 @@ func ScaledGIF(src []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	area := int64(w) * int64(h)
-	if area < 1 || int64(frames) > int64(4*maxPixels)/(area+frameHeader) {
+	if overMotionBudget(w, h, frames) {
 		return nil, fmt.Errorf("the animation is %dx%d pixels over %d frames, too much to show", w, h, frames)
+	}
+	if max(w, h) <= motionSide {
+		return stripGIFTags(src)
 	}
 	g, err := gif.DecodeAll(bytes.NewReader(src))
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(g.Image)) > int64(4*maxPixels)/(area+frameHeader) {
+	if overMotionBudget(w, h, len(g.Image)) {
 		return nil, fmt.Errorf("the animation is %dx%d pixels over %d frames, too much to show", w, h, len(g.Image))
 	}
 	scale := min(1, float64(motionSide)/float64(max(w, h)))
@@ -72,7 +74,152 @@ func ScaledGIF(src []byte) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// FirstFrame decodes one picture. A GIF's first image sits at its own offset,
+// so a smaller one is drawn on the logical screen in that frame's palette.
+func FirstFrame(src []byte) (image.Image, error) {
+	img, format, err := image.Decode(bytes.NewReader(src))
+	if err != nil || format != "gif" || len(src) < 13 {
+		return img, err
+	}
+	w := int(src[6]) | int(src[7])<<8
+	h := int(src[8]) | int(src[9])<<8
+	b := img.Bounds()
+	if w < 1 || h < 1 || b.Min == (image.Point{}) && b.Dx() == w && b.Dy() == h {
+		return img, nil
+	}
+	pal := palette.Plan9
+	if p, ok := img.(*image.Paletted); ok && len(p.Palette) > 0 {
+		pal = p.Palette
+	}
+	canvas := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(canvas, b, img, b.Min, draw.Over)
+	screen := image.NewPaletted(image.Rect(0, 0, w, h), pal)
+	draw.ApproxBiLinear.Scale(screen, screen.Bounds(), canvas, canvas.Bounds(), draw.Src, nil)
+	return screen, nil
+}
+
+func FitsMotion(src []byte) bool {
+	w, h, frames, err := gifScreen(src)
+	return err == nil && !overMotionBudget(w, h, frames) && max(w, h) <= motionSide
+}
+
+func overMotionBudget(w, h, frames int) bool {
+	area := int64(w) * int64(h)
+	return area < 1 || int64(frames) > int64(4*maxPixels)/(area+frameHeader)
+}
+
 var errGIF = errors.New("gif: not an animation this server can read")
+
+func stripGIFTags(src []byte) ([]byte, error) {
+	if len(src) < 13 || (string(src[:6]) != "GIF87a" && string(src[:6]) != "GIF89a") {
+		return nil, errGIF
+	}
+	i := 13
+	var err error
+	if src[10]&0x80 != 0 {
+		i, err = skipColorTable(src, i, src[10])
+		if err != nil {
+			return nil, err
+		}
+	}
+	var b bytes.Buffer
+	b.Grow(len(src))
+	b.Write(src[:i])
+	dropped := false
+	for i < len(src) {
+		start := i
+		switch src[i] {
+		case 0x3b:
+			b.WriteByte(src[i])
+			if !dropped && i == len(src)-1 {
+				return src, nil
+			}
+			return b.Bytes(), nil
+		case 0x21:
+			next, drop, err := gifExtension(src, i)
+			if err != nil {
+				return nil, err
+			}
+			if drop {
+				dropped = true
+			} else if src[i+1] == 0xFF {
+				if writeLoop(&b, src[start:next]) {
+					dropped = true
+				}
+			} else {
+				b.Write(src[start:next])
+			}
+			i = next
+		case 0x2c:
+			next, err := skipImage(src, i+1)
+			if err != nil {
+				return nil, err
+			}
+			b.Write(src[start:next])
+			i = next
+		default:
+			return nil, errGIF
+		}
+	}
+	return nil, errGIF
+}
+
+func gifExtension(src []byte, i int) (next int, drop bool, err error) {
+	if i+1 >= len(src) || src[i] != 0x21 {
+		return 0, false, errGIF
+	}
+	label := src[i+1]
+	next, err = skipExtension(src, i+1)
+	if err != nil {
+		return 0, false, err
+	}
+	switch label {
+	case 0xFE, 0x01:
+		return next, true, nil
+	case 0xFF:
+		if i+2 >= len(src) {
+			return 0, false, errGIF
+		}
+		n := int(src[i+2])
+		id := i + 3
+		if id+n > len(src) {
+			return 0, false, errGIF
+		}
+		name := src[id : id+n]
+		keep := bytes.Equal(name, []byte("NETSCAPE2.0")) || bytes.Equal(name, []byte("ANIMEXTS1.0"))
+		return next, !keep, nil
+	default:
+		return next, false, nil
+	}
+}
+
+func writeLoop(b *bytes.Buffer, block []byte) bool {
+	if len(block) < 14 || block[0] != 0x21 || block[1] != 0xFF {
+		b.Write(block)
+		return false
+	}
+	head := 3 + int(block[2])
+	if head > len(block) {
+		b.Write(block)
+		return false
+	}
+	rest := block[head:]
+	if len(rest) == 1 && rest[0] == 0 {
+		b.Write(block)
+		return false
+	}
+	if len(rest) >= 5 && rest[0] == 3 && rest[1] == 1 && rest[4] == 0 && len(rest) == 5 {
+		b.Write(block)
+		return false
+	}
+	if len(rest) >= 5 && rest[0] == 3 && rest[1] == 1 {
+		b.Write(block[:head])
+		b.Write(rest[:4])
+		b.WriteByte(0)
+		return true
+	}
+	return true
+}
 
 func gifScreen(src []byte) (w, h, frames int, err error) {
 	if len(src) < 13 || (string(src[:6]) != "GIF87a" && string(src[:6]) != "GIF89a") {

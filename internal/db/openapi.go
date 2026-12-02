@@ -385,7 +385,7 @@ func spec() schema {
 					"properties": schema{
 						"group":   schema{"type": "string", "pattern": idPattern(GroupPrefix)},
 						"part":    schema{"type": "string", "enum": []string{"card", "backdrop"}, "description": "Which picture: card sets card_picture_original, backdrop sets backdrop_picture_original."},
-						"picture": schema{"type": "string", "contentMediaType": "application/octet-stream", "description": "Kept as sent in the _original column; the server then makes card_picture or backdrop_picture from it, a JPEG with every tag dropped, or for an animated GIF the GIF redrawn smaller and still moving."},
+						"picture": schema{"type": "string", "contentMediaType": "application/octet-stream", "description": "Kept as sent in the _original column; the server then makes card_picture or backdrop_picture from it, a JPEG with every tag dropped, or for an animated GIF the GIF kept moving, as uploaded when its long side is already at most 1280 pixels and redrawn down to that when larger."},
 						"stock":   schema{"type": "string", "pattern": idPattern(StockPrefix), "description": "A stock picture someone imported, in place of picture."},
 					},
 				}}}},

@@ -221,3 +221,153 @@ func TestTooManyTransparentFramesAreRefusedBeforeDecode(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestAFittingGIFKeepsItsFrameDeltas(t *testing.T) {
+	pal := color.Palette{color.Black, color.White}
+	g := &gif.GIF{Config: image.Config{ColorModel: pal, Width: 40, Height: 20}}
+	full := image.NewPaletted(image.Rect(0, 0, 40, 20), pal)
+	full.Set(1, 1, color.White)
+	tiny := image.NewPaletted(image.Rect(4, 4, 8, 8), pal)
+	tiny.Set(5, 5, color.White)
+	g.Image = []*image.Paletted{full, tiny}
+	g.Delay = []int{5, 5}
+	var buf bytes.Buffer
+	if err := gif.EncodeAll(&buf, g); err != nil {
+		t.Fatal(err)
+	}
+	src := buf.Bytes()
+	before, err := gif.DecodeAll(bytes.NewReader(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.Image[1].Bounds() != image.Rect(4, 4, 8, 8) {
+		t.Fatalf("the source's second frame is %v", before.Image[1].Bounds())
+	}
+	out, err := ScaledGIF(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) > len(src) {
+		t.Fatalf("came back as %d bytes from %d", len(out), len(src))
+	}
+	decoded, err := gif.DecodeAll(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.Image) != 2 || decoded.Config.Width != 40 || decoded.Config.Height != 20 {
+		t.Fatalf("came back as %d frames of %dx%d", len(decoded.Image), decoded.Config.Width, decoded.Config.Height)
+	}
+	if decoded.Image[1].Bounds() != image.Rect(4, 4, 8, 8) {
+		t.Fatalf("the second frame was redrawn over %v", decoded.Image[1].Bounds())
+	}
+}
+
+func TestScaledGIFDropsTagsOtherThanTheLoop(t *testing.T) {
+	src := animatedGIF(t, 8, 8, 2)
+	same, err := ScaledGIF(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(same, src) {
+		t.Fatalf("a tag-free GIF came back as %d bytes from %d", len(same), len(src))
+	}
+	comment := []byte{0x21, 0xFE, 0x03, 'a', 'b', 'c', 0x00}
+	xmp := append(append([]byte{0x21, 0xFF, 0x0B}, []byte("XMP DataXMP")...), 0x03, 'x', 'm', 'p', 0x00)
+	plain := append(append([]byte{0x21, 0x01}, bytes.Repeat([]byte{0}, 13)...), 0x00)
+	anim := append(append([]byte{0x21, 0xFF, 0x0B}, []byte("ANIMEXTS1.0")...), 0x00)
+	tagged := append(append([]byte{}, src[:len(src)-1]...), comment...)
+	tagged = append(tagged, xmp...)
+	tagged = append(tagged, plain...)
+	tagged = append(tagged, anim...)
+	tagged = append(tagged, 0x3B)
+	out, err := ScaledGIF(tagged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := append(append([]byte{}, src[:len(src)-1]...), anim...)
+	want = append(want, 0x3B)
+	if !bytes.Equal(out, want) {
+		t.Fatalf("came back as %d bytes, want %d", len(out), len(want))
+	}
+	if !bytes.Contains(src, []byte("NETSCAPE2.0")) || !bytes.Contains(out, []byte("NETSCAPE2.0")) {
+		t.Fatal("the loop block was dropped")
+	}
+}
+
+func TestAPartialFirstFrameSitsOnTheLogicalScreen(t *testing.T) {
+	pal := color.Palette{color.Black, color.White}
+	g := &gif.GIF{Config: image.Config{ColorModel: pal, Width: 40, Height: 20}}
+	corner := image.NewPaletted(image.Rect(4, 4, 8, 8), pal)
+	corner.Set(5, 5, color.White)
+	g.Image = []*image.Paletted{corner}
+	g.Delay = []int{5}
+	var buf bytes.Buffer
+	if err := gif.EncodeAll(&buf, g); err != nil {
+		t.Fatal(err)
+	}
+	img, err := FirstFrame(buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if img.Bounds() != image.Rect(0, 0, 40, 20) {
+		t.Fatalf("the first frame covers %v", img.Bounds())
+	}
+	if r, g, b, a := img.At(5, 5).RGBA(); r == 0 && g == 0 && b == 0 || a == 0 {
+		t.Fatalf("the corner pixel is %#v", img.At(5, 5))
+	}
+	if r, g, b, a := img.At(0, 0).RGBA(); a == 0 || r != 0 || g != 0 || b != 0 {
+		t.Fatalf("the empty screen is %#v", img.At(0, 0))
+	}
+	clear := color.Palette{color.RGBA{}, color.White}
+	g.Config.ColorModel = clear
+	hole := image.NewPaletted(image.Rect(4, 4, 8, 8), clear)
+	hole.Set(5, 5, color.White)
+	g.Image = []*image.Paletted{hole}
+	buf.Reset()
+	if err := gif.EncodeAll(&buf, g); err != nil {
+		t.Fatal(err)
+	}
+	img, err = FirstFrame(buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if img.Bounds() != image.Rect(0, 0, 40, 20) {
+		t.Fatalf("the transparent frame covers %v", img.Bounds())
+	}
+	if _, _, _, a := img.At(0, 0).RGBA(); a != 0 {
+		t.Fatalf("the transparent screen is %#v", img.At(0, 0))
+	}
+	if _, _, _, a := img.At(5, 5).RGBA(); a == 0 {
+		t.Fatal("the corner of the transparent frame was cleared")
+	}
+	full := animatedGIF(t, 8, 8, 2)
+	shown, err := FirstFrame(full)
+	if err != nil || shown.Bounds() != image.Rect(0, 0, 8, 8) {
+		t.Fatalf("a full frame came back as %v, %v", shown, err)
+	}
+}
+
+func TestScaledGIFEndsAtTheTrailer(t *testing.T) {
+	src := animatedGIF(t, 8, 8, 2)
+	trailed := append(append([]byte{}, src...), 1, 2, 3)
+	out, err := ScaledGIF(trailed)
+	if err != nil || !bytes.Equal(out, src) {
+		t.Fatalf("trailing bytes stayed: %d %v", len(out), err)
+	}
+	marker := []byte("NETSCAPE2.0")
+	at := bytes.Index(src, marker)
+	if at < 0 {
+		t.Fatal("no loop block")
+	}
+	end := at + len(marker)
+	if src[end] != 3 || src[end+1] != 1 || src[end+4] != 0 {
+		t.Fatalf("the loop block is %v", src[end:end+5])
+	}
+	extra := append([]byte{}, src[:end+4]...)
+	extra = append(extra, 2, 'x', 'y')
+	extra = append(extra, src[end+4:]...)
+	out, err = ScaledGIF(extra)
+	if err != nil || !bytes.Equal(out, src) {
+		t.Fatalf("extra loop data stayed: %d vs %d (%v)", len(out), len(src), err)
+	}
+}

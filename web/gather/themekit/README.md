@@ -163,7 +163,7 @@ Small drawings work well as SVG in a `data:` address, like `Ice Skating` in `exa
 
 ### Pictures that move
 
-A picture can move if it's an animated GIF, named in the design like any other. Gather keeps it moving, redrawn at most 1280 pixels on its longest side; an animated WebP, or any other format, is drawn still. Link previews show the GIF's first frame, so make that frame stand on its own. Keep a moving picture short and small, a loop of a few seconds and a few megabytes, since a backdrop fills the screen of every guest who opens the invitation.
+A picture can move if it's an animated GIF, named in the design like any other. Gather keeps it moving: one whose longest side is already within 1280 pixels is kept as uploaded, and a larger one is redrawn down to that. An animated WebP, or any other format, is drawn still. Link previews show the GIF's first frame, so make that frame stand on its own. Keep a moving picture short and small, a loop of a few seconds and a few megabytes, since a backdrop fills the screen of every guest who opens the invitation.
 
 ## Give it a background picture
 

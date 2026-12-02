@@ -15,6 +15,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -439,7 +440,7 @@ func (a *InvitationArt) themes(w http.ResponseWriter, r *http.Request) {
 		}
 		pictures := map[string]string{}
 		for _, pic := range m.Table("THEME_PICTURE").Referencing("theme", id) {
-			pictures[pic["name"]] = pic["id"] + "?c=" + pic["original"]
+			pictures[pic["name"]] = pic["id"] + "?c=" + themePictureToken(m, pic)
 		}
 		row, _ := m.Table("THEME").Get(id)
 		out = append(out, shownTheme{AddedBy: row["added_by"], Design: resolvedPictures(d, pictures).(map[string]any)})
@@ -462,10 +463,35 @@ func (a *InvitationArt) themePicture(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", mimeType)
 	w.Header().Set("Cache-Control", "no-cache")
-	if r.URL.Query().Get("c") == row["original"] {
+	if r.URL.Query().Get("c") == themePictureToken(a.pics.s.Model(), row) {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	}
 	w.Write(data)
+}
+
+// The plain original id is where a redraw was cached. A served GIF uses its
+// content id once it is no larger than the upload, and a suffix when it is the upload.
+func themePictureToken(m *Model, pic store.Row) string {
+	original := pic["original"]
+	if pic["picture"] == "" {
+		return original
+	}
+	served, ok := m.Table("CONTENT").Get(pic["picture"])
+	if !ok || served["mime"] != "image/gif" {
+		return original
+	}
+	if pic["picture"] == original {
+		return original + ".gif"
+	}
+	upload, ok := m.Table("CONTENT").Get(original)
+	if ok {
+		madeSize, errM := strconv.Atoi(served["size"])
+		origSize, errO := strconv.Atoi(upload["size"])
+		if errM == nil && errO == nil && madeSize > origSize {
+			return original
+		}
+	}
+	return pic["picture"]
 }
 
 type themeUpload struct {

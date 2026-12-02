@@ -1,7 +1,6 @@
 package db
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -15,6 +14,7 @@ import (
 
 	"golang.org/x/image/font/opentype"
 
+	"heliosian/internal/blob"
 	"heliosian/internal/serve"
 	"heliosian/internal/sharecard"
 	"heliosian/internal/store"
@@ -142,8 +142,7 @@ func (a *InvitationArt) decoded(ctx context.Context, m *Model, content string) (
 	if err != nil {
 		return nil, err
 	}
-	img, _, err := image.Decode(bytes.NewReader(data))
-	return img, err
+	return blob.FirstFrame(data)
 }
 
 func (a *InvitationArt) sharePicture(w http.ResponseWriter, r *http.Request, m *Model, content string) {

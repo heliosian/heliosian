@@ -83,23 +83,43 @@ func NewPictures(s *Store, bucket *blob.Bucket) *Pictures {
 
 func (p *Pictures) Start() {
 	go p.run()
-	queued := 0
+	queued, made := p.queueStartup()
+	slog.Info("pictures: queued photos, recordings and flyers not ready at startup", "queued", queued, "made", made)
+}
+
+func (p *Pictures) queueStartup() (queued, made int) {
 	for _, row := range p.s.Model().Table("PHOTO").All() {
 		if row["ready"] == "" {
 			p.enqueue(row["id"])
 			queued++
 		}
 	}
-	made := 0
 	for _, m := range madeColumns {
 		for _, row := range p.s.Model().Table(m.table).All() {
-			if row[m.original] != "" && row[m.made] == "" {
+			if row[m.original] == "" {
+				continue
+			}
+			if row[m.made] == "" || madeGIFLarger(p.s.Model(), m, row) {
 				p.enqueue(row["id"])
 				made++
 			}
 		}
 	}
-	slog.Info("pictures: queued photos, recordings and flyers not ready at startup", "queued", queued, "made", made)
+	return queued, made
+}
+
+func madeGIFLarger(m *Model, col madeColumn, row store.Row) bool {
+	if !slices.Contains(movingPictures, col.made) || row[col.original] == "" || row[col.made] == "" {
+		return false
+	}
+	orig, okO := m.Table("CONTENT").Get(row[col.original])
+	made, okM := m.Table("CONTENT").Get(row[col.made])
+	if !okO || !okM || orig["mime"] != "image/gif" || made["mime"] != "image/gif" {
+		return false
+	}
+	origSize, errO := strconv.Atoi(orig["size"])
+	madeSize, errM := strconv.Atoi(made["size"])
+	return errO == nil && errM == nil && madeSize > origSize
 }
 
 func remake(c Change) bool {
@@ -300,7 +320,15 @@ func (p *Pictures) make(id string) error {
 	}
 	for _, made := range madeColumns {
 		row, ok := m.Table(made.table).Get(id)
-		if !ok || row[made.original] == "" || row[made.made] != "" {
+		if !ok || row[made.original] == "" {
+			continue
+		}
+		if row[made.made] != "" {
+			if madeGIFLarger(m, made, row) {
+				if err := p.shrinkMade(made, id, row); err != nil {
+					return err
+				}
+			}
 			continue
 		}
 		if err := p.makeMade(made, id, row); err != nil {
@@ -308,6 +336,30 @@ func (p *Pictures) make(id string) error {
 		}
 	}
 	return nil
+}
+
+func (p *Pictures) shrinkMade(made madeColumn, id string, row store.Row) error {
+	ctx := context.Background()
+	src, _, err := p.s.Model().contentBytes(ctx, p.bucket, row[made.original])
+	if err != nil {
+		return err
+	}
+	if !blob.FitsMotion(src) {
+		return nil
+	}
+	out, err := workload.Run(ctx, p.s.Work, func() ([]byte, error) { return blob.ScaledGIF(src) })
+	if err != nil {
+		return err
+	}
+	held, ok := p.s.Model().Table("CONTENT").Get(row[made.made])
+	if !ok {
+		return nil
+	}
+	madeSize, err := strconv.Atoi(held["size"])
+	if err != nil || len(out) >= madeSize {
+		return nil
+	}
+	return p.storeMade(made, id, row, "image/gif", out)
 }
 
 func (p *Pictures) makeMade(made madeColumn, id string, row store.Row) error {
@@ -338,6 +390,11 @@ func (p *Pictures) makeMade(made madeColumn, id string, row store.Row) error {
 	if err != nil {
 		return err
 	}
+	return p.storeMade(made, id, row, mimeType, out)
+}
+
+func (p *Pictures) storeMade(made madeColumn, id string, row store.Row, mimeType string, out []byte) error {
+	ctx := context.Background()
 	kept, err := keepBytes(ctx, p.s.Model(), p.bucket, mimeType, out)
 	if err != nil {
 		return err
