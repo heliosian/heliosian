@@ -254,7 +254,7 @@ func (iv *Invitations) calendarEvent(m *Model, g store.Row, person, token, link 
 		organizer = mail.AddressOf(iv.organizer(token))
 	}
 	return mail.Event{
-		UID: g["id"] + whenUID, Start: from, End: until, AllDay: allDay, Summary: g["name"],
+		UID: g["id"] + whenUID, Start: from, End: until, AllDay: allDay, Summary: eventTitle(g),
 		Description: strings.TrimSpace(g["subtitle"] + "\n\n" + withoutMarkers(g["description"]) + "\n\n" + link), Location: whereWords(g), URL: link,
 		Organizer: mail.Person{Name: hosts, Email: organizer},
 		Attendees: []mail.Person{{Name: m.nameOf(person), Email: m.addressOf(person)}}, RSVP: true,
@@ -877,4 +877,11 @@ func (iv *Invitations) tellAdmins(ctx context.Context, m *Model, g store.Row, by
 		l.Button = "Review the event"
 	}
 	iv.sendNow(ctx, m, g, "notice", admins, l.Message(subject, nil, nil, nil))
+}
+
+func eventTitle(g store.Row) string {
+	if g["subtitle"] == "" {
+		return g["name"]
+	}
+	return g["name"] + " (" + g["subtitle"] + ")"
 }

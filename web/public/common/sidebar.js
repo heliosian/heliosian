@@ -3,14 +3,14 @@ import {themed, sealMark, lookWords} from '/themes.js';
 import {mapQuery, splitAddress, oneLine, dayIn, hostLine} from '/envelope.js';
 import {appOrigin} from '/origins.js';
 
-function outLink(href, words, title) {
+function outLink(href, words, title, icon) {
   const a = link(href, 'nav-invite-map');
   a.target = '_blank';
   a.rel = 'noopener';
   if (title) {
     a.title = title;
   }
-  a.append(el('span', '', words), el('span', 'nav-invite-arrow', '↗'));
+  a.append(el('span', '', words), icon ? svg(icon) : el('span', 'nav-invite-arrow', '↗'));
   return a;
 }
 
@@ -33,8 +33,8 @@ export function inviteHead({href, name, look, start, hours, calendar, place, loc
     row.append(svg(icon), text);
     return row;
   };
-  const when = calendar ? outLink(calendar, hours || 'Add to calendar', 'Add to Google Calendar') : hours ? el('div', 'nav-invite-second', hours) : null;
-  head.append(line(calendar ? 'calendar-plus' : 'calendar', dayIn(look, start), when));
+  const when = calendar ? outLink(calendar, hours || 'Add to calendar', 'Add to Google Calendar', 'calendar-plus') : hours ? el('div', 'nav-invite-second', hours) : null;
+  head.append(line('calendar', dayIn(look, start), when));
   if (place || location) {
     const [street, town] = place ? [place, oneLine(location).split(',').slice(0, 2).join(',')] : splitAddress(location);
     head.append(line('map', street, outLink('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(mapQuery({place, location})), town || 'Map')));

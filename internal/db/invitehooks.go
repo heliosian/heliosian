@@ -246,7 +246,7 @@ func (m *Model) eventView(g store.Row, now time.Time, picture func(part string) 
 		}
 	}
 	if from, until, allDay, ok := mail.Span(g["start"], g["end"], School); ok {
-		view.Calendar = mail.Event{Start: from, End: until, AllDay: allDay, Summary: g["name"], Description: strings.TrimSpace(g["subtitle"] + "\n\n" + withoutMarkers(g["description"])), Location: whereWords(g)}.GoogleLink()
+		view.Calendar = mail.Event{Start: from, End: until, AllDay: allDay, Summary: eventTitle(g), Description: strings.TrimSpace(g["subtitle"] + "\n\n" + withoutMarkers(g["description"])), Location: whereWords(g)}.GoogleLink()
 	}
 	for _, p := range m.invitePages(g) {
 		page := extPage{ID: p["id"], Title: p["title"], Body: p["body"], Background: p["background"]}
