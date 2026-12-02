@@ -17,6 +17,8 @@ Last verified: bff8f634
 # Helios Loop
 
 # Helios Celebrate
+- Update guest-page docs and test Celebrate-hosted guest link
+  Update docs/celebrate/celebrate.md (the line saying a guest from outside gets their page on Gather) and have the Celebrate-hosted guest page and email link tested.
 - Stop ticket purchase for parties that have passed
   Signed-in ticket purchase and joining (the `joins` rule in `internal/db/policy.go`) have no date check, except for parties of a superseded celebration. Guard them, and tighten the signed-out check in `takeTickets` from a day to the party's end time (or its start when it has no end), in school time, as `passed` does for RSVPs.
 

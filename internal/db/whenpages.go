@@ -55,6 +55,11 @@ func (p *WhenPages) RegisterGather(mux *http.ServeMux) {
 	p.art.RegisterThemes(mux)
 }
 
+func (p *WhenPages) RegisterCelebrate(mux *http.ServeMux) {
+	mux.HandleFunc("GET /ext/{token}", p.extPage(gatherVisitorShell))
+	mux.HandleFunc("GET /open/envelope/{id}", p.art.envelopePicture)
+}
+
 func (p *WhenPages) GatherVisitors() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /g/{key}", p.visitorInvitation)

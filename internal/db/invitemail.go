@@ -165,9 +165,11 @@ func (iv *Invitations) linkFor(m *Model, g store.Row, person, token string) stri
 }
 
 func (iv *Invitations) guestLink(m *Model, g store.Row, person, token string) string {
-	p, _ := m.Table("PERSON").Get(person)
-	if p["source"] == "guest" || g["kind"] != "event" || len(m.celebrationsForInvitation(g["id"])) == 0 {
+	if g["kind"] != "event" || len(m.celebrationsForInvitation(g["id"])) == 0 {
 		return iv.linkFor(m, g, person, token)
+	}
+	if p, _ := m.Table("PERSON").Get(person); p["source"] == "guest" {
+		return iv.config.Origin("celebrate") + "/ext/" + token
 	}
 	return iv.config.Origin("celebrate") + "/"
 }

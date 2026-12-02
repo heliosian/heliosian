@@ -51,7 +51,7 @@ button { font: inherit; }
 .invite-panel-note { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 .reply-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .reply-name { flex: 1 1 140px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.reply-choices { display: flex; gap: 6px; flex-shrink: 0; }
+.reply-choices { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .reply-choice { display: inline-flex; align-items: center; gap: 4px; min-width: 64px; justify-content: center; padding: 7px 14px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--tone) 45%, transparent); background: var(--card); color: var(--tone); font-weight: 700; cursor: pointer; }
 .reply-choice.is-yes { --tone: #2f9e6a; }
 .reply-choice.is-maybe { --tone: var(--amber); }

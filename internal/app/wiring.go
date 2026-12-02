@@ -221,6 +221,8 @@ func NewCore(cfg Config) *Core {
 		Sender: cfg.CalendarMail.Sender, ReplyTo: cfg.CalendarMail.ReplyTo, SigningKey: cfg.CalendarMail.SigningKey, Origin: hosts.Origin(cfg.Domain), PayKey: payKey.Sum(nil), Checkout: checkout,
 	})
 	invitations.RegisterGuestPages(gatherMux)
+	invitations.RegisterGuestPages(celebrateMux)
+	whenPages.RegisterCelebrate(celebrateMux)
 	invitations.RegisterVisitorPages(gatherMux)
 	invitations.RegisterVisitorPages(celebrateMux)
 	birthdays := db.NewBirthdayMailer(dataStore, db.BirthdayMailConfig{Sender: cfg.BirthdayMail, Origin: hosts.Origin(cfg.Domain), Shared: cfg.Writer})
