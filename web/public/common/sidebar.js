@@ -34,7 +34,7 @@ export function inviteHead({href, name, look, start, hours, calendar, place, loc
     return row;
   };
   const when = calendar ? outLink(calendar, hours || 'Add to calendar', 'Add to Google Calendar') : hours ? el('div', 'nav-invite-second', hours) : null;
-  head.append(line('calendar', dayIn(look, start), when));
+  head.append(line(calendar ? 'calendar-plus' : 'calendar', dayIn(look, start), when));
   if (place || location) {
     const [street, town] = place ? [place, oneLine(location).split(',').slice(0, 2).join(',')] : splitAddress(location);
     head.append(line('map', street, outLink('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(mapQuery({place, location})), town || 'Map')));

@@ -255,7 +255,7 @@ func (iv *Invitations) calendarEvent(m *Model, g store.Row, person, token, link 
 	}
 	return mail.Event{
 		UID: g["id"] + whenUID, Start: from, End: until, AllDay: allDay, Summary: g["name"],
-		Description: strings.TrimSpace(withoutMarkers(g["description"]) + "\n\n" + link), Location: whereWords(g), URL: link,
+		Description: strings.TrimSpace(g["subtitle"] + "\n\n" + withoutMarkers(g["description"]) + "\n\n" + link), Location: whereWords(g), URL: link,
 		Organizer: mail.Person{Name: hosts, Email: organizer},
 		Attendees: []mail.Person{{Name: m.nameOf(person), Email: m.addressOf(person)}}, RSVP: true,
 	}, true
