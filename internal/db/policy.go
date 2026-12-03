@@ -680,6 +680,10 @@ const PolicySource = `
   (and (!= @old.group.kind "activity") (= @old.guest_of @viewer)
        (or (not (in @old.group.kind "event" "party")) (not (in @old.member "cancelled" "excluded")))
        (not (blank @old.group.join)) (blank @old.group.price)))
+; take back a guest without a ticket from an event whose ticket sales are closed
+(delete MEMBER
+  (and (= @old.group.kind "event") (= @old.group.sales_closed true) (= @old.guest_of @viewer) (not (in @old.member "cancelled" "excluded"))
+       (not (exists MEMBER (= person @old.person) (= group.kind "ticket") (= group.parent @old.group)))))
 ; hide something the viewer sees from themselves: join its hidden group, oneself alone
 (insert MEMBER
   (and (blank @new.invited) (= @new.group.join "self") (= @new.person @viewer) (= @new.member "yes") (= @new.added_by @viewer)

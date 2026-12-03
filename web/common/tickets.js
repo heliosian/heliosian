@@ -53,6 +53,7 @@ async function load(inv) {
     may: (type, person) => agesFit(type, kids.has(person), outside.has(person)),
     child: person => kids.has(person),
     held,
+    ticketed: new Set(rowsOf(a.held, 'MEMBER').map(m => m.person)),
     owed: payments.filter(p => !p.status && !(closed && tentative(p))),
     extras: payments.filter(p => !p.for && !(closed && tentative(p))),
     me: a.me,
@@ -64,7 +65,7 @@ export function ticketsPanel(inv, details) {
   box.hidden = true;
   const slots = new Map();
   load(inv).then(d => {
-    if (d.closed ? !d.held.length && !d.extras.length && !d.owed.length : !d.types.length && !d.items.length && !d.held.some(h => tentative(h.pay))) {
+    if (d.closed ? !d.types.length && !d.held.length && !d.extras.length && !d.owed.length : !d.types.length && !d.items.length && !d.held.some(h => tentative(h.pay))) {
       return;
     }
     box.hidden = false;
@@ -311,18 +312,8 @@ function paint(box, inv, loaded, slots, details) {
     home.append(node);
     ticketSlot(node, person, name);
   }
-  if (d.closed) {
-    for (const x of d.extras) {
-      box.append(el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${paid(x)}`));
-    }
-    tally();
-    box.append(owed);
-    return;
-  }
-  const guests = el('div', 'tickets-guests');
-  home.append(guests);
-  const addGuest = child => () => {
-    const choices = d.types.filter(t => agesFit(t, child, true));
+  const given = answers => Object.entries(answers).filter(([, v]) => v).map(([question, value]) => ({question, value}));
+  const guestCard = child => {
     const card = el('div', 'tickets-guest-card');
     const line = el('div', 'reply-locked-line');
     const face = el('div', 'avatar reply-sent-avatar', '?');
@@ -336,28 +327,13 @@ function paint(box, inv, loaded, slots, details) {
     remove.type = 'button';
     remove.setAttribute('aria-label', 'Remove this guest');
     remove.append(svg('close'));
-    let row = null;
-    remove.addEventListener('click', () => {
-      row.entry.pick = () => null;
-      card.remove();
-      tally();
-    });
     line.append(face, name, remove);
+    card.append(line);
     const answers = {};
-    row = holderRow(choices, () => ({
-      name: name.value.trim(), ...(child ? {child: true} : {}),
-      answers: Object.entries(answers).filter(([, v]) => v).map(([question, value]) => ({question, value})),
-    }), child);
-    const ticket = el('div', 'reply-ticket-line');
-    const mark = el('span', 'reply-sent-said is-yes');
-    mark.append(svg('check'));
-    const slot = el('div', 'tickets-slot');
-    slot.append(row);
-    ticket.append(mark, slot);
-    card.append(line, ticket);
+    let block = null;
     const asked = details ? personQuestions(details, {kid: child, going: true}) : [];
     if (asked.length) {
-      const block = el('div', 'question-block');
+      block = el('div', 'question-block');
       const local = {
         questions: details.questions,
         replies: {},
@@ -368,6 +344,106 @@ function paint(box, inv, loaded, slots, details) {
       };
       const draw = () => block.replaceChildren(...asked.map(q => questionField(q, {person: 'new'}, local, draw)));
       draw();
+    }
+    return {card, line, name, answers, block, remove};
+  };
+  const addButtons = add => {
+    adds.append(button('Add Adult Guest', 'plus', 'button button-secondary tickets-add-guest', add(false)));
+    if (d.types.some(t => agesFit(t, true, true))) {
+      adds.append(button('Add Child Guest', 'plus', 'button button-secondary tickets-add-guest', add(true)));
+    }
+    home.append(adds);
+  };
+  const guests = el('div', 'tickets-guests');
+  const adds = el('div', 'tickets-add-guests');
+  if (d.closed) {
+    const free = el('div', 'tickets-free-guests');
+    const listed = () => free.replaceChildren(...d.guests.filter(g => !household.has(g.id) && !d.ticketed.has(g.id)).map(g => freeGuest(g, listed)));
+    const freeGuest = (g, redraw) => {
+      const line = el('div', 'reply-locked-line');
+      const mark = el('span', 'reply-sent-said is-yes');
+      mark.append(svg('check'));
+      const remove = el('button', 'icon-button tickets-guest-remove');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `Remove ${g.name}`);
+      remove.append(svg('close'));
+      remove.addEventListener('click', async () => {
+        if (!confirm(`Take ${g.name} off your RSVP?`)) {
+          return;
+        }
+        try {
+          await api('POST', '/api/do/remove-guest', {group: inv.id, person: g.id});
+          d = await load(inv);
+        } catch (err) {
+          toast(err.message);
+          return;
+        }
+        redraw();
+      });
+      line.append(el('div', 'avatar reply-sent-avatar', g.name[0].toUpperCase()), el('span', 'reply-name', g.name), mark, remove);
+      return line;
+    };
+    listed();
+    home.append(free, guests);
+    const addFree = child => () => {
+      const {card, name, answers, block, remove} = guestCard(child);
+      remove.addEventListener('click', () => card.remove());
+      const save = button('Add to RSVP', 'check', 'button tickets-guest-save', async () => {
+        if (!name.value.trim()) {
+          toast('Write your guest’s name.');
+          return;
+        }
+        save.disabled = true;
+        try {
+          await api('POST', '/api/do/add-rsvp-guest', {event: inv.id, name: name.value.trim(), child, answers: given(answers)});
+          card.remove();
+          d = await load(inv);
+        } catch (err) {
+          save.disabled = false;
+          toast(err.message);
+          return;
+        }
+        listed();
+      });
+      if (block) {
+        card.append(block);
+      }
+      card.append(save);
+      guests.append(card);
+      name.focus();
+    };
+    if (d.types.length) {
+      addButtons(addFree);
+    }
+    for (const x of d.extras) {
+      box.append(el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${paid(x)}`));
+    }
+    tally();
+    box.append(owed);
+    return;
+  }
+  home.append(guests);
+  const addGuest = child => () => {
+    const choices = d.types.filter(t => agesFit(t, child, true));
+    const {card, line, name, answers, block, remove} = guestCard(child);
+    let row = null;
+    remove.addEventListener('click', () => {
+      row.entry.pick = () => null;
+      card.remove();
+      tally();
+    });
+    row = holderRow(choices, () => ({
+      name: name.value.trim(), ...(child ? {child: true} : {}),
+      answers: given(answers),
+    }), child);
+    const ticket = el('div', 'reply-ticket-line');
+    const mark = el('span', 'reply-sent-said is-yes');
+    mark.append(svg('check'));
+    const slot = el('div', 'tickets-slot');
+    slot.append(row);
+    ticket.append(mark, slot);
+    line.after(ticket);
+    if (block) {
       card.append(block);
     }
     row.entry.unpicked = () => card.isConnected && !row.entry.pick();
@@ -376,12 +452,7 @@ function paint(box, inv, loaded, slots, details) {
     name.focus();
   };
   if (d.types.length) {
-    const adds = el('div', 'tickets-add-guests');
-    adds.append(button('Add Adult Guest', 'plus', 'button button-secondary tickets-add-guest', addGuest(false)));
-    if (d.types.some(t => agesFit(t, true, true))) {
-      adds.append(button('Add Child Guest', 'plus', 'button button-secondary tickets-add-guest', addGuest(true)));
-    }
-    home.append(adds);
+    addButtons(addGuest);
   }
   if (d.items.length) {
     const support = el('section', 'tickets-support');

@@ -561,6 +561,27 @@ func spec() schema {
 				"responses": refusals(schema{"200": answers("The sold-out tickets, in soldOut.", "Places")}),
 			},
 		},
+		"/api/do/add-rsvp-guest": schema{
+			"post": schema{
+				"tags":        []string{"do"},
+				"summary":     "Add a guest to an RSVP while ticket sales are closed",
+				"description": "On an open event that sells tickets, has its sales closed and hasn't passed, adds a new guest the caller brings, answered yes, with no ticket and no payment. The caller can't be a student, someone in their household must be on the guest list or coming, and the event must sell a ticket the guest's age could take later. A name the caller already brought is refused, as are more than 20 guests.",
+				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": schema{
+					"type":     "object",
+					"required": []string{"event", "name"},
+					"properties": schema{
+						"event": schema{"type": "string"},
+						"name":  schema{"type": "string"},
+						"child": schema{"type": "boolean"},
+						"answers": schema{"type": "array", "items": schema{"type": "object", "required": []string{"question", "value"}, "properties": schema{
+							"question": schema{"type": "string"},
+							"value":    schema{"type": "string"},
+						}}},
+					},
+				}}}},
+				"responses": refusals(schema{"200": answers("Added.", "Empty")}),
+			},
+		},
 		"/api/do/buy-tickets": schema{
 			"post": schema{
 				"tags":        []string{"do"},

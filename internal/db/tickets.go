@@ -58,6 +58,89 @@ func (m *Model) guestAnswerEdits(event store.Row, guest, buyer, at string, child
 	return edits, nil
 }
 
+func (m *Model) newGuestEdits(event store.Row, as, name, buyer, at string, child bool, answers []guestAnswer) ([]Edit, error) {
+	person := map[string]any{"source": "guest", "name_long_override": name}
+	if child {
+		person["child"] = true
+	}
+	guest := "@" + as
+	edits := []Edit{
+		{Insert: "PERSON", As: as, Row: person},
+		{Insert: "MEMBER", Row: map[string]any{"group": event["id"], "person": guest, "member": "yes", "guest_of": buyer, "added_by": buyer, "added": at}},
+	}
+	if event["rsvp_yes"] != "" {
+		edits = append(edits, Edit{Insert: "MEMBER", Row: map[string]any{"group": event["rsvp_yes"], "person": guest, "member": "yes", "added_by": buyer, "added": at}})
+	}
+	answered, err := m.guestAnswerEdits(event, guest, buyer, at, child, answers)
+	if err != nil {
+		return nil, err
+	}
+	return append(edits, answered...), nil
+}
+
+type rsvpGuest struct {
+	Event   string        `json:"event"`
+	Name    string        `json:"name"`
+	Child   bool          `json:"child"`
+	Answers []guestAnswer `json:"answers"`
+}
+
+func (m *Model) rsvpGuestEdits(event store.Row, by string, ask rsvpGuest, now time.Time) ([]Edit, error) {
+	if event["status"] != "open" || event["sales_closed"] != "Yes" || event["rsvp_yes"] == "" || passed(event, now) {
+		return nil, access.Forbidden("that event isn't taking guests without a ticket")
+	}
+	if !slices.ContainsFunc(m.sold(event["id"], "ticket"), func(t store.Row) bool { return agesFit(t["ages"], ask.Child, true) }) {
+		return nil, access.Forbidden("that event isn't taking guests without a ticket")
+	}
+	if !slices.ContainsFunc(m.householdOf(by), func(p string) bool { return m.effectivelyIn(event["id"], p) || m.effectivelyIn(event["rsvp_yes"], p) }) {
+		return nil, access.Forbidden("answer for your family before adding a guest")
+	}
+	name := strings.Join(strings.Fields(ask.Name), " ")
+	if name == "" {
+		return nil, access.Invalid("name your guest")
+	}
+	brought := 0
+	for _, row := range m.Table("MEMBER").Referencing("group", event["id"]) {
+		if row["guest_of"] != by || memberAs(row) != "yes" {
+			continue
+		}
+		if strings.EqualFold(m.nameOf(row["person"]), name) {
+			return nil, access.Invalid("%s is already your guest", name)
+		}
+		brought++
+	}
+	if brought >= ticketsMax {
+		return nil, access.Invalid("bring at most %d guests", ticketsMax)
+	}
+	return m.newGuestEdits(event, "guest", name, by, stamp(now), ask.Child, ask.Answers)
+}
+
+func (iv *Invitations) addRSVPGuest(ctx context.Context, m *Model, env Env, _ access.Actor, ask rsvpGuest) (struct{}, error) {
+	none := struct{}{}
+	if err := iv.mayBuy(ctx, m, env, ask.Event); err != nil {
+		return none, err
+	}
+	now := time.Now()
+	_, err := iv.s.Transact(ctx, access.System(ticketSystem), func(tx *store.Tx[Model]) error {
+		m := iv.s.In(tx)
+		g, ok := m.Table("GROUP").Get(ask.Event)
+		if !ok {
+			return access.Missing("no event %s", ask.Event)
+		}
+		edits, err := m.rsvpGuestEdits(g, env.Viewer, ask, now)
+		if err != nil {
+			return err
+		}
+		_, err = stageEdits(iv.s, tx, Env{System: ticketSystem, Viewer: env.Viewer, Now: now}, edits, "tickets", true)
+		return err
+	})
+	if err != nil {
+		return none, err
+	}
+	slog.InfoContext(ctx, "tickets: added a guest while sales are closed", "event", ask.Event)
+	return none, nil
+}
+
 type itemPick struct {
 	Item     string `json:"item"`
 	Quantity int    `json:"quantity"`
@@ -294,21 +377,12 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 				return nil, nil, access.Invalid("%s is a child and can't hold a %s ticket", name, t["name"])
 			}
 			as := "t" + strconv.Itoa(i)
-			guest := map[string]any{"source": "guest", "name_long_override": name}
-			if pick.Child {
-				guest["child"] = true
-			}
-			edits = append(edits, Edit{Insert: "PERSON", As: as, Row: guest})
 			holder = "@" + as
-			edits = append(edits, Edit{Insert: "MEMBER", Row: map[string]any{"group": event["id"], "person": holder, "member": "yes", "guest_of": buyer, "added_by": buyer, "added": at}})
-			if event["rsvp_yes"] != "" {
-				edits = append(edits, Edit{Insert: "MEMBER", Row: map[string]any{"group": event["rsvp_yes"], "person": holder, "member": "yes", "added_by": buyer, "added": at}})
-			}
-			answered, err := m.guestAnswerEdits(event, holder, buyer, at, pick.Child, pick.Answers)
+			added, err := m.newGuestEdits(event, as, name, buyer, at, pick.Child, pick.Answers)
 			if err != nil {
 				return nil, nil, err
 			}
-			edits = append(edits, answered...)
+			edits = append(edits, added...)
 		default:
 			return nil, nil, access.Invalid("say who each ticket is for")
 		}

@@ -569,6 +569,14 @@ button.rsvp-row-said:hover strong { text-decoration: underline; text-underline-o
 
 .tickets-guest-slot .tickets-guests:empty { display: none; }
 
+.tickets-free-guests { display: flex; flex-direction: column; }
+
+.tickets-free-guests .reply-locked-line { padding: 10px 0; border-top: 1px solid var(--line); }
+
+.tickets-free-guests .reply-name { flex: 1; min-width: 0; }
+
+.tickets-guest-save { align-self: flex-start; }
+
 .tickets-add-guests { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 
 .tickets-add-guests .tickets-add-guest { justify-content: center; border: 1.5px dashed var(--brand); color: var(--brand); font-weight: 600; }
