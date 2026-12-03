@@ -1,7 +1,7 @@
-import {state, anyAllowance, me, money, whenLine, celebration, categoriesOf, parties, party, celebrationLabel} from '../state.js';
+import {state, anyAllowance, me, money, whenLine, celebration, categoriesOf, parties, party, celebrationLabel, celebrationPagePath} from '../state.js';
 import {write} from '/rail.js';
-import {el, button} from '/elements.js';
-import {openCelebration, openCategory, openSettings} from '../edit.js';
+import {el, button, link} from '/elements.js';
+import {openCelebration, openCategory, openSettings, openCelebrationPage} from '../edit.js';
 import {load} from '/router.js';
 import {keyBetween} from '/order.js';
 import {adminPage as buildAdminPage, adminsCard, groupMembers} from '/admin.js';
@@ -98,6 +98,54 @@ function categoriesCard() {
   paint();
   const add = el('div', 'add-row');
   add.append(button('Add a category', 'plus', 'button', () => openCategory(null, shown, paint)), status);
+  card.append(pick, list, add);
+  return card;
+}
+
+function pagesCard() {
+  const card = el('div', 'card');
+  card.append(el('h2', '', 'Pages'));
+  card.append(el('div', 'hint', 'Pages of your own at an address you choose, listed in the menu in this order. Each belongs to one celebration: it shows only while that celebration is the one shown, and everyone who sees the celebration sees its pages.'));
+  let shown = firstRan(state.celebration);
+  const list = el('div');
+  const status = el('span', 'save-status');
+  const paint = () => {
+    list.replaceChildren();
+    const pages = state.model.celebrations.find(c => c.id === shown).pages;
+    pages.forEach((page, i) => {
+      const row = el('div', 'admin-row');
+      const body = el('div', 'grow');
+      const path = celebrationPagePath(page);
+      body.append(el('div', 'admin-row-name', page.title), link(path, 'sub', location.host + path));
+      const move = async to => {
+        const rest = pages.filter(p => p.id !== page.id);
+        const order = keyBetween(rest[to - 1] ? rest[to - 1].order : undefined, rest[to] ? rest[to].order : undefined);
+        try {
+          await write([{set: page.id, cells: {order}}]);
+          await load();
+        } catch (err) {
+          status.classList.add('error');
+          status.textContent = err.message;
+        }
+      };
+      const up = button('', 'up', 'edit-icon', () => move(i - 1));
+      up.disabled = i === 0;
+      const down = button('', 'down', 'edit-icon', () => move(i + 1));
+      down.disabled = i === pages.length - 1;
+      row.append(body, up, down, button('Edit', 'edit', 'button button-secondary button-small', () => openCelebrationPage(page, shown)));
+      list.append(row);
+    });
+    if (!pages.length) {
+      list.append(el('div', 'hint', 'No pages yet.'));
+    }
+  };
+  const pick = celebrationPicker(shown, id => {
+    shown = id;
+    paint();
+  });
+  paint();
+  const add = el('div', 'add-row');
+  add.append(button('Add a page', 'plus', 'button', () => openCelebrationPage(null, shown)), status);
   card.append(pick, list, add);
   return card;
 }
@@ -232,6 +280,7 @@ function sections() {
     {title: 'Display', tabs: [
       {key: 'celebrations', label: 'Celebrations', card: celebrationsCard},
       {key: 'categories', label: 'Categories', card: categoriesCard},
+      {key: 'pages', label: 'Pages', card: pagesCard},
       ...(admin ? [{key: 'settings', label: 'Settings', card: settingsCard}] : []),
     ]},
     {title: 'Money', tabs: [

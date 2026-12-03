@@ -644,6 +644,20 @@ var Tables = []Table{
 		},
 	},
 	{
+		Name:        "CELEBRATION_PAGE",
+		Sheet:       GroupsSheet,
+		Unique:      []string{"group", "slug"},
+		Description: "A page a celebration's admins add to Celebrate at an address they choose - sponsors, a schedule, a FAQ - shown under that celebration alone, to everyone who sees it.",
+		Columns: []Column{
+			ident(CelebrationPagePrefix),
+			ref("group", "GROUP").required().about("The celebration it belongs to."),
+			col("slug", Text).required().about("Its address under the celebration: /{slug} while the celebration is the latest, and /celebrations/{code}/{slug} always. Lowercase letters, digits and single hyphens, never one of Celebrate's own addresses."),
+			col("title", Text).required().about("Its name in the rail and at its head."),
+			col("body", Text).about("What it says, in markdown."),
+			col("order", Order).required().about("Its place among the celebration's pages."),
+		},
+	},
+	{
 		Name:        "COMMENT",
 		Sheet:       GroupsSheet,
 		Description: "A guest's note to an event's hosts, or a host's reply to one. Read by the hosts, and by the household of the guest whose note it is or answers; guests never see each other's.",

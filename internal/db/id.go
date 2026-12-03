@@ -34,6 +34,7 @@ const (
 	AnswerPrefix          = "ans"
 	CommentPrefix         = "cmt"
 	InvitePagePrefix      = "ipg"
+	CelebrationPagePrefix = "cpg"
 	DocumentPrefix        = "doc"
 	DocumentGroupPrefix   = "dgr"
 	ContentPrefix         = "cnt"

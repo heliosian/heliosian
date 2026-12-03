@@ -55,6 +55,8 @@ type Auth struct {
 
 const SignInPath = "/signin"
 
+const OptInPath = "/optin"
+
 func New(domain, clientID string, key []byte, login Login, member func(email string) bool, nonMember []string, sessions Sessions) *Auth {
 	return &Auth{domain: domain, clientID: clientID, key: key, page: login, member: member, nonMember: nonMember, sessions: sessions}
 }

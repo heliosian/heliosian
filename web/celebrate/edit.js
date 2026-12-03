@@ -1,4 +1,4 @@
-import {state, me, allows, household, billable, admits, inAudience, audienceWords, ticketFor, money, currentCelebration, partyPath, partiesPath, party, celebration, category, categoriesOf, celebrationLabel} from './state.js';
+import {state, me, allows, household, billable, admits, inAudience, audienceWords, ticketFor, money, currentCelebration, partyPath, partiesPath, party, celebration, category, categoriesOf, celebrationLabel, celebrationPath, celebrationPagePath} from './state.js';
 import {write, queries, rowsOf} from '/rail.js';
 import {sheetStamp} from '/stamp.js';
 import {addressSuggest} from '/address.js';
@@ -1575,5 +1575,48 @@ export function openSettings() {
     field('Ticket note', note, 'Shown on the ticket form: how invoicing works, the refund policy.'),
   ], {
     submit: () => write([settingEdit('Parties Intro', intro.value.trim()), settingEdit('Ticket Note', note.value.trim())]),
+  });
+}
+
+function pageSlug(words) {
+  return words.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40).replace(/-$/, '');
+}
+
+export function openCelebrationPage(page, celebrationId) {
+  const under = celebration(celebrationId);
+  const title = text(page ? page.title : '', {required: true, maxLength: 120});
+  const slug = text(page ? page.slug : '', {required: true, maxLength: 40, placeholder: 'sponsors'});
+  let slugTyped = Boolean(page);
+  slug.addEventListener('input', () => {
+    slugTyped = slug.value !== '';
+  });
+  title.addEventListener('input', () => {
+    if (!slugTyped) {
+      slug.value = pageSlug(title.value);
+    }
+  });
+  const address = el('div', 'page-address');
+  address.append(el('span', 'page-address-base', location.host + celebrationPagePath({celebration: celebrationId, slug: ''})), slug);
+  const body = textarea(page ? page.body : '', 14);
+  body.placeholder = 'What the page says';
+  const saved = () => ({celebration: celebrationId, slug: slug.value.trim().toLowerCase()});
+  openModal(page ? `Edit ${page.title}` : `Add a page to ${under.title}`, [
+    field('Title', title, 'Its name in the menu and at the top of the page.', true),
+    field('Address', address, `Lowercase letters, numbers and dashes. ${under.title} alone has this page; another year can have its own page at the same address.`, true),
+    field('Page', body, 'Markdown works: **bold**, *italic*, [a link](https://example.com), - lists, # headings.'),
+  ], {
+    wide: true,
+    submit: () => {
+      const cells = {title: title.value.trim(), slug: saved().slug, body: body.value.trim()};
+      if (page) {
+        return write([{set: page.id, cells}]);
+      }
+      const last = under.pages.at(-1);
+      return write([{insert: 'CELEBRATION_PAGE', row: {group: celebrationId, order: keyBetween(last ? last.order : undefined, undefined), ...cells}}]);
+    },
+    afterSave: () => navigate(celebrationPagePath(saved())),
+    onDelete: page ? () => write([{delete: page.id}]) : null,
+    confirmDelete: page ? `Delete the page ${page.title}? Its address stops working.` : '',
+    afterDelete: () => navigate(celebrationPath(celebrationId)),
   });
 }

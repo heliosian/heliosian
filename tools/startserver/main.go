@@ -244,7 +244,7 @@ func localCore(dir *data.Dir, bucket *blob.Bucket) *app.Core {
 }
 
 func localServer(core *app.Core, user string) (*http.Server, *db.Store) {
-	signIn := auth.New(app.DevDomain, "", []byte("sample"), auth.Login{}, core.SignedIn, []string{app.OptInPath}, core.Sessions)
+	signIn := auth.New(app.DevDomain, "", []byte("sample"), auth.Login{}, core.SignedIn, []string{auth.OptInPath}, core.Sessions)
 	signIn.Spoof = core.Spoof
 	for _, m := range core.Muxes() {
 		m.Handle("POST /auth/logout", http.RedirectHandler("/", http.StatusSeeOther))
@@ -252,7 +252,7 @@ func localServer(core *app.Core, user string) (*http.Server, *db.Store) {
 	}
 	return localTLS(app.Server(app.DevDomain, core.Handlers(func(key string, next http.Handler) http.Handler {
 		if user == "" {
-			gate := auth.New(app.DevDomain, "", []byte("sample"), auth.Login{}, core.SignedIn, []string{app.OptInPath}, core.Sessions)
+			gate := auth.New(app.DevDomain, "", []byte("sample"), auth.Login{}, core.SignedIn, []string{auth.OptInPath}, core.Sessions)
 			gate.Visitors = core.VisitorsOf(key)
 			return gate.Wrap(next)
 		}

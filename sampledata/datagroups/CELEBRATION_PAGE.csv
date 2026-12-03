@@ -1,0 +1,23 @@
+id,group,slug,title,body,order
+cpg00000000001,grp00000000520,sponsors,Our Sponsors,"Greetings, Earthlings is possible thanks to the families and local businesses below. Thank you!
+
+## Galaxy sponsors
+
+- **Half Moon Bay Bakery** - dessert for every guest
+- **Starlight Grange Hall** - our home for the night
+
+## Comet sponsors
+
+- The Rivera family
+- The Okafor family
+
+> [!TIP]
+> Want to sponsor next year? Write to [the gala team](mailto:gala@example.com).",i
+cpg00000000002,grp00000000520,volunteer,Volunteer,"We need about 30 grown-ups to make the night run. Pick a shift:
+
+1. **Setup** - 2:00 to 5:00
+2. **Check-in** - 5:00 to 7:00
+3. **Cleanup** - 10:00 to 11:00
+
+[Sign up here](https://example.com/signup)",r
+cpg00000000003,grp00000009120,sponsors,Our Sponsors,"Night on Ice was made possible by **Bridgepointe Ice Rink** and many generous families.",i

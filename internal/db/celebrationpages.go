@@ -1,0 +1,75 @@
+package db
+
+import (
+	"net/http"
+	"regexp"
+	"strings"
+
+	"heliosian/internal/access"
+	"heliosian/internal/auth"
+	"heliosian/internal/serve"
+)
+
+const celebrationPageSlugLimit = 40
+
+var celebrationPageSlug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+var celebrationReserved = func() map[string]bool {
+	out := map[string]bool{"celebrations": true, "open": true, "api": true, "auth": true, "ext": true, "hooks": true, strings.Trim(auth.SignInPath, "/"): true, strings.Trim(auth.OptInPath, "/"): true}
+	for _, path := range partiesPages {
+		first, _, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
+		if first != "" && !strings.HasPrefix(first, "{") {
+			out[first] = true
+		}
+	}
+	return out
+}()
+
+func celebrationPageChecked(m *Model, c Change) ([]Edit, error) {
+	if c.New == nil {
+		return nil, nil
+	}
+	slug := c.New["slug"]
+	if !celebrationPageSlug.MatchString(slug) || len(slug) > celebrationPageSlugLimit {
+		return nil, access.Invalid("a page's address is lowercase letters, digits and single hyphens, at most %d, not %q", celebrationPageSlugLimit, slug)
+	}
+	if celebrationReserved[slug] {
+		return nil, access.Invalid("/%s is already one of Celebrate's own pages", slug)
+	}
+	g, _ := m.Table("GROUP").Get(c.New["group"])
+	if g["kind"] != "celebration" {
+		return nil, access.Invalid("a page belongs to a celebration")
+	}
+	for _, other := range m.Table("CELEBRATION_PAGE").Referencing("group", c.New["group"]) {
+		if other["id"] != c.New["id"] && other["slug"] == slug {
+			return nil, access.Invalid("this celebration already has a page at /%s", slug)
+		}
+	}
+	return nil, nil
+}
+
+func (m *Model) celebrationPageAt(slug string, shown func(celebration string) bool) bool {
+	for _, page := range m.Table("CELEBRATION_PAGE").All() {
+		if page["slug"] == strings.ToLower(slug) && shown(page["group"]) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *PartyPages) celebrationPage(w http.ResponseWriter, r *http.Request) {
+	if !p.s.Model().celebrationPageAt(r.PathValue("page"), func(string) bool { return true }) {
+		http.NotFound(w, r)
+		return
+	}
+	serve.File(w, r, partiesShell)
+}
+
+func (p *PartyPages) visitorCelebrationPage(w http.ResponseWriter, r *http.Request) {
+	v := p.s.Model().visitorView()
+	if !v.m.celebrationPageAt(r.PathValue("page"), func(id string) bool { _, ok := v.celebrations[id]; return ok }) {
+		http.NotFound(w, r)
+		return
+	}
+	p.visitorShell(w, r)
+}

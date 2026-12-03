@@ -46,8 +46,6 @@ import (
 
 const localMail = "local/mail"
 
-const OptInPath = "/optin"
-
 var spend = claude.NewLimiter()
 
 type Config struct {
@@ -257,7 +255,7 @@ func NewCore(cfg Config) *Core {
 	db.RegisterQueues(api, dataStore, tokens)
 	optIn := optInForm(func() string { return dataStore.Model().Setting("platform", "Helios Who Opt-In URL") })
 	for _, a := range apps {
-		a.Mux.Handle("GET "+OptInPath, optIn)
+		a.Mux.Handle("GET "+auth.OptInPath, optIn)
 	}
 	cfg.Ops.Bucket = cfg.Bucket
 	external := ops.New(cfg.Ops)
@@ -372,7 +370,7 @@ func Production(domain, site string) (*http.Server, *db.Store) {
 	muxes := core.Muxes()
 	auths := map[string]*auth.Auth{}
 	for _, a := range core.apps {
-		gate := auth.New(domain, client, []byte(sessionKey), auth.Login{Title: a.Title}, core.SignedIn, []string{OptInPath}, core.Sessions)
+		gate := auth.New(domain, client, []byte(sessionKey), auth.Login{Title: a.Title}, core.SignedIn, []string{auth.OptInPath}, core.Sessions)
 		gate.Spoof = core.Spoof
 		gate.Preview = a.Preview
 		gate.Visitors = core.VisitorsOf(a.Key)

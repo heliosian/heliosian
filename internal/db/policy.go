@@ -627,6 +627,10 @@ const PolicySource = `
 (read INVITE_PAGE (visible group))
 ; every column of an invitation's page but its uploaded picture
 (read INVITE_PAGE (id group order title body background picture) true)
+; a celebration's own pages, to whoever sees the celebration
+(read CELEBRATION_PAGE (visible group))
+; every column of a celebration's page
+(read CELEBRATION_PAGE (id group slug title body order) true)
 ; the viewer's own, household's and guests' memberships, those in groups they manage, the managers of visible groups, and everyone where members are shown, but never who hid something, nor a past celebration's party guests to anyone but its hosts
 (read MEMBER
   (or (self_or_household person)
@@ -1434,6 +1438,13 @@ const PolicySource = `
 (set INVITE_PAGE.background (runs_list @old.group))
 (set INVITE_PAGE.picture_original (runs_list @old.group))
 (delete INVITE_PAGE (runs_list @old.group))
+; whoever runs a celebration adds its pages, gives them their addresses, writes them, orders them and takes them away
+(insert CELEBRATION_PAGE (and (= @new.group.kind "celebration") (runs_celebration @new.group)))
+(set CELEBRATION_PAGE.slug (runs_celebration @old.group))
+(set CELEBRATION_PAGE.title (runs_celebration @old.group))
+(set CELEBRATION_PAGE.body (runs_celebration @old.group))
+(set CELEBRATION_PAGE.order (runs_celebration @old.group))
+(delete CELEBRATION_PAGE (runs_celebration @old.group))
 (set GROUP.guests_invited_by
   (and (= @old.kind "activity") (runs_list @old)
        (or (blank @new.guests_invited_by) (sees_members @new.guests_invited_by))))

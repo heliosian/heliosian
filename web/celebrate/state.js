@@ -87,6 +87,7 @@ export async function loadModel() {
     runs: '(from GROUP @g (where (in kind "party" "celebration" "category") (runs_list @g)) (columns kind))',
     runsCelebrations: '(from GROUP @g (where (= kind "celebration") (runs_celebration @g)) (columns kind))',
     celebrations: '(from GROUP (where (= kind "celebration") (!= status "closed")) (order start desc))',
+    celebrationPages: '(from CELEBRATION_PAGE (order order asc))',
     categories: '(from GROUP (where (= kind "category") (in parent (select GROUP.id (= kind "celebration")))) (order order asc))',
     parties: '(from GROUP (where (= kind "party") (!= status "closed")) (order start asc))',
     tickets: '(from MEMBER (where (or (in group (select GROUP.id (= kind "party"))) (in group (select GROUP.waitlist (= kind "party"))))) (include person))',
@@ -140,6 +141,10 @@ export async function loadModel() {
     location: c.location || '', address: c.address || '', description: c.description || '', links: linksOf(c.description),
     image: picture[c.id] || '', imageUrl: imageOf(c.id), salesClosed: c.sales_closed === 'Yes', ...sharePictureOf(c), adding: c.adding || '', invitation: c.invitation || '', row: c,
   }));
+  const ownPages = rowsOf(a.celebrationPages, 'CELEBRATION_PAGE');
+  for (const c of celebrations) {
+    c.pages = ownPages.filter(p => p.group === c.id).map(p => ({id: p.id, celebration: c.id, slug: p.slug, title: p.title, body: p.body || '', order: p.order}));
+  }
   const linkedRows = rowsOf(a.linked, 'GROUP');
   const pageRows = rowsOf(a.linkedPages, 'INVITE_PAGE');
   const hostRows = rowsOf(a.linkedHosts, 'EFFECTIVE_MEMBER');
@@ -386,6 +391,19 @@ function celebrationBase(c) {
   return c.id === state.model.latest ? '' : `/celebrations/${encodeURIComponent(c.code)}`;
 }
 
+export function celebrationPagePath(page) {
+  return celebrationBase(celebration(page.celebration)) + '/' + page.slug;
+}
+
+export function celebrationPageOf(c, slug) {
+  const want = (slug || '').toLowerCase();
+  return (c && c.pages.find(p => p.slug === want)) || null;
+}
+
+export function pageOwner(slug) {
+  return state.model.celebrations.find(c => celebrationPageOf(c, slug)) || null;
+}
+
 export function celebrationPath(id) {
   return celebrationBase(celebration(id)) || '/';
 }
@@ -446,6 +464,10 @@ export function celebrationAt(path) {
   }
   if (!parts.length || ['parties', 'guests', 'manage', 'questions', 'notes'].includes(parts[0])) {
     return state.model.latest;
+  }
+  const owner = parts.length === 1 ? pageOwner(parts[0]) : null;
+  if (owner) {
+    return owner.id;
   }
   return state.celebration;
 }

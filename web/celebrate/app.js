@@ -1,4 +1,4 @@
-import {loadModel, celebrationByCode, familyMember, partyAt, fetchParty, me, state, shownInvitation, shownLook, celebrationAt, gradebands} from './state.js';
+import {loadModel, celebrationByCode, celebrationPageOf, celebrationPagePath, pageOwner, familyMember, partyAt, fetchParty, me, state, shownInvitation, shownLook, celebrationAt, gradebands} from './state.js';
 import {setGuestHost} from '/guesthost.js';
 import {answerAs, dayWords, hourWords} from '/invitation.js';
 import {themed, sidebarIn} from '/themes.js';
@@ -13,6 +13,7 @@ import {partyPage} from './pages/party.js';
 import {myPage} from './pages/my.js';
 import {hostingPage} from './pages/hosting.js';
 import {adminPage} from './pages/admin.js';
+import {celebrationPage} from './pages/page.js';
 import {guestsPage, managePage, questionsPage, notesPage} from './pages/guests.js';
 
 setGuestHost({
@@ -66,6 +67,10 @@ const routes = {
     if (!c) {
       return notFound('That celebration');
     }
+    const own = parts.length === 3 ? celebrationPageOf(c, parts[2]) : null;
+    if (own) {
+      return celebrationPage(own);
+    }
     if (parts[2] === 'photos') {
       return photosPage();
     }
@@ -94,6 +99,18 @@ const routes = {
   notes: () => notesPage(),
   admin: membersOnly(() => adminPage()),
 };
+
+function ownPage(parts) {
+  const owner = parts.length === 1 ? pageOwner(parts[0]) : null;
+  if (!owner) {
+    return notFound('That page');
+  }
+  const page = celebrationPageOf(owner, parts[0]);
+  if (celebrationPagePath(page) !== location.pathname) {
+    history.replaceState(null, '', celebrationPagePath(page));
+  }
+  return celebrationPage(page);
+}
 
 function membersOnly(page) {
   if (!visitor) {
@@ -130,6 +147,7 @@ if (returned.searchParams.has('paid')) {
 startApp({
   model: loadModel,
   routes,
+  fallback: ownPage,
   missing: 'is not on the site, or is not something you can see.',
   prepare: () => {
     clearSearch();

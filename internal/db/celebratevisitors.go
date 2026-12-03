@@ -128,11 +128,16 @@ func (a *visitorAnswer) add(name, table string, row store.Row, columns []string)
 func (m *Model) visitorAnswer() visitorAnswer {
 	v := m.visitorView()
 	a := visitorAnswer{Results: map[string][]string{}, Resources: map[string]map[string]map[string]string{}, Counts: map[string]map[string]int{}}
-	for _, name := range []string{"celebrations", "categories", "parties", "tickets", "photos", "settings", "linked", "linkedPages", "students", "adults", "top"} {
+	for _, name := range []string{"celebrations", "categories", "parties", "tickets", "photos", "settings", "linked", "linkedPages", "celebrationPages", "students", "adults", "top"} {
 		a.Results[name] = []string{}
 	}
 	for _, g := range sortedBy(v.celebrations, "start", true) {
 		a.add("celebrations", "GROUP", g, visitorCelebrationColumns)
+	}
+	for _, page := range m.Table("CELEBRATION_PAGE").All() {
+		if _, ok := v.celebrations[page["group"]]; ok {
+			a.add("celebrationPages", "CELEBRATION_PAGE", page, []string{"id", "group", "slug", "title", "body", "order"})
+		}
 	}
 	for _, g := range sortedBy(v.categories, "order", false) {
 		a.add("categories", "GROUP", g, visitorCategoryColumns)
@@ -215,6 +220,7 @@ func (p *PartyPages) VisitorPages() http.Handler {
 	for _, path := range partiesPages {
 		mux.HandleFunc("GET "+path, p.visitorShell)
 	}
+	mux.HandleFunc("GET /{page}", p.visitorCelebrationPage)
 	return mux
 }
 

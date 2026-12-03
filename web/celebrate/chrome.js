@@ -1,4 +1,4 @@
-import {state, me, anyAllowance, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, guestsPath, managePath, questionsPath, notesPath, rsvpPath, photosPath, highlightYears} from './state.js';
+import {state, me, anyAllowance, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, celebrationPagePath, guestsPath, managePath, questionsPath, notesPath, rsvpPath, photosPath, highlightYears} from './state.js';
 import {el, svg, link, button} from '/elements.js';
 import {initShell, appSymbol} from '/shell.js';
 import {initResults, showResults, closeResults, resultDay} from '/searchmenu.js';
@@ -221,6 +221,16 @@ function photosLink() {
   return a;
 }
 
+function ownPageLinks(holder) {
+  const c = celebration(shownCelebration());
+  for (const page of c ? c.pages : []) {
+    const href = celebrationPagePath(page);
+    const a = link(href, location.pathname === href ? 'is-active' : '');
+    a.append(svg('doc'), el('span', '', page.title));
+    holder.append(a);
+  }
+}
+
 function invitationNav(nav, inv) {
   const head = invitationHead({...inv, hostedBy: '', hostNames: []}, invitationPath(''));
   if (state.model.celebrations.length > 1) {
@@ -236,6 +246,7 @@ function invitationNav(nav, inv) {
     a.append(svg('doc'), el('span', '', page.title));
     pages.append(a);
   }
+  ownPageLinks(pages);
   if (photosShown()) {
     pages.append(photosLink());
   }
@@ -259,8 +270,11 @@ function fillNav(nav) {
   topbarLine(inv);
   if (inv) {
     invitationNav(nav, inv);
-  } else if (photosShown()) {
-    nav.append(photosLink());
+  } else {
+    ownPageLinks(nav);
+    if (photosShown()) {
+      nav.append(photosLink());
+    }
   }
   for (const item of navItems()) {
     nav.append(navLink(item));

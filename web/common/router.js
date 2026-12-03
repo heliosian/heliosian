@@ -112,7 +112,7 @@ export function notFound(what) {
 
 function route() {
   const parts = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
-  const handler = app.routes[parts[0] || ''];
+  const handler = app.routes[parts[0] || ''] || app.fallback;
   return handler ? handler(parts) : notFound('That page');
 }
 

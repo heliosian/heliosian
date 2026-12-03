@@ -90,6 +90,7 @@ func (m *Model) celebrationInvitation(c store.Row) store.Row {
 
 func (p *PartyPages) Register(mux *http.ServeMux) {
 	serve.Pages(mux, partiesShell, partiesPages...)
+	mux.HandleFunc("GET /{page}", p.celebrationPage)
 	mux.HandleFunc("GET /open/share/upcoming.png", p.shareUpcoming)
 	mux.HandleFunc("GET /open/share/{id}", p.shareCard)
 	mux.HandleFunc("GET /open/celebrate/model", p.visitorModel)
