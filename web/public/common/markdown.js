@@ -214,12 +214,25 @@ const chipMarker = /^> \[!chip\]\s*(.*)$/i;
 
 const buttonMarker = /^> \[!button\]\s*\[([^\]]+)\]\(([^)\s]+)\)\s*$/i;
 
+const sitePath = /^\/([^/\\\s]\S*)?$/;
+
+function siteButton(href) {
+  if (!sitePath.test(href)) {
+    return false;
+  }
+  try {
+    return new URL(href, location.origin).origin === location.origin;
+  } catch {
+    return false;
+  }
+}
+
 function buttons(lines, i) {
   const row = el('p', 'md-buttons');
   while (i < lines.length && buttonMarker.test(lines[i])) {
     const [, words, href] = lines[i].match(buttonMarker);
     i++;
-    if (/^\/(?!\/)/.test(href)) {
+    if (siteButton(href)) {
       const a = el('a', 'button md-button', words);
       a.href = href;
       a.setAttribute('data-link', '');

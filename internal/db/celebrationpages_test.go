@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -95,6 +96,37 @@ func TestWhoeverRunsACelebrationSetsItsMenuButtons(t *testing.T) {
 	}
 	if s.Model().celebrationPageAt("_photos", func(store.Row) bool { return true }) {
 		t.Error("a menu button's row serves a page")
+	}
+}
+
+func TestMarkdownButtonsUseTheSitePath(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "web", "public", "common", "markdown.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const marker = "const sitePath = /^"
+	i := strings.Index(string(src), marker)
+	if i < 0 || !strings.Contains(string(src), "if (siteButton(href))") {
+		t.Fatal("markdown buttons no longer keep a path on this site")
+	}
+	rest := string(src)[i+len(marker):]
+	end := strings.Index(rest, "$/;")
+	if end < 0 {
+		t.Fatal("site path pattern is not closed")
+	}
+	re, err := regexp.Compile("^" + rest[:end] + "$")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, link := range []string{"", "javascript:alert(1)", "//example.com", `/\\example.com`, `/\\/example.com`, `/\.evil.com`, "tickets", "https://example.com/tickets"} {
+		if re.MatchString(link) {
+			t.Errorf("a markdown button path took %q", link)
+		}
+	}
+	for _, link := range []string{"/", "/host", "/celebrations/spring/faq"} {
+		if !re.MatchString(link) {
+			t.Errorf("a markdown button path refused %q", link)
+		}
 	}
 }
 
