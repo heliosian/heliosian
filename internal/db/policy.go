@@ -368,6 +368,10 @@ const PolicySource = `
            (exists APP (= visible_to @g))
            (exists GROUP @l (= visible_to @g) (home_section @l.parent)))))
 
+; @d is a wiki page as it stands, not a kept version of one
+(define (wiki_page @d)
+  (and (= @d.kind "wiki") (blank @d.superseded_by)))
+
 ; @c is Markdown that no document but a wiki page or one of its side cards holds
 (define (wiki_content @c)
   (and (= @c.mime "text/markdown")
@@ -826,32 +830,32 @@ const PolicySource = `
 (read DOCUMENT_GROUP (id document group relation) true)
 ; anyone but a guest starts a wiki page as its author, and may give it a slug
 (insert DOCUMENT
-  (and (= @new.kind "wiki") (= @new.author @viewer) (!= @viewer.source "guest") (wiki_content @new.content)))
+  (and (wiki_page @new) (= @new.author @viewer) (!= @viewer.source "guest") (wiki_content @new.content)))
 ; anyone but a guest renames a wiki page
-(set DOCUMENT.name (and (= @old.kind "wiki") (!= @viewer.source "guest")))
+(set DOCUMENT.name (and (wiki_page @old) (!= @viewer.source "guest")))
 ; anyone but a guest rewrites a wiki page
-(set DOCUMENT.content (and (= @old.kind "wiki") (!= @viewer.source "guest") (wiki_content @new.content)))
+(set DOCUMENT.content (and (wiki_page @old) (!= @viewer.source "guest") (wiki_content @new.content)))
 ; anyone but a guest moves a wiki page under another, or to the top
-(set DOCUMENT.parent (and (= @old.kind "wiki") (!= @viewer.source "guest")))
+(set DOCUMENT.parent (and (wiki_page @old) (!= @viewer.source "guest")))
 ; anyone but a guest reorders a wiki page among its siblings
-(set DOCUMENT.order (and (= @old.kind "wiki") (!= @viewer.source "guest")))
+(set DOCUMENT.order (and (wiki_page @old) (!= @viewer.source "guest")))
 ; anyone but a guest adds a side card to a wiki page
 (insert DOCUMENT
-  (and (= @new.relation "side") (= @new.parent.kind "wiki") (!= @viewer.source "guest") (wiki_content @new.content)))
+  (and (= @new.relation "side") (wiki_page @new.parent) (!= @viewer.source "guest") (wiki_content @new.content)))
 ; anyone but a guest retitles a wiki page's side card
-(set DOCUMENT.name (and (= @old.relation "side") (!= @viewer.source "guest")))
+(set DOCUMENT.name (and (= @old.relation "side") (wiki_page @old.parent) (!= @viewer.source "guest")))
 ; anyone but a guest rewrites a wiki page's side card
-(set DOCUMENT.content (and (= @old.relation "side") (!= @viewer.source "guest") (wiki_content @new.content)))
+(set DOCUMENT.content (and (= @old.relation "side") (wiki_page @old.parent) (!= @viewer.source "guest") (wiki_content @new.content)))
 ; anyone but a guest reorders a wiki page's side cards
-(set DOCUMENT.order (and (= @old.relation "side") (!= @viewer.source "guest")))
+(set DOCUMENT.order (and (= @old.relation "side") (wiki_page @old.parent) (!= @viewer.source "guest")))
 ; anyone but a guest removes a wiki page's side card
-(delete DOCUMENT (and (= @old.relation "side") (!= @viewer.source "guest")))
+(delete DOCUMENT (and (= @old.relation "side") (wiki_page @old.parent) (!= @viewer.source "guest")))
 ; a wiki page's author gives it a slug, changes it or takes it away
-(set DOCUMENT.slug (and (= @old.kind "wiki") (not (blank @old.author)) (= @old.author @viewer)))
+(set DOCUMENT.slug (and (wiki_page @old) (not (blank @old.author)) (= @old.author @viewer)))
 ; a wiki page's author hides it from the wiki's lists of pages, or shows it again
-(set DOCUMENT.hidden (and (= @old.kind "wiki") (not (blank @old.author)) (= @old.author @viewer)))
+(set DOCUMENT.hidden (and (wiki_page @old) (not (blank @old.author)) (= @old.author @viewer)))
 ; a wiki page's author deletes it once it has no sub-pages
-(delete DOCUMENT (and (= @old.kind "wiki") (= @old.author @viewer) (not (exists DOCUMENT (= parent @old) (= kind "wiki")))))
+(delete DOCUMENT (and (wiki_page @old) (= @old.author @viewer) (not (exists DOCUMENT (= parent @old) (= kind "wiki")))))
 
 ; mail the viewer sent or received, and mail to groups they manage
 (read MESSAGE (message_visible @row))
@@ -1670,11 +1674,11 @@ const PolicySource = `
 ;; Wiki admins
 
 ; give any wiki page a slug, change it or take it away
-(set DOCUMENT.slug (and (admin_of "wiki") (= @old.kind "wiki")))
+(set DOCUMENT.slug (and (admin_of "wiki") (wiki_page @old)))
 ; hide any wiki page from the wiki's lists of pages, or show it again
-(set DOCUMENT.hidden (and (admin_of "wiki") (= @old.kind "wiki")))
+(set DOCUMENT.hidden (and (admin_of "wiki") (wiki_page @old)))
 ; any wiki page with no sub-pages
-(delete DOCUMENT (and (admin_of "wiki") (= @old.kind "wiki") (not (exists DOCUMENT (= parent @old) (= kind "wiki")))))
+(delete DOCUMENT (and (admin_of "wiki") (wiki_page @old) (not (exists DOCUMENT (= parent @old) (= kind "wiki")))))
 
 ;; Old addresses
 

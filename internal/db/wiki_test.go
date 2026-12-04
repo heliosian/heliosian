@@ -315,8 +315,8 @@ func TestWikiPicturesArePhotosOfThePage(t *testing.T) {
 		t.Fatal("a picture the page names was deleted")
 	}
 	keep("Trips.")
-	if _, ok := s.Model().Table("PHOTO").Get(photo); ok {
-		t.Fatal("a picture the page no longer names was kept")
+	if _, ok := s.Model().Table("PHOTO").Get(photo); !ok {
+		t.Fatal("a picture an earlier version names was deleted")
 	}
 }
 
@@ -417,5 +417,114 @@ func TestWikiPages(t *testing.T) {
 		if err := written(parent, Edit{Delete: gone}); err != nil {
 			t.Fatalf("the author's delete of %s: %v", gone, err)
 		}
+	}
+}
+
+func TestWikiPagesKeepTheirVersions(t *testing.T) {
+	s := sample(t)
+	pics := newPictures(s)
+	ctx := context.Background()
+	save := func(viewer string, page wikiPage) string {
+		t.Helper()
+		id, _, err := saveWiki(ctx, s, pics, access.Actor{Email: "test"}, Env{Viewer: viewer, Now: testNow}, page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	written := func(viewer string, edits ...Edit) error {
+		_, err := Write(ctx, s, access.Actor{Email: "test"}, Env{Viewer: viewer, Now: testNow}, Batch{Batch: edits})
+		return err
+	}
+	type kept struct {
+		name, author string
+		sides        []string
+	}
+	versions := func(id string) []kept {
+		t.Helper()
+		m := s.Model()
+		out := []kept{}
+		for _, row := range m.wikiVersions(id) {
+			k := kept{name: row["name"], author: row["author"], sides: []string{}}
+			for _, side := range m.wikiSides(row["id"]) {
+				k.sides = append(k.sides, side["name"])
+			}
+			if row["parent"] != "" || row["url"] == "" || (row["author"] != "" && row["published"] == "") || !strings.Contains(row["href"], "/p/") || !strings.Contains(row["href"], wikiHistory+row["id"]) {
+				t.Fatalf("a kept version reads %v", row)
+			}
+			out = append(out, k)
+		}
+		return out
+	}
+	id := save(parent, wikiPage{Name: "Pickup", Body: "At the gate.", Sides: []wikiSide{{Name: "Times", Body: "3:15"}}})
+	if got := versions(id); len(got) != 1 || got[0].name != "Pickup" || got[0].author != parent || !slices.Equal(got[0].sides, []string{"Times"}) {
+		t.Fatalf("a new page's versions read %+v", got)
+	}
+	save(staff, wikiPage{Document: id, Name: "Pickup", Body: "At the gate."})
+	if got := versions(id); len(got) != 1 {
+		t.Fatalf("a save that changed nothing kept %+v", got)
+	}
+	cards := s.Model().wikiSides(id)
+	save(staff, wikiPage{Document: id, Name: "Pickup", Body: "At the gate.", Sides: []wikiSide{{ID: cards[0]["id"], Name: "Times", Body: "3:30"}, {Name: "Contacts", Body: "The office."}}})
+	if err := written(student, Edit{Set: id, Cells: map[string]any{"name": "Pickup and drop-off"}}); err != nil {
+		t.Fatal(err)
+	}
+	got := versions(id)
+	want := []kept{{"Pickup", parent, []string{"Times"}}, {"Pickup", staff, []string{"Times", "Contacts"}}, {"Pickup and drop-off", student, []string{"Times", "Contacts"}}}
+	if len(got) != len(want) {
+		t.Fatalf("the versions read %+v", got)
+	}
+	for i := range want {
+		if got[i].name != want[i].name || got[i].author != want[i].author || !slices.Equal(got[i].sides, want[i].sides) {
+			t.Fatalf("version %d reads %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	if pages := s.Model().wikiChildren(""); slices.ContainsFunc(pages, func(row store.Row) bool { return row["superseded_by"] != "" }) {
+		t.Fatal("a kept version was listed as a page")
+	}
+	if s.Model().markdownDocument(s.Model().wikiVersions(id)[0]) {
+		t.Fatal("a kept version is searched")
+	}
+	first := s.Model().wikiVersions(id)[0]
+	for _, e := range []Edit{
+		{Set: first["id"], Cells: map[string]any{"name": "Rewritten"}},
+		{Delete: first["id"]},
+		{Delete: s.Model().wikiSides(first["id"])[0]["id"]},
+		{Insert: "DOCUMENT", Row: map[string]any{"kind": "wiki", "name": "Forged", "author": parent, "content": first["content"], "superseded_by": id}},
+	} {
+		if err := written(parent, e); err == nil {
+			t.Fatalf("a person wrote a kept version: %+v", e)
+		}
+	}
+
+	old := apply(t, s, []Edit{{Insert: "DOCUMENT", Row: map[string]any{"kind": "wiki", "name": "Before history", "content": first["content"]}}})[0]
+	for _, row := range s.Model().wikiVersions(old) {
+		apply(t, s, []Edit{{Delete: row["id"]}})
+	}
+	apply(t, s, []Edit{{Set: old, Cells: map[string]any{"hidden": true}}})
+	if got := versions(old); len(got) != 1 || got[0].name != "Before history" || got[0].author != "" {
+		t.Fatalf("hiding a page from before history keeps %+v", got)
+	}
+	if err := written(staff, Edit{Set: old, Cells: map[string]any{"name": "With history"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := versions(old); len(got) != 2 || got[0].name != "Before history" || got[0].author != "" || got[1].name != "With history" || got[1].author != staff {
+		t.Fatalf("a page from before history keeps %+v", got)
+	}
+
+	sub := save(staff, wikiPage{Parent: id, Name: "Gate codes", Body: "Ask the office."})
+	if err := written(parent, Edit{Set: id, Cells: map[string]any{"name": "Arrivals"}}); err != nil {
+		t.Fatal(err)
+	}
+	subVersions := s.Model().wikiVersions(sub)
+	live, _ := s.Model().Table("DOCUMENT").Get(sub)
+	if len(subVersions) != 2 || subVersions[1]["url"] != live["href"] || subVersions[1]["author"] != parent || !strings.Contains(live["href"], "/Arrivals/") {
+		t.Fatalf("after its parent was renamed, a sub-page at %s keeps %v", live["href"], subVersions)
+	}
+	if err := written(parent, Edit{Delete: sub}, Edit{Delete: id}); err != nil {
+		t.Fatalf("deleting the page: %v", err)
+	}
+	if n := len(s.Model().Table("DOCUMENT").Referencing("superseded_by", id)); n != 0 {
+		t.Fatalf("%d versions outlived their page", n)
 	}
 }

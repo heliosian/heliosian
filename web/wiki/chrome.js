@@ -1,4 +1,4 @@
-import {me, pageAt, pagePath, childrenOf, trail, mine, setOrder} from './state.js';
+import {me, routeOf, pagePath, childrenOf, trail, mine, setOrder} from './state.js';
 import {el, svg, link, toast} from '/elements.js';
 import {initShell} from '/shell.js';
 import {navigate, load} from '/router.js';
@@ -12,7 +12,8 @@ function currentPage() {
   if (parts[0] !== 'p') {
     return null;
   }
-  return pageAt(parts.slice(1)) || (parts.at(-1) === 'edit' ? pageAt(parts.slice(1, -1)) : null);
+  const route = routeOf(parts.slice(1));
+  return route ? route.p : null;
 }
 
 function opened() {

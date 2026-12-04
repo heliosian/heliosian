@@ -323,6 +323,60 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .wiki-actions .wiki-delete { margin-left: auto; color: var(--alert); }
 
+.wiki-versions { display: flex; flex-direction: column; gap: 10px; }
+
+.wiki-version { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-decoration: none; }
+
+.wiki-version:hover { border-color: var(--accent); }
+
+.wiki-version-head { display: flex; align-items: center; gap: 10px; }
+
+.wiki-version-number { font-size: 17px; font-weight: 700; color: var(--brand); }
+
+.wiki-version-current { flex-shrink: 0; }
+
+.detail-title .wiki-version-current { margin-left: 12px; vertical-align: middle; }
+
+.wiki-version-by { color: var(--muted); font-size: 14px; margin: 0; }
+
+.wiki-version-what { font-size: 14px; }
+
+.wiki-version-page-head { margin-bottom: 16px; }
+
+.wiki-version-page-head .detail-title { margin-bottom: 4px; }
+
+.wiki-version-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; margin-bottom: 18px; }
+
+.wiki-version-compare { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+
+.wiki-version-compare[hidden] { display: none; }
+
+.wiki-version-compare select { font: inherit; color: var(--ink); background: var(--input); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+
+.wiki-diffs { display: flex; flex-direction: column; gap: 16px; }
+
+.wiki-diff { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+
+.wiki-diff-title { padding: 10px 16px; font-weight: 700; color: var(--brand); border-bottom: 1px solid var(--line); }
+
+.wiki-diff-lines { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.55; }
+
+.wiki-diff-line { display: grid; grid-template-columns: 28px minmax(0, 1fr); }
+
+.wiki-diff-mark { text-align: center; color: var(--muted); user-select: none; }
+
+.wiki-diff-text { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 12px; }
+
+.wiki-diff-add { background: var(--callout-tip-wash); }
+
+.wiki-diff-add .wiki-diff-mark { color: var(--callout-tip); }
+
+.wiki-diff-remove { background: var(--callout-caution-wash); }
+
+.wiki-diff-remove .wiki-diff-mark { color: var(--callout-caution); }
+
+.wiki-diff-gap { padding: 4px 16px; color: var(--muted); font-size: 12px; background: var(--page); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+
 @media (max-width: 900px) {
   .page-title { font-size: 28px; }
   .page-head { gap: 12px; }

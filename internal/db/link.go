@@ -53,6 +53,10 @@ func documentLinks(row store.Row, docs func(id string) store.Row, origin func(ap
 		row["href"] = row["url"]
 		return
 	}
-	row["path"] = (&url.URL{Path: wikiPathIn(docs, row["parent"], wikiSegment(row))}).EscapedPath()
+	if live := docs(row["superseded_by"]); live != nil {
+		row["path"] = (&url.URL{Path: wikiPathIn(docs, live["parent"], wikiSegment(live)) + wikiHistory + row["id"]}).EscapedPath()
+	} else {
+		row["path"] = (&url.URL{Path: wikiPathIn(docs, row["parent"], wikiSegment(row))}).EscapedPath()
+	}
 	row["href"] = origin("wiki") + row["path"]
 }

@@ -12,7 +12,6 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
-	"heliosian/internal/blob"
 	"heliosian/internal/cells"
 	"heliosian/internal/serve"
 	"heliosian/internal/store"
@@ -27,6 +26,7 @@ const (
 const (
 	wikiSlugLimit  = 40
 	wikiPathPrefix = "/p/"
+	wikiHistory    = "/history/"
 )
 
 var (
@@ -86,22 +86,10 @@ func registerWiki(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Toke
 	})
 }
 
-func wikiNamed(ctx context.Context, m *Model, bucket *blob.Bucket, page wikiPage) (map[string]bool, error) {
+func wikiNamed(page wikiPage) map[string]bool {
 	bodies := []string{page.Body}
 	for _, side := range page.Sides {
 		bodies = append(bodies, side.Body)
-	}
-	if page.Sides == nil && page.Document != "" {
-		for _, row := range m.Table("DOCUMENT").Referencing("parent", page.Document) {
-			if row["relation"] != "side" {
-				continue
-			}
-			raw, _, err := m.contentBytes(ctx, bucket, row["content"])
-			if err != nil {
-				return nil, err
-			}
-			bodies = append(bodies, string(raw))
-		}
 	}
 	out := map[string]bool{}
 	for _, body := range bodies {
@@ -109,7 +97,7 @@ func wikiNamed(ctx context.Context, m *Model, bucket *blob.Bucket, page wikiPage
 			out[found[1]] = true
 		}
 	}
-	return out, nil
+	return out
 }
 
 func saveWiki(ctx context.Context, s *Store, pics *Pictures, actor access.Actor, env Env, page wikiPage) (string, string, error) {
@@ -145,10 +133,7 @@ func saveWiki(ctx context.Context, s *Store, pics *Pictures, actor access.Actor,
 			return "", "", err
 		}
 	}
-	named, err := wikiNamed(ctx, s.Model(), pics.bucket, page)
-	if err != nil {
-		return "", "", err
-	}
+	named := wikiNamed(page)
 	var id string
 	_, err = s.Transact(ctx, actor, func(tx *store.Tx[Model]) error {
 		m := s.In(tx)
@@ -197,13 +182,6 @@ func saveWiki(ctx context.Context, s *Store, pics *Pictures, actor access.Actor,
 			}
 			id = ids[at]
 			return nil
-		}
-		if page.Document != "" {
-			for _, photo := range m.Table("PHOTO").Referencing("document", page.Document) {
-				if !named[photo["id"]] {
-					w.add(Edit{Delete: photo["id"]})
-				}
-			}
 		}
 		if page.Sides == nil {
 			return commit()
@@ -255,7 +233,7 @@ func (m *Model) wikiParentFits(document, parent string) error {
 	if parent == "" {
 		return nil
 	}
-	if row, ok := docs.Get(parent); !ok || row["kind"] != "wiki" {
+	if row, ok := docs.Get(parent); !ok || !liveWiki(row) {
 		return access.Invalid("%q is not a wiki page", parent)
 	}
 	for at := parent; at != ""; {
@@ -311,7 +289,7 @@ func (m *Model) wikiChildren(parent string) []store.Row {
 	}
 	children := []store.Row{}
 	for _, row := range rows {
-		if row["kind"] == "wiki" && row["parent"] == parent {
+		if liveWiki(row) && row["parent"] == parent {
 			children = append(children, row)
 		}
 	}
@@ -342,7 +320,7 @@ func (m *Model) wikiRedirect(path string) string {
 			continue
 		}
 		if id, ok := strings.CutPrefix(row["new"], wikiPathPrefix); ok {
-			if page, ok := m.Table("DOCUMENT").Get(id); ok && page["kind"] == "wiki" {
+			if page, ok := m.Table("DOCUMENT").Get(id); ok && liveWiki(page) {
 				return id
 			}
 		}
@@ -352,7 +330,7 @@ func (m *Model) wikiRedirect(path string) string {
 
 func (m *Model) wikiPageAt(key string) string {
 	segments := strings.Split(strings.Trim(key, "/"), "/")
-	if row, ok := m.Table("DOCUMENT").Get(segments[0]); ok && row["kind"] == "wiki" && len(segments) == 1 {
+	if row, ok := m.Table("DOCUMENT").Get(segments[0]); ok && liveWiki(row) && len(segments) == 1 {
 		return segments[0]
 	}
 	at := ""

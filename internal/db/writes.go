@@ -240,6 +240,9 @@ func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label stri
 		}
 		written = append(written, id)
 	}
+	if err := keepWikiVersions(s, tx, env); err != nil {
+		return nil, err
+	}
 	return written, nil
 }
 

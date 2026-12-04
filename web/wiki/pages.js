@@ -1,4 +1,4 @@
-import {state, page, pagePath, segmentOf, editPath, childrenOf, pageCount, hasChildren, trail, under, mine, sidesOf, body, save, remove, placePictures, splitHeader, joinHeader, setHeader, firstSentence, headerFor, listed, setHidden} from './state.js';
+import {state, page, pagePath, segmentOf, editPath, historyPath, childrenOf, pageCount, hasChildren, trail, under, mine, sidesOf, body, save, remove, placePictures, splitHeader, joinHeader, setHeader, firstSentence, headerFor, listed, setHidden} from './state.js';
 import {card} from '/cardgrid.js';
 import {el, svg, link, button, toast, imageThumb} from '/elements.js';
 import {setTitle, setSearch} from '/shell.js';
@@ -234,7 +234,9 @@ export function viewPage(id) {
     visibility.title = p.hidden ? 'Hidden: click to make it public' : 'Public: click to hide it from the lists';
     actions.append(visibility);
   }
-  actions.append(add, edit);
+  const past = link(historyPath(p), 'button button-small button-secondary');
+  past.append(svg('clock'), el('span', '', 'History'));
+  actions.append(add, past, edit);
   const cols = el('div', 'detail-cols');
   const main = el('div', 'detail-main');
   const side = el('div', 'detail-side');

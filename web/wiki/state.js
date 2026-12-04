@@ -14,11 +14,11 @@ export async function loadModel() {
   const [viewer, {results, resources}] = await Promise.all([
     whoAmI(),
     api('QUERY', '/api/q', {queries: {
-      pages: '(from DOCUMENT (where (= kind "wiki")) (order name asc) (columns name content parent order author slug path hidden))',
+      pages: '(from DOCUMENT (where (= kind "wiki") (blank superseded_by)) (order name asc) (columns name content parent order author slug path hidden))',
       person: '(from PERSON (where (= id @viewer)) (columns name_show))',
       photo: '(from PHOTO (where (= person @viewer) ready) (order order asc) (limit 1))',
       admin: '(from PERSON (where (= id @viewer) (admin_of "wiki")))',
-      cards: '(from DOCUMENT (where (= relation "side")) (order order asc) (columns name content parent))',
+      cards: '(from DOCUMENT (where (= relation "side") (blank parent.superseded_by)) (order order asc) (columns name content parent))',
       redirects: '(from REDIRECT (where (= app "wiki")) (columns old new))',
     }}),
   ]);
@@ -92,6 +92,65 @@ export function pagePath(p) {
 
 export function editPath(p) {
   return `${pagePath(p)}/edit`;
+}
+
+export function historyPath(p, version) {
+  return `${pagePath(p)}/history${version ? `/${version.id}` : ''}`;
+}
+
+const versionID = /^doc[0-9A-Za-z]{11}$/;
+
+export function routeOf(segments) {
+  const whole = pageAt(segments);
+  if (whole) {
+    return {p: whole, view: 'page'};
+  }
+  const last = segments.at(-1);
+  if (last === 'edit' || last === 'history') {
+    const p = pageAt(segments.slice(0, -1));
+    return p ? {p, view: last} : null;
+  }
+  if (segments.at(-2) === 'history' && versionID.test(last)) {
+    const p = pageAt(segments.slice(0, -2));
+    return p ? {p, view: 'version', version: last} : null;
+  }
+  return null;
+}
+
+export async function versionsOf(p) {
+  const id = JSON.stringify(p.id);
+  const {results, resources} = await api('QUERY', '/api/q', {queries: {
+    versions: `(from DOCUMENT (where (= superseded_by ${id}) (= kind "wiki")) (order order asc) (columns name content url author published))`,
+    cards: `(from DOCUMENT (where (= relation "side") (= parent.superseded_by ${id})) (order order asc) (columns name content parent))`,
+    people: `(from PERSON (where (in id (select DOCUMENT.author (= superseded_by ${id})))) (columns name_show))`,
+  }});
+  const cards = new Map();
+  for (const card of results.cards || []) {
+    const row = resources.DOCUMENT[card];
+    const list = cards.get(row.parent) || [];
+    list.push({id: card, name: row.name || '', content: row.content || ''});
+    cards.set(row.parent, list);
+  }
+  return (results.versions || []).map((v, i) => {
+    const row = resources.DOCUMENT[v];
+    const person = row.author && resources.PERSON ? resources.PERSON[row.author] : null;
+    return {
+      id: v,
+      number: i + 1,
+      name: row.name || '',
+      content: row.content || '',
+      address: row.url ? new URL(row.url).pathname : '',
+      author: row.author || '',
+      by: person ? person.name_show : '',
+      at: row.published || '',
+      sides: cards.get(v) || [],
+    };
+  });
+}
+
+export function restore(p, version, texts) {
+  const [text, ...sides] = texts;
+  return save(p.id, p.parent, p.slug, version.name, text, version.sides.map((card, i) => ({name: card.name, body: sides[i]})));
 }
 
 function bySiblingOrder(a, b) {

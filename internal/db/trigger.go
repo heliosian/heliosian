@@ -55,6 +55,7 @@ var stagedTriggers = []stagedTrigger{
 // Staged before the row's own delete; a blank table is every table.
 var deleteTriggers = []stagedTrigger{
 	{fire: aliasesGone},
+	{table: "DOCUMENT", fire: wikiPageGone},
 	{table: "DOCUMENT", fire: deleteReferencing("TODO", "document")},
 	{table: "DOCUMENT", fire: deleteReferencing("DOCUMENT_GROUP", "document")},
 	{table: "DOCUMENT", fire: deleteReferencing("PHOTO", "document")},
@@ -571,6 +572,7 @@ func fire(s *Store, tx *store.Tx[Model], c Change, env Env, where string) error 
 	for pending := inOrder(c); len(pending) > 0; {
 		next := pending[0]
 		pending = pending[1:]
+		wikiTouched(tx, next)
 		for _, in := range committedInboxes(s, next.Table) {
 			s.Model().services.collect(tx, in, delivery{change: next, env: env})
 		}
