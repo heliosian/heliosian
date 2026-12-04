@@ -214,7 +214,7 @@ const chipMarker = /^> \[!chip\]\s*(.*)$/i;
 
 const buttonMarker = /^> \[!button\]\s*\[([^\]]+)\]\(([^)\s]+)\)\s*$/i;
 
-const sitePath = /^\/([^/\\\s]\S*)?$/;
+export const sitePath = /^\/([^/\\\s]\S*)?$/;
 
 function siteButton(href) {
   if (!sitePath.test(href)) {

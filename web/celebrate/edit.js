@@ -22,6 +22,7 @@ import {familyDropdown} from '/rules.js';
 import {gatherInvitation, mineOrHousehold, invitationRow, dayWords} from '/invitation.js';
 import {writeWithAI} from '/aiwrite.js';
 import {textTools, calloutPick, indentLists} from '/texttools.js';
+import {sitePath} from '/markdown.js';
 
 export const {uploadImage, openImageSearch, imagePicker} = imageTools('/api/celebrate');
 
@@ -1591,7 +1592,9 @@ function pageDestinations(c, page) {
   return out;
 }
 
-const siteLink = /^(https?:\/\/\S+|\/([^/\\\s]\S*)?)$/;
+function siteLink(href) {
+  return /^https?:\/\/\S+$/.test(href) || sitePath.test(href);
+}
 
 function linkPick(c, page, current) {
   const where = el('select');
@@ -1627,7 +1630,7 @@ function insertPageButton(body, c, page) {
       status.textContent = 'Give the button its words.';
       return;
     }
-    if (!siteLink.test(href)) {
+    if (!siteLink(href)) {
       status.textContent = 'A link starts with https://';
       return;
     }
@@ -1836,7 +1839,7 @@ function openFootButton(celebrationId, entry, after) {
   ], {
     submit: () => {
       const body = pick.href();
-      if (!siteLink.test(body)) {
+      if (!siteLink(body)) {
         throw new Error('A link starts with https://');
       }
       const cells = {title: words.value.trim(), body, audience: audience.input.value};
