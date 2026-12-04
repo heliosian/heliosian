@@ -87,6 +87,9 @@
 .tickets-window-side { grid-area: side; display: flex; flex-direction: column; gap: 4px; padding-right: 24px; border-right: 1px solid var(--line); }
 
 .tickets-window-heading { margin: 0 0 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.tickets-window-all { display: flex; align-items: center; gap: 2px; }
+.tickets-window-all span { margin-right: auto; }
+.tickets-window-all .link-button { padding: 0 6px; font-size: 13px; }
 
 .tickets-window-heading:not(:first-child) { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 

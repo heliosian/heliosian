@@ -15,7 +15,7 @@ async function load(inv) {
   const id = JSON.stringify(inv.id);
   const sold = `(select GROUP.id (= parent ${id}) (in kind "ticket" "item"))`;
   const a = await queries({
-    sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item")) (order order asc) (columns kind name price pricing ages description per_person status))`,
+    sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item")) (order order asc) (columns kind name price pricing ages description per_person status sales_closed))`,
     people: `(from PERSON (where (or (= id @viewer) (in id (household @viewer)))) (order name_sort asc) (columns name_show child))`,
     students: `(from PERSON (where (or (= id @viewer) (in id (household @viewer))) (student id)) (columns name_show))`,
     me: '(from PERSON (where (= id @viewer)) (columns name_show))',
@@ -26,7 +26,8 @@ async function load(inv) {
     event: `(from GROUP (where (= id ${id})) (columns sales_closed))`,
   });
   a.me = a.me.result[0];
-  const sold_ = rowsOf(a.sold, 'GROUP').map(row => ({...sellable(row), retired: row.status !== 'open'}));
+  const [event] = rowsOf(a.event, 'GROUP');
+  const sold_ = rowsOf(a.sold, 'GROUP').map(row => ({...sellable(row), retired: row.status !== 'open' || row.sales_closed === 'Yes'}));
   const guestPeople = Object.values((a.guests.resources || {}).PERSON || {});
   const names = Object.fromEntries([...rowsOf(a.people, 'PERSON'), ...Object.values((a.held.resources || {}).PERSON || {}), ...guestPeople].map(p => [p.id, p.name_show]));
   const students = new Set(a.students.result);
@@ -37,7 +38,7 @@ async function load(inv) {
   const billed = rowsOf(a.paid, 'PAYMENT').filter(p => p.status !== 'cancelled');
   const dropping = billed.filter(p => tentative(p) && p.for && (declined.get(p.for) || '') >= p.added);
   const payments = billed.filter(p => !dropping.includes(p));
-  const closed = rowsOf(a.event, 'GROUP')[0].sales_closed === 'Yes';
+  const closed = event.sales_closed === 'Yes';
   const held = rowsOf(a.held, 'MEMBER').filter(m => !dropping.some(p => p.group === m.group && p.for === m.person))
     .map(m => ({...m, name: names[m.person] || 'A guest', pay: payments.find(p => p.group === m.group && p.for === m.person)}))
     .filter(m => !closed || !tentative(m.pay));
@@ -46,6 +47,7 @@ async function load(inv) {
     types: sold_.filter(t => t.kind === 'ticket' && !t.retired),
     retired: sold_.filter(t => t.retired && held.some(h => h.group === t.id)),
     items: sold_.filter(t => t.kind === 'item' && !t.retired),
+    addons: sold_.filter(t => t.kind === 'item'),
     people: rowsOf(a.people, 'PERSON').map(p => ({id: p.id, name: p.name_show})).sort((x, y) => (y.id === a.me) - (x.id === a.me)),
     student: students.has(a.me),
     guests: rowsOf(a.guests, 'MEMBER').map(m => ({id: m.person, name: names[m.person] || 'A guest'})),
@@ -65,7 +67,7 @@ export function ticketsPanel(inv, details) {
   box.hidden = true;
   const slots = new Map();
   load(inv).then(d => {
-    if (d.closed ? !d.types.length && !d.held.length && !d.extras.length && !d.owed.length : !d.types.length && !d.items.length && !d.held.some(h => tentative(h.pay))) {
+    if (d.closed ? !d.types.length && !d.held.length && !d.extras.length && !d.owed.length : !d.types.length && !d.items.length && !d.retired.length && !d.extras.length && !d.owed.length) {
       return;
     }
     box.hidden = false;
@@ -111,7 +113,8 @@ function paint(box, inv, loaded, slots, details) {
   const words = lookWords(inv.look);
   const typeOf = id => d.types.find(t => t.id === id);
   const heldType = id => typeOf(id) || d.retired.find(t => t.id === id);
-  const itemOf = id => d.items.find(t => t.id === id);
+  const itemOf = id => d.addons.find(t => t.id === id);
+  const gave = () => d.extras.map(x => el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${paid(x)}`));
   for (const node of slots.values()) {
     node.replaceChildren();
   }
@@ -415,9 +418,7 @@ function paint(box, inv, loaded, slots, details) {
     if (d.types.length) {
       addButtons(addFree);
     }
-    for (const x of d.extras) {
-      box.append(el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${paid(x)}`));
-    }
+    box.append(...gave());
     tally();
     box.append(owed);
     return;
@@ -473,13 +474,15 @@ function paint(box, inv, loaded, slots, details) {
       list.append(row.node);
       rows.push(row);
     }
-    support.append(list);
-    for (const x of d.extras) {
-      support.append(el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${paid(x)}`));
-    }
+    support.append(list, ...gave());
     box.append(support);
+  } else {
+    box.append(...gave());
   }
-  box.append(owed, total, go);
+  box.append(owed);
+  if (d.types.length || d.items.length) {
+    box.append(total, go);
+  }
   tally();
   const submit = async () => {
     if (amounts.some(i => i.isConnected && !i.hidden && !amountOk(i.value))) {

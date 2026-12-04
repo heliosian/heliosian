@@ -549,7 +549,11 @@ const PolicySource = `
 ; the waitlist of a party the viewer may see
 (read GROUP (exists GROUP @p (= waitlist @row) (= kind "party") (visible @p)))
 ; the tickets and items an event the viewer may see sells
-(read GROUP (and (in kind "ticket" "item") (exists GROUP @e (= id @row.parent) (visible @e))))
+(read GROUP
+  (and (in kind "ticket" "item") (exists GROUP @e (= id @row.parent) (visible @e))
+       (or (not @row.sales_closed) (runs_list @row.parent)
+           (exists MEMBER (= group @row) (or (self_or_household person) (= guest_of @viewer)))
+           (exists PAYMENT (= group @row) (self_or_household person)))))
 ; the group that manages a group the viewer may see
 (read GROUP (manages_visible @row))
 ; who said they are coming, or not, to a group the viewer may see
@@ -1221,10 +1225,10 @@ const PolicySource = `
 ; name the event a celebration is drawn from
 (set GROUP.invitation (and (admin_of "celebrate") (= @new.kind "celebration")
                            (or (blank @new.invitation) (and (= @new.invitation.kind "event") (not (blank @new.invitation.theme))))))
-; put a celebration's party tickets, or an event's tickets, on sale or take them off
+; put a celebration's party tickets, an event's tickets, or one of its tickets or add-ons on sale or take it off
 (set GROUP.sales_closed
   (or (and (= @old.kind "celebration") (runs_celebration @old))
-      (and (= @old.kind "event") (runs_list @old))))
+      (and (in @old.kind "event" "ticket" "item") (runs_list @old))))
 ; name the group of those coming to a party
 (set GROUP.rsvp_yes (and (= @old.kind "party") (runs_celebration @old)))
 ; name the group of those not coming to a party

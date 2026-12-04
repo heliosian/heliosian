@@ -486,6 +486,84 @@ func TestAnEventsHostsTakeItsTicketsOffSale(t *testing.T) {
 	}
 }
 
+func TestATicketOrAddOnOffSaleIsntSold(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	write := func(viewer, id string, cells map[string]any) error {
+		_, err := Write(t.Context(), h.s, access.Actor{Email: "x@example.org"}, Env{Viewer: viewer, Now: testNow}, Batch{Batch: []Edit{{Set: id, Cells: cells}}})
+		return err
+	}
+	reads := func(viewer, id string) bool {
+		return len(as(t, h.s, viewer, `(from GROUP (where (= id "`+id+`")) (columns name))`)) == 1
+	}
+	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.adult, "person": parent}}}); rec.Code != http.StatusOK {
+		t.Fatalf("buying answered %d %s", rec.Code, rec.Body)
+	}
+	for _, id := range []string{ts.adult, ts.pwyw} {
+		if err := write(parent, id, map[string]any{"sales_closed": true}); err == nil {
+			t.Error("someone who doesn't host the event took a ticket off sale")
+		}
+		if err := write(staff, id, map[string]any{"sales_closed": true}); err != nil {
+			t.Fatalf("the host can't take a ticket off sale: %v", err)
+		}
+	}
+	if !reads(parent, ts.adult) {
+		t.Error("a holder can't read their ticket that is off sale")
+	}
+	if reads(parent, ts.pwyw) {
+		t.Error("someone holding none reads a ticket off sale")
+	}
+	if !reads(staff, ts.pwyw) {
+		t.Error("the host can't read a ticket off sale")
+	}
+	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.pwyw, "person": avery}}}); rec.Code == http.StatusOK {
+		t.Error("a ticket off sale sold")
+	}
+
+	if err := write(parent, ts.cover, map[string]any{"sales_closed": true}); err == nil {
+		t.Error("someone who doesn't host the event took an add-on off sale")
+	}
+	if err := write(staff, ts.cover, map[string]any{"sales_closed": true}); err != nil {
+		t.Fatalf("the host can't take an add-on off sale: %v", err)
+	}
+	if rec, _ := h.buy(rowan, itemOrder(ts.cover, 1)); rec.Code == http.StatusOK {
+		t.Error("an add-on off sale sold")
+	}
+	donation := map[string]any{"items": []map[string]any{{"item": ts.donation, "quantity": 1, "amount": "10"}}}
+	if rec, _ := h.buy(rowan, donation); rec.Code != http.StatusOK {
+		t.Errorf("another add-on answered %d %s", rec.Code, rec.Body)
+	}
+	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.childcare, "name": "Kit Rivera", "child": true}}}); rec.Code != http.StatusOK {
+		t.Errorf("a ticket still on sale answered %d %s", rec.Code, rec.Body)
+	}
+	for _, s := range h.s.Model().soldToVisitors(h.event) {
+		if s.ID == ts.cover || s.ID == ts.adult || s.ID == ts.pwyw {
+			t.Errorf("visitors are offered %s", s.Name)
+		}
+	}
+}
+
+func TestAVisitorsAnswerSavesWithoutWhatIsOffSale(t *testing.T) {
+	h := newVisitorHarness(t)
+	h.iv.config.PayKey = testPayKey
+	ids := apply(t, h.s, []Edit{
+		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": gala, "name": "Early", "status": "open", "sales_closed": true}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "item", "parent": gala, "name": "Friend", "status": "open", "price": "50", "sales_closed": true}},
+	})
+	rec := h.post(map[string]any{"name": "Pat Chen", "email": "pat@example.com", "answer": "yes",
+		"tickets": []map[string]any{{"type": ids[0], "person": ""}}, "items": []map[string]any{{"item": ids[1], "quantity": 1}}})
+	var bought ticketsBought
+	json.Unmarshal(rec.Body.Bytes(), &bought)
+	if rec.Code != http.StatusOK || bought.Tickets != 0 || bought.Pay != "" || len(bought.Notes) != 2 {
+		t.Fatalf("asking for what is off sale: %d %s", rec.Code, rec.Body)
+	}
+	email, ok := h.s.Model().Table("PERSON_EMAIL").Find("pat@example.com", "Yes")
+	g, _ := h.s.Model().Table("GROUP").Get(gala)
+	if !ok || h.s.Model().answerOf(g, email["person"]) != "yes" {
+		t.Error("the answer was lost")
+	}
+}
+
 func TestAPassedEventsTicketsStayAsTheyWere(t *testing.T) {
 	h := newInviteHarness(t)
 	write := func(viewer string, edits ...Edit) ([]string, error) {

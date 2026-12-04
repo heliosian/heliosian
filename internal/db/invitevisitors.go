@@ -348,7 +348,14 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer string, ask visitorAnswerAsk, ids, typed map[string]string, held map[string]int, now time.Time) (payments []string, taken int, notes []string, err error) {
 	m := iv.s.In(tx)
 	g, _ := m.Table("GROUP").Get(event)
-	order := ticketOrder{Event: event, Items: ask.Items}
+	order := ticketOrder{Event: event}
+	for _, pick := range ask.Items {
+		if it, ok := m.Table("GROUP").Get(pick.Item); ok && it["parent"] == event && it["kind"] == "item" && !forSale(it) {
+			notes = append(notes, fmt.Sprintf("%s isn’t on sale, so it wasn’t added.", it["name"]))
+			continue
+		}
+		order.Items = append(order.Items, pick)
+	}
 	taking := map[string]int{}
 	for _, t := range ask.Tickets {
 		holder := ids[t.Person]
@@ -365,6 +372,10 @@ func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer strin
 			continue
 		}
 		kind, ok := m.Table("GROUP").Get(t.Type)
+		if ok && kind["parent"] == event && kind["kind"] == "ticket" && !forSale(kind) && skippable {
+			notes = append(notes, fmt.Sprintf("That ticket isn’t on sale, so %s doesn’t have one.", typed[t.Person]))
+			continue
+		}
 		if p, _ := m.Table("PERSON").Get(holder); ok && !agesFit(kind["ages"], m.isKid(holder), p["source"] == "guest") {
 			if !skippable {
 				return nil, 0, nil, access.Invalid("%s can't hold a %s ticket", typed[t.Person], kind["name"])

@@ -59,7 +59,7 @@ export function openTicketsWindow(inv) {
     const id = JSON.stringify(inv.id);
     const all = `(select GROUP.id (= parent ${id}) (in kind "ticket" "item"))`;
     const a = await queries({
-      sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item")) (order order asc) (columns kind name price pricing ages capacity description per_person order status))`,
+      sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item")) (order order asc) (columns kind name price pricing ages capacity description per_person order status sales_closed))`,
       holders: `(from MEMBER (where (in group ${all}) (= member "yes")) (include person) (columns group person))`,
       paid: `(from PAYMENT (where (in group ${all})) (columns group for amount status stripe_invoice))`,
       event: `(from GROUP (where (= id ${id})) (columns sales_closed))`,
@@ -70,7 +70,7 @@ export function openTicketsWindow(inv) {
     billed = new Set(rowsOf(a.paid, 'PAYMENT').map(p => p.group));
     payments = rowsOf(a.paid, 'PAYMENT').filter(p => p.status !== 'cancelled');
     held = rowsOf(a.holders, 'MEMBER').map(m => ({...m, name: names[m.person] || 'A guest', pay: payments.find(p => p.group === m.group && p.for === m.person)}));
-    sold = rowsOf(a.sold, 'GROUP');
+    sold = rowsOf(a.sold, 'GROUP').map(g => ({...g, sales_closed: g.sales_closed === 'Yes' ? 'Yes' : ''}));
     for (const id of [...Object.keys(edits), ...Object.keys(moved)]) {
       if (!rowOf(id)) {
         delete edits[id];
@@ -96,18 +96,20 @@ export function openTicketsWindow(inv) {
     priced.append(el('span', '', '$'), price);
     const top = el('div', 'tickets-window-row');
     top.append(field('Name', name), field('Price', priced));
+    const selling = checkbox('On sale', g.sales_closed !== 'Yes', 'When off, only hosts see it and nobody can buy it. Whoever already has one still sees theirs.');
+    const sales = () => (selling.input.checked ? '' : 'Yes');
     if (g.kind === 'item') {
       const open = checkbox('Buyers choose what to pay', g.pricing === 'suggested', 'The price only suggests what to give; buyers choose their own. Leave the price blank for any amount.');
       const about = textarea(g.description, 3);
       const most = text(g.per_person, {placeholder: 'No limit'});
       most.inputMode = 'numeric';
-      const cells = () => ({name: name.value.trim(), price: amount(price.value), pricing: open.input.checked ? 'suggested' : '', description: about.value.trim(), per_person: most.value.trim()});
+      const cells = () => ({name: name.value.trim(), price: amount(price.value), pricing: open.input.checked ? 'suggested' : '', description: about.value.trim(), per_person: most.value.trim(), sales_closed: sales()});
       const bottom = el('div', 'tickets-window-row');
       bottom.append(field('Most per person', most, 'At 1, guests just tick it; above 1, they choose how many.'));
-      return {parts: [top, open.wrap, field('What it pays for', about, 'Optional, shown under it, like “Art supplies for a classroom”.'), el('hr', 'tickets-window-rule'), bottom], cells, name};
+      return {parts: [selling.wrap, top, open.wrap, field('What it pays for', about, 'Optional, shown under it, like “Art supplies for a classroom”.'), el('hr', 'tickets-window-rule'), bottom], cells, name};
     }
     const suggested = checkbox('Buyers choose what to pay', g.pricing === 'suggested', 'The price only suggests what to pay: buyers may pay more, less, or nothing.');
-    const parts = [top, suggested.wrap];
+    const parts = [selling.wrap, top, suggested.wrap];
     let who = null;
     let cap = null;
     if (g.kind === 'ticket') {
@@ -120,7 +122,7 @@ export function openTicketsWindow(inv) {
       bottom.append(forField, field('How many', cap));
       parts.push(el('hr', 'tickets-window-rule'), bottom);
     }
-    const cells = () => ({name: name.value.trim(), price: amount(price.value), pricing: suggested.input.checked ? 'suggested' : '', ...(who ? {ages: who.value, capacity: cap.value.trim()} : {})});
+    const cells = () => ({name: name.value.trim(), price: amount(price.value), pricing: suggested.input.checked ? 'suggested' : '', sales_closed: sales(), ...(who ? {ages: who.value, capacity: cap.value.trim()} : {})});
     return {parts, cells, name};
   };
   const holderBox = g => {
@@ -281,7 +283,7 @@ export function openTicketsWindow(inv) {
   const sideItem = (key, kind, shown, draft) => {
     const item = el('button', 'tickets-window-item' + (draft ? ' is-draft' : '') + (selected === key ? ' is-on' : ''));
     item.type = 'button';
-    item.append(svg(kinds[kind].icon), el('span', 'tickets-window-item-name', shown.name || `New ${kinds[kind].one.toLowerCase()}`), el('span', 'tickets-window-item-price', draft ? 'Not saved' : priceWords(shown)));
+    item.append(svg(kinds[kind].icon), el('span', 'tickets-window-item-name', shown.name || `New ${kinds[kind].one.toLowerCase()}`), el('span', 'tickets-window-item-price', draft ? 'Not saved' : shown.sales_closed ? 'Off' : priceWords(shown)));
     item.addEventListener('click', () => choose(key));
     if (draft) {
       return item;
@@ -319,6 +321,24 @@ export function openTicketsWindow(inv) {
     dragging = '';
     paintSide();
   };
+  const setAll = (kind, closed) => {
+    keep();
+    for (const d of drafts.filter(x => x.kind === kind)) {
+      d.sales_closed = closed;
+    }
+    for (const g of listed(kind)) {
+      const next = {...edits[g.id], sales_closed: closed};
+      if (closed === g.sales_closed) {
+        delete next.sales_closed;
+      }
+      if (Object.keys(next).length) {
+        edits[g.id] = next;
+      } else {
+        delete edits[g.id];
+      }
+    }
+    paint();
+  };
   const paintSide = () => {
     const sale = checkbox('Tickets on sale', onSale, onSale ? 'Guests can buy everything listed here.' : 'Nobody can buy anything here until you turn this back on.');
     sale.wrap.classList.add('tickets-window-sale');
@@ -328,7 +348,12 @@ export function openTicketsWindow(inv) {
     });
     side.replaceChildren(sale.wrap);
     for (const kind of ['ticket', 'item']) {
-      side.append(el('div', 'tickets-window-heading', kinds[kind].title));
+      const heading = el('div', 'tickets-window-heading tickets-window-all');
+      heading.append(el('span', '', kinds[kind].title));
+      if (listed(kind).length + drafts.filter(x => x.kind === kind).length) {
+        heading.append(button('All on', null, 'link-button', () => setAll(kind, '')), button('All off', null, 'link-button', () => setAll(kind, 'Yes')));
+      }
+      side.append(heading);
       const list = el('div', 'tickets-window-list');
       for (const g of listed(kind)) {
         list.append(sideItem(g.id, kind, current(g.id), false));
@@ -391,13 +416,17 @@ export function openTicketsWindow(inv) {
       const row = {kind: d.kind, parent: inv.id, status: 'open', order: last, added_by: me().id, added: sheetStamp().slice(0, 10)};
       for (const [k, v] of Object.entries(draftCells(d))) {
         if (v) {
-          row[k] = v;
+          row[k] = k === 'sales_closed' ? true : v;
         }
       }
       batch.push({insert: 'GROUP', row});
     }
     for (const id of new Set([...Object.keys(edits), ...Object.keys(moved)])) {
-      batch.push({set: id, cells: {...edits[id], ...(moved[id] ? {order: moved[id]} : {})}});
+      const cells = {...edits[id]};
+      if ('sales_closed' in cells) {
+        cells.sales_closed = cells.sales_closed === 'Yes';
+      }
+      batch.push({set: id, cells: {...cells, ...(moved[id] ? {order: moved[id]} : {})}});
     }
     const next = wording ? designEdit() : null;
     const event = {};

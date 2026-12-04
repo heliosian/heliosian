@@ -89,7 +89,7 @@ func (m *Model) rsvpGuestEdits(event store.Row, by string, ask rsvpGuest, now ti
 	if event["status"] != "open" || event["sales_closed"] != "Yes" || event["rsvp_yes"] == "" || passed(event, now) {
 		return nil, access.Forbidden("that event isn't taking guests without a ticket")
 	}
-	if !slices.ContainsFunc(m.sold(event["id"], "ticket"), func(t store.Row) bool { return agesFit(t["ages"], ask.Child, true) }) {
+	if !slices.ContainsFunc(m.offered(event["id"], "ticket"), func(t store.Row) bool { return agesFit(t["ages"], ask.Child, true) }) {
 		return nil, access.Forbidden("that event isn't taking guests without a ticket")
 	}
 	if !slices.ContainsFunc(m.householdOf(by), func(p string) bool { return m.effectivelyIn(event["id"], p) || m.effectivelyIn(event["rsvp_yes"], p) }) {
@@ -183,6 +183,14 @@ func (m *Model) sold(event, kind string) []store.Row {
 	return out
 }
 
+func forSale(g store.Row) bool {
+	return g["status"] == "open" && g["sales_closed"] != "Yes"
+}
+
+func (m *Model) offered(event, kind string) []store.Row {
+	return slices.DeleteFunc(m.sold(event, kind), func(g store.Row) bool { return !forSale(g) })
+}
+
 func (m *Model) tentative(p store.Row) bool {
 	if p["for"] == "" || p["status"] != "" || p["stripe_invoice"] != "" {
 		return false
@@ -253,7 +261,7 @@ func (iv *Invitations) rsvpTicketNotice(m *Model, g store.Row, person string, l 
 			}
 			return true
 		}
-		if ticket["status"] != "open" || !agesFit(ticket["ages"], kid, visitor) {
+		if !forSale(ticket) || !agesFit(ticket["ages"], kid, visitor) {
 			continue
 		}
 		if centsOf(ticket["price"]) > 0 && !variablePrice(ticket) {
@@ -343,10 +351,10 @@ func paidCents(g store.Row, amount string) (int, error) {
 // named here, of the ticket's ages, and with room; each paid ticket and item a payment the buyer owes. paid lists the payment edits.
 func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at string, held map[string]int) (edits []Edit, paid []int, err error) {
 	types, items := map[string]store.Row{}, map[string]store.Row{}
-	for _, t := range m.sold(event["id"], "ticket") {
+	for _, t := range m.offered(event["id"], "ticket") {
 		types[t["id"]] = t
 	}
-	for _, it := range m.sold(event["id"], "item") {
+	for _, it := range m.offered(event["id"], "item") {
 		items[it["id"]] = it
 	}
 	household := m.householdOf(buyer)
@@ -574,7 +582,7 @@ func (m *Model) changeEdits(ask ticketChange, buyer string, picks []store.Row, h
 		return nil, err
 	}
 	t, ok := m.Table("GROUP").Get(ask.Type)
-	if !ok || t["parent"] != event["id"] || t["kind"] != "ticket" || t["status"] != "open" {
+	if !ok || t["parent"] != event["id"] || t["kind"] != "ticket" || !forSale(t) {
 		return nil, access.Invalid("%s doesn't sell that ticket", event["name"])
 	}
 	person, _ := m.Table("PERSON").Get(ask.Person)
@@ -803,7 +811,7 @@ func (m *Model) soldToVisitors(event string) []extSold {
 		return out
 	}
 	for _, kind := range []string{"ticket", "item"} {
-		for _, g := range m.sold(event, kind) {
+		for _, g := range m.offered(event, kind) {
 			out = append(out, extSold{ID: g["id"], Kind: kind, Name: g["name"], Price: g["price"], Suggested: g["pricing"] == "suggested", Ages: g["ages"], About: g["description"], PerPerson: g["per_person"],
 				SoldOut: kind == "ticket" && !m.hasRoom(g, 1, 1, nil)})
 		}
