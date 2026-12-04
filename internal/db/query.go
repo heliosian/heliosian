@@ -938,6 +938,8 @@ func (cx *compiler) set(s *sexp, sc *scope, x typ) (func(f *frame) *valueSet, ty
 		return cx.selectSet(s, sc, x)
 	case "members":
 		return cx.membersSet(s, sc)
+	case "mail_todos":
+		return mailToDosSet(s)
 	case "slug":
 		return cx.slugSet(s)
 	case "ancestors":

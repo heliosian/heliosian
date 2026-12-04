@@ -158,8 +158,15 @@ const homeQueries = since => ({
   audienceRules: '(from RULE (where (or (in group (select WIDGET.visible_to)) (in group (select APP.visible_to)) (in group (select GROUP.visible_to (in parent (select WIDGET.group)))))) (order order asc) (columns group order exclude target replace_with within person search))',
   mail: `(from DOCUMENT (where (= kind "mail") (blank parent) (>= published "${since}")) (order published desc) (columns name published summary key_points repeats message))`,
   marks: '(from TODO_MARK (where (= person @viewer)) (columns todo state changed))',
-  todos: `(from TODO @t (where (or (in document (select DOCUMENT.id (= kind "mail") (blank parent) (>= published "${since}"))) (in id (select TODO_MARK.todo (= person @viewer))))) (include document) (columns document point title summary details link due order))`,
-  sentTo: `(from DOCUMENT_GROUP (where (= relation "sent_to") (or (in document (select DOCUMENT.id (= kind "mail") (blank parent) (>= published "${since}"))) (in document (select TODO.document (in id (select TODO_MARK.todo (= person @viewer))))))) (include group) (columns document group))`,
+  recentTodos: `(from TODO (where (in id (mail_todos "${since}"))) (columns id))`,
+  todos: `(from TODO
+    (where (or (in id (mail_todos "${since}")) (in id (select TODO_MARK.todo (= person @viewer)))))
+    (include document) (columns document point title summary details link due order))`,
+  sentTo: `(from DOCUMENT_GROUP
+    (where (= relation "sent_to") (or
+      (in document (select DOCUMENT.id (= kind "mail") (blank parent) (>= published "${since}")))
+      (in document (select TODO.document (or (in id (mail_todos "${since}")) (in id (select TODO_MARK.todo (= person @viewer))))))))
+    (include group) (columns document group))`,
 });
 
 function linkSection(w) {
@@ -234,6 +241,7 @@ function mailModel(h, today) {
   const to = id => (sent[id] || []).map(g => g.name).sort().join(' · ');
   const docs = h.todos.resources.DOCUMENT || {};
   const marks = Object.fromEntries(rowsOf(h.marks, 'TODO_MARK').map(m => [m.todo, m]));
+  const recent = new Set(h.recentTodos.result);
   const since = dateOf(new Date(Date.now() - mailDays * 86400000));
   const todos = rowsOf(h.todos, 'TODO').map(t => {
     const doc = docs[t.document] || {};
@@ -243,7 +251,7 @@ function mailModel(h, today) {
       source: {title: doc.name || '', date: (doc.published || '').slice(0, 10), time: (doc.published || '').slice(11, 16), to: to(t.document)},
     };
   }).filter(t => {
-    const current = t.due ? t.due >= today : t.source.date >= since;
+    const current = t.due ? t.due >= today : t.source.date >= since || recent.has(t.id);
     return current || t.me.state === 'saved';
   });
   todos.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || b.source.date.localeCompare(a.source.date) || a.title.localeCompare(b.title));
@@ -280,7 +288,8 @@ function birthdayLists(work) {
 
 export async function readToDos() {
   const since = dateOf(new Date(Date.now() - mailDays * 86400000));
-  const h = await queries({marks: homeQueries(since).marks, todos: homeQueries(since).todos, sentTo: homeQueries(since).sentTo, mail: homeQueries(since).mail});
+  const {marks, recentTodos, todos, sentTo, mail} = homeQueries(since);
+  const h = await queries({marks, recentTodos, todos, sentTo, mail});
   state.model.todos = mailModel(h, state.model.today).todos;
 }
 

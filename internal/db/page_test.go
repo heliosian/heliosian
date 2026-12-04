@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -173,6 +174,69 @@ func TestHomeAndCalendarQueriesProbe(t *testing.T) {
 	}
 	if q.scan.probeCol != "parent" || q.scan.probeSet == nil {
 		t.Errorf("team headings does not probe parent")
+	}
+}
+
+func TestHomeRemindersFollowTheMailAudience(t *testing.T) {
+	s := sample(t)
+	const manager = "per00000020001"
+	const classroom = "grp00000000030"
+	const message = "doc00000000202"
+	const reminder = "tdo00000000203"
+	const schoolwide = "tdo00000000201"
+	apply(t, s, []Edit{{Set: classroom, Cells: map[string]any{"managed_by": "grp00000000003"}}})
+	src := readSource(t, "../../web/home/state.js")
+	qs := jsObject(t, map[string]string{"since": "2026-10-01"}, src, "const homeQueries = since => ({", "")
+	if !slices.Contains(ids(as(t, s, manager, qs["mail"]), "id"), message) {
+		t.Fatal("the list manager cannot see the classroom email in the Inbox")
+	}
+	if !slices.Contains(ids(as(t, s, manager, qs["todos"]), "id"), schoolwide) {
+		t.Error("the list manager cannot see a reminder sent to staff")
+	}
+	for viewer, want := range map[string]bool{manager: false, parent: true, staff: false} {
+		if seen := slices.Contains(ids(as(t, s, viewer, qs["todos"]), "id"), reminder); seen != want {
+			t.Errorf("classroom reminder for %s: shown %t, want %t", viewer, seen, want)
+		}
+	}
+	apply(t, s, []Edit{{Insert: "TODO_MARK", Row: map[string]any{"person": parent, "todo": reminder, "state": "saved"}}})
+	older := jsObject(t, map[string]string{"since": "2026-11-01"}, src, "const homeQueries = since => ({", "")
+	if !slices.Contains(ids(as(t, s, parent, older["todos"]), "id"), reminder) {
+		t.Error("the classroom parent lost a saved reminder after the source email aged out")
+	}
+	for _, cells := range []map[string]any{{"visible_to": "grp00000000003"}, {"status": "closed"}} {
+		apply(t, s, []Edit{{Set: classroom, Cells: cells}})
+		if !slices.Contains(ids(as(t, s, parent, qs["mail"]), "id"), message) {
+			t.Fatal("the classroom parent cannot read the classroom email")
+		}
+		if !slices.Contains(ids(as(t, s, parent, qs["todos"]), "id"), "tdo00000000204") {
+			t.Errorf("the classroom parent lost an unmarked reminder after %v", cells)
+		}
+	}
+}
+
+func TestHomeRemindersFollowARepeatingMailsAudience(t *testing.T) {
+	s := sample(t)
+	const manager = "per00000020001"
+	const source = "doc00000000202"
+	const followup = "doc00000000203"
+	const reminder = "tdo00000000203"
+	apply(t, s, []Edit{
+		{Set: "grp00000000030", Cells: map[string]any{"managed_by": "grp00000000003"}},
+		{Set: followup, Cells: map[string]any{"published": "2026-11-02 08:00:00", "repeats": "1: " + reminder}},
+		{Insert: "DOCUMENT_GROUP", Row: map[string]any{"document": followup, "group": "grp00000000004", "relation": "sent_to"}},
+	})
+	src := readSource(t, "../../web/home/state.js")
+	qs := jsObject(t, map[string]string{"since": "2026-11-01"}, src, "const homeQueries = since => ({", "")
+	for _, query := range []string{qs["todos"], qs["recentTodos"]} {
+		if !slices.Contains(ids(as(t, s, manager, query), "id"), reminder) {
+			t.Error("the manager missed the reminder repeated in an email sent to them")
+		}
+		if slices.Contains(ids(as(t, s, student, query), "id"), reminder) {
+			t.Error("the repeat exposed a reminder whose source the viewer cannot read")
+		}
+	}
+	if !slices.Contains(ids(as(t, s, manager, qs["sentTo"]), "document"), source) {
+		t.Error("the repeated reminder lost the audience of its older source email")
 	}
 }
 
