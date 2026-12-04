@@ -1618,6 +1618,46 @@ function linkPick(c, page, current, hint = '') {
   return {fields: [field('Goes to', where), urlField], href: () => where.value || url.value.trim()};
 }
 
+function insertLines(body, kind, lines) {
+  const at = body.selectionStart ?? body.value.length;
+  const before = body.value.slice(0, at);
+  const after = body.value.slice(at);
+  const row = new RegExp(`> \\[!${kind}\\][^\\n]*\\n$`).test(before);
+  const gap = !before || row || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+  const tail = !after || after.startsWith('\n') || new RegExp(`^> \\[!${kind}\\]`).test(after) ? '\n' : '\n\n';
+  body.value = before + gap + lines.join('\n') + tail + after;
+  body.dispatchEvent(new Event('input', {bubbles: true}));
+}
+
+async function insertPageSales(body, c) {
+  const a = await queries({sold: `(from GROUP (where (= parent ${JSON.stringify(c.inv.id)}) (in kind "ticket" "item") (= status "open")) (order order asc) (columns kind name price sales_closed))`});
+  const picks = rowsOf(a.sold, 'GROUP').sort((x, y) => (x.kind === 'item') - (y.kind === 'item')).map(sold => ({
+    sold, check: checkbox(sold.name, false, [sold.kind === 'ticket' ? 'Ticket' : 'Add-on', sold.price ? `$${sold.price}` : '', sold.sales_closed === 'Yes' ? 'Off sale: it won’t show until you turn it on.' : ''].filter(Boolean).join(' · ')),
+  }));
+  const status = el('small', 'describe-status');
+  const form = el('div');
+  const actions = el('div', 'modal-actions');
+  let shut = () => {};
+  if (picks.length) {
+    form.append(...picks.map(p => p.check.wrap));
+    actions.append(button('Insert', 'plus', 'button', () => {
+      const chosen = picks.filter(p => p.check.input.checked);
+      if (!chosen.length) {
+        status.classList.add('error');
+        status.textContent = 'Tick at least one.';
+        return;
+      }
+      insertLines(body, '(addon|ticket)', chosen.map(p => `> [!${p.sold.kind === 'ticket' ? 'ticket' : 'addon'}] [${p.sold.name.replace(/[[\]]/g, '')}](${p.sold.id})`));
+      shut();
+      body.focus();
+    }), status);
+    form.append(actions);
+  } else {
+    form.append(el('p', 'hint', 'This invitation has no tickets or add-ons yet. Add them in Edit Tickets on Gather.'));
+  }
+  ({shut} = popup('Insert tickets or add-ons', form));
+}
+
 function insertPageButton(body, c, page) {
   const words = text('', {required: true, maxLength: 60, placeholder: 'Get tickets'});
   const pick = linkPick(c, page, '', 'Replace each closing parenthesis with %29.');
@@ -1636,15 +1676,7 @@ function insertPageButton(body, c, page) {
       status.textContent = buttonLinkHelp;
       return;
     }
-    const line = `> [!button] [${words.value.trim().replace(/[[\]]/g, '')}](${href})`;
-    const at = body.selectionStart ?? body.value.length;
-    const before = body.value.slice(0, at);
-    const after = body.value.slice(at);
-    const row = /> \[!button\][^\n]*\n$/.test(before);
-    const gap = !before || row || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
-    const tail = !after || after.startsWith('\n') || /^> \[!button\]/.test(after) ? '\n' : '\n\n';
-    body.value = before + gap + line + tail + after;
-    body.dispatchEvent(new Event('input', {bubbles: true}));
+    insertLines(body, 'button', [`> [!button] [${words.value.trim().replace(/[[\]]/g, '')}](${href})`]);
     shut();
     body.focus();
   }), status);
@@ -1673,9 +1705,13 @@ function ordered(items) {
   });
 }
 
+function storedOrder(item) {
+  return (item.unlisted ? '-' : '') + item.order;
+}
+
 function missingRows(c, items) {
   return items.filter(item => item.entry && !item.entry.row)
-    .map(item => ({insert: 'CELEBRATION_PAGE', row: {group: c.id, slug: item.entry.slug, title: item.entry.slug, order: item.order}}));
+    .map(item => ({insert: 'CELEBRATION_PAGE', row: {group: c.id, slug: item.entry.slug, title: item.entry.slug, order: storedOrder(item)}}));
 }
 
 function moveBatch(c, items, from, to) {
@@ -1683,20 +1719,39 @@ function moveBatch(c, items, from, to) {
   const moved = {...items[from], order: keyBetween(rest[to - 1] ? rest[to - 1].order : undefined, rest[to] ? rest[to].order : undefined)};
   const all = items.map((item, i) => (i === from ? moved : item));
   const id = moved.page ? moved.page.id : moved.entry.row && moved.entry.row.id;
-  return [...missingRows(c, all), ...(id ? [{set: id, cells: {order: moved.order}}] : [])];
+  return [...missingRows(c, all), ...(id ? [{set: id, cells: {order: storedOrder(moved)}}] : [])];
 }
 
-function moveButtons(status, paint, up, down, upBatch, downBatch) {
-  const move = batch => async () => {
+function listWrite(status, paint, batch) {
+  return async () => {
     try {
       await write(batch());
       await load();
-      paint();
     } catch (err) {
       status.classList.add('error');
       status.textContent = err.message;
     }
+    paint();
   };
+}
+
+function sidebarSwitch(c, items, i, status, paint) {
+  const listed = checkbox('In sidebar', !items[i].unlisted);
+  listed.wrap.classList.add('in-sidebar');
+  listed.input.addEventListener('change', listWrite(status, paint, () => {
+    const all = ordered(items).map((item, at) => (at === i ? {...item, unlisted: !listed.input.checked} : item));
+    const flipped = all[i];
+    if (flipped.page) {
+      return [{set: flipped.page.id, cells: {order: storedOrder(flipped)}}];
+    }
+    const row = flipped.entry.row;
+    return [...missingRows(c, all), ...(row ? [{set: row.id, cells: {order: storedOrder(flipped)}}] : [])];
+  }));
+  return listed.wrap;
+}
+
+function moveButtons(status, paint, up, down, upBatch, downBatch) {
+  const move = batch => listWrite(status, paint, batch);
   const first = button('', 'up', 'edit-icon', move(upBatch));
   first.setAttribute('aria-label', 'Move up');
   first.disabled = !up;
@@ -1752,7 +1807,7 @@ export function pageList(celebrationId, status) {
     }
     const items = menuList(c);
     items.forEach((item, i) => {
-      const moves = movesFor(c, items, i, status, paint);
+      const moves = [sidebarSwitch(c, items, i, status, paint), ...movesFor(c, items, i, status, paint)];
       if (!item.page) {
         list.append(entryRow(celebrationId, item.entry, moves, paint));
         return;
@@ -1771,7 +1826,7 @@ export function openPages(celebrationId) {
   const add = el('div', 'add-row');
   add.append(button('Add a page', 'plus', 'button button-secondary', () => openCelebrationPage(null, celebrationId)), status);
   openModal(`Pages of ${celebration(celebrationId).title}`, [
-    el('p', 'hint', 'Every page in the menu, in this order.'), list, add,
+    el('p', 'hint', 'Every page in the sidebar, in this order. Turning off In sidebar leaves a page out of it without changing who can open it.'), list, add,
   ], {wide: true});
 }
 
@@ -1901,7 +1956,8 @@ export function openCelebrationPage(page, celebrationId) {
   const tools = el('div', 'page-tools');
   const insert = button('Insert button', 'plus', 'button button-small button-secondary', () => insertPageButton(body, under, page));
   indentLists(body);
-  bodyWrap.append(textTools(body, calloutPick(body), insert), body, tools);
+  const sales = under.inv ? [button('Insert tickets or add-ons', 'plus', 'button button-small button-secondary', () => insertPageSales(body, under).catch(err => toast(err.message)))] : [];
+  bodyWrap.append(textTools(body, calloutPick(body), insert, ...sales), body, tools);
   tools.append(writeWithAI(body, '/api/do/describe-event', () => ({
     kind: 'celebration_page', heading: title.value, title: under.title, subtitle: under.subtitle,
     when: whenLine(under), where: [under.location, under.address].filter(Boolean).join(', '),
@@ -1912,7 +1968,7 @@ export function openCelebrationPage(page, celebrationId) {
     field('Title', title, 'Its name in the menu and at the top of the page.', true),
     field('Address', address, `Lowercase letters, numbers and dashes. ${under.title} alone has this page; another year can have its own page at the same address.`, true),
     audience.field,
-    field('Page', bodyWrap, 'Select words and use the buttons above to make them bold, italic, a list, a link or a callout. Insert button adds a button; buttons on lines one after another sit in a row.'),
+    field('Page', bodyWrap, 'Select words and use the buttons above to make them bold, italic, a list, a link or a callout. Insert button adds a button; buttons on lines one after another sit in a row. Insert tickets or add-ons sells them right on the page.'),
   ], {
     wide: true,
     submit: () => {

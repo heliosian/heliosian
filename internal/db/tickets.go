@@ -199,6 +199,29 @@ func (m *Model) offered(event, kind string) []store.Row {
 	return slices.DeleteFunc(m.sold(event, kind), func(g store.Row) bool { return !forSale(g) })
 }
 
+func (m *Model) salesStopped(p store.Row) bool {
+	if p["status"] != "" || p["stripe_invoice"] != "" {
+		return false
+	}
+	g, _ := m.Table("GROUP").Get(p["group"])
+	if g["kind"] != "ticket" && g["kind"] != "item" {
+		return false
+	}
+	return g["sales_closed"] == "Yes"
+}
+
+func (m *Model) stoppedPicks(event, person string, household []string) ([]store.Row, bool) {
+	picks := m.tentativePicks(event, person)
+	held := 0
+	for _, t := range m.Table("GROUP").Referencing("parent", event) {
+		if row, ok := m.Table("MEMBER").Find(t["id"], person); t["kind"] == "ticket" && ok && memberAs(row) == "yes" {
+			held++
+		}
+	}
+	other := slices.ContainsFunc(picks, func(p store.Row) bool { return !m.salesStopped(p) || !slices.Contains(household, p["person"]) })
+	return picks, held > 0 && held == len(picks) && !other
+}
+
 func (m *Model) tentative(p store.Row) bool {
 	if p["for"] == "" || p["status"] != "" || p["stripe_invoice"] != "" {
 		return false
@@ -260,6 +283,9 @@ func (iv *Invitations) rsvpTicketNotice(m *Model, g store.Row, person string, l 
 			if !billed || payment["status"] == "paid" {
 				return false
 			}
+			if m.salesStopped(payment) {
+				continue
+			}
 			l.Heading = "Your ticket still needs payment"
 			l.Intro = "Your RSVP was recorded. Your ticket isn't held for you until it's paid for."
 			l.Picture = ""
@@ -291,8 +317,10 @@ func (iv *Invitations) rsvpTicketNotice(m *Model, g store.Row, person string, l 
 	l.Picture = ""
 	_, public := m.publicInvitation(g["id"])
 	switch {
-	case g["sales_closed"] == "Yes" || g["status"] != "open" || passed(g, time.Now()):
+	case g["status"] != "open" || passed(g, time.Now()):
 		l.Intro = "Your RSVP was recorded. You need a ticket to attend. Ticket sales are closed."
+	case g["sales_closed"] == "Yes":
+		l.Intro = "Your RSVP was recorded. You need a ticket to attend. Contact the hosts for tickets."
 	case !available:
 		l.Intro = "Your RSVP was recorded. You need a ticket to attend. Tickets are currently sold out."
 	case m.students()[person]:
@@ -377,8 +405,12 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 			if !slices.Contains(household, holder) && !m.ownGuest(event["id"], holder, buyer) {
 				return nil, nil, access.Forbidden("take tickets for your household or your guests, or name a new guest")
 			}
-			if slices.Contains(holders, holder) || m.ticketHolder(event["id"], holder) {
+			stopped, replaced := m.stoppedPicks(event["id"], holder, household)
+			if slices.Contains(holders, holder) || (m.ticketHolder(event["id"], holder) && !replaced) {
 				return nil, nil, access.Invalid("%s already has a ticket", m.nameOf(holder))
+			}
+			if replaced {
+				edits = append(edits, m.dropPicks(stopped, t["id"])...)
 			}
 			p, _ := m.Table("PERSON").Get(holder)
 			if !agesFit(t["ages"], m.isKid(holder), p["source"] == "guest") {
@@ -483,7 +515,7 @@ func (m *Model) ticketRoom(t store.Row, taking, cents int, held map[string]int) 
 func (iv *Invitations) heldForFree(ctx context.Context, event string, picks []ticketPick, now time.Time) (map[string]int, error) {
 	m := iv.s.Model()
 	held := map[string]int{}
-	if g, _ := m.Table("GROUP").Get(event); onSale(g, now) != nil {
+	if g, _ := m.Table("GROUP").Get(event); takingOrders(g, now) != nil {
 		return held, nil
 	}
 	for _, pick := range picks {
@@ -599,7 +631,7 @@ func (m *Model) changeEdits(ask ticketChange, buyer string, picks []store.Row, h
 		return nil, nil
 	}
 	event, _ := m.Table("GROUP").Get(ask.Event)
-	if err := onSale(event, now); err != nil {
+	if err := takingOrders(event, now); err != nil {
 		return nil, err
 	}
 	t, ok := m.ticketType(event["id"], ask.Type)
@@ -630,6 +662,40 @@ func (m *Model) changeEdits(ask ticketChange, buyer string, picks []store.Row, h
 		edits = append(edits, Edit{Insert: "MEMBER", Row: row})
 	}
 	return edits, nil
+}
+
+func (iv *Invitations) closeStopped(ctx context.Context) {
+	m := iv.s.Model()
+	for _, p := range m.Table("PAYMENT").All() {
+		if p["stripe_checkout"] == "" || !m.salesStopped(p) {
+			continue
+		}
+		if err := iv.closeStoppedCheckout(ctx, p["id"]); err != nil {
+			slog.ErrorContext(ctx, "tickets: close the checkout of something taken off sale", "payment", p["id"], "error", err)
+		}
+	}
+}
+
+func (iv *Invitations) closeStoppedCheckout(ctx context.Context, payment string) error {
+	checkout := iv.config.Checkout
+	checkout.places.Lock()
+	defer checkout.places.Unlock()
+	m := iv.s.Model()
+	row, ok := m.Table("PAYMENT").Get(payment)
+	if !ok || row["stripe_checkout"] == "" || !m.salesStopped(row) {
+		return nil
+	}
+	session, err := checkout.config.Stripe.Get(ctx, row["stripe_checkout"])
+	if err != nil || session.Status == "complete" {
+		return err
+	}
+	if session.Status == "open" {
+		if _, err := checkout.config.Stripe.Expire(ctx, session.ID); err != nil {
+			return err
+		}
+	}
+	_, err = Write(ctx, iv.s, access.System(stripeSystem), Env{System: stripeSystem, Now: time.Now()}, Batch{Batch: []Edit{{Set: payment, Cells: map[string]any{"stripe_checkout": ""}}}})
+	return err
 }
 
 func (iv *Invitations) dropDeclined(ctx context.Context) {
@@ -703,14 +769,21 @@ func (iv *Invitations) mayBuy(ctx context.Context, m *Model, env Env, event stri
 	return nil
 }
 
-func onSale(g store.Row, now time.Time) error {
-	if !forSale(g) {
-		return access.Forbidden("that event isn't taking tickets")
+func takingOrders(g store.Row, now time.Time) error {
+	if g["status"] != "open" {
+		return access.Forbidden("that event isn't taking orders")
 	}
 	if passed(g, now) {
 		return access.Forbidden("this event has happened")
 	}
 	return nil
+}
+
+func offeredWithRSVP(g store.Row, now time.Time) error {
+	if g["sales_closed"] == "Yes" {
+		return access.Forbidden("that event isn't taking tickets")
+	}
+	return takingOrders(g, now)
 }
 
 func (iv *Invitations) buyTickets(ctx context.Context, m *Model, env Env, actor access.Actor, order ticketOrder) (ticketsBought, error) {
@@ -740,7 +813,7 @@ func (iv *Invitations) sell(ctx context.Context, event, buyer string, order tick
 		if !ok {
 			return access.Forbidden("that event isn't taking tickets")
 		}
-		if err := onSale(g, now); err != nil {
+		if err := takingOrders(g, now); err != nil {
 			return err
 		}
 		edits, paid, err := m.ticketEdits(g, buyer, order, stamp(now), held)
@@ -782,6 +855,7 @@ func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row,
 			lines = append(lines, fmt.Sprintf("%s · %s", m.placeName(mem["person"]), t["name"]))
 		}
 	}
+	tickets := len(lines)
 	for _, id := range payments {
 		row, _ := m.Table("PAYMENT").Get(id)
 		total += centsOf(row["amount"])
@@ -804,6 +878,12 @@ func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row,
 		l.Pay = "Pay $" + dollarsOf(total)
 		l.PayLink = iv.config.Origin("celebrate") + PayPath(iv.config.PayKey, payments)
 		l.Footnote = "If you've already paid, Stripe has emailed your receipt and there's nothing more to do."
+	}
+	if tickets == 0 {
+		subject = "Your support: " + g["name"]
+		l.Heading = "Your support"
+		l.Intro = fmt.Sprintf("%s - here's what you chose to give for %s.", m.greeting(buyer), g["name"])
+		l.Rows[0][0] = "Support"
 	}
 	if unpaidTicket {
 		subject = "Pay for your tickets to " + g["name"]
@@ -831,11 +911,14 @@ func (m *Model) soldToVisitors(event string) []extSold {
 	if g, _ := m.Table("GROUP").Get(event); g["sales_closed"] == "Yes" {
 		return out
 	}
-	for _, kind := range []string{"ticket", "item"} {
-		for _, g := range m.offered(event, kind) {
-			out = append(out, extSold{ID: g["id"], Kind: kind, Name: g["name"], Price: g["price"], Suggested: g["pricing"] == "suggested", Ages: g["ages"], About: g["description"], PerPerson: g["per_person"],
-				SoldOut: kind == "ticket" && m.ticketRoom(g, 1, 1, nil) != nil})
-		}
+	return append(m.soldAs(event, "ticket"), m.soldAs(event, "item")...)
+}
+
+func (m *Model) soldAs(event, kind string) []extSold {
+	out := []extSold{}
+	for _, g := range m.offered(event, kind) {
+		out = append(out, extSold{ID: g["id"], Kind: kind, Name: g["name"], Price: g["price"], Suggested: g["pricing"] == "suggested", Ages: g["ages"], About: g["description"], PerPerson: g["per_person"],
+			SoldOut: kind == "ticket" && m.ticketRoom(g, 1, 1, nil) != nil})
 	}
 	return out
 }

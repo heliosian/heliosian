@@ -130,6 +130,22 @@ func TestMarkdownButtonsUseTheSitePath(t *testing.T) {
 	}
 }
 
+func TestACelebrationPageLeavesTheSidebarKeepingItsPlace(t *testing.T) {
+	_, write := celebrateSample(t)
+	made, err := write(student, Edit{Insert: "CELEBRATION_PAGE", Row: map[string]any{"group": celebration, "slug": "parking", "title": "Parking", "order": "r"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := write(student, Edit{Set: made[0], Cells: map[string]any{"order": "-r"}}); err != nil {
+		t.Errorf("a page can't leave the sidebar: %v", err)
+	}
+	for _, order := range []string{"-", "--r", "r-", "-1.5", "-r0", "R"} {
+		if _, err := write(student, Edit{Set: made[0], Cells: map[string]any{"order": order}}); err == nil {
+			t.Errorf("a page took the order %q", order)
+		}
+	}
+}
+
 func TestACelebrationPagesAddressServesCelebrate(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {

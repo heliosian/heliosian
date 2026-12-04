@@ -238,7 +238,7 @@ func (c *Checkout) open(ctx context.Context, ids []string, back, link string) (s
 		return reuse, nil
 	}
 	if len(payable) == 0 {
-		return "", access.Refuse(http.StatusConflict, "These tickets can't be paid for right now: they are sold out, someone else is paying for the last place, or their holder isn't coming. A place held in someone's checkout frees up within about half an hour.")
+		return "", access.Refuse(http.StatusConflict, "These tickets can't be paid for right now: they are off sale or sold out, someone else is paying for the last place, or their holder isn't coming. A place held in someone's checkout frees up within about half an hour.")
 	}
 	paying := []string{}
 	lines := []stripe.Line{}
@@ -278,6 +278,9 @@ func (c *Checkout) payable(ctx context.Context, m *Model, owed []store.Row) (out
 	}
 	left := map[string]int{}
 	for _, row := range owed {
+		if m.salesStopped(row) {
+			continue
+		}
 		if !m.tentative(row) {
 			out = append(out, row)
 			continue

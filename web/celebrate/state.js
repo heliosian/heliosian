@@ -145,7 +145,7 @@ export async function loadModel() {
   const allPages = [...ownPages, ...(visitor ? rowsOf(a.lockedPages, 'CELEBRATION_PAGE') : [])];
   for (const c of celebrations) {
     c.locked = new Set(allPages.filter(p => p.group === c.id && !p.title && !isMenuSlug(p.slug)).map(p => p.slug));
-    c.pages = ownPages.filter(p => p.group === c.id && p.title && !isMenuSlug(p.slug)).map(p => ({id: p.id, celebration: c.id, slug: p.slug, title: p.title, body: p.body || '', order: p.order, audience: p.audience || ''}));
+    c.pages = ownPages.filter(p => p.group === c.id && p.title && !isMenuSlug(p.slug)).map(p => ({id: p.id, celebration: c.id, slug: p.slug, title: p.title, body: p.body || '', ...placeOf(p.order), audience: p.audience || ''})).sort(byOrder);
     c.menuRows = new Map(allPages.filter(p => p.group === c.id && isMenuSlug(p.slug)).map(p => [p.slug, p]));
   }
   const linkedRows = rowsOf(a.linked, 'GROUP');
@@ -415,6 +415,11 @@ const invitePrefix = '_invite-';
 
 export const buttonPrefix = '_button-';
 
+function placeOf(stored) {
+  const raw = stored || '';
+  return {order: raw.replace(/^-/, ''), unlisted: raw.startsWith('-')};
+}
+
 function isMenuSlug(slug) {
   return (slug || '').startsWith('_');
 }
@@ -441,14 +446,14 @@ export function menuEntry(c, slug) {
   const standard = def.label(c);
   return {
     slug, row, own, standard, label: own || standard, shown: menuRowShown(row),
-    audience: (row && row.audience) || '', hasAudience: Boolean(def.audience), order: row ? row.order : '',
+    audience: (row && row.audience) || '', hasAudience: Boolean(def.audience), ...placeOf(row && row.order),
     invite: def.invite || null, custom: Boolean(def.custom), href: (row && row.body) || '',
   };
 }
 
 function entryItem(c, slug) {
   const entry = menuEntry(c, slug);
-  return {entry, order: entry.order};
+  return {entry, order: entry.order, unlisted: entry.unlisted};
 }
 
 function byOrder(a, b) {
@@ -461,7 +466,7 @@ export function menuArranged(c) {
 
 export function menuList(c) {
   const invited = (c.inv ? c.inv.allPages : []).map(p => entryItem(c, invitePrefix + p.id));
-  const own = c.pages.map(page => ({page, order: page.order}));
+  const own = c.pages.map(page => ({page, order: page.order, unlisted: page.unlisted}));
   const standard = Object.keys(menuEntries)
     .filter(slug => menuEntries[slug].listed && (c.inv || !menuEntries[slug].invitation))
     .map(slug => entryItem(c, slug));

@@ -259,6 +259,9 @@ function menuLinks(holder, inv) {
   }
   const targets = menuTargets(inv);
   for (const item of menuList(c)) {
+    if (item.unlisted) {
+      continue;
+    }
     if (item.page) {
       if (menuRowShown(item.page)) {
         holder.append(menuLink(celebrationPagePath(item.page), 'doc', item.page.title));
@@ -337,7 +340,7 @@ function fillTabbar(bar) {
     bar.append(tab(partiesPath(), 'app', 'Parties', active('/')));
   }
   const photos = entryFor('_photos');
-  if (photosShown() && photos.shown) {
+  if (photosShown() && photos.shown && !photos.unlisted) {
     bar.append(tab(photosPath(), 'image', photos.label, location.pathname === photosPath()));
   }
   if (hostedParties().length || seesAllHosting()) {

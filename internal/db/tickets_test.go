@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"heliosian/internal/access"
 )
@@ -472,11 +473,11 @@ func TestAnEventsHostsTakeItsTicketsOffSale(t *testing.T) {
 	if err := write(staff, map[string]any{"sales_closed": true}); err != nil {
 		t.Fatalf("the host can't take the tickets off sale: %v", err)
 	}
-	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.adult, "person": parent}}}); rec.Code == http.StatusOK {
-		t.Error("a ticket sold while sales were closed")
+	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.childcare, "name": "Kit Rivera", "child": true}}}); rec.Code != http.StatusOK {
+		t.Errorf("a ticket on sale, not offered with the RSVP, answered %d %s", rec.Code, rec.Body)
 	}
 	if sold := h.s.Model().soldToVisitors(h.event); len(sold) != 0 {
-		t.Errorf("visitors are offered %v while sales are closed", sold)
+		t.Errorf("visitors are offered %v with the RSVP while it offers no payment", sold)
 	}
 	if err := write(staff, map[string]any{"sales_closed": false}); err != nil {
 		t.Fatalf("the host can't put the tickets back on sale: %v", err)
@@ -539,6 +540,100 @@ func TestATicketOrAddOnOffSaleIsntSold(t *testing.T) {
 	for _, s := range h.s.Model().soldToVisitors(h.event) {
 		if s.ID == ts.cover || s.ID == ts.adult || s.ID == ts.pwyw {
 			t.Errorf("visitors are offered %s", s.Name)
+		}
+	}
+}
+
+func TestNobodyPaysForAPickOfWhatIsOffSale(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.adult, "person": parent}}, "items": []map[string]any{{"item": ts.cover, "quantity": 1}}}); rec.Code != http.StatusOK {
+		t.Fatalf("buying answered %d %s", rec.Code, rec.Body)
+	}
+	owed := append(h.s.Model().Table("PAYMENT").Referencing("group", ts.adult), h.s.Model().Table("PAYMENT").Referencing("group", ts.cover)...)
+	if len(owed) != 2 {
+		t.Fatalf("owed %v", owed)
+	}
+	payable := func() int {
+		out, _, err := h.checkout.payable(t.Context(), h.s.Model(), h.s.Model().owedRows([]string{owed[0]["id"], owed[1]["id"]}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(out)
+	}
+	if got := payable(); got != 2 {
+		t.Fatalf("%d payable while on sale", got)
+	}
+	if _, err := h.checkout.open(t.Context(), []string{owed[0]["id"], owed[1]["id"]}, "https://gather.test/g/x", "/open/pay/x"); err != nil {
+		t.Fatal(err)
+	}
+	h.setup([]Edit{{Set: ts.adult, Cells: map[string]any{"sales_closed": true}}, {Set: ts.cover, Cells: map[string]any{"sales_closed": true}}})
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		a, _ := h.s.Model().Table("PAYMENT").Get(owed[0]["id"])
+		b, _ := h.s.Model().Table("PAYMENT").Get(owed[1]["id"])
+		if a["stripe_checkout"] == "" && b["stripe_checkout"] == "" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the open checkout stayed: %v %v", a, b)
+		}
+	}
+	if got := payable(); got != 0 {
+		t.Errorf("%d payable once off sale", got)
+	}
+	h.setup([]Edit{{Set: ts.adult, Cells: map[string]any{"sales_closed": false}}, {Set: ts.cover, Cells: map[string]any{"sales_closed": false}}, {Set: h.event, Cells: map[string]any{"sales_closed": true}}})
+	if got := payable(); got != 2 {
+		t.Errorf("%d payable while the RSVP offers no payment, want both", got)
+	}
+	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"sales_closed": false}}, {Set: ts.adult, Cells: map[string]any{"sales_closed": true}}})
+	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.pwyw, "person": parent}}}); rec.Code != http.StatusOK {
+		t.Fatalf("replacing a pick of a ticket off sale answered %d %s", rec.Code, rec.Body)
+	}
+	if row, ok := h.s.Model().Table("MEMBER").Find(ts.adult, parent); ok && memberAs(row) == "yes" {
+		t.Error("the pick of the ticket off sale is still held")
+	}
+	if p, _ := h.s.Model().Table("PAYMENT").Get(owed[0]["id"]); p["status"] != "cancelled" {
+		t.Errorf("the replaced pick's payment reads %v", p)
+	}
+}
+
+func TestSomeoneSignedOutGivesAnAddOnWhileTicketsAreClosed(t *testing.T) {
+	h := newVisitorHarness(t)
+	h.iv.config.PayKey = testPayKey
+	ids := apply(t, h.s, []Edit{
+		{Insert: "GROUP", Row: map[string]any{"kind": "item", "parent": gala, "name": "Agent", "status": "open", "price": "510"}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "item", "parent": gala, "name": "Off", "status": "open", "price": "5", "sales_closed": true}},
+		{Set: gala, Cells: map[string]any{"sales_closed": true}},
+	})
+	give := func(name, email, item string) *httptest.ResponseRecorder {
+		h.iv.limits = newVisitorLimits()
+		body, _ := json.Marshal(map[string]any{"name": name, "email": email, "items": []map[string]any{{"item": item, "quantity": 1}}})
+		rec := httptest.NewRecorder()
+		h.mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/open/invitation/"+gala+"/support", strings.NewReader(string(body))))
+		return rec
+	}
+	if rec := give("Sam Rivera", "sam@example.com", ids[1]); rec.Code == http.StatusOK {
+		t.Error("an add-on off sale was given")
+	}
+	for _, address := range []string{"sam@example.com", "maya.lindqvist@example.org"} {
+		rec := give("Sam Rivera", address, ids[0])
+		var bought ticketsBought
+		json.Unmarshal(rec.Body.Bytes(), &bought)
+		if rec.Code != http.StatusOK || bought.Pay == "" {
+			t.Fatalf("giving as %s answered %d %s", address, rec.Code, rec.Body)
+		}
+	}
+	m := h.s.Model()
+	payments := m.Table("PAYMENT").Referencing("group", ids[0])
+	if len(payments) != 2 {
+		t.Fatalf("payments %v", payments)
+	}
+	for _, p := range payments {
+		if person, _ := m.Table("PERSON").Get(p["person"]); person["source"] != "guest" {
+			t.Errorf("a signed-out gift billed %v, who is in the directory", person)
+		}
+		if m.effectivelyIn(gala, p["person"]) {
+			t.Error("giving put someone on the guest list")
 		}
 	}
 }

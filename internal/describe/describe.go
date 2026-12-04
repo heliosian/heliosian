@@ -265,7 +265,7 @@ const celebrationPageSystem = `You write a page of a school community's yearly c
 
 Write to the families, warmly and clearly. Keep every fact, time, name, request and caveat in the notes, in their order, and fix their spelling and capitalization. Add nothing the notes and details don't support: no invented activities, food, times, places, sponsors or people. When the notes are empty, write a short page for the page's title from the details alone, and nothing you would have to guess.
 
-Markdown is allowed: **bold**, *italic*, lists starting with "- " or "1. ", headings starting with "## ", and [words](links) the notes give. Keep every heading already in the notes. Keep, unchanged and where they are, every line starting "> [!button]" (a button, whose words and address must stay exactly as written), and every callout starting "> [!note]", "> [!tip]", "> [!important]", "> [!warning]" or "> [!caution]" with the ">" lines under it. No emoji beyond those already in the notes. Return the page alone.`
+Markdown is allowed: **bold**, *italic*, lists starting with "- " or "1. ", headings starting with "## ", and [words](links) the notes give. Keep every heading already in the notes. Keep, unchanged and where they are, every line starting "> [!button]" (a button, whose words and address must stay exactly as written), and every callout starting "> [!note]", "> [!tip]", "> [!important]", "> [!warning]" or "> [!caution]" with the ">" lines under it. Keep every line starting "> [!addon]" or "> [!ticket]" unchanged and where it is. No emoji beyond those already in the notes. Return the page alone.`
 
 func (d *Describer) Invitation(ctx context.Context, actor string, facts InvitationFacts) (string, error) {
 	if !d.limit.Allow(actor, time.Now()) {

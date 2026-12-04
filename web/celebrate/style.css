@@ -1404,3 +1404,13 @@ body.is-themed .app-shell .markdown a.md-button { color: var(--accent-ink); }
 .page-tools .describe-line { margin: 0; }
 .modal .text-tools .callout-pick { width: auto; }
 .modal .text-tools { margin-bottom: 6px; }
+
+.admin-row .field-toggle.in-sidebar { margin: 0; align-items: center; gap: 8px; flex: none; font-size: 13px; }
+
+.page-addons { max-width: 560px; display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
+.page-addons .addon-who { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 14px; }
+.page-addons .addon-who input { padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; }
+
+.page-ticket { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.page-ticket-who { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.page-ticket-person { display: flex; align-items: center; gap: 6px; }

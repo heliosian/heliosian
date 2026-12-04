@@ -23,7 +23,7 @@ func TestTicketedRSVPCalendarMail(t *testing.T) {
 		{name: "payment pending", price: "75", held: true, subject: "Your ticket still needs payment", intro: "Your ticket isn't held for you until it's paid for.", button: "Pay for your ticket"},
 		{name: "payment pending for a removed type", price: "75", held: true, removed: true, subject: "Your ticket still needs payment", intro: "Your ticket isn't held for you until it's paid for.", button: "Pay for your ticket"},
 		{name: "paid", price: "75", held: true, status: "paid", subject: "Calendar invite"},
-		{name: "sales closed", price: "75", closed: true, subject: "You don't have a ticket yet", intro: "Ticket sales are closed."},
+		{name: "sales closed", price: "75", closed: true, subject: "You don't have a ticket yet", intro: "Contact the hosts for tickets."},
 		{name: "sold out", price: "75", full: true, subject: "You don't have a ticket yet", intro: "Tickets are currently sold out."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

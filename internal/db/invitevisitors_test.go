@@ -124,6 +124,10 @@ func TestCheckoutHoldLookupsAreScopedToTheInvitation(t *testing.T) {
 		if m.answerOf(event, email["person"]) != "yes" || m.ticketHolder(gala, email["person"]) {
 			t.Fatalf("closed sales on %s must save the answer without a ticket", group)
 		}
+		if group == gala {
+			apply(t, h.s, []Edit{{Set: group, Cells: map[string]any{"sales_closed": false}}})
+			continue
+		}
 		held, err := h.iv.heldForFree(t.Context(), gala, []ticketPick{pick}, now)
 		if err != nil {
 			t.Fatal(err)

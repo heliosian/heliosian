@@ -107,12 +107,13 @@ const PolicySource = `
                 (in @g.members_visible_to (select EFFECTIVE_MEMBER.group (= person @viewer))))
            (runs_answers @g))))
 
-; @p is the viewer, a guest in one of the viewer's groups or in a group whose members the viewer sees, or anyone else not hidden and active; the consent step has already removed everyone unconsented
+; @p is the viewer, a guest in one of the viewer's groups, in a group whose members the viewer sees or billed for a group the viewer manages, or anyone else not hidden and active; the consent step has already removed everyone unconsented
 (define (person_visible @p)
   (or (= @p @viewer)
       (and (= @p.source "guest")
            (or (exists MEMBER (in group (groups_of @viewer)) (= person @p))
-               (exists MEMBER (= person @p) (sees_members group))))
+               (exists MEMBER (= person @p) (sees_members group))
+               (exists PAYMENT (= person @p) (manages group))))
       (and (!= @p.source "guest") (not @p.hidden) (blank @p.deactivated))))
 
 (define (eligible_for @g @p)
@@ -1225,7 +1226,7 @@ const PolicySource = `
 ; name the event a celebration is drawn from
 (set GROUP.invitation (and (admin_of "celebrate") (= @new.kind "celebration")
                            (or (blank @new.invitation) (and (= @new.invitation.kind "event") (not (blank @new.invitation.theme))))))
-; put a celebration's party tickets, an event's tickets, or one of its tickets or add-ons on sale or take it off
+; put a celebration's party tickets on sale or take them off, say whether an event's RSVP box offers payment, or put one of its tickets or add-ons on sale or take it off
 (set GROUP.sales_closed
   (or (and (= @old.kind "celebration") (runs_celebration @old))
       (and (in @old.kind "event" "ticket" "item") (runs_list @old))))

@@ -35,6 +35,9 @@ func celebrationPageChecked(m *Model, c Change) ([]Edit, error) {
 		return nil, nil
 	}
 	slug := c.New["slug"]
+	if key := strings.TrimPrefix(c.New["order"], "-"); key == "" || store.CheckKey(key) != nil {
+		return nil, access.Invalid("a page's order is an order key, after a hyphen to leave it out of the sidebar, not %q", c.New["order"])
+	}
 	if strings.HasPrefix(slug, "_button-") && !celebrationButtonLink.MatchString(c.New["body"]) {
 		return nil, access.Invalid("a button link must be a site path like /parties or start with http:// or https:// (got %q)", c.New["body"])
 	}

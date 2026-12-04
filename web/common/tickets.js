@@ -11,7 +11,7 @@ export function sellable(row) {
   return {id: row.id, kind: row.kind, name: row.name, cents: centsOf(row.price) || 0, suggested: row.pricing === 'suggested', ages: row.ages || '', about: row.description || '', most: Number(row.per_person) || 0, anyAmount: row.kind === 'item' && (row.pricing === 'suggested' || !row.price)};
 }
 
-async function load(inv) {
+export async function loadSales(inv) {
   const id = JSON.stringify(inv.id);
   const sold = `(select GROUP.id (= parent ${id}) (in kind "ticket" "item"))`;
   const a = await queries({
@@ -39,9 +39,11 @@ async function load(inv) {
   const dropping = billed.filter(p => tentative(p) && p.for && (declined.get(p.for) || '') >= p.added);
   const payments = billed.filter(p => !dropping.includes(p));
   const closed = event.sales_closed === 'Yes';
-  const held = rowsOf(a.held, 'MEMBER').filter(m => !dropping.some(p => p.group === m.group && p.for === m.person))
-    .map(m => ({...m, name: names[m.person] || 'A guest', pay: payments.find(p => p.group === m.group && p.for === m.person)}))
-    .filter(m => !closed || !tentative(m.pay));
+  const off = new Set(rowsOf(a.sold, 'GROUP').filter(row => row.sales_closed === 'Yes').map(row => row.id));
+  const stopped = pay => tentative(pay) && (closed || off.has(pay.group));
+  const everyHeld = rowsOf(a.held, 'MEMBER').filter(m => !dropping.some(p => p.group === m.group && p.for === m.person))
+    .map(m => ({...m, name: names[m.person] || 'A guest', pay: payments.find(p => p.group === m.group && p.for === m.person)}));
+  const held = everyHeld.filter(m => !stopped(m.pay));
   return {
     closed,
     types: sold_.filter(t => t.kind === 'ticket' && !t.retired),
@@ -56,9 +58,12 @@ async function load(inv) {
     child: person => kids.has(person),
     held,
     ticketed: new Set(rowsOf(a.held, 'MEMBER').map(m => m.person)),
-    owed: payments.filter(p => !p.status && !(closed && tentative(p))),
-    extras: payments.filter(p => !p.for && !(closed && tentative(p))),
+    owed: payments.filter(p => !p.status && !stopped(p)),
+    extras: payments.filter(p => !p.for && !stopped(p)),
     me: a.me,
+    payments,
+    everyHeld,
+    off,
   };
 }
 
@@ -66,7 +71,7 @@ export function ticketsPanel(inv, details) {
   const box = el('div', 'tickets-panel');
   box.hidden = true;
   const slots = new Map();
-  load(inv).then(d => {
+  loadSales(inv).then(d => {
     if (d.closed ? !d.types.length && !d.held.length && !d.extras.length && !d.owed.length : !d.types.length && !d.items.length && !d.retired.length && !d.extras.length && !d.owed.length) {
       return;
     }
@@ -239,7 +244,7 @@ function paint(box, inv, loaded, slots, details) {
         toast(err.message);
       }
       try {
-        d = await load(inv);
+        d = await loadSales(inv);
       } catch (err) {
         toast(err.message);
         return;
@@ -376,7 +381,7 @@ function paint(box, inv, loaded, slots, details) {
         }
         try {
           await api('POST', '/api/do/remove-guest', {group: inv.id, person: g.id});
-          d = await load(inv);
+          d = await loadSales(inv);
         } catch (err) {
           toast(err.message);
           return;
@@ -400,7 +405,7 @@ function paint(box, inv, loaded, slots, details) {
         try {
           await api('POST', '/api/do/add-rsvp-guest', {event: inv.id, name: name.value.trim(), child, answers: given(answers)});
           card.remove();
-          d = await load(inv);
+          d = await loadSales(inv);
         } catch (err) {
           save.disabled = false;
           toast(err.message);
@@ -508,7 +513,7 @@ function paint(box, inv, loaded, slots, details) {
         return;
       }
       toast('You have your tickets. Check your email.');
-      paint(box, inv, await load(inv), slots, details);
+      paint(box, inv, await loadSales(inv), slots, details);
     } catch (err) {
       toast(err.message);
       go.disabled = false;

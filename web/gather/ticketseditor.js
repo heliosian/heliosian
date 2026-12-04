@@ -96,7 +96,7 @@ export function openTicketsWindow(inv) {
     priced.append(el('span', '', '$'), price);
     const top = el('div', 'tickets-window-row');
     top.append(field('Name', name), field('Price', priced));
-    const selling = checkbox('On sale', g.sales_closed !== 'Yes', 'When off, only hosts see it and nobody can buy it. Whoever already has one still sees theirs.');
+    const selling = checkbox('On sale', g.sales_closed !== 'Yes', 'When off, nobody can buy it or pay for an unpaid pick, and only hosts see it. Whoever already paid, or took it free, keeps theirs.');
     const sales = () => (selling.input.checked ? '' : 'Yes');
     if (g.kind === 'item') {
       const open = checkbox('Buyers choose what to pay', g.pricing === 'suggested', 'The price only suggests what to give; buyers choose their own. Leave the price blank for any amount.');
@@ -340,7 +340,7 @@ export function openTicketsWindow(inv) {
     paint();
   };
   const paintSide = () => {
-    const sale = checkbox('Tickets on sale', onSale, onSale ? 'Guests can buy everything listed here.' : 'Nobody can buy anything here until you turn this back on.');
+    const sale = checkbox('Offer payment with RSVP', onSale, onSale ? 'The RSVP box offers the tickets and add-ons that are on sale.' : 'The RSVP box offers nothing to buy. What’s on sale can still be bought from a Celebrate page.');
     sale.wrap.classList.add('tickets-window-sale');
     sale.input.addEventListener('change', () => {
       onSale = sale.input.checked;

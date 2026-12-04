@@ -4,6 +4,26 @@ import {setTitle} from '/shell.js';
 import {render as markdown} from '/markdown.js';
 import {openCelebrationPage} from '../edit.js';
 import {themedPage, pageHeadMain} from '../chrome.js';
+import {saleBox} from './addons.js';
+
+const saleLine = /^> \[!(addon|ticket)\] \[[^\]]*\]\(([A-Za-z0-9]+)\)\s*$/;
+
+function pageParts(body) {
+  const parts = [{lines: [], ids: []}];
+  for (const line of (body || '').replace(/\r/g, '').split('\n')) {
+    const found = line.match(saleLine);
+    let last = parts.at(-1);
+    if (found) {
+      last.ids.push({kind: found[1], id: found[2]});
+      continue;
+    }
+    if (last.ids.length) {
+      parts.push(last = {lines: [], ids: []});
+    }
+    last.lines.push(line);
+  }
+  return parts;
+}
 
 export function celebrationPage(page) {
   setTitle(page.title);
@@ -15,8 +35,15 @@ export function celebrationPage(page) {
     head.append(button('Edit Page', 'edit', 'button button-secondary', () => openCelebrationPage(page, c.id)));
   }
   out.append(head);
-  const text = el('div', 'markdown');
-  text.append(markdown(page.body));
-  out.append(text);
+  for (const part of pageParts(page.body)) {
+    if (part.lines.join('').trim()) {
+      const text = el('div', 'markdown');
+      text.append(markdown(part.lines.join('\n')));
+      out.append(text);
+    }
+    if (part.ids.length && c.inv) {
+      out.append(saleBox(c.inv, part.ids));
+    }
+  }
   return out;
 }
