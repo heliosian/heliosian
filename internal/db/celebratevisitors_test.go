@@ -155,3 +155,29 @@ func TestVisitorTypingADirectoryAddressBillsNoOneInTheDirectory(t *testing.T) {
 		}
 	}
 }
+
+func TestWhoeverRunsACelebrationReadsAnOutsideBuyerWhoHoldsNoPlace(t *testing.T) {
+	s, _ := celebrateSample(t)
+	order := `{"party": "` + tacoNight + `", "name": "Sam Rivera", "email": "sam@example.com", "people": ["Alex Rivera"]}`
+	rec := httptest.NewRecorder()
+	visitorMux(t, s).ServeHTTP(rec, httptest.NewRequest("POST", "/open/celebrate/tickets", strings.NewReader(order)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("buying for a child: %d %s", rec.Code, rec.Body)
+	}
+	payments := s.Model().Table("PAYMENT").Referencing("group", tacoNight)
+	if len(payments) != 1 {
+		t.Fatalf("payments %v", payments)
+	}
+	payer := payments[0]["person"]
+	name := `(from PERSON (where (= id "` + payer + `")) (columns name_show))`
+	email := `(from PERSON_EMAIL (where (= person "` + payer + `")) (columns address))`
+	if got := as(t, s, student, name); len(got) != 1 || got[0]["name_show"] != "Sam Rivera" {
+		t.Errorf("a Celebrate admin reads the buyer as %v", got)
+	}
+	if got := as(t, s, student, email); len(got) != 1 || got[0]["address"] != "sam@example.com" {
+		t.Errorf("a Celebrate admin reads their address as %v", got)
+	}
+	if got := as(t, s, "per00000020001", email); len(got) != 0 {
+		t.Errorf("someone who doesn't run it reads the address %v", got)
+	}
+}

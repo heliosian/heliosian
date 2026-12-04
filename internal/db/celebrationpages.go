@@ -15,7 +15,7 @@ const celebrationPageSlugLimit = 40
 
 var celebrationPageSlug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-var celebrationMenuRow = regexp.MustCompile(`^_(invitation|photos|guests|manage|questions|notes|donate|(invite|button)-[A-Za-z0-9]+)$`)
+var celebrationMenuRow = regexp.MustCompile(`^_(invitation|photos|guests|manage|questions|notes|money|donate|(invite|button)-[A-Za-z0-9]+)$`)
 
 var celebrationButtonLink = regexp.MustCompile(`^(https?://\S+|/([^/\\\s]\S*)?)$`)
 

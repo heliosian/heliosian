@@ -55,6 +55,7 @@ func (iv *Invitations) run() {
 			for _, d := range changes {
 				iv.react(ctx, d)
 			}
+			iv.tellGifts(ctx, changes)
 			iv.pass(ctx)
 		case <-iv.kick:
 			if iv.started.Load() {
@@ -731,6 +732,51 @@ func (iv *Invitations) react(ctx context.Context, d delivery) {
 		if c.Old == nil {
 			iv.passNote(ctx, m, c.New)
 		}
+	}
+}
+
+func (iv *Invitations) tellGifts(ctx context.Context, changes []delivery) {
+	m := iv.s.Model()
+	type gift struct{ event, giver string }
+	order := []gift{}
+	given := map[gift][]store.Row{}
+	for _, d := range changes {
+		c := d.change
+		if d.env.Mode == "import" || c.Table != "PAYMENT" || c.New == nil || c.New["status"] != "paid" || (c.Old != nil && c.Old["status"] == "paid") || c.New["stripe_checkout"]+c.New["stripe_invoice"] == "" {
+			continue
+		}
+		item, ok := m.Table("GROUP").Get(c.New["group"])
+		if !ok || item["kind"] != "item" {
+			continue
+		}
+		key := gift{item["parent"], c.New["person"]}
+		if _, seen := given[key]; !seen {
+			order = append(order, key)
+		}
+		given[key] = append(given[key], c.New)
+	}
+	for _, key := range order {
+		g, ok := m.Table("GROUP").Get(key.event)
+		to := without(m.hostsOf(g), key.giver)
+		if !ok || g["kind"] != "event" || len(to) == 0 {
+			continue
+		}
+		total := 0
+		names, lines := []string{}, []string{}
+		for _, p := range given[key] {
+			item, _ := m.Table("GROUP").Get(p["group"])
+			total += centsOf(p["amount"])
+			names = append(names, item["name"])
+			lines = append(lines, fmt.Sprintf("%s · $%s", item["name"], p["amount"]))
+		}
+		who := m.nameOf(key.giver)
+		l := iv.letter(g, iv.linkFor(m, g, to[0], ""))
+		l.Heading = fmt.Sprintf("%s gave $%s", who, dollarsOf(total))
+		l.Intro = fmt.Sprintf("%s paid $%s for %s.", who, dollarsOf(total), g["name"])
+		l.Rows = [][2]string{{"Gave", strings.Join(lines, "\n")}, {"Email", m.addressOf(key.giver)}}
+		l.Button = "Open the invitation"
+		subject := fmt.Sprintf("[%s] %s gave $%s: %s", g["name"], who, dollarsOf(total), strings.Join(names, ", "))
+		iv.sendNow(ctx, m, g, "notice", to, l.Message(subject, nil, nil, nil))
 	}
 }
 

@@ -61,14 +61,14 @@ export function openTicketsWindow(inv) {
     const a = await queries({
       sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item")) (order order asc) (columns kind name price pricing ages capacity description per_person order status sales_closed))`,
       holders: `(from MEMBER (where (in group ${all}) (= member "yes")) (include person) (columns group person))`,
-      paid: `(from PAYMENT (where (in group ${all})) (columns group for amount status stripe_invoice))`,
+      paid: `(from PAYMENT (where (in group ${all})) (include person) (columns group for person amount status stripe_invoice))`,
       event: `(from GROUP (where (= id ${id})) (columns sales_closed))`,
     });
     wasOnSale = rowsOf(a.event, 'GROUP')[0].sales_closed !== 'Yes';
     onSale = wasOnSale;
-    const names = Object.fromEntries(Object.values((a.holders.resources || {}).PERSON || {}).map(p => [p.id, p.name_show || 'A guest']));
+    const names = Object.fromEntries([...Object.values((a.holders.resources || {}).PERSON || {}), ...Object.values((a.paid.resources || {}).PERSON || {})].map(p => [p.id, p.name_show || 'A guest']));
     billed = new Set(rowsOf(a.paid, 'PAYMENT').map(p => p.group));
-    payments = rowsOf(a.paid, 'PAYMENT').filter(p => p.status !== 'cancelled');
+    payments = rowsOf(a.paid, 'PAYMENT').filter(p => p.status !== 'cancelled').map(p => ({...p, giver: names[p.person] || 'Someone'}));
     held = rowsOf(a.holders, 'MEMBER').map(m => ({...m, name: names[m.person] || 'A guest', pay: payments.find(p => p.group === m.group && p.for === m.person)}));
     sold = rowsOf(a.sold, 'GROUP').map(g => ({...g, sales_closed: g.sales_closed === 'Yes' ? 'Yes' : ''}));
     for (const id of [...Object.keys(edits), ...Object.keys(moved)]) {
@@ -145,6 +145,9 @@ export function openTicketsWindow(inv) {
     const total = mine.reduce((n, p) => n + Number(p.amount || 0), 0);
     head.append(svg('groups'), el('span', '', mine.length ? `${mine.length} sold · $${total} · $${paid} paid` : 'None sold yet'));
     box.append(head);
+    for (const p of mine) {
+      box.append(el('div', 'tickets-window-holder', `${p.giver} · $${p.amount} · ${p.status === 'paid' ? 'paid' : 'not paid yet'}`));
+    }
     return box;
   };
   const design = () => inv.look.design || {};

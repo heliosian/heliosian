@@ -114,6 +114,7 @@ var committedTriggers = []committedTrigger{
 	{table: "MESSAGE", to: inviteInbox},
 	{table: "RECIPIENT", to: inviteInbox},
 	{table: "COMMENT", to: inviteInbox},
+	{table: "PAYMENT", to: inviteInbox},
 	{table: "BIRTHDAY_YEAR", to: birthdayInbox},
 	{table: "PERSON", to: birthdayInbox},
 	{table: "GROUP", to: birthdayInbox},

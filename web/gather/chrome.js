@@ -68,9 +68,12 @@ function hostMenu(key, inv, base) {
   item('Manage list', 'groups', () => navigate(`${base}/manage`));
   item('Questions', 'list', () => navigate(`${base}/questions`));
   item('Notes from guests', 'chat', () => navigate(`${base}/notes`));
+  if (inv.money) {
+    item('Money', 'ticket', () => navigate(`${base}/money`));
+  }
   item('Add a page', 'plus', () => openPageEditor(inv, null, key));
   const path = location.pathname;
-  const toggle = button('Host', 'gear', 'tab-button' + (path === `${base}/manage` || path === `${base}/questions` || path === `${base}/notes` ? ' is-active' : ''), () => {
+  const toggle = button('Host', 'gear', 'tab-button' + (path === `${base}/manage` || path === `${base}/questions` || path === `${base}/notes` || path === `${base}/money` ? ' is-active' : ''), () => {
     menu.hidden = !menu.hidden;
   });
   holder.append(menu, toggle);
@@ -135,6 +138,9 @@ function inviteNav(nav, key, inv) {
     nav.append(navLink(`${base}/manage`, 'Manage list', 'groups', path === `${base}/manage`));
     nav.append(navLink(`${base}/questions`, 'Questions', 'list', path === `${base}/questions`));
     nav.append(navLink(`${base}/notes`, 'Notes from guests', 'chat', path === `${base}/notes`));
+    if (inv.money) {
+      nav.append(navLink(`${base}/money`, 'Money', 'ticket', path === `${base}/money`));
+    }
     nav.append(button('Add a page', 'plus', 'nav-add', () => openPageEditor(inv, null, key)));
   }
 }

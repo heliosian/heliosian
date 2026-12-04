@@ -20,7 +20,7 @@ const (
 	partiesShell  = "web/celebrate/index.html"
 )
 
-var partiesPages = []string{"/{$}", "/g/{key}", "/celebrations/{code}", "/celebrations/{code}/{section}", "/my", "/my/{email}", "/hosting", "/guests", "/manage", "/questions", "/notes", "/rsvp", "/parties", "/photos", "/admin", "/host"}
+var partiesPages = []string{"/{$}", "/g/{key}", "/celebrations/{code}", "/celebrations/{code}/{section}", "/my", "/my/{email}", "/hosting", "/guests", "/manage", "/questions", "/notes", "/rsvp", "/parties", "/photos", "/admin", "/host", "/money"}
 
 func PartyCardStyle(name, tagline func() string) *sharecard.Style {
 	return &sharecard.Style{

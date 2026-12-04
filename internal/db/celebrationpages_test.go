@@ -29,7 +29,7 @@ func TestWhoeverRunsACelebrationKeepsItsPages(t *testing.T) {
 	if got := as(t, s, parent, `(from CELEBRATION_PAGE (where (= slug "parking")) (columns title body))`); len(got) != 1 || got[0]["body"] != "On **the street**." {
 		t.Errorf("a parent who sees the celebration reads %v", got)
 	}
-	for _, slug := range []string{"sponsors", "photos", "admin", "optin", "signin", "host", "g", "celebrations", "open", "Parking", "two--dashes", "-x", "a/b", strings.Repeat("a", 41)} {
+	for _, slug := range []string{"sponsors", "photos", "money", "admin", "optin", "signin", "host", "g", "celebrations", "open", "Parking", "two--dashes", "-x", "a/b", strings.Repeat("a", 41)} {
 		if _, err := write(student, page(slug)); err == nil {
 			t.Errorf("a page took the address %q", slug)
 		}

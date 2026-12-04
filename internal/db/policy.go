@@ -184,6 +184,11 @@ const PolicySource = `
 (define (runs_celebration_invitation @g)
   (and (= @g.kind "event") (exists GROUP @c (= invitation @g) (= kind "celebration") (runs_celebration @c))))
 
+; money billed for @g is money of a celebration the viewer runs: a party or the celebration itself, or something its invitation sells
+(define (runs_billed @g)
+  (or (and (in @g.kind "party" "celebration") (runs_celebration @g))
+      (runs_celebration_invitation @g.parent)))
+
 ; @g is the invitation a celebration the viewer runs is drawn from, its hosts or one of its answers
 (define (runs_celebration_list @g)
   (or (runs_celebration_invitation @g)
@@ -1299,6 +1304,10 @@ const PolicySource = `
 (read PERSON (and (= @row.source "guest") (exists MEMBER (= person @row) (runs_celebration_invitation group))))
 ; their addresses
 (read PERSON_EMAIL (exists MEMBER (= person @row.person) (runs_celebration_invitation group)))
+; outside people billed for a celebration the viewer runs, its parties or what its invitation sells, whether or not they hold a place
+(read PERSON (and (= @row.source "guest") (exists PAYMENT @bill (= person @row) (runs_billed @bill.group))))
+; their addresses
+(read PERSON_EMAIL (and (= @row.person.source "guest") (exists PAYMENT @bill (= person @row.person) (runs_billed @bill.group))))
 ; the rules that build its list
 (read RULE (runs_celebration_invitation group))
 ; its invitations and other mail

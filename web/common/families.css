@@ -36,11 +36,17 @@
 
 .family-row-members { display: grid; grid-template-columns: repeat(auto-fill, 140px); align-items: center; gap: 12px 22px; flex: 1 1 140px; }
 
-.family-row-members.has-said { grid-template-columns: repeat(auto-fill, 290px); flex-basis: 290px; }
+.family-row-members.has-said { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); flex-basis: 360px; }
 
-.family-member { display: grid; grid-template-columns: 140px auto; justify-content: start; align-items: center; gap: 10px; }
+.family-member { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
 
-.family-member-who { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; }
+.family-member > :nth-child(2) { max-width: 100%; }
+
+.family-member .family-said { max-width: 100%; text-align: left; }
+
+.family-member .family-said svg { flex-shrink: 0; }
+
+.family-member-who { display: flex; flex: 0 0 140px; align-items: center; gap: 10px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; }
 
 button.family-member-who { cursor: pointer; }
 

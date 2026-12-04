@@ -16,6 +16,7 @@ import {openTicketsWindow} from '../ticketseditor.js';
 import {themed, sidebarIn} from '/themes.js';
 import {hostQuestions} from '/questions.js';
 import {notesPanel} from '/hostnotes.js';
+import {moneyBody, invitationMoney} from '/moneypage.js';
 
 const opened = new Set();
 
@@ -47,6 +48,9 @@ function drawSection(inv, key, section, pageId) {
   }
   if (section === 'notes' && inv.host) {
     return sectionPage(inv, key, 'Notes from guests', notesPanel(asEvent(inv), true));
+  }
+  if (section === 'money' && inv.money) {
+    return sectionPage(inv, key, 'Money', moneyBody(() => invitationMoney(inv)));
   }
   if (section === 'p') {
     opened.add(inv.id);

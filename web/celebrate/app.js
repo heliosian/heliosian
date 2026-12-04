@@ -16,6 +16,7 @@ import {adminPage} from './pages/admin.js';
 import {openParty} from './edit.js';
 import {celebrationPage} from './pages/page.js';
 import {guestsPage, managePage, questionsPage, notesPage} from './pages/guests.js';
+import {moneyPage} from './pages/money.js';
 
 setGuestHost({
   me,
@@ -78,6 +79,9 @@ const routes = {
     if (visitor && parts.length === 3 && !['photos', 'parties', 'rsvp', ...Object.keys(hostPages)].includes(parts[2])) {
       return signInPrompt();
     }
+    if (parts[2] === 'money') {
+      return moneyPage();
+    }
     if (parts[2] === 'photos') {
       return photosPage();
     }
@@ -104,6 +108,7 @@ const routes = {
   manage: () => managePage(),
   questions: () => questionsPage(),
   notes: () => notesPage(),
+  money: membersOnly(() => moneyPage()),
   admin: membersOnly(() => adminPage()),
   host: membersOnly(() => {
     history.replaceState(null, '', partiesPath());

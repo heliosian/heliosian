@@ -408,6 +408,7 @@ const menuEntries = {
   _manage: {label: () => 'Manage list', listed: true, invitation: true},
   _questions: {label: () => 'Questions', listed: true, invitation: true},
   _notes: {label: () => 'Notes from guests', listed: true, invitation: true},
+  _money: {label: () => 'Money', listed: true},
   _donate: {label: () => 'Donate a Party', audience: true},
 };
 
@@ -509,6 +510,10 @@ export function partiesPath() {
   return c.inv ? celebrationBase(c) + '/parties' : celebrationBase(c) || '/';
 }
 
+export function moneyPath() {
+  return celebrationBase(celebration(shownCelebration())) + '/money';
+}
+
 export function guestsPath() {
   return celebrationBase(celebration(shownCelebration())) + '/guests';
 }
@@ -555,7 +560,7 @@ export function celebrationAt(path) {
     const p = partyAt(parts[1] || '');
     return p ? p.celebration : state.celebration;
   }
-  if (!parts.length || ['parties', 'guests', 'manage', 'questions', 'notes', 'host'].includes(parts[0])) {
+  if (!parts.length || ['parties', 'guests', 'manage', 'questions', 'notes', 'money', 'host'].includes(parts[0])) {
     return state.model.latest;
   }
   const owner = parts.length === 1 ? pageOwner(parts[0]) : null;

@@ -544,6 +544,58 @@ func TestATicketOrAddOnOffSaleIsntSold(t *testing.T) {
 	}
 }
 
+func TestHostsHearOfAPaidAddOn(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	if rec, _ := h.buy(rowan, map[string]any{"items": []map[string]any{{"item": ts.cover, "quantity": 1}, {"item": ts.donation, "quantity": 1, "amount": "10"}}}); rec.Code != http.StatusOK {
+		t.Fatalf("buying answered %d %s", rec.Code, rec.Body)
+	}
+	heard := func() []string {
+		out := []string{}
+		for _, msg := range h.sender.Messages() {
+			if strings.Contains(msg.Subject, "gave $") {
+				out = append(out, msg.Subject)
+			}
+		}
+		return out
+	}
+	if got := heard(); len(got) != 0 {
+		t.Fatalf("hosts heard before the money: %v", got)
+	}
+	paid := []Edit{}
+	for _, group := range []string{ts.cover, ts.donation} {
+		for _, p := range h.s.Model().Table("PAYMENT").Referencing("group", group) {
+			paid = append(paid, Edit{Set: p["id"], Cells: map[string]any{"status": "paid", "stripe_checkout": "cs_paid"}})
+		}
+	}
+	if _, err := Write(t.Context(), h.s, access.System(stripeSystem), Env{System: stripeSystem, Now: testNow}, Batch{Batch: paid}); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); len(heard()) == 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("no host heard: %d mails", len(h.sender.Messages()))
+		}
+	}
+	if got := heard(); !strings.Contains(got[0], "gave $85: Cover a staff ticket, Donation") {
+		t.Errorf("the hosts' mail reads %v", got)
+	}
+}
+
+func TestOnlyThoseWhoRunAnEventReadItsMoney(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	if rec, _ := h.buy(rowan, itemOrder(ts.cover, 1)); rec.Code != http.StatusOK {
+		t.Fatalf("buying answered %d %s", rec.Code, rec.Body)
+	}
+	read := `(from PAYMENT (where (= group "` + ts.cover + `")) (columns amount))`
+	if got := as(t, h.s, staff, read); len(got) != 1 {
+		t.Errorf("the host reads %v", got)
+	}
+	if got := as(t, h.s, "per00000020001", read); len(got) != 0 {
+		t.Errorf("someone else reads %v", got)
+	}
+}
+
 func TestNobodyPaysForAPickOfWhatIsOffSale(t *testing.T) {
 	h := newInviteHarness(t)
 	ts := h.ticketTypes()

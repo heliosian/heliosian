@@ -52,6 +52,7 @@ export async function loadModel() {
     hostPeople: `(from PERSON (where (in id (select EFFECTIVE_MEMBER.person (in group ${gatherHosts})))) (order name_sort asc) (columns name_show))`,
     usable: '(from THEME (where (or (blank added_by) (= added_by @viewer))) (columns key))',
     gatherAdmin: '(from APP (where (= key "gather") (admin_of "gather")) (columns key))',
+    money: `(from GROUP @g (where ${gatherInvitation} (or (manages @g) (runs_celebration_invitation @g))) (columns kind))`,
   })]);
   const person = rowsOf(a.me, 'PERSON')[0] || {};
   const email = rowsOf(a.email, 'PERSON_EMAIL')[0];
@@ -65,6 +66,7 @@ export async function loadModel() {
   const pageRows = rowsOf(a.pageWords, 'INVITE_PAGE');
   await loadThemes([...hosting, ...invited].flatMap(lookThemes));
   for (const inv of [...hosting, ...invited]) {
+    inv.money = a.money.result.includes(inv.id);
     const ids = new Set(rows.filter(r => r.group === inv.managers).map(r => r.person));
     inv.hostNames = people.filter(p => ids.has(p.id)).map(p => p.name_show);
     inv.pageWords = pageRows.filter(p => p.group === inv.id).map(p => `${p.title} ${p.body || ''}`).join(' ');
@@ -100,8 +102,10 @@ export async function fetchInvite(key) {
   if (!g) {
     return null;
   }
-  const runs = await queries({runs: `(from GROUP @g (where (= id ${JSON.stringify(g.id)}) (runs_list @g)) (columns kind))`});
+  const own = `(from GROUP @g (where (= id ${JSON.stringify(g.id)})`;
+  const runs = await queries({runs: `${own} (runs_list @g)) (columns kind))`, money: `${own} (or (manages @g) (runs_celebration_invitation @g))) (columns kind))`});
   const inv = inviteOf(g, runs.runs.result.length > 0);
+  inv.money = runs.money.result.length > 0;
   await loadThemes(lookThemes(inv));
   remember(inv);
   byKey.set(key, inv);

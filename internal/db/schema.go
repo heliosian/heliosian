@@ -651,7 +651,7 @@ var Tables = []Table{
 		Columns: []Column{
 			ident(CelebrationPagePrefix),
 			ref("group", "GROUP").required().about("The celebration it belongs to."),
-			col("slug", Text).required().about("Its address under the celebration: /{slug} while the celebration is the latest, and /celebrations/{code}/{slug} always. Lowercase letters, digits and single hyphens, never one of Celebrate's own addresses; or what the row sets: a menu row (_invitation, _photos, _guests, _manage, _questions, _notes, or _invite- and an invitation page's ID), or a button under the menu (_donate, or _button- and a made-up suffix for an added one)."),
+			col("slug", Text).required().about("Its address under the celebration: /{slug} while the celebration is the latest, and /celebrations/{code}/{slug} always. Lowercase letters, digits and single hyphens, never one of Celebrate's own addresses; or what the row sets: a menu row (_invitation, _photos, _guests, _manage, _questions, _notes, _money, or _invite- and an invitation page's ID), or a button under the menu (_donate, or _button- and a made-up suffix for an added one)."),
 			col("title", Text).required().about("Its name in the rail and at its head; on a menu or button row, its name, or the slug again for the standard one."),
 			col("body", Text).about("What it says, in markdown; on an added button's row, where it goes."),
 			col("order", Text).required().about("Its place among the celebration's pages, an order key as rows sort by it; a leading hyphen keeps that place and leaves the row out of the sidebar."),

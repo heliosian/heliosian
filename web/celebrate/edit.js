@@ -1789,6 +1789,7 @@ const entryNotes = {
   _manage: 'Only those who run the guest list see it.',
   _questions: 'Only those who run the guest list see it.',
   _notes: 'Only those who run the guest list see it.',
+  _money: 'Only those who run the celebration see it.',
   _donate: 'Opens the form to donate a party, while this celebration takes parties.',
 };
 
