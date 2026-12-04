@@ -4,7 +4,7 @@ import {el, svg, link, button, toast, imageThumb} from '/elements.js';
 import {setTitle, setSearch} from '/shell.js';
 import {navigate, load, notFound} from '/router.js';
 import {render} from '/markdown.js';
-import {textTools, prefixLines, indentLists} from '/texttools.js';
+import {textTools, calloutPick, indentLists} from '/texttools.js';
 import {imageTools, pickedPattern} from '/images.js';
 import {detailHero, heroImageBar} from '/heroimage.js';
 
@@ -335,21 +335,7 @@ function imageInserter(textarea, label) {
 }
 
 function textToolbar(textarea) {
-  const callout = el('select', 'wiki-callout-pick');
-  callout.setAttribute('aria-label', 'Callout');
-  callout.append(el('option', '', 'Callout'));
-  for (const kind of ['Quote', 'Tip', 'Important', 'Warning', 'Caution', 'Question']) {
-    const option = el('option', '', kind);
-    option.value = kind.toUpperCase();
-    callout.append(option);
-  }
-  const firsts = {QUOTE: '', QUESTION: '> [!QUESTION] Question?\n'};
-  callout.addEventListener('change', () => {
-    const kind = callout.value;
-    callout.selectedIndex = 0;
-    prefixLines(textarea, kind in firsts ? firsts[kind] : `> [!${kind}]\n`, '> ', '>');
-  });
-  return textTools(textarea, callout, imageInserter(textarea, 'Insert Image'));
+  return textTools(textarea, calloutPick(textarea), imageInserter(textarea, 'Insert Image'));
 }
 
 function headerEditor(query) {

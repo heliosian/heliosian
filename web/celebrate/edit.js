@@ -1,4 +1,4 @@
-import {state, me, allows, household, billable, admits, inAudience, audienceWords, ticketFor, money, currentCelebration, partyPath, partiesPath, party, celebration, category, categoriesOf, celebrationLabel, celebrationPath, celebrationPagePath} from './state.js';
+import {state, me, allows, household, billable, admits, inAudience, audienceWords, ticketFor, money, currentCelebration, partyPath, partiesPath, party, celebration, category, categoriesOf, celebrationLabel, celebrationPath, celebrationPagePath, whenLine} from './state.js';
 import {write, queries, rowsOf} from '/rail.js';
 import {sheetStamp} from '/stamp.js';
 import {addressSuggest} from '/address.js';
@@ -21,6 +21,7 @@ import {dataGrid} from '/datagrid.js';
 import {familyDropdown} from '/rules.js';
 import {gatherInvitation, mineOrHousehold, invitationRow, dayWords} from '/invitation.js';
 import {writeWithAI} from '/aiwrite.js';
+import {textTools, calloutPick, indentLists} from '/texttools.js';
 
 export const {uploadImage, openImageSearch, imagePicker} = imageTools('/api/celebrate');
 
@@ -1578,6 +1579,74 @@ export function openSettings() {
   });
 }
 
+function pageDestinations(c, page) {
+  const base = `/celebrations/${encodeURIComponent(c.code)}`;
+  const out = c.pages.filter(p => !page || p.id !== page.id).map(p => [p.title, `${base}/${p.slug}`]);
+  if (c.inv) {
+    out.push(['Invitation', base], ['RSVP', base + '/rsvp'], ['Parties', base + '/parties']);
+  } else {
+    out.push(['Parties', base]);
+  }
+  out.push(['Photos', base + '/photos'], ['Donate a Party (/host)', '/host']);
+  return out;
+}
+
+function insertPageButton(body, c, page) {
+  const words = text('', {required: true, maxLength: 60, placeholder: 'Get tickets'});
+  const where = el('select');
+  for (const [label, path] of pageDestinations(c, page)) {
+    where.append(new Option(label, path));
+  }
+  where.append(new Option('Another link…', ''));
+  const url = text('', {placeholder: 'https://…'});
+  const urlField = field('Link', url);
+  urlField.hidden = true;
+  where.addEventListener('change', () => {
+    urlField.hidden = where.value !== '';
+  });
+  const status = el('small', 'describe-status');
+  const form = el('div');
+  const actions = el('div', 'modal-actions');
+  let shut = () => {};
+  actions.append(button('Insert', 'plus', 'button', () => {
+    const href = where.value || url.value.trim();
+    status.classList.add('error');
+    if (!words.value.trim()) {
+      status.textContent = 'Give the button its words.';
+      return;
+    }
+    if (!/^https?:\/\/\S+$/.test(href) && !href.startsWith('/')) {
+      status.textContent = 'A link starts with https://';
+      return;
+    }
+    const line = `> [!button] [${words.value.trim().replace(/[[\]]/g, '')}](${href})`;
+    const at = body.selectionStart ?? body.value.length;
+    const before = body.value.slice(0, at);
+    const after = body.value.slice(at);
+    const row = /> \[!button\][^\n]*\n$/.test(before);
+    const gap = !before || row || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+    const tail = !after || after.startsWith('\n') || /^> \[!button\]/.test(after) ? '\n' : '\n\n';
+    body.value = before + gap + line + tail + after;
+    body.dispatchEvent(new Event('input', {bubbles: true}));
+    shut();
+    body.focus();
+  }), status);
+  form.append(field('Words on the button', words, '', true), field('Goes to', where), urlField, actions);
+  ({shut} = popup('Insert a button', form));
+  words.focus();
+}
+
+const pageAudiences = [
+  ['', 'Public', () => 'Anyone with the link, signed in or not.'],
+  ['helios', 'Helios Only', () => 'Anyone signed in to Helios.'],
+  ['invited', 'Only Invited', c => (c.inv ? 'Families on the invitation’s guest list.' : 'Families on the invitation’s guest list. This celebration has no invitation, so only those who run it will see this page.')],
+  ['private', 'Private', () => 'Only Celebrate admins and the invitation’s co-hosts.'],
+];
+
+export function audienceLabel(value) {
+  return pageAudiences.find(a => a[0] === value)[1];
+}
+
 function pageSlug(words) {
   return words.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40).replace(/-$/, '');
 }
@@ -1588,7 +1657,11 @@ export function openCelebrationPage(page, celebrationId) {
   const slug = text(page ? page.slug : '', {required: true, maxLength: 40, placeholder: 'sponsors'});
   let slugTyped = Boolean(page);
   slug.addEventListener('input', () => {
+    slug.value = slug.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-/, '');
     slugTyped = slug.value !== '';
+  });
+  slug.addEventListener('change', () => {
+    slug.value = pageSlug(slug.value);
   });
   title.addEventListener('input', () => {
     if (!slugTyped) {
@@ -1599,15 +1672,34 @@ export function openCelebrationPage(page, celebrationId) {
   address.append(el('span', 'page-address-base', location.host + celebrationPagePath({celebration: celebrationId, slug: ''})), slug);
   const body = textarea(page ? page.body : '', 14);
   body.placeholder = 'What the page says';
+  const bodyWrap = el('div');
+  const tools = el('div', 'page-tools');
+  const insert = button('Insert button', 'plus', 'button button-small button-secondary', () => insertPageButton(body, under, page));
+  indentLists(body);
+  bodyWrap.append(textTools(body, calloutPick(body), insert), body, tools);
+  tools.append(writeWithAI(body, '/api/do/describe-event', () => ({
+    kind: 'celebration_page', heading: title.value, title: under.title, subtitle: under.subtitle,
+    when: whenLine(under), where: [under.location, under.address].filter(Boolean).join(', '),
+  })));
+  const audience = segmented(pageAudiences.map(([value, label]) => ({value, label})), page ? page.audience : '', paintAudience);
+  const audienceHint = el('small', '');
+  function paintAudience(value) {
+    audienceHint.textContent = pageAudiences.find(a => a[0] === value)[2](under);
+  }
+  paintAudience(audience.value);
+  const audienceField = field('Who can see it', audience.wrap);
+  audienceField.append(audienceHint);
   const saved = () => ({celebration: celebrationId, slug: slug.value.trim().toLowerCase()});
   openModal(page ? `Edit ${page.title}` : `Add a page to ${under.title}`, [
     field('Title', title, 'Its name in the menu and at the top of the page.', true),
     field('Address', address, `Lowercase letters, numbers and dashes. ${under.title} alone has this page; another year can have its own page at the same address.`, true),
-    field('Page', body, 'Markdown works: **bold**, *italic*, [a link](https://example.com), - lists, # headings.'),
+    audienceField,
+    field('Page', bodyWrap, 'Select words and use the buttons above to make them bold, italic, a list, a link or a callout. Insert button adds a button; buttons on lines one after another sit in a row.'),
   ], {
     wide: true,
     submit: () => {
-      const cells = {title: title.value.trim(), slug: saved().slug, body: body.value.trim()};
+      slug.value = pageSlug(slug.value);
+      const cells = {title: title.value.trim(), slug: saved().slug, body: body.value.trim(), audience: audience.value};
       if (page) {
         return write([{set: page.id, cells}]);
       }

@@ -1399,3 +1399,8 @@ body.is-themed .app-shell .themed-panel.photos-page .page-title { color: var(--b
 .page-address-base { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .page-address input { flex: 1 1 8em; min-width: 6em; }
 .celebration-page > .markdown { max-width: 760px; }
+body.is-themed .app-shell .markdown a.md-button { color: var(--accent-ink); }
+.page-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.page-tools .describe-line { margin: 0; }
+.modal .text-tools .callout-pick { width: auto; }
+.modal .text-tools { margin-bottom: 6px; }

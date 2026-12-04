@@ -76,6 +76,24 @@ function linkPopup(textarea) {
   }
 }
 
+export function calloutPick(textarea) {
+  const callout = el('select', 'callout-pick');
+  callout.setAttribute('aria-label', 'Callout');
+  callout.append(el('option', '', 'Callout'));
+  for (const kind of ['Quote', 'Tip', 'Important', 'Warning', 'Caution', 'Question']) {
+    const option = el('option', '', kind);
+    option.value = kind.toUpperCase();
+    callout.append(option);
+  }
+  const firsts = {QUOTE: '', QUESTION: '> [!QUESTION] Question?\n'};
+  callout.addEventListener('change', () => {
+    const kind = callout.value;
+    callout.selectedIndex = 0;
+    prefixLines(textarea, kind in firsts ? firsts[kind] : `> [!${kind}]\n`, '> ', '>');
+  });
+  return callout;
+}
+
 export function textTools(textarea, ...more) {
   const tool = (icon, label, onClick) => {
     const node = button('', icon, 'icon-button', onClick);

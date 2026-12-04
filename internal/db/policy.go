@@ -174,6 +174,11 @@ const PolicySource = `
       (exists GROUP @p (= waitlist @g) (= kind "party")
         (or (cohosts_celebration @p.parent) (cohosts_celebration @p.parent.parent)))))
 
+; the viewer or someone in their household is on the guest list of the invitation celebration @c is drawn from
+(define (on_celebration_list @c)
+  (and (not (blank @c.invitation))
+       (exists EFFECTIVE_MEMBER (= group @c.invitation) (self_or_household person))))
+
 ; @g is the invitation a celebration the viewer runs is drawn from
 (define (runs_celebration_invitation @g)
   (and (= @g.kind "event") (exists GROUP @c (= invitation @g) (= kind "celebration") (runs_celebration @c))))
@@ -627,10 +632,16 @@ const PolicySource = `
 (read INVITE_PAGE (visible group))
 ; every column of an invitation's page but its uploaded picture
 (read INVITE_PAGE (id group order title body background picture) true)
-; a celebration's own pages, to whoever sees the celebration
+; a celebration's own pages, to whoever sees the celebration, so an address held by a page they may not read still says so
 (read CELEBRATION_PAGE (visible group))
-; every column of a celebration's page
-(read CELEBRATION_PAGE (id group slug title body order) true)
+; where a celebration's page sits and who it is for
+(read CELEBRATION_PAGE (id group slug order audience) true)
+; what a page says, to whoever runs its celebration and to the page's audience
+(read CELEBRATION_PAGE (title body)
+  (or (runs_celebration group)
+      (blank audience)
+      (= audience "helios")
+      (and (= audience "invited") (on_celebration_list group))))
 ; the viewer's own, household's and guests' memberships, those in groups they manage, the managers of visible groups, and everyone where members are shown, but never who hid something, nor a past celebration's party guests to anyone but its hosts
 (read MEMBER
   (or (self_or_household person)
@@ -1444,6 +1455,7 @@ const PolicySource = `
 (set CELEBRATION_PAGE.title (runs_celebration @old.group))
 (set CELEBRATION_PAGE.body (runs_celebration @old.group))
 (set CELEBRATION_PAGE.order (runs_celebration @old.group))
+(set CELEBRATION_PAGE.audience (runs_celebration @old.group))
 (delete CELEBRATION_PAGE (runs_celebration @old.group))
 (set GROUP.guests_invited_by
   (and (= @old.kind "activity") (runs_list @old)

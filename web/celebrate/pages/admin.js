@@ -1,7 +1,7 @@
 import {state, anyAllowance, me, money, whenLine, celebration, categoriesOf, parties, party, celebrationLabel, celebrationPagePath} from '../state.js';
 import {write} from '/rail.js';
 import {el, button, link} from '/elements.js';
-import {openCelebration, openCategory, openSettings, openCelebrationPage} from '../edit.js';
+import {openCelebration, openCategory, openSettings, openCelebrationPage, audienceLabel} from '../edit.js';
 import {load} from '/router.js';
 import {keyBetween} from '/order.js';
 import {adminPage as buildAdminPage, adminsCard, groupMembers} from '/admin.js';
@@ -116,7 +116,9 @@ function pagesCard() {
       const row = el('div', 'admin-row');
       const body = el('div', 'grow');
       const path = celebrationPagePath(page);
-      body.append(el('div', 'admin-row-name', page.title), link(path, 'sub', location.host + path));
+      const name = el('div', 'admin-row-name');
+      name.append(el('span', '', page.title), el('span', 'admin-tag' + (page.audience ? '' : ' is-on'), audienceLabel(page.audience)));
+      body.append(name, link(path, 'sub', location.host + path));
       const move = async to => {
         const rest = pages.filter(p => p.id !== page.id);
         const order = keyBetween(rest[to - 1] ? rest[to - 1].order : undefined, rest[to] ? rest[to].order : undefined);

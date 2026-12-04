@@ -842,9 +842,9 @@ func spec() schema {
 			"post": schema{
 				"tags":        []string{"do"},
 				"summary":     "Have Claude write an invitation's summary or a party's description",
-				"description": "Rewrites the hosts' notes, or writes from the details alone, into a few sentences to the guests in the mood of the design's kicker line; with kind party, into a fundraiser party's description on Helios Celebrate, in Markdown, keeping its chip and callout lines.",
+				"description": "Rewrites the hosts' notes, or writes from the details alone, into a few sentences to the guests in the mood of the design's kicker line; with kind party, into a fundraiser party's description on Helios Celebrate, in Markdown, keeping its chip and callout lines; with kind celebration_page, into a page of a Celebrate celebration titled heading, in Markdown, keeping its headings, button lines and callouts.",
 				"requestBody": jsonBody([]string{}, schema{
-					"kind":  schema{"type": "string", "enum": []string{"", "party"}},
+					"kind": schema{"type": "string", "enum": []string{"", "party", "celebration_page"}}, "heading": schema{"type": "string"},
 					"title": schema{"type": "string"}, "subtitle": schema{"type": "string"}, "when": schema{"type": "string"},
 					"where": schema{"type": "string"}, "hosts": schema{"type": "string"}, "kicker": schema{"type": "string"}, "notes": schema{"type": "string"},
 				}),

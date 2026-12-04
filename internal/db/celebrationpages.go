@@ -8,6 +8,7 @@ import (
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
 	"heliosian/internal/serve"
+	"heliosian/internal/store"
 )
 
 const celebrationPageSlugLimit = 40
@@ -48,9 +49,9 @@ func celebrationPageChecked(m *Model, c Change) ([]Edit, error) {
 	return nil, nil
 }
 
-func (m *Model) celebrationPageAt(slug string, shown func(celebration string) bool) bool {
+func (m *Model) celebrationPageAt(slug string, shown func(page store.Row) bool) bool {
 	for _, page := range m.Table("CELEBRATION_PAGE").All() {
-		if page["slug"] == strings.ToLower(slug) && shown(page["group"]) {
+		if page["slug"] == strings.ToLower(slug) && shown(page) {
 			return true
 		}
 	}
@@ -58,7 +59,7 @@ func (m *Model) celebrationPageAt(slug string, shown func(celebration string) bo
 }
 
 func (p *PartyPages) celebrationPage(w http.ResponseWriter, r *http.Request) {
-	if !p.s.Model().celebrationPageAt(r.PathValue("page"), func(string) bool { return true }) {
+	if !p.s.Model().celebrationPageAt(r.PathValue("page"), func(store.Row) bool { return true }) {
 		http.NotFound(w, r)
 		return
 	}
@@ -67,7 +68,10 @@ func (p *PartyPages) celebrationPage(w http.ResponseWriter, r *http.Request) {
 
 func (p *PartyPages) visitorCelebrationPage(w http.ResponseWriter, r *http.Request) {
 	v := p.s.Model().visitorView()
-	if !v.m.celebrationPageAt(r.PathValue("page"), func(id string) bool { _, ok := v.celebrations[id]; return ok }) {
+	if !v.m.celebrationPageAt(r.PathValue("page"), func(page store.Row) bool {
+		_, ok := v.celebrations[page["group"]]
+		return ok
+	}) {
 		http.NotFound(w, r)
 		return
 	}

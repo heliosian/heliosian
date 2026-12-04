@@ -1,4 +1,4 @@
-import {loadModel, celebrationByCode, celebrationPageOf, celebrationPagePath, pageOwner, familyMember, partyAt, fetchParty, me, state, shownInvitation, shownLook, celebrationAt, gradebands} from './state.js';
+import {loadModel, partiesPath, canHost, celebrationByCode, celebrationPageOf, celebrationPagePath, pageOwner, familyMember, partyAt, fetchParty, me, state, shownInvitation, shownLook, celebrationAt, gradebands} from './state.js';
 import {setGuestHost} from '/guesthost.js';
 import {answerAs, dayWords, hourWords} from '/invitation.js';
 import {themed, sidebarIn} from '/themes.js';
@@ -13,6 +13,7 @@ import {partyPage} from './pages/party.js';
 import {myPage} from './pages/my.js';
 import {hostingPage} from './pages/hosting.js';
 import {adminPage} from './pages/admin.js';
+import {openParty} from './edit.js';
 import {celebrationPage} from './pages/page.js';
 import {guestsPage, managePage, questionsPage, notesPage} from './pages/guests.js';
 
@@ -71,6 +72,12 @@ const routes = {
     if (own) {
       return celebrationPage(own);
     }
+    if (parts.length === 3 && c.locked.has((parts[2] || '').toLowerCase())) {
+      return lockedPage();
+    }
+    if (visitor && parts.length === 3 && !['photos', 'parties', 'rsvp', ...Object.keys(hostPages)].includes(parts[2])) {
+      return signInPrompt();
+    }
     if (parts[2] === 'photos') {
       return photosPage();
     }
@@ -98,30 +105,54 @@ const routes = {
   questions: () => questionsPage(),
   notes: () => notesPage(),
   admin: membersOnly(() => adminPage()),
+  host: membersOnly(() => {
+    history.replaceState(null, '', partiesPath());
+    const page = partiesPage();
+    setTimeout(() => {
+      if (canHost()) {
+        openParty(null);
+        return;
+      }
+      toast('This celebration isn’t taking parties right now.');
+    });
+    return page;
+  }),
 };
 
 function ownPage(parts) {
   const owner = parts.length === 1 ? pageOwner(parts[0]) : null;
   if (!owner) {
-    return notFound('That page');
+    return visitor && parts.length === 1 ? signInPrompt() : notFound('That page');
   }
   const page = celebrationPageOf(owner, parts[0]);
+  if (!page) {
+    return lockedPage();
+  }
   if (celebrationPagePath(page) !== location.pathname) {
     history.replaceState(null, '', celebrationPagePath(page));
   }
   return celebrationPage(page);
 }
 
-function membersOnly(page) {
-  if (!visitor) {
-    return page;
+function signInPrompt() {
+  setTitle('Sign in');
+  const out = el('div', 'visitor-only');
+  out.append(signInPanel('Sign in', 'This page is for signed-in Helios families.', 'Sign in'));
+  return out;
+}
+
+function lockedPage() {
+  if (visitor) {
+    return signInPrompt();
   }
-  return () => {
-    setTitle('Sign in');
-    const out = el('div', 'visitor-only');
-    out.append(signInPanel('Sign in', 'This page is for signed-in Helios families.', 'Sign in'));
-    return out;
-  };
+  setTitle('Not for you');
+  const out = el('div', 'page');
+  out.append(el('h1', 'page-title', 'Not here'), el('p', 'row-text', 'This page is only for some families, and you aren’t one of them.'));
+  return out;
+}
+
+function membersOnly(page) {
+  return visitor ? signInPrompt : page;
 }
 
 initChrome();

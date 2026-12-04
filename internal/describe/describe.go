@@ -261,6 +261,12 @@ Write to the families, warmly and clearly, as a host parent would. The first par
 
 Markdown is allowed: **bold**, *italic*, lists starting with "- ", and [words](https://links) the notes give. Keep, unchanged and where they are, any line starting "> [!chip]" (a label shown above the title) and any callout starting "> [!note]" with the lines under it. No headings, no emoji beyond those already in the notes. Return the description alone.`
 
+const celebrationPageSystem = `You write a page of a school community's yearly celebration site - sponsors, a schedule, how to volunteer, a FAQ. You are given the celebration's title and subtitle, when and where it is, the page's title, and the organizers' current text for the page, which is often rough notes.
+
+Write to the families, warmly and clearly. Keep every fact, time, name, request and caveat in the notes, in their order, and fix their spelling and capitalization. Add nothing the notes and details don't support: no invented activities, food, times, places, sponsors or people. When the notes are empty, write a short page for the page's title from the details alone, and nothing you would have to guess.
+
+Markdown is allowed: **bold**, *italic*, lists starting with "- " or "1. ", headings starting with "## ", and [words](links) the notes give. Keep every heading already in the notes. Keep, unchanged and where they are, every line starting "> [!button]" (a button, whose words and address must stay exactly as written), and every callout starting "> [!note]", "> [!tip]", "> [!important]", "> [!warning]" or "> [!caution]" with the ">" lines under it. No emoji beyond those already in the notes. Return the page alone.`
+
 func (d *Describer) Invitation(ctx context.Context, actor string, facts InvitationFacts) (string, error) {
 	if !d.limit.Allow(actor, time.Now()) {
 		return "", claude.ErrTooMany
@@ -289,6 +295,9 @@ func (d *Describer) Invitation(ctx context.Context, actor string, facts Invitati
 		line("The email", facts.Heading)
 	case "party":
 		system, current = partySystem, "Current description"
+	case "celebration_page":
+		system, current = celebrationPageSystem, "Current text of the page"
+		line("The page's title", facts.Heading)
 	}
 	fmt.Fprintf(prompt, "%s:\n%s\n", current, strings.TrimSpace(facts.Notes))
 	if prompt.Len() > maxPrompt {

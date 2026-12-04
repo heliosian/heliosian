@@ -655,6 +655,10 @@ var Tables = []Table{
 			col("title", Text).required().about("Its name in the rail and at its head."),
 			col("body", Text).about("What it says, in markdown."),
 			col("order", Order).required().about("Its place among the celebration's pages."),
+			enum("audience",
+				v("helios", "anyone signed in who sees the celebration"),
+				v("invited", "the households on the guest list of the celebration's invitation"),
+				v("private", "only whoever runs the celebration")).about("Who reads it besides whoever runs the celebration; blank is everyone who sees the celebration, signed out too when it is public."),
 		},
 	},
 	{

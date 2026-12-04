@@ -212,6 +212,32 @@ function callout(lines, i, cards) {
 
 const chipMarker = /^> \[!chip\]\s*(.*)$/i;
 
+const buttonMarker = /^> \[!button\]\s*\[([^\]]+)\]\(([^)\s]+)\)\s*$/i;
+
+function buttons(lines, i) {
+  const row = el('p', 'md-buttons');
+  while (i < lines.length && buttonMarker.test(lines[i])) {
+    const [, words, href] = lines[i].match(buttonMarker);
+    i++;
+    if (/^\/(?!\/)/.test(href)) {
+      const a = el('a', 'button md-button', words);
+      a.href = href;
+      a.setAttribute('data-link', '');
+      row.append(a);
+      continue;
+    }
+    if (/^https?:\/\//.test(href)) {
+      const a = el('a', 'button md-button', words);
+      a.href = localizeLink(href);
+      a.rel = 'noopener';
+      row.append(a);
+      continue;
+    }
+    row.append(el('span', 'button md-button', words));
+  }
+  return [row, i];
+}
+
 export function chipsOf(text) {
   return (text || '').replace(/\r/g, '').split('\n').map(l => l.match(chipMarker)).filter(m => m && m[1].trim()).map(m => m[1].trim());
 }
@@ -222,7 +248,7 @@ export function withoutChips(text) {
 
 export function plain(text) {
   return withoutChips(text)
-    .replace(/\[!(note|tip|important|warning|caution|question)\]/gi, '')
+    .replace(/\[!(note|tip|important|warning|caution|question|button)\]/gi, '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[*_`#>]+/g, '')
@@ -342,6 +368,12 @@ export function render(text, cards = {}) {
     }
     if (chipMarker.test(line)) {
       const [node, next] = chips(lines, i);
+      out.append(node);
+      i = next;
+      continue;
+    }
+    if (buttonMarker.test(line)) {
+      const [node, next] = buttons(lines, i);
       out.append(node);
       i = next;
       continue;

@@ -53,3 +53,6 @@ li > ul, li > ol { margin: 4px 0 0; }
 .callout-question { --callout: var(--callout-question); --callout-wash: var(--callout-question-wash); }
 
 .callout-caution { --callout: var(--callout-caution); --callout-wash: var(--callout-caution-wash); }
+
+.markdown .md-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.markdown a.md-button { color: var(--brand-deep); font-weight: 600; text-decoration: none; }

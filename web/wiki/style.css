@@ -287,7 +287,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .field input:focus { outline: none; border-color: var(--accent); }
 
-.wiki-callout-pick { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 
 .wiki-insert { display: inline-flex; }
 

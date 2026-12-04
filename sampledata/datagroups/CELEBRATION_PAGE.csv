@@ -1,4 +1,4 @@
-id,group,slug,title,body,order
+id,group,slug,title,body,order,audience
 cpg00000000001,grp00000000520,sponsors,Our Sponsors,"Greetings, Earthlings is possible thanks to the families and local businesses below. Thank you!
 
 ## Galaxy sponsors
@@ -19,5 +19,6 @@ cpg00000000002,grp00000000520,volunteer,Volunteer,"We need about 30 grown-ups to
 2. **Check-in** - 5:00 to 7:00
 3. **Cleanup** - 10:00 to 11:00
 
-[Sign up here](https://example.com/signup)",r
+> [!button] [Sign up](https://example.com/signup)
+> [!button] [See the parties](/celebrations/grp00000000520/parties)",r
 cpg00000000003,grp00000009120,sponsors,Our Sponsors,"Night on Ice was made possible by **Bridgepointe Ice Rink** and many generous families.",i

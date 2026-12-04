@@ -67,7 +67,7 @@ async function visitorAnswers(names) {
   }
   const answer = await res.json();
   const out = {counts: answer.counts};
-  for (const name of names) {
+  for (const name of new Set([...names, ...Object.keys(answer.results)])) {
     out[name] = {result: answer.results[name] || [], resources: answer.resources};
   }
   return out;
@@ -142,8 +142,10 @@ export async function loadModel() {
     image: picture[c.id] || '', imageUrl: imageOf(c.id), salesClosed: c.sales_closed === 'Yes', ...sharePictureOf(c), adding: c.adding || '', invitation: c.invitation || '', row: c,
   }));
   const ownPages = rowsOf(a.celebrationPages, 'CELEBRATION_PAGE');
+  const lockedPages = [...(visitor ? rowsOf(a.lockedPages, 'CELEBRATION_PAGE') : []), ...ownPages.filter(p => !p.title)];
   for (const c of celebrations) {
-    c.pages = ownPages.filter(p => p.group === c.id).map(p => ({id: p.id, celebration: c.id, slug: p.slug, title: p.title, body: p.body || '', order: p.order}));
+    c.locked = new Set(lockedPages.filter(p => p.group === c.id).map(p => p.slug));
+    c.pages = ownPages.filter(p => p.group === c.id && p.title).map(p => ({id: p.id, celebration: c.id, slug: p.slug, title: p.title, body: p.body || '', order: p.order, audience: p.audience || ''}));
   }
   const linkedRows = rowsOf(a.linked, 'GROUP');
   const pageRows = rowsOf(a.linkedPages, 'INVITE_PAGE');
@@ -401,7 +403,8 @@ export function celebrationPageOf(c, slug) {
 }
 
 export function pageOwner(slug) {
-  return state.model.celebrations.find(c => celebrationPageOf(c, slug)) || null;
+  const want = (slug || '').toLowerCase();
+  return state.model.celebrations.find(c => celebrationPageOf(c, want) || c.locked.has(want)) || null;
 }
 
 export function celebrationPath(id) {
@@ -462,7 +465,7 @@ export function celebrationAt(path) {
     const p = partyAt(parts[1] || '');
     return p ? p.celebration : state.celebration;
   }
-  if (!parts.length || ['parties', 'guests', 'manage', 'questions', 'notes'].includes(parts[0])) {
+  if (!parts.length || ['parties', 'guests', 'manage', 'questions', 'notes', 'host'].includes(parts[0])) {
     return state.model.latest;
   }
   const owner = parts.length === 1 ? pageOwner(parts[0]) : null;
