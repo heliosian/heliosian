@@ -28,7 +28,7 @@ function groupCard(g) {
   }
   const meta = el('div', 'group-meta');
   const count = g.count;
-  meta.append(el('span', 'chip', `${count} ${count === 1 ? 'member' : 'members'}`));
+  meta.append(el('span', 'chip', g.archiveOnly ? 'History' : `${count} ${count === 1 ? 'member' : 'members'}`));
   if (g.member) {
     const membership = el('span', 'manager-state is-member');
     membership.append(svg('check'), el('span', '', 'Member'));

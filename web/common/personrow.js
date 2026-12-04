@@ -49,7 +49,7 @@ export function personRow(person, opts = {}) {
     photo = open;
   }
   const words = el('div', 'person-row-words');
-  words.append(el('div', 'person-row-name', name));
+  words.append(name instanceof Node ? name : el('div', 'person-row-name', name));
   for (const line of (opts.lines || []).filter(Boolean)) {
     words.append(typeof line === 'string' ? el('div', 'person-row-line', line) : line);
   }

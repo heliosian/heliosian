@@ -32,7 +32,7 @@ function whenOf(g) {
 
 function ancestorsOf(g) {
   const out = [];
-  for (let at = rows()[rows()[g.id].parent]; at; at = rows()[at.parent]) {
+  for (let at = rows()[rows()[g.id]?.parent]; at; at = rows()[at.parent]) {
     out.push(at.id);
   }
   return out;

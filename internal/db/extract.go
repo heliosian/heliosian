@@ -149,7 +149,11 @@ func mailParts(raw []byte) ([]extracted, error) {
 	}
 	out := []extracted{}
 	err = mail.Parts(msg, func(part mail.Part) error {
-		body, err := io.ReadAll(part.Body)
+		reader, err := part.Text()
+		if err != nil {
+			return fmt.Errorf("part %d: %w", len(out)+1, err)
+		}
+		body, err := io.ReadAll(reader)
 		if err != nil {
 			return fmt.Errorf("part %d: %w", len(out)+1, err)
 		}

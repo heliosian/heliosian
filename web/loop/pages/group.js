@@ -868,6 +868,13 @@ function unsubscribeButton(g) {
 export function groupPage(g) {
   setTitle(g.title);
   const page = el('div', 'group-page');
+  if (g.archiveOnly) {
+    const {panel, onShow} = historyTab(g);
+    panel.prepend(el('h2', '', 'History'));
+    page.append(pageHead(g.title), panel);
+    onShow();
+    return page;
+  }
   const editing = new URLSearchParams(location.search).get('edit') === '1';
   const canEdit = g.run;
   if (editing && canEdit) {
@@ -924,7 +931,7 @@ export function groupPage(g) {
     {key: 'members', label: 'Members', icon: svg('check'), count: g.members.length, panel: members},
     {key: 'managers', label: 'Managers', icon: svg('star'), count: g.managers.length, panel: managersPanel},
   ];
-  if (canEdit) {
+  if (canEdit || g.mailMember) {
     tabs.push(historyTab(g));
   }
   page.append(tabbed(tabs, true, null, tabs.length > 2 ? 1 : 2));
@@ -1178,23 +1185,27 @@ function historyTab(g) {
     loaded = true;
     const id = JSON.stringify(g.id);
     try {
-      const answers = await queries({
-        posts: `(from MESSAGE (where (= group ${id}) (= kind "post") (= direction "in")) (order created desc))`,
-        outs: `(from MESSAGE (where (= group ${id}) (= kind "post") (= direction "out")) (columns parent))`,
-        copies: `(from RECIPIENT (where (in message (select MESSAGE.id (= group ${id}) (= kind "post") (= direction "out")))) (columns message person sent delivered failed detail))`,
-      });
+      const [posts, deliveries] = await Promise.all([
+        api('GET', `/api/message?group=${g.id}`),
+        g.run ? queries({
+          outs: `(from MESSAGE (where (= group ${id}) (= kind "post") (= direction "out")) (columns parent))`,
+          copies: `(from RECIPIENT (where (in message (select MESSAGE.id (= group ${id}) (= kind "post") (= direction "out")))) (columns message person sent delivered failed detail))`,
+        }) : null,
+      ]);
       const outOf = {};
-      for (const o of rowsOf(answers.outs, 'MESSAGE')) {
-        outOf[o.parent] = o.id;
-      }
       const copiesOf = {};
-      for (const c of rowsOf(answers.copies, 'RECIPIENT')) {
-        (copiesOf[c.message] = copiesOf[c.message] || []).push({...c, ...copyState(c)});
+      if (deliveries) {
+        for (const o of rowsOf(deliveries.outs, 'MESSAGE')) {
+          outOf[o.parent] = o.id;
+        }
+        for (const c of rowsOf(deliveries.copies, 'RECIPIENT')) {
+          (copiesOf[c.message] = copiesOf[c.message] || []).push({...c, ...copyState(c)});
+        }
       }
-      const posts = rowsOf(answers.posts, 'MESSAGE');
+      status.classList.remove('error');
       status.textContent = posts.length ? '' : 'Nothing has been sent to the email list yet.';
       for (const p of posts) {
-        list.append(messageRow(p, copiesOf[outOf[p.id]] || []));
+        list.append(messageRow(p, g.run ? copiesOf[outOf[p.id]] || [] : null));
       }
     } catch (err) {
       loaded = false;
@@ -1202,7 +1213,7 @@ function historyTab(g) {
       status.textContent = err.message;
     }
   };
-  return {key: 'history', label: 'History', count: g.sent, panel, onShow: () => {
+  return {key: 'history', label: 'History', count: g.run ? g.sent : undefined, panel, onShow: () => {
     if (!loaded) {
       fetchHistory();
     }
@@ -1212,6 +1223,70 @@ function historyTab(g) {
 function messageRow(p, copies) {
   const row = el('div', 'message-row');
   const from = p.from_person ? personView(p.from_person) : {email: p.from_address, name: p.from_address};
+  const subject = el('button', 'person-row-name message-subject', p.subject || '(no subject)');
+  subject.type = 'button';
+  subject.setAttribute('aria-expanded', 'false');
+  const email = el('div', 'message-email');
+  email.hidden = true;
+  email.id = `email-${p.id}`;
+  subject.setAttribute('aria-controls', email.id);
+  subject.addEventListener('click', () => {
+    email.hidden = !email.hidden;
+    subject.setAttribute('aria-expanded', String(!email.hidden));
+    if (!email.hidden && email.childElementCount === 0) {
+      showMessage(email, p.id);
+    }
+  });
+  const delivery = copies && deliveryControls(p, copies);
+  row.append(personRow(from, {
+    name: subject,
+    open: Boolean(from.email && person(from.email)),
+    lines: [[from.name, when(p.created)].filter(Boolean).join(' · ')],
+    after: delivery ? [delivery.toggle] : [],
+  }), email);
+  if (delivery) {
+    row.append(delivery.details);
+  }
+  return row;
+}
+
+async function showMessage(email, id) {
+  const status = el('div', 'save-status', 'Loading email…');
+  status.setAttribute('role', 'status');
+  email.replaceChildren(status);
+  const path = `/api/message/${id}`;
+  try {
+    const message = await api('GET', path);
+    const body = el('div', 'message-body');
+    if (message.html) {
+      body.innerHTML = message.html;
+    } else {
+      body.append(el('div', 'message-text', message.text || 'This email has no text.'));
+    }
+    email.replaceChildren(body);
+    if (message.attachments?.length) {
+      const files = el('ul', 'message-attachments');
+      files.setAttribute('aria-label', 'Attachments');
+      for (const file of message.attachments) {
+        const link = el('a', 'message-attachment', file.name);
+        link.href = `${path}/part/${file.part}`;
+        link.download = file.name;
+        link.prepend(svg('download'));
+        const item = el('li');
+        item.append(link);
+        files.append(item);
+      }
+      email.append(files);
+    }
+  } catch (err) {
+    status.classList.add('error');
+    status.textContent = err.message.trim() === '404 page not found' ? 'This email is unavailable.' : err.message;
+    const retry = button('Retry', null, 'button button-secondary', () => showMessage(email, id));
+    email.append(retry);
+  }
+}
+
+function deliveryControls(p, copies) {
   const toggle = el('button', 'delivery-toggle');
   toggle.type = 'button';
   if (p.state === 'sent') {
@@ -1223,14 +1298,11 @@ function messageRow(p, copies) {
     toggle.append(el('span', 'delivery-count is-failed', postWords[p.state] || p.state));
   }
   toggle.append(svg('chevron-down'));
-  row.append(personRow(from, {
-    name: p.subject || '(no subject)',
-    open: Boolean(from.email && person(from.email)),
-    lines: [[from.name, when(p.created)].filter(Boolean).join(' · ')],
-    after: [toggle],
-  }));
   const details = el('div', 'delivery-list');
   details.hidden = true;
+  details.id = `delivery-${p.id}`;
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-controls', details.id);
   toggle.addEventListener('click', () => {
     if (p.detail) {
       details.append(el('div', 'rule-empty', p.detail));
@@ -1250,7 +1322,7 @@ function messageRow(p, copies) {
   toggle.addEventListener('click', () => {
     details.hidden = !details.hidden;
     toggle.classList.toggle('open', !details.hidden);
+    toggle.setAttribute('aria-expanded', String(!details.hidden));
   });
-  row.append(details);
-  return row;
+  return {toggle, details};
 }

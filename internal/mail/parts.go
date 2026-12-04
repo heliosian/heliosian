@@ -19,40 +19,48 @@ type Part struct {
 	Name        string
 	ContentID   string
 	Body        io.Reader
+	charset     string
 }
 
 const maxMIMEDepth = 100
 
-func Parts(msg *netmail.Message, each func(Part) error) error {
-	h := msg.Header
-	return walk(h.Get("Content-Type"), h.Get("Content-Transfer-Encoding"), h.Get("Content-Disposition"), h.Get("Content-Id"), msg.Body, each, 0)
+type partVisitor func(Part, partChildren) error
+type partChildren func(partVisitor) error
+
+func (p Part) Text() (io.Reader, error) {
+	if p.charset == "" || !strings.HasPrefix(p.MediaType, "text/") {
+		return p.Body, nil
+	}
+	reader, err := charset.NewReaderLabel(p.charset, p.Body)
+	if err != nil {
+		return nil, fmt.Errorf("charset %q: %w", p.charset, err)
+	}
+	return reader, nil
 }
 
-func walk(contentType, encoding, disposition, contentID string, body io.Reader, each func(Part) error, depth int) error {
+func Parts(msg *netmail.Message, each func(Part) error) error {
+	var visit partVisitor
+	visit = func(p Part, children partChildren) error {
+		if children != nil {
+			return children(visit)
+		}
+		return each(p)
+	}
+	return visitMessage(msg, visit)
+}
+
+func visitMessage(msg *netmail.Message, visit partVisitor) error {
+	h := msg.Header
+	return walk(h.Get("Content-Type"), h.Get("Content-Transfer-Encoding"), h.Get("Content-Disposition"), h.Get("Content-Id"), msg.Body, visit, 0)
+}
+
+func walk(contentType, encoding, disposition, contentID string, body io.Reader, visit partVisitor, depth int) error {
 	if contentType == "" {
 		contentType = "text/plain"
 	}
 	mediaType, params, err := mime.ParseMediaType(contentType)
 	if err != nil {
 		return fmt.Errorf("content type %q: %w", contentType, err)
-	}
-	if strings.HasPrefix(mediaType, "multipart/") {
-		if depth >= maxMIMEDepth {
-			return fmt.Errorf("mail has more than %d nested multipart containers", maxMIMEDepth)
-		}
-		reader := multipart.NewReader(body, params["boundary"])
-		for {
-			part, err := reader.NextRawPart()
-			if err == io.EOF {
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			if err := walk(part.Header.Get("Content-Type"), part.Header.Get("Content-Transfer-Encoding"), part.Header.Get("Content-Disposition"), part.Header.Get("Content-Id"), part, each, depth+1); err != nil {
-				return err
-			}
-		}
 	}
 	kind, dispositionParams, _ := mime.ParseMediaType(disposition)
 	name := dispositionParams["filename"]
@@ -66,10 +74,26 @@ func walk(contentType, encoding, disposition, contentID string, body io.Reader, 
 	case "quoted-printable":
 		content = quotedprintable.NewReader(content)
 	}
-	if label := params["charset"]; label != "" && strings.HasPrefix(mediaType, "text/") {
-		if content, err = charset.NewReaderLabel(label, content); err != nil {
-			return fmt.Errorf("charset %q: %w", label, err)
-		}
+	p := Part{MediaType: mediaType, Disposition: kind, Name: name, ContentID: strings.Trim(strings.TrimSpace(contentID), "<>"), Body: content, charset: params["charset"]}
+	if !strings.HasPrefix(mediaType, "multipart/") || kind == "attachment" || name != "" {
+		return visit(p, nil)
 	}
-	return each(Part{MediaType: mediaType, Disposition: kind, Name: name, ContentID: strings.Trim(strings.TrimSpace(contentID), "<>"), Body: content})
+	if depth >= maxMIMEDepth {
+		return fmt.Errorf("mail has more than %d nested multipart containers", maxMIMEDepth)
+	}
+	return visit(p, func(childVisitor partVisitor) error {
+		reader := multipart.NewReader(content, params["boundary"])
+		for {
+			part, err := reader.NextRawPart()
+			if err == io.EOF {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if err := walk(part.Header.Get("Content-Type"), part.Header.Get("Content-Transfer-Encoding"), part.Header.Get("Content-Disposition"), part.Header.Get("Content-Id"), part, childVisitor, depth+1); err != nil {
+				return err
+			}
+		}
+	})
 }

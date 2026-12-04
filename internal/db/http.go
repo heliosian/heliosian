@@ -180,6 +180,7 @@ func caller(w http.ResponseWriter, r *http.Request, m *Model, tokens auth.Tokens
 func Register(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) {
 	registerDo(mux, s, pics, tokens)
 	registerBlobs(mux, s, pics, tokens)
+	registerMessages(mux, s, pics, tokens)
 	registerExplain(mux, s, tokens)
 	mux.HandleFunc("GET /api/openapi.json", openapi)
 	mux.HandleFunc("QUERY /api/q", func(w http.ResponseWriter, r *http.Request) {

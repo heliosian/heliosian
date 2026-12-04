@@ -22,7 +22,11 @@ func ParseReply(raw []byte) (Reply, error) {
 		if ics != nil || (p.MediaType != "text/calendar" && p.MediaType != "application/ics" && !strings.HasSuffix(strings.ToLower(p.Name), ".ics")) {
 			return nil
 		}
-		out, err := io.ReadAll(io.LimitReader(p.Body, 1<<20))
+		reader, err := p.Text()
+		if err != nil {
+			return err
+		}
+		out, err := io.ReadAll(io.LimitReader(reader, 1<<20))
 		if err != nil {
 			return err
 		}

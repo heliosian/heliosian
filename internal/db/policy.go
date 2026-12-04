@@ -381,6 +381,10 @@ const PolicySource = `
       (and (in @m.kind "invitation" "skip")
            (exists RECIPIENT (= message @m) (child_of_viewer person)))))
 
+; current members of the same effective group the list mailer uses
+(define (list_post_member @g)
+  (exists EFFECTIVE_MEMBER (= group @g) (= person @viewer)))
+
 ; @p is a student in the viewer's family
 (define (child_of_viewer @p)
   (and (in @p (household @viewer)) (student @p)))

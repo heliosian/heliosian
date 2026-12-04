@@ -52,7 +52,11 @@ func parts(t *testing.T, raw string) ([]Part, []string, error) {
 	}
 	found, bodies := []Part{}, []string{}
 	err = Parts(msg, func(p Part) error {
-		body, err := io.ReadAll(p.Body)
+		reader, err := p.Text()
+		if err != nil {
+			return err
+		}
+		body, err := io.ReadAll(reader)
 		if err != nil {
 			return err
 		}

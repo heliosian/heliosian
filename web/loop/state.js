@@ -1,7 +1,8 @@
 import {me as whoAmI} from '/data.js';
 import {listed, known, contactLine, emailOf, photoOf, wordsOf, gradeOf, isStudent, directory} from '/directory.js';
-import {navQueries, navLists, viewerListCondition, listIncludes, listKinds, queries, fetchGroups, rowsOf, listDomain} from '/rail.js';
+import {navQueries, navLists, viewerListCondition, listIncludes, listKinds, queries, groupQueries, rowsOf, listDomain} from '/rail.js';
 import {nameRulesWith} from '/listrules.js';
+import {api} from '/api.js';
 
 nameRulesWith({group: id => state.model.groupNames[id] || null, person: id => personView(id).name});
 
@@ -100,6 +101,7 @@ function buildGroups(answers) {
   const rules = by(answers.rules, 'RULE', 'group');
   const aliases = by(answers.aliases, 'ALIAS', 'target');
   const sent = by(answers.sent, 'MESSAGE', 'group');
+  const mailMember = new Set(answers.mailMember.result);
   const off = new Set(rowsOf(answers.unsubscribed, 'MEMBER').map(m => m.group));
   return rowsOf(answers.groups, 'GROUP').map(g => {
     const listRules = rules[g.id] || [];
@@ -127,6 +129,7 @@ function buildGroups(answers) {
       managerRows: managers[g.managed_by] || [],
       run: runs.has(g.id),
       member: Boolean(viewer && shown.some(m => m.person === viewer.id)),
+      mailMember: mailMember.has(g.id),
       unsubscribed: off.has(g.unsubscribed),
       sent: (sent[g.id] || []).length,
     };
@@ -143,7 +146,7 @@ function remember(g, ...keys) {
 }
 
 export async function loadModel() {
-  const [who, answers, people] = await Promise.all([whoAmI(), queries({
+  const [who, answers, people, archives] = await Promise.all([whoAmI(), queries({
     viewer: '(from PERSON (where (= id @viewer)))',
     everyone: '(from GROUP (where (= id (slug "everyone"))) (columns slug))',
     grades: '(from GROUP (where (= kind "grade")) (columns name color))',
@@ -152,7 +155,7 @@ export async function loadModel() {
     members: `(from EFFECTIVE_MEMBER (where (in group (select GROUP.id (!= kind "event") (in id ${lists})))) (columns group))`,
     going: `(from EFFECTIVE_MEMBER (where (in group (select GROUP.rsvp_yes (in id ${lists})))) (columns group))`,
     ...navQueries(),
-  }), listed()]);
+  }), listed(), api('GET', '/api/message/archives')]);
   await directory();
   const peopleById = {};
   for (const p of people) {
@@ -180,11 +183,32 @@ export async function loadModel() {
   state.model.groups = summaries(answers);
   byId = {};
   bySlug = {};
+  for (const {id, name, slug} of archives) {
+    const g = {
+      id,
+      slug,
+      path: `/g/${encodeURIComponent(slug || id)}?tab=history`,
+      title: name,
+      address: slug ? `${slug}@${listDomain}` : '',
+      description: '',
+      member: true,
+      archiveOnly: true,
+    };
+    remember(g);
+    state.model.groups.push(g);
+  }
+  if (archives.length) {
+    state.model.groups.sort((a, b) => a.title.localeCompare(b.title));
+  }
 }
 
 export async function fetchGroup(key) {
   const column = /^grp[0-9A-Za-z]{11}$/.test(key) ? 'id' : 'slug';
-  const [g] = buildGroups(await fetchGroups(`(select GROUP.id (!= status "closed") (= ${column} ${JSON.stringify(key)}))`));
+  const sel = `(select GROUP.id (!= status "closed") (= ${column} ${JSON.stringify(key)}))`;
+  const [g] = buildGroups(await queries({
+    ...groupQueries(sel),
+    mailMember: `(from GROUP @g (where (in id ${sel}) (list_post_member @g)) (columns id))`,
+  }));
   if (g) {
     remember(g, key);
   }
