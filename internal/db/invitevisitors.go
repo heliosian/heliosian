@@ -27,6 +27,17 @@ func (m *Model) publicInvitation(key string) (store.Row, bool) {
 	return g, true
 }
 
+func (m *Model) visitorRSVPEvent(key string, now time.Time) (store.Row, error) {
+	g, ok := m.publicInvitation(key)
+	if !ok || g["status"] == "cancelled" {
+		return nil, access.Forbidden("that invitation isn't open to everyone")
+	}
+	if passed(g, now) {
+		return nil, access.Forbidden("this event has passed")
+	}
+	return g, nil
+}
+
 func (m *Model) visitorsBringGuests(g store.Row) bool {
 	return g["join"] == "others" && (g["eligible"] == "" || g["eligible"] == g["id"])
 }
@@ -180,11 +191,16 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 	if ask.ordering() {
 		iv.config.Checkout.places.Lock()
 		defer iv.config.Checkout.places.Unlock()
+		g, err := iv.s.Model().visitorRSVPEvent(key, now)
+		if err != nil {
+			return ticketsBought{}, err
+		}
+		key = g["id"]
 		picks := []ticketPick{}
 		for _, t := range ask.Tickets {
 			picks = append(picks, ticketPick{Type: t.Type, Amount: t.Amount})
 		}
-		if held, err = iv.heldForFree(r.Context(), picks); err != nil {
+		if held, err = iv.heldForFree(r.Context(), g["id"], picks, now); err != nil {
 			return ticketsBought{}, err
 		}
 	}
@@ -194,12 +210,9 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 	_, err = iv.s.Transact(r.Context(), access.System(visitorReplies), func(tx *store.Tx[Model]) error {
 		event, buyer, payments, notes, taken = "", "", nil, nil, 0
 		m := iv.s.In(tx)
-		g, ok := m.publicInvitation(key)
-		if !ok || g["status"] == "cancelled" {
-			return access.Forbidden("that invitation isn't open to everyone")
-		}
-		if passed(g, now) {
-			return access.Forbidden("this event has passed")
+		g, err := m.visitorRSVPEvent(key, now)
+		if err != nil {
+			return err
 		}
 		if ask.Answer != "yes" && ask.Answer != "no" && !(ask.Answer == "maybe" && g["maybe"] == "Yes") {
 			return access.Invalid("answer yes or no, not %q", ask.Answer)
@@ -358,6 +371,10 @@ func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer strin
 	}
 	taking := map[string]int{}
 	for _, t := range ask.Tickets {
+		kind, ok := m.ticketType(event, t.Type)
+		if !ok {
+			return nil, 0, nil, access.Invalid("%s doesn't sell that ticket", g["name"])
+		}
 		holder := ids[t.Person]
 		skippable := t.Person == "" || m.visitorsBringGuests(g)
 		if m.ticketHolder(event, holder) {
@@ -371,8 +388,7 @@ func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer strin
 			}
 			continue
 		}
-		kind, ok := m.Table("GROUP").Get(t.Type)
-		if ok && kind["parent"] == event && kind["kind"] == "ticket" && !forSale(kind) && skippable {
+		if !forSale(kind) && skippable {
 			notes = append(notes, fmt.Sprintf("That ticket isn’t on sale, so %s doesn’t have one.", typed[t.Person]))
 			continue
 		}
@@ -383,13 +399,13 @@ func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer strin
 			notes = append(notes, fmt.Sprintf("%s can’t hold a %s ticket, so none was added for them.", typed[t.Person], kind["name"]))
 			continue
 		}
-		if ok && kind["parent"] == event && skippable {
+		if skippable {
 			cents, err := paidCents(kind, t.Amount)
 			if err != nil {
 				return nil, 0, nil, err
 			}
-			if !m.hasRoom(kind, taking[t.Type]+1, cents, held) {
-				notes = append(notes, fmt.Sprintf("%s tickets are sold out, so %s doesn’t have one.", kind["name"], typed[t.Person]))
+			if err := m.ticketRoom(kind, taking[t.Type]+1, cents, held); err != nil {
+				notes = append(notes, fmt.Sprintf("%s, so %s doesn’t have one.", err, typed[t.Person]))
 				continue
 			}
 		}

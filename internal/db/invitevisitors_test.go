@@ -7,8 +7,12 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"heliosian/internal/intercept"
+	"heliosian/internal/stripe"
 	"heliosian/internal/testkit/mailtest"
 )
 
@@ -80,6 +84,74 @@ func TestVisitorsSeeAPublicInvitationWithoutPeople(t *testing.T) {
 	}
 	if got := h.post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "answer": "yes"}); got.Code != http.StatusForbidden {
 		t.Errorf("an invite-only invitation takes a visitor's answer: %d", got.Code)
+	}
+}
+
+func TestCheckoutHoldLookupsAreScopedToTheInvitation(t *testing.T) {
+	h := newVisitorHarness(t)
+	var lookups atomic.Int32
+	intercept.Install(stripe.Host, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if lookups.Add(1) > 1 {
+			http.Error(w, "unexpected Stripe lookup", http.StatusServiceUnavailable)
+			return
+		}
+		json.NewEncoder(w).Encode(stripe.Session{Status: "open"})
+	}))
+	h.iv.config.Checkout.config.Stripe = &stripe.Client{Key: "test"}
+	ticket := apply(t, h.s, []Edit{
+		{Insert: "GROUP", As: "ticket", Row: map[string]any{"kind": "ticket", "parent": gala, "name": "Audience", "status": "open", "capacity": "2", "price": "20", "pricing": "suggested"}},
+		{Insert: "PAYMENT", Row: map[string]any{"person": parent, "for": parent, "group": "@ticket", "amount": "20", "added": "2026-10-15 09:00", "stripe_checkout": "cs_test"}},
+	})[0]
+	pick := ticketPick{Type: ticket, Amount: "0"}
+	now := time.Now()
+	if held, err := h.iv.heldForFree(t.Context(), gala, []ticketPick{pick, pick}, now); err != nil || held[ticket] != 1 || lookups.Load() != 1 {
+		t.Fatalf("the gala counts %v with %d Stripe lookups: %v", held, lookups.Load(), err)
+	}
+	picnic := h.s.Model().slugGroup("fall-picnic")
+	if held, err := h.iv.heldForFree(t.Context(), picnic, []ticketPick{pick}, now); err != nil || len(held) != 0 || lookups.Load() != 1 {
+		t.Fatalf("the picnic counts %v with %d total Stripe lookups: %v", held, lookups.Load(), err)
+	}
+	order := visitorAnswerAsk{Name: "Sam Rivera", Email: "sam@example.com", Answer: "yes", Tickets: []visitorTicket{{Type: ticket, Amount: "0"}}}
+	for _, group := range []string{ticket, gala} {
+		apply(t, h.s, []Edit{{Set: group, Cells: map[string]any{"sales_closed": true}}})
+		got := h.post(order)
+		if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "on sale") || lookups.Load() != 1 {
+			t.Fatalf("closed sales on %s answer %d with %d total Stripe lookups: %s", group, got.Code, lookups.Load(), got.Body)
+		}
+		m := h.s.Model()
+		email, _ := m.Table("PERSON_EMAIL").Find(order.Email, "Yes")
+		event, _ := m.Table("GROUP").Get(gala)
+		if m.answerOf(event, email["person"]) != "yes" || m.ticketHolder(gala, email["person"]) {
+			t.Fatalf("closed sales on %s must save the answer without a ticket", group)
+		}
+		held, err := h.iv.heldForFree(t.Context(), gala, []ticketPick{pick}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		apply(t, h.s, []Edit{{Set: group, Cells: map[string]any{"sales_closed": false}}})
+		m = h.s.Model()
+		reopened, _ := m.ticketType(gala, ticket)
+		if err := m.ticketRoom(reopened, 1, 0, held); err == nil {
+			t.Fatalf("reopening sales on %s offered a free place without checking holds", group)
+		}
+	}
+	apply(t, h.s, []Edit{{Set: gala, Cells: map[string]any{"visible_to": gala}}})
+	got := h.post(order)
+	if got.Code != http.StatusForbidden || lookups.Load() != 1 {
+		t.Fatalf("the invite-only gala answers %d with %d total Stripe lookups: %s", got.Code, lookups.Load(), got.Body)
+	}
+}
+
+func TestVisitorRSVPRefusesTicketTypesFromOtherEvents(t *testing.T) {
+	h := newVisitorHarness(t)
+	picnic := h.s.Model().slugGroup("fall-picnic")
+	const title = "Picnic Childcare"
+	ticket := apply(t, h.s, []Edit{
+		{Insert: "GROUP", Row: map[string]any{"kind": "ticket", "parent": picnic, "name": title, "status": "open", "ages": "kids"}},
+	})[0]
+	got := h.post(visitorAnswerAsk{Name: "Sam Rivera", Email: "sam@example.com", Answer: "yes", Tickets: []visitorTicket{{Type: ticket}}})
+	if got.Code != http.StatusBadRequest || !strings.Contains(got.Body.String(), "doesn't sell that ticket") || strings.Contains(got.Body.String(), title) {
+		t.Fatalf("a ticket from another event answers %d: %s", got.Code, got.Body)
 	}
 }
 

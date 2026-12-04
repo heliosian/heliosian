@@ -187,6 +187,14 @@ func forSale(g store.Row) bool {
 	return g["status"] == "open" && g["sales_closed"] != "Yes"
 }
 
+func (m *Model) ticketType(event, id string) (store.Row, bool) {
+	ticket, ok := m.Table("GROUP").Get(id)
+	if !ok || ticket["parent"] != event || ticket["kind"] != "ticket" {
+		return nil, false
+	}
+	return ticket, true
+}
+
 func (m *Model) offered(event, kind string) []store.Row {
 	return slices.DeleteFunc(m.sold(event, kind), func(g store.Row) bool { return !forSale(g) })
 }
@@ -350,10 +358,7 @@ func paidCents(g store.Row, amount string) (int, error) {
 // ticketEdits writes an order for buyer: each ticket a membership of its type, for someone in the buyer's household or a guest
 // named here, of the ticket's ages, and with room; each paid ticket and item a payment the buyer owes. paid lists the payment edits.
 func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at string, held map[string]int) (edits []Edit, paid []int, err error) {
-	types, items := map[string]store.Row{}, map[string]store.Row{}
-	for _, t := range m.offered(event["id"], "ticket") {
-		types[t["id"]] = t
-	}
+	items := map[string]store.Row{}
 	for _, it := range m.offered(event["id"], "item") {
 		items[it["id"]] = it
 	}
@@ -361,8 +366,8 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 	holders := []string{}
 	taken := map[string]int{}
 	for i, pick := range order.Tickets {
-		t, ok := types[pick.Type]
-		if !ok {
+		t, ok := m.ticketType(event["id"], pick.Type)
+		if !ok || !forSale(t) {
 			return nil, nil, access.Invalid("%s doesn't sell that ticket", event["name"])
 		}
 		holder := pick.Person
@@ -399,8 +404,8 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 		if err != nil {
 			return nil, nil, err
 		}
-		if !m.hasRoom(t, taken[t["id"]], cents, held) {
-			return nil, nil, access.Invalid("%s tickets are sold out", t["name"])
+		if err := m.ticketRoom(t, taken[t["id"]], cents, held); err != nil {
+			return nil, nil, err
 		}
 		if cents > 0 {
 			paid = append(paid, len(edits))
@@ -457,20 +462,36 @@ func (m *Model) ownGuest(event, person, by string) bool {
 	return ok && memberAs(row) == "yes" && row["guest_of"] == by
 }
 
-func (m *Model) hasRoom(t store.Row, taking, cents int, held map[string]int) bool {
+func (m *Model) ticketRoom(t store.Row, taking, cents int, held map[string]int) error {
 	capacity, _ := strconv.Atoi(t["capacity"])
-	if cents == 0 {
-		taking += held[t["id"]]
+	if capacity <= 0 {
+		return nil
 	}
-	return capacity <= 0 || m.placesTaken(t["id"])+taking <= capacity
+	if cents == 0 {
+		count, checked := held[t["id"]]
+		if !checked {
+			return access.Refuse(http.StatusConflict, "Ticket availability changed during checkout")
+		}
+		taking += count
+	}
+	if m.placesTaken(t["id"])+taking > capacity {
+		return access.Invalid("%s tickets are sold out", t["name"])
+	}
+	return nil
 }
 
-func (iv *Invitations) heldForFree(ctx context.Context, picks []ticketPick) (map[string]int, error) {
+func (iv *Invitations) heldForFree(ctx context.Context, event string, picks []ticketPick, now time.Time) (map[string]int, error) {
 	m := iv.s.Model()
 	held := map[string]int{}
+	if g, _ := m.Table("GROUP").Get(event); onSale(g, now) != nil {
+		return held, nil
+	}
 	for _, pick := range picks {
-		t, ok := m.Table("GROUP").Get(pick.Type)
-		if capacity, _ := strconv.Atoi(t["capacity"]); !ok || capacity <= 0 {
+		if _, counted := held[pick.Type]; counted {
+			continue
+		}
+		t, ok := m.ticketType(event, pick.Type)
+		if capacity, _ := strconv.Atoi(t["capacity"]); !ok || !forSale(t) || capacity <= 0 {
 			continue
 		}
 		if cents, err := paidCents(t, pick.Amount); err != nil || cents > 0 {
@@ -539,11 +560,11 @@ func (iv *Invitations) changeTicket(ctx context.Context, m *Model, env Env, _ ac
 			return none, access.Forbidden("only the household paying for a ticket changes it")
 		}
 	}
-	held, err := iv.heldForFree(ctx, []ticketPick{{Type: ask.Type, Amount: ask.Amount}})
+	now := time.Now()
+	held, err := iv.heldForFree(ctx, ask.Event, []ticketPick{{Type: ask.Type, Amount: ask.Amount}}, now)
 	if err != nil {
 		return none, err
 	}
-	now := time.Now()
 	if edits, err := iv.s.Model().changeEdits(ask, env.Viewer, picks, held, now); err != nil || len(edits) == 0 {
 		return none, err
 	}
@@ -581,8 +602,8 @@ func (m *Model) changeEdits(ask ticketChange, buyer string, picks []store.Row, h
 	if err := onSale(event, now); err != nil {
 		return nil, err
 	}
-	t, ok := m.Table("GROUP").Get(ask.Type)
-	if !ok || t["parent"] != event["id"] || t["kind"] != "ticket" || !forSale(t) {
+	t, ok := m.ticketType(event["id"], ask.Type)
+	if !ok || !forSale(t) {
 		return nil, access.Invalid("%s doesn't sell that ticket", event["name"])
 	}
 	person, _ := m.Table("PERSON").Get(ask.Person)
@@ -593,8 +614,8 @@ func (m *Model) changeEdits(ask ticketChange, buyer string, picks []store.Row, h
 	if err != nil {
 		return nil, err
 	}
-	if !m.hasRoom(t, 1, cents, held) {
-		return nil, access.Invalid("%s tickets are sold out", t["name"])
+	if err := m.ticketRoom(t, 1, cents, held); err != nil {
+		return nil, err
 	}
 	edits := m.dropPicks(picks, t["id"])
 	at := stamp(now)
@@ -660,7 +681,7 @@ func (iv *Invitations) soldOut(ctx context.Context, m *Model, env Env, _ access.
 		return out, err
 	}
 	for _, t := range m.sold(ask.Event, "ticket") {
-		if !m.hasRoom(t, 1, 1, nil) {
+		if m.ticketRoom(t, 1, 1, nil) != nil {
 			out.SoldOut = append(out.SoldOut, t["id"])
 		}
 	}
@@ -683,7 +704,7 @@ func (iv *Invitations) mayBuy(ctx context.Context, m *Model, env Env, event stri
 }
 
 func onSale(g store.Row, now time.Time) error {
-	if g["status"] != "open" || g["sales_closed"] == "Yes" {
+	if !forSale(g) {
 		return access.Forbidden("that event isn't taking tickets")
 	}
 	if passed(g, now) {
@@ -709,7 +730,7 @@ func (iv *Invitations) sell(ctx context.Context, event, buyer string, order tick
 	var payments []string
 	iv.config.Checkout.places.Lock()
 	defer iv.config.Checkout.places.Unlock()
-	held, err := iv.heldForFree(ctx, order.Tickets)
+	held, err := iv.heldForFree(ctx, event, order.Tickets, now)
 	if err != nil {
 		return ticketsBought{}, err
 	}
@@ -813,7 +834,7 @@ func (m *Model) soldToVisitors(event string) []extSold {
 	for _, kind := range []string{"ticket", "item"} {
 		for _, g := range m.offered(event, kind) {
 			out = append(out, extSold{ID: g["id"], Kind: kind, Name: g["name"], Price: g["price"], Suggested: g["pricing"] == "suggested", Ages: g["ages"], About: g["description"], PerPerson: g["per_person"],
-				SoldOut: kind == "ticket" && !m.hasRoom(g, 1, 1, nil)})
+				SoldOut: kind == "ticket" && m.ticketRoom(g, 1, 1, nil) != nil})
 		}
 	}
 	return out

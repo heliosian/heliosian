@@ -36,8 +36,8 @@ func TestContentIsServedAsItsMimeInASandbox(t *testing.T) {
 	if got.Code != http.StatusOK || got.Header().Get("Content-Type") != "text/html" || !slices.Contains(got.Header().Values("Content-Security-Policy"), "sandbox") {
 		t.Fatalf("a stored page: %d %v", got.Code, got.Header())
 	}
-	if cache := got.Header().Get("Cache-Control"); cache != "private, max-age=31536000, immutable" {
-		t.Fatalf("content, whose bytes never change, is cached as %q", cache)
+	if cache := got.Header().Get("Cache-Control"); cache != "private, no-cache" {
+		t.Fatalf("direct content is cached as %q", cache)
 	}
 }
 
@@ -72,7 +72,8 @@ func TestABlobIsServedToWhoeverMayReadItsCell(t *testing.T) {
 	if original := fetchBlob(t, s, pics, importing, id+"/original", ""); original.Code != http.StatusOK || original.Header().Get("Content-Type") != "image/png" {
 		t.Fatalf("the import fetching the original: %d %v", original.Code, original.Header())
 	}
-	if thumb := fetchBlob(t, s, pics, reader, row["thumbnail"]+"/blob", ""); thumb.Code != http.StatusOK || thumb.Header().Get("Content-Type") != "image/jpeg" {
+	thumbPath := row["thumbnail"] + "/blob"
+	if thumb := fetchBlob(t, s, pics, reader, thumbPath, got.Header().Get("ETag")); thumb.Code != http.StatusNotModified || thumb.Body.Len() != 0 {
 		t.Fatalf("the thumbnail's own content: %d %v", thumb.Code, thumb.Header())
 	}
 	if rec := fetchBlob(t, s, pics, reader, row["original"]+"/blob", ""); rec.Code != http.StatusNotFound {
@@ -82,5 +83,9 @@ func TestABlobIsServedToWhoeverMayReadItsCell(t *testing.T) {
 		if rec := fetchBlob(t, s, pics, reader, path, ""); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: %d, want 404", path, rec.Code)
 		}
+	}
+	apply(t, s, []Edit{{Delete: id}})
+	if thumb := fetchBlob(t, s, pics, reader, thumbPath, got.Header().Get("ETag")); thumb.Code != http.StatusNotFound {
+		t.Fatalf("the removed thumbnail's cached content revalidated with %d", thumb.Code)
 	}
 }
