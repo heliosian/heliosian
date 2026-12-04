@@ -4,7 +4,7 @@ import {queries, rowsOf} from '/rail.js';
 import {availabilityOf, offSaleWords} from '/calendar.js';
 import {directory, emailOf, photoOf, isStudent, isParent, isStaff, gradeOf, relativesOf} from '/directory.js';
 import {chipsOf, withoutChips, plain} from '/markdown.js';
-import {invitationColumns, gatherInvitation, inviteOf, lookThemes, pageOf} from '/invitation.js';
+import {invitationColumns, gatherInvitation, inviteOf, lookThemes, pageOf, guestListWords} from '/invitation.js';
 import {loadThemes, lookFrom} from '/themes.js';
 import {gradebandsOf} from '/gradebands.js';
 
@@ -142,10 +142,11 @@ export async function loadModel() {
     image: picture[c.id] || '', imageUrl: imageOf(c.id), salesClosed: c.sales_closed === 'Yes', ...sharePictureOf(c), adding: c.adding || '', invitation: c.invitation || '', row: c,
   }));
   const ownPages = rowsOf(a.celebrationPages, 'CELEBRATION_PAGE');
-  const lockedPages = [...(visitor ? rowsOf(a.lockedPages, 'CELEBRATION_PAGE') : []), ...ownPages.filter(p => !p.title)];
+  const allPages = [...ownPages, ...(visitor ? rowsOf(a.lockedPages, 'CELEBRATION_PAGE') : [])];
   for (const c of celebrations) {
-    c.locked = new Set(lockedPages.filter(p => p.group === c.id).map(p => p.slug));
-    c.pages = ownPages.filter(p => p.group === c.id && p.title).map(p => ({id: p.id, celebration: c.id, slug: p.slug, title: p.title, body: p.body || '', order: p.order, audience: p.audience || ''}));
+    c.locked = new Set(allPages.filter(p => p.group === c.id && !p.title && !isButtonSlug(p.slug)).map(p => p.slug));
+    c.pages = ownPages.filter(p => p.group === c.id && p.title && !isButtonSlug(p.slug)).map(p => ({id: p.id, celebration: c.id, slug: p.slug, title: p.title, body: p.body || '', order: p.order, audience: p.audience || ''}));
+    c.buttonRows = new Map(allPages.filter(p => p.group === c.id && isButtonSlug(p.slug)).map(p => [p.slug, p]));
   }
   const linkedRows = rowsOf(a.linked, 'GROUP');
   const pageRows = rowsOf(a.linkedPages, 'INVITE_PAGE');
@@ -395,6 +396,47 @@ function celebrationBase(c) {
 
 export function celebrationPagePath(page) {
   return celebrationBase(celebration(page.celebration)) + '/' + page.slug;
+}
+
+const menuButtons = {
+  _invitation: {label: () => 'Invitation'},
+  _photos: {label: () => 'Photos', listed: true, audience: true},
+  _guests: {label: c => (c.inv ? guestListWords(c.inv) : 'Who’s coming'), listed: true, audience: true},
+  _manage: {label: () => 'Manage list', listed: true},
+  _questions: {label: () => 'Questions', listed: true},
+  _notes: {label: () => 'Notes from guests', listed: true},
+  _donate: {label: () => 'Donate a Party', audience: true},
+};
+
+function isButtonSlug(slug) {
+  return (slug || '').startsWith('_');
+}
+
+export function menuButton(c, slug) {
+  const def = menuButtons[slug];
+  const row = c.buttonRows.get(slug);
+  const own = row && row.title && row.title !== slug ? row.title : '';
+  const standard = def.label(c);
+  return {
+    slug, row, own, standard, label: own || standard, shown: !row || Boolean(row.title),
+    audience: (row && row.audience) || '', hasAudience: Boolean(def.audience), order: row ? row.order : '',
+  };
+}
+
+export function menuArranged(c) {
+  return Object.keys(menuButtons).some(slug => menuButtons[slug].listed && c.buttonRows.has(slug));
+}
+
+export function menuList(c) {
+  const items = [
+    ...c.pages.map(page => ({page, order: page.order})),
+    ...Object.keys(menuButtons).filter(slug => menuButtons[slug].listed).map(slug => menuButton(c, slug)).map(b => ({button: b, order: b.order})),
+  ];
+  if (!menuArranged(c)) {
+    return items;
+  }
+  const last = item => (item.order ? 0 : 1);
+  return items.sort((a, b) => last(a) - last(b) || (a.order < b.order ? -1 : a.order > b.order ? 1 : 0));
 }
 
 export function celebrationPageOf(c, slug) {

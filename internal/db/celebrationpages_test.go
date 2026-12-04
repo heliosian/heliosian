@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"heliosian/internal/blob"
+	"heliosian/internal/store"
 )
 
 func TestWhoeverRunsACelebrationKeepsItsPages(t *testing.T) {
@@ -49,6 +50,34 @@ func TestWhoeverRunsACelebrationKeepsItsPages(t *testing.T) {
 	}
 	if _, err := write(student, Edit{Delete: made[0]}); err != nil {
 		t.Errorf("a Celebrate admin can't delete a page: %v", err)
+	}
+}
+
+func TestWhoeverRunsACelebrationSetsItsMenuButtons(t *testing.T) {
+	s, write := celebrateSample(t)
+	button := func(slug, audience string) Edit {
+		row := map[string]any{"group": celebration, "slug": slug, "title": "Pictures", "order": "z"}
+		if audience != "" {
+			row["audience"] = audience
+		}
+		return Edit{Insert: "CELEBRATION_PAGE", Row: row}
+	}
+	if _, err := write(parent, button("_photos", "")); err == nil {
+		t.Error("someone who doesn't run the celebration set a menu button")
+	}
+	if _, err := write(student, button("_photos", "private")); err != nil {
+		t.Fatalf("a Celebrate admin can't set a menu button: %v", err)
+	}
+	if got := as(t, s, parent, `(from CELEBRATION_PAGE (where (= slug "_photos")) (columns slug title))`); len(got) != 1 || got[0]["title"] != "" {
+		t.Errorf("a parent reads a private button as %v", got)
+	}
+	for _, slug := range []string{"_other", "_photos"} {
+		if _, err := write(student, button(slug, "")); err == nil {
+			t.Errorf("a menu button took the slug %q", slug)
+		}
+	}
+	if s.Model().celebrationPageAt("_photos", func(store.Row) bool { return true }) {
+		t.Error("a menu button's row serves a page")
 	}
 }
 

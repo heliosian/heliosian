@@ -3,7 +3,7 @@ import {el, svg, button, toast} from '/elements.js';
 import {visitorRsvp} from '/visitorrsvp.js';
 import {appOrigin} from '/origins.js';
 import {dropMenu} from '/invites.js';
-import {openCelebration} from '../edit.js';
+import {openCelebration, openPages, openSidebarButtons} from '../edit.js';
 import {selectPill} from '/form.js';
 import {tabStrip} from '/tabs.js';
 import {inTab, listPath, listTab, listCategory, searchParties, shownTabs, themedPage, pageHeadMain} from '../chrome.js';
@@ -80,6 +80,12 @@ function editMenu(inv) {
     items.push({icon: 'mail', words: 'Invitation on Gather', note: 'The card, pages, guest list and email', run: () => {
       location.href = appOrigin('gather') + inv.path;
     }});
+  }
+  if (state.model.runsCelebrations.has(c.id)) {
+    items.push(
+      {icon: 'doc', words: 'Edit Pages', note: 'Your own pages: words, address, who sees them', run: () => openPages(c.id)},
+      {icon: 'list', words: 'Edit Sidebar Buttons', note: 'Names, order, who sees them', run: () => openSidebarButtons(c.id)},
+    );
   }
   if (!items.length) {
     return null;

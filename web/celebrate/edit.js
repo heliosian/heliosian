@@ -1,4 +1,4 @@
-import {state, me, allows, household, billable, admits, inAudience, audienceWords, ticketFor, money, currentCelebration, partyPath, partiesPath, party, celebration, category, categoriesOf, celebrationLabel, celebrationPath, celebrationPagePath, whenLine} from './state.js';
+import {state, me, allows, household, billable, admits, inAudience, audienceWords, ticketFor, money, currentCelebration, partyPath, partiesPath, party, celebration, category, categoriesOf, celebrationLabel, celebrationPath, celebrationPagePath, whenLine, menuButton, menuList, menuArranged} from './state.js';
 import {write, queries, rowsOf} from '/rail.js';
 import {sheetStamp} from '/stamp.js';
 import {addressSuggest} from '/address.js';
@@ -7,7 +7,7 @@ import {listed, known, personByEmail, emailOf, photoOf, wordsOf, gradeOf, isStud
 import {openPersonCard} from '/personcard.js';
 import {api, visitor} from '/api.js';
 import {keyBetween} from '/order.js';
-import {el, svg, toast, button} from '/elements.js';
+import {el, svg, toast, button, link} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {personRow} from '/personrow.js';
 import {tabbedFields} from '/tabs.js';
@@ -1643,8 +1643,183 @@ const pageAudiences = [
   ['private', 'Private', () => 'Only Celebrate admins and the invitation’s co-hosts.'],
 ];
 
-export function audienceLabel(value) {
+function audienceLabel(value) {
   return pageAudiences.find(a => a[0] === value)[1];
+}
+
+function ordered(items) {
+  let last = '';
+  return items.map(item => {
+    last = item.order || keyBetween(last || undefined, undefined);
+    return {...item, order: last};
+  });
+}
+
+function missingButtons(c, items) {
+  return items.filter(item => item.button && !item.button.row)
+    .map(item => ({insert: 'CELEBRATION_PAGE', row: {group: c.id, slug: item.button.slug, title: item.button.slug, order: item.order}}));
+}
+
+function moveBatch(c, items, from, to) {
+  const rest = items.filter((_, i) => i !== from);
+  const moved = {...items[from], order: keyBetween(rest[to - 1] ? rest[to - 1].order : undefined, rest[to] ? rest[to].order : undefined)};
+  const all = items.map((item, i) => (i === from ? moved : item));
+  const id = moved.page ? moved.page.id : moved.button.row && moved.button.row.id;
+  return [...missingButtons(c, all), ...(id ? [{set: id, cells: {order: moved.order}}] : [])];
+}
+
+function moveButtons(status, paint, up, down, upBatch, downBatch) {
+  const move = batch => async () => {
+    try {
+      await write(batch());
+      await load();
+      paint();
+    } catch (err) {
+      status.classList.add('error');
+      status.textContent = err.message;
+    }
+  };
+  const first = button('', 'up', 'edit-icon', move(upBatch));
+  first.setAttribute('aria-label', 'Move up');
+  first.disabled = !up;
+  const second = button('', 'down', 'edit-icon', move(downBatch));
+  second.setAttribute('aria-label', 'Move down');
+  second.disabled = !down;
+  return [first, second];
+}
+
+function audienceTag(value) {
+  return el('span', 'admin-tag' + (value ? '' : ' is-on'), audienceLabel(value));
+}
+
+export function pageList(celebrationId, status) {
+  const list = el('div');
+  const paint = () => {
+    list.replaceChildren();
+    const c = celebration(celebrationId);
+    const pages = c.pages;
+    const items = () => (menuArranged(c) ? ordered(menuList(c)) : pages.map(page => ({page, order: page.order})));
+    const swap = (page, other, after) => () => {
+      const all = items();
+      const from = all.findIndex(item => item.page && item.page.id === page.id);
+      const rest = all.filter((_, i) => i !== from);
+      const at = rest.findIndex(item => item.page && item.page.id === other.id);
+      return moveBatch(c, all, from, after ? at + 1 : at);
+    };
+    pages.forEach((page, i) => {
+      const row = el('div', 'admin-row');
+      const body = el('div', 'grow');
+      const path = celebrationPagePath(page);
+      const name = el('div', 'admin-row-name');
+      name.append(el('span', '', page.title), audienceTag(page.audience));
+      body.append(name, link(path, 'sub', location.host + path));
+      row.append(body, ...moveButtons(status, paint, i > 0, i < pages.length - 1, swap(page, pages[i - 1], false), swap(page, pages[i + 1], true)),
+        button('Edit', 'edit', 'button button-secondary button-small', () => openCelebrationPage(page, celebrationId)));
+      list.append(row);
+    });
+    if (!pages.length) {
+      list.append(el('div', 'hint', 'No pages yet.'));
+    }
+  };
+  paint();
+  return {list, paint};
+}
+
+export function openPages(celebrationId) {
+  const status = el('span', 'save-status');
+  const {list} = pageList(celebrationId, status);
+  const add = el('div', 'add-row');
+  add.append(button('Add a page', 'plus', 'button button-secondary', () => openCelebrationPage(null, celebrationId)), status);
+  openModal(`Pages of ${celebration(celebrationId).title}`, [
+    el('p', 'hint', 'Pages of your own at an address you choose, listed in the menu in this order.'), list, add,
+  ], {wide: true});
+}
+
+const buttonNotes = {
+  _invitation: 'Always first. The invitation’s own pages follow it, and are edited on Gather.',
+  _photos: 'Shows once there are photos.',
+  _guests: 'Shows to guests when the invitation shows them its guest list.',
+  _manage: 'Only those who run the guest list see it.',
+  _questions: 'Only those who run the guest list see it.',
+  _notes: 'Only those who run the guest list see it.',
+  _donate: 'At the foot of the menu while this celebration takes parties.',
+};
+
+export function openSidebarButtons(celebrationId) {
+  const status = el('span', 'save-status');
+  const list = el('div');
+  const paint = () => {
+    list.replaceChildren();
+    const c = celebration(celebrationId);
+    const items = menuList(c);
+    const rowOf = (words, note, audience, moves, edit) => {
+      const row = el('div', 'admin-row');
+      const body = el('div', 'grow');
+      const name = el('div', 'admin-row-name');
+      name.append(el('span', '', words));
+      if (audience !== null) {
+        name.append(audienceTag(audience));
+      }
+      body.append(name, el('div', 'sub', note));
+      row.append(body, ...moves, button('Edit', 'edit', 'button button-secondary button-small', edit));
+      list.append(row);
+    };
+    const fixed = slug => {
+      const b = menuButton(c, slug);
+      rowOf(b.label, buttonNotes[slug], b.hasAudience ? b.audience : null, [], () => openMenuButton(celebrationId, slug, paint));
+    };
+    fixed('_invitation');
+    items.forEach((item, i) => {
+      const moves = moveButtons(status, paint, i > 0, i < items.length - 1, () => moveBatch(c, ordered(items), i, i - 1), () => moveBatch(c, ordered(items), i, i + 1));
+      if (item.page) {
+        rowOf(item.page.title, 'Your page', item.page.audience, moves, () => openCelebrationPage(item.page, celebrationId));
+        return;
+      }
+      const b = item.button;
+      rowOf(b.label, buttonNotes[b.slug], b.hasAudience ? b.audience : null, moves, () => openMenuButton(celebrationId, b.slug, paint));
+    });
+    fixed('_donate');
+  };
+  paint();
+  openModal(`Sidebar buttons of ${celebration(celebrationId).title}`, [list, status], {wide: true});
+}
+
+function openMenuButton(celebrationId, slug, after) {
+  const c = celebration(celebrationId);
+  const b = menuButton(c, slug);
+  const name = text(b.own, {maxLength: 60, placeholder: b.standard});
+  const fields = [field('Name', name, `Leave blank for ${b.standard}.`)];
+  let audience = null;
+  if (b.hasAudience) {
+    audience = audiencePick(c, b.audience, 'This shows or hides the button. It doesn’t change who can open what it leads to.');
+    fields.push(audience.field);
+  }
+  openModal(`Edit the ${b.standard} button`, fields, {
+    submit: () => {
+      const cells = {title: name.value.trim() || slug, audience: audience ? audience.input.value : ''};
+      const items = ordered(menuList(c));
+      const listed = items.some(item => item.button && item.button.slug === slug);
+      const others = listed ? missingButtons(c, items).filter(edit => edit.row.slug !== slug) : [];
+      if (b.row) {
+        return write([...others, {set: b.row.id, cells}]);
+      }
+      const own = items.find(item => item.button && item.button.slug === slug);
+      return write([...others, {insert: 'CELEBRATION_PAGE', row: {group: celebrationId, slug, order: own ? own.order : keyBetween(undefined, undefined), ...cells}}]);
+    },
+    afterSave: after,
+  });
+}
+
+function audiencePick(c, value, note) {
+  const hint = el('small', '');
+  const paint = picked => {
+    hint.textContent = [pageAudiences.find(a => a[0] === picked)[2](c), note].filter(Boolean).join(' ');
+  };
+  const input = segmented(pageAudiences.map(([v, label]) => ({value: v, label})), value, paint);
+  paint(value);
+  const wrap = field('Who can see it', input.wrap);
+  wrap.append(hint);
+  return {input, field: wrap};
 }
 
 function pageSlug(words) {
@@ -1681,30 +1856,25 @@ export function openCelebrationPage(page, celebrationId) {
     kind: 'celebration_page', heading: title.value, title: under.title, subtitle: under.subtitle,
     when: whenLine(under), where: [under.location, under.address].filter(Boolean).join(', '),
   })));
-  const audience = segmented(pageAudiences.map(([value, label]) => ({value, label})), page ? page.audience : '', paintAudience);
-  const audienceHint = el('small', '');
-  function paintAudience(value) {
-    audienceHint.textContent = pageAudiences.find(a => a[0] === value)[2](under);
-  }
-  paintAudience(audience.value);
-  const audienceField = field('Who can see it', audience.wrap);
-  audienceField.append(audienceHint);
+  const audience = audiencePick(under, page ? page.audience : '');
   const saved = () => ({celebration: celebrationId, slug: slug.value.trim().toLowerCase()});
   openModal(page ? `Edit ${page.title}` : `Add a page to ${under.title}`, [
     field('Title', title, 'Its name in the menu and at the top of the page.', true),
     field('Address', address, `Lowercase letters, numbers and dashes. ${under.title} alone has this page; another year can have its own page at the same address.`, true),
-    audienceField,
+    audience.field,
     field('Page', bodyWrap, 'Select words and use the buttons above to make them bold, italic, a list, a link or a callout. Insert button adds a button; buttons on lines one after another sit in a row.'),
   ], {
     wide: true,
     submit: () => {
       slug.value = pageSlug(slug.value);
-      const cells = {title: title.value.trim(), slug: saved().slug, body: body.value.trim(), audience: audience.value};
+      const cells = {title: title.value.trim(), slug: saved().slug, body: body.value.trim(), audience: audience.input.value};
       if (page) {
         return write([{set: page.id, cells}]);
       }
       const last = under.pages.at(-1);
-      return write([{insert: 'CELEBRATION_PAGE', row: {group: celebrationId, order: keyBetween(last ? last.order : undefined, undefined), ...cells}}]);
+      const items = menuArranged(under) ? ordered(menuList(under)) : [];
+      const next = items[items.findIndex(item => last && item.page && item.page.id === last.id) + 1];
+      return write([{insert: 'CELEBRATION_PAGE', row: {group: celebrationId, order: keyBetween(last ? last.order : undefined, next ? next.order : undefined), ...cells}}]);
     },
     afterSave: () => navigate(celebrationPagePath(saved())),
     onDelete: page ? () => write([{delete: page.id}]) : null,

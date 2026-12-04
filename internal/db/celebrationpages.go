@@ -15,6 +15,8 @@ const celebrationPageSlugLimit = 40
 
 var celebrationPageSlug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
+var celebrationMenuButtons = map[string]bool{"_invitation": true, "_photos": true, "_guests": true, "_manage": true, "_questions": true, "_notes": true, "_donate": true}
+
 var celebrationReserved = func() map[string]bool {
 	out := map[string]bool{"celebrations": true, "open": true, "api": true, "auth": true, "ext": true, "hooks": true, strings.Trim(auth.SignInPath, "/"): true, strings.Trim(auth.OptInPath, "/"): true}
 	for _, path := range partiesPages {
@@ -31,7 +33,7 @@ func celebrationPageChecked(m *Model, c Change) ([]Edit, error) {
 		return nil, nil
 	}
 	slug := c.New["slug"]
-	if !celebrationPageSlug.MatchString(slug) || len(slug) > celebrationPageSlugLimit {
+	if !celebrationMenuButtons[slug] && (!celebrationPageSlug.MatchString(slug) || len(slug) > celebrationPageSlugLimit) {
 		return nil, access.Invalid("a page's address is lowercase letters, digits and single hyphens, at most %d, not %q", celebrationPageSlugLimit, slug)
 	}
 	if celebrationReserved[slug] {
@@ -51,7 +53,7 @@ func celebrationPageChecked(m *Model, c Change) ([]Edit, error) {
 
 func (m *Model) celebrationPageAt(slug string, shown func(page store.Row) bool) bool {
 	for _, page := range m.Table("CELEBRATION_PAGE").All() {
-		if page["slug"] == strings.ToLower(slug) && shown(page) {
+		if page["slug"] == strings.ToLower(slug) && !celebrationMenuButtons[page["slug"]] && shown(page) {
 			return true
 		}
 	}

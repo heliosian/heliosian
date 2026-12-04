@@ -7,6 +7,8 @@ Last verified: bff8f634
 # Helios When
 
 # Helios Gather
+- Fix the signed-out RSVP email test
+  Fix the failing test `TestAVisitorIsMailedTheirRSVPWithTheirOwnPage` in `internal/db/invitevisitors_test.go`, which fails on the current code independently of the sidebar button work.
 - Try a real Google Photos pick on the live Gather
   After deploy, try one real Choose from Google Photos pick on the live Gather and confirm the copies land (the Google Cloud setup is already done).
 
