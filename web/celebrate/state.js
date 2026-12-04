@@ -278,7 +278,7 @@ export async function loadModel() {
       owed: payments.filter(x => !x.status && household.has(x.person)).map(x => ({id: x.id, amount: Number(x.amount) || 0})),
       raised: payments.reduce((n, x) => n + (Number(x.amount) || 0), 0), remaining: capacity ? Math.max(0, capacity - sold) : 0,
       attendees: tickets.map(m => attendee(m, 'Ticket')), waitlisted: waiting,
-      hosting: hostIds.includes(viewer.id), started: isInvited, invited: isInvited,
+      hosting: hostIds.includes(viewer.id), invited: isInvited,
       admits: [...household].filter(id => !g.eligible || eligibleHas.has(g.eligible + '/' + id)).map(emailOfId).filter(Boolean),
       salesClosed: closedSales.has(under), pastCelebration,
       can: {
@@ -430,13 +430,17 @@ function definitionOf(c, slug) {
   return menuEntries[slug];
 }
 
+export function menuRowShown(row) {
+  return !row || (Boolean(row.title) && row.audience !== 'private');
+}
+
 export function menuEntry(c, slug) {
   const def = definitionOf(c, slug);
   const row = c.menuRows.get(slug);
   const own = row && row.title && row.title !== slug ? row.title : '';
   const standard = def.label(c);
   return {
-    slug, row, own, standard, label: own || standard, shown: !row || (Boolean(row.title) && row.audience !== 'private'),
+    slug, row, own, standard, label: own || standard, shown: menuRowShown(row),
     audience: (row && row.audience) || '', hasAudience: Boolean(def.audience), order: row ? row.order : '',
     invite: def.invite || null, custom: Boolean(def.custom), href: (row && row.body) || '',
   };
