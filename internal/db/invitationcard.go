@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/color"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,7 +30,7 @@ func NewInvitationArt(pics *Pictures) *InvitationArt {
 	return &InvitationArt{pics: pics, fonts: newThemeFonts(pics.bucket)}
 }
 
-func (a *InvitationArt) invitationCard(w http.ResponseWriter, r *http.Request, m *Model, g store.Row, l look, hosted bool) {
+func (a *InvitationArt) invitationCard(w http.ResponseWriter, r *http.Request, m *Model, g store.Row, l look, hosted bool, page *cardPage) {
 	card, err := cardDesign(m, l)
 	if err != nil {
 		serve.Error(w, r, err)
@@ -37,6 +38,12 @@ func (a *InvitationArt) invitationCard(w http.ResponseWriter, r *http.Request, m
 	}
 	backdrop := coverPicture(m, l.theme, l.backdropPicture, designValue(card, "page.backdrop"))
 	cardArt := coverPicture(m, l.theme, l.cardPicture, designValue(card, "card.art"))
+	if page != nil {
+		cardArt = coverPicture(m, l.theme, page.picture, designValue(card, "card.art"))
+		if page.picture == "" && page.background != "" {
+			cardArt = ""
+		}
+	}
 	day, hours := themedDayAndHours(card, g)
 	hosts := ""
 	if names := cmp.Or(g["hosted_by"], joinNames(m.namesOf(m.hostsOf(g)))); hosted && names != "" {
@@ -44,6 +51,12 @@ func (a *InvitationArt) invitationCard(w http.ResponseWriter, r *http.Request, m
 	}
 	design, _ := json.Marshal(card)
 	parts := []string{g["id"], string(design), backdrop, cardArt, g["name"], day, hours, g["place"], g["location"], hosts}
+	if page != nil {
+		parts = append(parts, page.key, page.title, page.background)
+		for _, l := range page.lines {
+			parts = append(parts, l.Text, strconv.FormatBool(l.Heading))
+		}
+	}
 	if sharecard.InvitationAnswered(w, r, parts...) {
 		return
 	}
@@ -52,14 +65,21 @@ func (a *InvitationArt) invitationCard(w http.ResponseWriter, r *http.Request, m
 		Title: g["name"], Day: day, Hours: hours, Place: g["place"], Address: oneLine(g["location"]), Hosts: hosts,
 		Wordless: l.cardPicture != "" && designAt(card, "card.words") == false, SideBySide: designValue(card, "card.details") == "side-by-side",
 	}
+	if page != nil {
+		v.Kicker, v.KickerUpper, v.Title, v.Lines, v.Wordless = g["name"], true, page.title, page.lines, false
+		v.Footer = strings.Join(slices.DeleteFunc([]string{day, g["place"]}, func(s string) bool { return s == "" }), "  ·  ")
+	}
 	for _, c := range []struct {
 		into *color.RGBA
 		path string
-	}{{&v.Backdrop, "page.backdrop"}, {&v.Paper, "card.background"}, {&v.Accent, "card.accent"}} {
+	}{{&v.Backdrop, "page.backdrop"}, {&v.Paper, "card.background"}, {&v.Accent, "card.accent"}, {&v.Ink, "card.ink"}} {
 		if *c.into, err = designColor(card, c.path); err != nil {
 			serve.Error(w, r, err)
 			return
 		}
+	}
+	if page != nil && page.background != "" {
+		v.Paper = hexRGBA(page.background)
 	}
 	for _, c := range []struct {
 		into *color.RGBA

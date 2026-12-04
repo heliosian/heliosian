@@ -17,15 +17,24 @@ import (
 const (
 	InvitationWidth  = 1200
 	InvitationHeight = 630
+	pageLines        = 7
 )
 
 type Invitation struct {
 	Backdrop, Paper, Accent                          color.RGBA
-	KickerInk, TitleInk, DayInk, PlaceInk, HostsInk  color.RGBA
+	Ink, KickerInk, TitleInk, DayInk, PlaceInk       color.RGBA
+	HostsInk                                         color.RGBA
 	BackdropPicture, CardPicture                     image.Image
 	Wordless, KickerUpper, SideBySide                bool
 	Kicker, Title, Day, Hours, Place, Address, Hosts string
 	DisplayFont, BodyFont, KickerFont, PlaceFont     *opentype.Font
+	Lines                                            []Passage
+	Footer                                           string
+}
+
+type Passage struct {
+	Text    string
+	Heading bool
 }
 
 func SiteFonts() (*opentype.Font, *opentype.Font, error) {
@@ -83,6 +92,7 @@ type textLine struct {
 	ink    color.RGBA
 	text   string
 	height int
+	gap    int
 	dx     int
 	beside bool
 }
@@ -149,6 +159,7 @@ func (v Invitation) details(build lineBuilder, width int) ([]textLine, error) {
 			height = max(height, l.height)
 		}
 		for j := range row {
+			row[j].gap += height - row[j].height
 			row[j].height, row[j].beside = height, j > 0
 		}
 		rows = append(rows, row...)
@@ -163,6 +174,9 @@ func DrawInvitation(v Invitation) ([]byte, error) {
 		cover(img, img.Bounds(), v.BackdropPicture)
 	}
 	card := image.Rect(370, 30, 830, 600)
+	if len(v.Lines) > 0 {
+		card = image.Rect(290, 30, 910, 600)
+	}
 	shadow := color.RGBA{0, 0, 0, 0x44}
 	fill(img, shadow, func(p iconPath) {
 		p.roundRect(float32(card.Min.X+6), float32(card.Min.Y+12), float32(card.Dx()), float32(card.Dy()), 6, true)
@@ -199,11 +213,11 @@ func drawWords(img *image.RGBA, card image.Rectangle, v Invitation) error {
 		d.Face = fc
 		out := []textLine{}
 		for i, part := range Wrap(d, s.text, fixed.I(within)) {
-			height := int(s.size * 1.25)
+			line := textLine{face: fc, ink: s.ink, text: part, height: int(s.size * 1.25)}
 			if i == 0 {
-				height += s.gap
+				line.height, line.gap = line.height+s.gap, s.gap
 			}
-			out = append(out, textLine{face: fc, ink: s.ink, text: part, height: height})
+			out = append(out, line)
 		}
 		return out, nil
 	}
@@ -211,14 +225,17 @@ func drawWords(img *image.RGBA, card image.Rectangle, v Invitation) error {
 	if v.KickerUpper {
 		kicker = strings.ToUpper(kicker)
 	}
-	titleSize := 56.0
+	titleSize, titleLines := 56.0, 3
+	if len(v.Lines) > 0 {
+		titleSize, titleLines = 50, 2
+	}
 	for ; titleSize > 30; titleSize -= 2 {
 		fc, err := face(v.DisplayFont, titleSize)
 		if err != nil {
 			return err
 		}
 		d.Face = fc
-		if len(Wrap(d, v.Title, fixed.I(width))) <= 3 {
+		if len(Wrap(d, v.Title, fixed.I(width))) <= titleLines {
 			break
 		}
 	}
@@ -228,6 +245,9 @@ func drawWords(img *image.RGBA, card image.Rectangle, v Invitation) error {
 	}
 	rule := len(lines)
 	details, err := v.details(build, width)
+	if len(v.Lines) > 0 {
+		details, err = v.page(build, d, width)
+	}
 	if err != nil {
 		return err
 	}
@@ -253,7 +273,39 @@ func drawWords(img *image.RGBA, card image.Rectangle, v Invitation) error {
 			fill(img, v.Accent, func(p iconPath) { p.roundRect(float32(cx-40), ry, 80, 3, 1.5, true) })
 		}
 		d.Face, d.Src = l.face, image.NewUniform(l.ink)
-		centered(d, l.text, cx+l.dx, y-int(float64(l.height)*0.25))
+		centered(d, l.text, cx+l.dx, y-int(float64(l.height-l.gap)*0.25))
 	}
 	return nil
+}
+
+func (v Invitation) page(build lineBuilder, d *font.Drawer, width int) ([]textLine, error) {
+	out := []textLine{}
+	for i, p := range v.Lines {
+		spec := lineSpec{v.BodyFont, 22, v.Ink, p.Text, 10}
+		if p.Heading {
+			spec = lineSpec{v.KickerFont, 20, v.KickerInk, p.Text, 18}
+		}
+		if i == 0 {
+			spec.gap = 34
+		}
+		more, err := build(spec, width)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, more...)
+	}
+	if len(out) > pageLines {
+		out = out[:pageLines]
+		last := &out[pageLines-1]
+		d.Face = last.face
+		for d.MeasureString(last.text+" …") > fixed.I(width) && strings.Contains(last.text, " ") {
+			last.text = last.text[:strings.LastIndex(last.text, " ")]
+		}
+		last.text = strings.TrimRight(last.text, " ,;:.-–—") + " …"
+	}
+	footer, err := build(lineSpec{v.KickerFont, 18, v.KickerInk, v.Footer, 34}, width)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, footer...), nil
 }

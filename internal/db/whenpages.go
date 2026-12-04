@@ -196,7 +196,7 @@ func (p *WhenPages) downloadCard(w http.ResponseWriter, r *http.Request) {
 
 func (p *WhenPages) drawn(w http.ResponseWriter, r *http.Request, m *Model, g store.Row) {
 	if g["theme"] != "" {
-		p.art.invitationCard(w, r, m, g, lookOf(g), true)
+		p.art.invitationCard(w, r, m, g, lookOf(g), true, nil)
 		return
 	}
 	name, whole := m.sharedPicture(g)

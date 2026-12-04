@@ -152,6 +152,9 @@ func (p *PartyPages) PreviewHead(r *http.Request) string {
 	if g != nil {
 		return p.style.PreviewTags(g["name"], eventBlurb(g), origin+r.URL.Path, origin+"/open/share/"+g["id"]+".png")
 	}
+	if page := m.sharedPage(r); page != nil {
+		return p.pageHead(m, page, r, origin)
+	}
 	c := m.celebrationAt(r.URL.Path)
 	shown := c
 	if inv := m.celebrationInvitation(c); inv != nil {
@@ -227,6 +230,10 @@ func (p *PartyPages) shareUpcoming(w http.ResponseWriter, r *http.Request) {
 func (p *PartyPages) shareCard(w http.ResponseWriter, r *http.Request) {
 	m := p.s.Model()
 	key := strings.TrimSuffix(r.PathValue("id"), ".png")
+	if page := m.cardPageAt(key); page != nil {
+		p.pageCard(w, r, m, page)
+		return
+	}
 	for _, c := range m.celebrations() {
 		inv := m.celebrationInvitation(c)
 		if c["id"] == key && inv == nil && c["share_picture"] != "" {
@@ -242,7 +249,7 @@ func (p *PartyPages) shareCard(w http.ResponseWriter, r *http.Request) {
 			if c["theme"] != "" {
 				l = look{theme: c["theme"]}
 			}
-			p.art.invitationCard(w, r, m, inv, l, false)
+			p.art.invitationCard(w, r, m, inv, l, false, nil)
 			return
 		}
 	}
