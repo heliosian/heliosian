@@ -76,6 +76,23 @@ func TestWhoeverRunsACelebrationSetsItsMenuButtons(t *testing.T) {
 			t.Errorf("a menu button took the slug %q", slug)
 		}
 	}
+	if _, err := write(student, button("_invite-ipg00000000001", "")); err != nil {
+		t.Errorf("a Celebrate admin can't set an invitation page's row: %v", err)
+	}
+	added := func(slug, link string) Edit {
+		return Edit{Insert: "CELEBRATION_PAGE", Row: map[string]any{"group": celebration, "slug": slug, "title": "Get tickets", "body": link, "order": "z"}}
+	}
+	if _, err := write(student, added("_button-abc123", "https://example.com/tickets")); err != nil {
+		t.Errorf("a Celebrate admin can't add a button: %v", err)
+	}
+	if _, err := write(student, added("_button-def456", "/host")); err != nil {
+		t.Errorf("a button can't go to a path: %v", err)
+	}
+	for _, link := range []string{"", "javascript:alert(1)", "//example.com", "/\\example.com", "tickets"} {
+		if _, err := write(student, added("_button-ghi789", link)); err == nil {
+			t.Errorf("a button took the link %q", link)
+		}
+	}
 	if s.Model().celebrationPageAt("_photos", func(store.Row) bool { return true }) {
 		t.Error("a menu button's row serves a page")
 	}

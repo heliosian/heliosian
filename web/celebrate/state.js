@@ -144,9 +144,9 @@ export async function loadModel() {
   const ownPages = rowsOf(a.celebrationPages, 'CELEBRATION_PAGE');
   const allPages = [...ownPages, ...(visitor ? rowsOf(a.lockedPages, 'CELEBRATION_PAGE') : [])];
   for (const c of celebrations) {
-    c.locked = new Set(allPages.filter(p => p.group === c.id && !p.title && !isButtonSlug(p.slug)).map(p => p.slug));
-    c.pages = ownPages.filter(p => p.group === c.id && p.title && !isButtonSlug(p.slug)).map(p => ({id: p.id, celebration: c.id, slug: p.slug, title: p.title, body: p.body || '', order: p.order, audience: p.audience || ''}));
-    c.buttonRows = new Map(allPages.filter(p => p.group === c.id && isButtonSlug(p.slug)).map(p => [p.slug, p]));
+    c.locked = new Set(allPages.filter(p => p.group === c.id && !p.title && !isMenuSlug(p.slug)).map(p => p.slug));
+    c.pages = ownPages.filter(p => p.group === c.id && p.title && !isMenuSlug(p.slug)).map(p => ({id: p.id, celebration: c.id, slug: p.slug, title: p.title, body: p.body || '', order: p.order, audience: p.audience || ''}));
+    c.menuRows = new Map(allPages.filter(p => p.group === c.id && isMenuSlug(p.slug)).map(p => [p.slug, p]));
   }
   const linkedRows = rowsOf(a.linked, 'GROUP');
   const pageRows = rowsOf(a.linkedPages, 'INVITE_PAGE');
@@ -156,7 +156,8 @@ export async function loadModel() {
     const row = linkedRows.find(g => g.id === c.invitation);
     c.inv = row ? inviteOf(row, a.linkedHosted.result.includes(row.id)) : null;
     if (c.inv) {
-      c.inv.pages = pageRows.filter(p => p.group === c.inv.id).map(pageOf);
+      c.inv.allPages = pageRows.filter(p => p.group === c.inv.id).map(pageOf);
+      c.inv.pages = c.inv.allPages;
       c.inv.highlights = highlightRows.filter(p => p.highlight === c.inv.id).map(p => ({id: p.id, thumb: `${pictureRoot}${p.id}/thumbnail`, image: `${pictureRoot}${p.id}/image`}));
       c.inv.hostNames = hostRows.filter(m => m.group === c.inv.managers).map(m => nameOf(m.person)).filter(Boolean);
     }
@@ -164,6 +165,9 @@ export async function loadModel() {
     c.siteLook = c.row.theme ? lookFrom({theme: c.row.theme}) : c.look;
   }
   await loadThemes([...celebrations.filter(c => c.inv).flatMap(c => lookThemes(c.inv)), ...celebrations.filter(c => c.siteLook).map(c => c.siteLook.theme)]);
+  for (const c of celebrations.filter(x => x.inv)) {
+    c.inv.pages = menuList(c).filter(item => item.entry && item.entry.invite && item.entry.shown).map(item => item.entry.invite);
+  }
   const celebrationIds = new Set(celebrations.map(c => c.id));
   const closedSales = new Set(celebrations.filter(c => c.salesClosed).map(c => c.id));
   const categoryRows = rowsOf(a.categories, 'GROUP');
@@ -398,45 +402,81 @@ export function celebrationPagePath(page) {
   return celebrationBase(celebration(page.celebration)) + '/' + page.slug;
 }
 
-const menuButtons = {
+const menuEntries = {
   _invitation: {label: () => 'Invitation'},
   _photos: {label: () => 'Photos', listed: true, audience: true},
-  _guests: {label: c => (c.inv ? guestListWords(c.inv) : 'Who’s coming'), listed: true, audience: true},
-  _manage: {label: () => 'Manage list', listed: true},
-  _questions: {label: () => 'Questions', listed: true},
-  _notes: {label: () => 'Notes from guests', listed: true},
+  _guests: {label: c => (c.inv ? guestListWords(c.inv) : 'Who’s coming'), listed: true, audience: true, invitation: true},
+  _manage: {label: () => 'Manage list', listed: true, invitation: true},
+  _questions: {label: () => 'Questions', listed: true, invitation: true},
+  _notes: {label: () => 'Notes from guests', listed: true, invitation: true},
   _donate: {label: () => 'Donate a Party', audience: true},
 };
 
-function isButtonSlug(slug) {
+const invitePrefix = '_invite-';
+
+export const buttonPrefix = '_button-';
+
+function isMenuSlug(slug) {
   return (slug || '').startsWith('_');
 }
 
-export function menuButton(c, slug) {
-  const def = menuButtons[slug];
-  const row = c.buttonRows.get(slug);
+function definitionOf(c, slug) {
+  if (slug.startsWith(invitePrefix)) {
+    const invite = c.inv.allPages.find(p => invitePrefix + p.id === slug);
+    return {label: () => invite.title, listed: true, audience: true, invite};
+  }
+  if (slug.startsWith(buttonPrefix)) {
+    return {label: () => c.menuRows.get(slug).title || '', audience: true, custom: true};
+  }
+  return menuEntries[slug];
+}
+
+export function menuEntry(c, slug) {
+  const def = definitionOf(c, slug);
+  const row = c.menuRows.get(slug);
   const own = row && row.title && row.title !== slug ? row.title : '';
   const standard = def.label(c);
   return {
     slug, row, own, standard, label: own || standard, shown: !row || Boolean(row.title),
     audience: (row && row.audience) || '', hasAudience: Boolean(def.audience), order: row ? row.order : '',
+    invite: def.invite || null, custom: Boolean(def.custom), href: (row && row.body) || '',
   };
 }
 
+function entryItem(c, slug) {
+  const entry = menuEntry(c, slug);
+  return {entry, order: entry.order};
+}
+
+function byOrder(a, b) {
+  return a.order < b.order ? -1 : a.order > b.order ? 1 : 0;
+}
+
 export function menuArranged(c) {
-  return Object.keys(menuButtons).some(slug => menuButtons[slug].listed && c.buttonRows.has(slug));
+  return [...c.menuRows.keys()].some(slug => slug.startsWith(invitePrefix) || Boolean(menuEntries[slug] && menuEntries[slug].listed));
 }
 
 export function menuList(c) {
-  const items = [
-    ...c.pages.map(page => ({page, order: page.order})),
-    ...Object.keys(menuButtons).filter(slug => menuButtons[slug].listed).map(slug => menuButton(c, slug)).map(b => ({button: b, order: b.order})),
-  ];
+  const invited = (c.inv ? c.inv.allPages : []).map(p => entryItem(c, invitePrefix + p.id));
+  const own = c.pages.map(page => ({page, order: page.order}));
+  const standard = Object.keys(menuEntries)
+    .filter(slug => menuEntries[slug].listed && (c.inv || !menuEntries[slug].invitation))
+    .map(slug => entryItem(c, slug));
   if (!menuArranged(c)) {
-    return items;
+    return [...invited, ...own, ...standard];
   }
-  const last = item => (item.order ? 0 : 1);
-  return items.sort((a, b) => last(a) - last(b) || (a.order < b.order ? -1 : a.order > b.order ? 1 : 0));
+  const placed = [...invited, ...own, ...standard].filter(item => item.order).sort(byOrder);
+  invited.forEach((item, i) => {
+    if (!item.order) {
+      placed.splice(i ? placed.indexOf(invited[i - 1]) + 1 : 0, 0, item);
+    }
+  });
+  return [...placed, ...standard.filter(item => !item.order)];
+}
+
+export function footList(c) {
+  const slugs = ['_donate', ...[...c.menuRows.keys()].filter(slug => slug.startsWith(buttonPrefix))];
+  return slugs.map(slug => entryItem(c, slug)).sort(byOrder);
 }
 
 export function celebrationPageOf(c, slug) {

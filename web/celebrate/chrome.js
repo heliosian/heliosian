@@ -1,4 +1,4 @@
-import {state, me, anyAllowance, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, celebrationPagePath, guestsPath, managePath, questionsPath, notesPath, rsvpPath, photosPath, highlightYears, menuButton, menuList} from './state.js';
+import {state, me, anyAllowance, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, celebrationPagePath, guestsPath, managePath, questionsPath, notesPath, rsvpPath, photosPath, highlightYears, menuEntry, menuList, footList} from './state.js';
 import {el, svg, link, button} from '/elements.js';
 import {initShell, appSymbol} from '/shell.js';
 import {initResults, showResults, closeResults, resultDay} from '/searchmenu.js';
@@ -117,14 +117,28 @@ function navLink(item) {
   return a;
 }
 
-function buttonFor(slug) {
+function entryFor(slug) {
   const c = celebration(shownCelebration());
-  return c ? menuButton(c, slug) : null;
+  return c ? menuEntry(c, slug) : null;
 }
 
-function donateButton() {
-  const b = buttonFor('_donate');
-  return !b || b.shown ? button(b ? b.label : 'Donate a Party', 'plus', 'button nav-action', () => openParty(null)) : null;
+function follow(href) {
+  if (href.startsWith('/')) {
+    navigate(href);
+    return;
+  }
+  window.open(href, '_blank', 'noopener');
+}
+
+function footButtons() {
+  const c = celebration(shownCelebration());
+  const entries = c ? footList(c).map(item => item.entry).filter(entry => entry.shown) : [];
+  return entries.map(entry => {
+    if (entry.custom) {
+      return button(entry.label, '', 'button nav-action', () => follow(entry.href));
+    }
+    return canHost() ? button(entry.label, 'plus', 'button nav-action', () => openParty(null)) : null;
+  }).filter(Boolean);
 }
 
 export const listTabs = [
@@ -249,9 +263,19 @@ function menuLinks(holder, inv) {
       holder.append(menuLink(celebrationPagePath(item.page), 'doc', item.page.title));
       continue;
     }
-    const target = targets[item.button.slug];
-    if (target.shown && item.button.shown) {
-      holder.append(menuLink(target.path, target.icon, item.button.label));
+    const entry = item.entry;
+    if (!entry.shown) {
+      continue;
+    }
+    if (entry.invite) {
+      const a = link(invitationPath(entry.invite.id), onInvitation() && invitationPageId() === entry.invite.id ? 'is-active' : '');
+      a.append(svg('doc'), el('span', '', entry.label));
+      holder.append(a);
+      continue;
+    }
+    const target = targets[entry.slug];
+    if (target.shown) {
+      holder.append(menuLink(target.path, target.icon, entry.label));
     }
   }
 }
@@ -264,13 +288,8 @@ function invitationNav(nav, inv) {
   nav.append(head);
   const pages = el('div', 'nav-pages');
   const card = link(invitationPath(''), onInvitation() && !invitationPageId() ? 'is-active' : '');
-  card.append(svg('mail'), el('span', '', buttonFor('_invitation').label));
+  card.append(svg('mail'), el('span', '', entryFor('_invitation').label));
   pages.append(card);
-  for (const page of inv.pages) {
-    const a = link(invitationPath(page.id), onInvitation() && invitationPageId() === page.id ? 'is-active' : '');
-    a.append(svg('doc'), el('span', '', page.title));
-    pages.append(a);
-  }
   menuLinks(pages, inv);
   nav.append(pages);
 }
@@ -295,10 +314,7 @@ function fillNav(nav) {
       }
     }
   }
-  const donate = canHost() ? donateButton() : null;
-  if (donate) {
-    nav.append(donate);
-  }
+  nav.append(...footButtons());
 }
 
 function tab(href, icon, label, on) {
@@ -312,19 +328,19 @@ function fillTabbar(bar) {
   if (inv) {
     bar.append(
       tab(rsvpPath(), 'check', 'RSVP', location.pathname === rsvpPath()),
-      tab(invitationPath(''), 'mail', buttonFor('_invitation').label, onInvitation()),
+      tab(invitationPath(''), 'mail', entryFor('_invitation').label, onInvitation()),
     );
   }
   if (parties().length) {
     bar.append(tab(partiesPath(), 'app', 'Parties', active('/')));
   }
-  const photos = buttonFor('_photos');
+  const photos = entryFor('_photos');
   if (photosShown() && photos.shown) {
     bar.append(tab(photosPath(), 'image', photos.label, location.pathname === photosPath()));
   }
   if (hostedParties().length) {
     bar.append(tab('/hosting', 'star', 'Host', location.pathname === '/hosting'));
-  } else if (canHost() && buttonFor('_donate').shown) {
+  } else if (canHost() && entryFor('_donate').shown) {
     const host = tab('#', 'star', 'Host', false);
     host.addEventListener('click', e => {
       e.preventDefault();
