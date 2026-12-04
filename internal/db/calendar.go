@@ -24,7 +24,6 @@ const (
 	CounselingCalendarID = "c_cmoccvs0uksquupa6g68mf2cs0@group.calendar.google.com"
 	CounselingCategory   = "High School Counseling"
 	counselingSlug       = "high-school-counseling"
-	SchoolCalendarPage   = "https://www.heliosschool.org/school-calendar"
 	DateLayout           = "2006-01-02"
 	MomentLayout         = "2006-01-02 15:04"
 	classifyBatch        = 10

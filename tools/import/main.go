@@ -8,7 +8,9 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"heliosian/internal/env"
 	"heliosian/internal/logging"
@@ -39,27 +41,42 @@ func main() {
 	if err != nil {
 		logging.Fatal("create the output directory", "error", err)
 	}
-	err = importDirectory(c, exporter, website, out, *dryRun)
+	err = importData(c, anthropicKey, exporter, website, out, *dryRun)
 	if rmErr := os.RemoveAll(out); rmErr != nil {
 		logging.Fatal("remove the export", "dir", out, "error", rmErr)
 	}
 	if err != nil {
-		logging.Fatal("directory import", "error", err)
-	}
-	if err := importCalendar(c, anthropicKey, *dryRun); err != nil {
-		logging.Fatal("calendar import", "error", err)
+		logging.Fatal("import", "error", err)
 	}
 }
 
-func importDirectory(c client, exporter, website, out string, dryRun bool) error {
+func importData(c client, anthropicKey, exporter, website, out string, dryRun bool) error {
 	slog.Info("exporting from veracross", "into", out)
 	if err := run(exporter, "go", "run", ".", "--out", out); err != nil {
 		return fmt.Errorf("veracross export: %w", err)
 	}
-	slog.Info("exporting the school website's staff page", "into", out)
+	slog.Info("exporting the school website", "into", out)
 	if err := run(website, "go", "run", ".", "--out", out); err != nil {
 		return fmt.Errorf("website export: %w", err)
 	}
+	link, err := os.ReadFile(filepath.Join(out, "School Calendar URL.txt"))
+	if err != nil {
+		return fmt.Errorf("read the school calendar link from the website export: %w", err)
+	}
+	calendarURL := strings.TrimSpace(string(link))
+	if calendarURL == "" {
+		return fmt.Errorf("the website export's school calendar link is empty")
+	}
+	if err := importDirectory(c, out, dryRun); err != nil {
+		return fmt.Errorf("directory import: %w", err)
+	}
+	if err := importCalendar(c, anthropicKey, calendarURL, dryRun); err != nil {
+		return fmt.Errorf("calendar import: %w", err)
+	}
+	return nil
+}
+
+func importDirectory(c client, out string, dryRun bool) error {
 	updates, err := readUpdates(out)
 	if err != nil {
 		return fmt.Errorf("read classroom updates: %w", err)

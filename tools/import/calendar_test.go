@@ -42,16 +42,3 @@ func TestFetch(t *testing.T) {
 		t.Fatalf("not found: %v, %d calls", err, calls404)
 	}
 }
-
-func TestFindPDF(t *testing.T) {
-	got, err := findPDF([]byte(`<a href="/uploads/Year&amp;Days.pdf">x</a><a href="other.pdf">`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := "https://www.heliosschool.org/uploads/Year&Days.pdf"; got != want {
-		t.Fatalf("got %q, want %q", got, want)
-	}
-	if _, err := findPDF([]byte("no link")); err == nil {
-		t.Fatal("a page with no pdf link")
-	}
-}

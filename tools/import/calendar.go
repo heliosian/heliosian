@@ -9,14 +9,11 @@ import (
 	"log/slog"
 	"mime/multipart"
 	"net/http"
-	"net/url"
 	"os"
-	"regexp"
 	"time"
 
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
-	"golang.org/x/net/html"
 
 	"heliosian/internal/blob"
 	"heliosian/internal/cells"
@@ -93,24 +90,6 @@ func fetch(address string) ([]byte, error) {
 	}
 }
 
-var pdfLink = regexp.MustCompile(`href="([^"]+\.pdf)"`)
-
-func findPDF(page []byte) (string, error) {
-	match := pdfLink.FindSubmatch(page)
-	if match == nil {
-		return "", fmt.Errorf("no pdf link on %s", db.SchoolCalendarPage)
-	}
-	base, err := url.Parse(db.SchoolCalendarPage)
-	if err != nil {
-		return "", err
-	}
-	link, err := url.Parse(html.UnescapeString(string(match[1])))
-	if err != nil {
-		return "", err
-	}
-	return base.ResolveReference(link).String(), nil
-}
-
 func current(rows db.CalendarRows, hash, reading string) (string, bool) {
 	content := ""
 	for _, c := range rows["CONTENT"] {
@@ -140,16 +119,8 @@ func current(rows db.CalendarRows, hash, reading string) (string, bool) {
 	return doc, sources > 0
 }
 
-func importCalendar(c client, anthropicKey string, dryRun bool) error {
+func importCalendar(c client, anthropicKey, address string, dryRun bool) error {
 	ctx := context.Background()
-	page, err := fetch(db.SchoolCalendarPage)
-	if err != nil {
-		return fmt.Errorf("fetch the school calendar page: %w", err)
-	}
-	address, err := findPDF(page)
-	if err != nil {
-		return err
-	}
 	pdf, err := fetch(address)
 	if err != nil {
 		return fmt.Errorf("fetch the year calendar pdf: %w", err)
