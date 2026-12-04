@@ -32,6 +32,3 @@ Last verified: bff8f634
 - Show Loop email messages
   Loop pages show only an email's metadata, though the raw message is stored. Show the rendered message and its attachments to the list's members and managers.
   Issue: https://github.com/heliosian/heliosian/issues/168
-- Add public view for Celebrate
-  Give Celebrate a public view so alumni with tickets can get in.
-  Issue: https://github.com/heliosian/heliosian/issues/25
