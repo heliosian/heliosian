@@ -55,7 +55,7 @@ func (iv *Invitations) run() {
 			for _, d := range changes {
 				iv.react(ctx, d)
 			}
-			iv.tellGifts(ctx, changes)
+			iv.tellSales(ctx, changes)
 			iv.pass(ctx)
 		case <-iv.kick:
 			if iv.started.Load() {
@@ -735,48 +735,114 @@ func (iv *Invitations) react(ctx context.Context, d delivery) {
 	}
 }
 
-func (iv *Invitations) tellGifts(ctx context.Context, changes []delivery) {
+type saleKey struct{ event, buyer string }
+
+type sale struct {
+	tickets, gifts, giftNames []string
+	cents                     int
+}
+
+func (m *Model) freeHolding(d delivery) (store.Row, bool) {
+	c := d.change
+	if d.env.System != ticketSystem || c.New == nil {
+		return nil, false
+	}
+	var group, person string
+	switch {
+	case c.Table == "MEMBER" && memberAs(c.New) == "yes" && (c.Old == nil || memberAs(c.Old) != "yes"):
+		group, person = c.New["group"], c.New["person"]
+	case c.Table == "PAYMENT" && c.Old != nil && c.Old["status"] == "" && c.New["status"] == "cancelled":
+		group, person = c.New["group"], c.New["for"]
+	default:
+		return nil, false
+	}
+	t, ok := m.Table("GROUP").Get(group)
+	if !ok || t["kind"] != "ticket" {
+		return nil, false
+	}
+	row, held := m.Table("MEMBER").Find(group, person)
+	if _, billed := m.paymentFor(t, person); !held || billed || memberAs(row) != "yes" {
+		return nil, false
+	}
+	return row, true
+}
+
+func (iv *Invitations) tellSales(ctx context.Context, changes []delivery) {
 	m := iv.s.Model()
-	type gift struct{ event, giver string }
-	order := []gift{}
-	given := map[gift][]store.Row{}
+	order := []saleKey{}
+	sales := map[saleKey]*sale{}
+	saleOf := func(event, buyer string) *sale {
+		key := saleKey{event, buyer}
+		if sales[key] == nil {
+			order = append(order, key)
+			sales[key] = &sale{}
+		}
+		return sales[key]
+	}
 	for _, d := range changes {
 		c := d.change
-		if d.env.Mode == "import" || c.Table != "PAYMENT" || c.New == nil || c.New["status"] != "paid" || (c.Old != nil && c.Old["status"] == "paid") || c.New["stripe_checkout"]+c.New["stripe_invoice"] == "" {
+		if d.env.Mode == "import" {
 			continue
 		}
-		item, ok := m.Table("GROUP").Get(c.New["group"])
-		if !ok || item["kind"] != "item" {
+		if row, ok := m.freeHolding(d); ok {
+			t, _ := m.Table("GROUP").Get(row["group"])
+			s := saleOf(t["parent"], row["added_by"])
+			s.tickets = append(s.tickets, fmt.Sprintf("%s · %s · Free", m.placeName(row["person"]), t["name"]))
 			continue
 		}
-		key := gift{item["parent"], c.New["person"]}
-		if _, seen := given[key]; !seen {
-			order = append(order, key)
+		if c.Table != "PAYMENT" || c.New == nil || c.New["status"] != "paid" || (c.Old != nil && c.Old["status"] == "paid") || c.New["stripe_checkout"]+c.New["stripe_invoice"] == "" {
+			continue
 		}
-		given[key] = append(given[key], c.New)
+		g, ok := m.Table("GROUP").Get(c.New["group"])
+		if !ok || (g["kind"] != "ticket" && g["kind"] != "item") {
+			continue
+		}
+		s := saleOf(g["parent"], c.New["person"])
+		s.cents += centsOf(c.New["amount"])
+		if g["kind"] == "ticket" {
+			s.tickets = append(s.tickets, fmt.Sprintf("%s · %s · $%s", m.placeName(c.New["for"]), g["name"], c.New["amount"]))
+			continue
+		}
+		s.giftNames = append(s.giftNames, g["name"])
+		s.gifts = append(s.gifts, fmt.Sprintf("%s · $%s", g["name"], c.New["amount"]))
 	}
 	for _, key := range order {
 		g, ok := m.Table("GROUP").Get(key.event)
-		to := without(m.hostsOf(g), key.giver)
+		to := without(m.hostsOf(g), key.buyer)
 		if !ok || g["kind"] != "event" || len(to) == 0 {
 			continue
 		}
-		total := 0
-		names, lines := []string{}, []string{}
-		for _, p := range given[key] {
-			item, _ := m.Table("GROUP").Get(p["group"])
-			total += centsOf(p["amount"])
-			names = append(names, item["name"])
-			lines = append(lines, fmt.Sprintf("%s · $%s", item["name"], p["amount"]))
-		}
-		who := m.nameOf(key.giver)
+		s := sales[key]
+		who, total := m.nameOf(key.buyer), "$"+dollarsOf(s.cents)
 		l := iv.letter(g, iv.linkFor(m, g, to[0], ""))
-		l.Heading = fmt.Sprintf("%s gave $%s", who, dollarsOf(total))
-		l.Intro = fmt.Sprintf("%s paid $%s for %s.", who, dollarsOf(total), g["name"])
-		l.Rows = [][2]string{{"Gave", strings.Join(lines, "\n")}, {"Email", m.addressOf(key.giver)}}
+		var subject string
+		count := fmt.Sprintf("%d tickets", len(s.tickets))
+		if len(s.tickets) == 1 {
+			count = "a ticket"
+		}
+		switch {
+		case len(s.tickets) == 0:
+			l.Heading = fmt.Sprintf("%s gave %s", who, total)
+			l.Intro = fmt.Sprintf("%s paid %s for %s.", who, total, g["name"])
+			subject = fmt.Sprintf("%s gave %s: %s", who, total, strings.Join(s.giftNames, ", "))
+		case s.cents == 0:
+			l.Heading = fmt.Sprintf("%s took %s", who, count)
+			l.Intro = fmt.Sprintf("%s took %s to %s at no charge.", who, count, g["name"])
+			subject = l.Heading
+		default:
+			l.Heading = fmt.Sprintf("%s bought %s", who, count)
+			l.Intro = fmt.Sprintf("%s paid %s for %s.", who, total, g["name"])
+			subject = fmt.Sprintf("%s: %s", l.Heading, total)
+		}
+		if len(s.tickets) > 0 {
+			l.Rows = append(l.Rows, [2]string{"Tickets", strings.Join(s.tickets, "\n")})
+		}
+		if len(s.gifts) > 0 {
+			l.Rows = append(l.Rows, [2]string{"Gave", strings.Join(s.gifts, "\n")})
+		}
+		l.Rows = append(l.Rows, [2]string{"Email", m.addressOf(key.buyer)})
 		l.Button = "Open the invitation"
-		subject := fmt.Sprintf("[%s] %s gave $%s: %s", g["name"], who, dollarsOf(total), strings.Join(names, ", "))
-		iv.sendNow(ctx, m, g, "notice", to, l.Message(subject, nil, nil, nil))
+		iv.sendNow(ctx, m, g, "notice", to, l.Message(fmt.Sprintf("[%s] %s", g["name"], subject), nil, nil, nil))
 	}
 }
 

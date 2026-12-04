@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"heliosian/internal/access"
+	"heliosian/internal/mail"
 )
 
 type ticketSetup struct {
@@ -578,6 +579,71 @@ func TestHostsHearOfAPaidAddOn(t *testing.T) {
 	}
 	if got := heard(); !strings.Contains(got[0], "gave $85: Cover a staff ticket, Donation") {
 		t.Errorf("the hosts' mail reads %v", got)
+	}
+}
+
+func TestHostsHearOfTicketSales(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	heard := func(want int) []mail.Message {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			out := []mail.Message{}
+			for _, msg := range h.sender.Messages() {
+				if strings.HasPrefix(msg.Subject, "[Fondue Night]") {
+					out = append(out, msg)
+				}
+			}
+			if len(out) >= want {
+				return out
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("the hosts heard %d times, not %d", len(out), want)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	if rec, _ := h.buy(rowan, map[string]any{
+		"tickets": []map[string]any{{"type": ts.adult, "person": parent}, {"type": ts.childcare, "person": student}},
+		"items":   []map[string]any{{"item": ts.donation, "amount": "10"}},
+	}); rec.Code != http.StatusOK {
+		t.Fatalf("buying answered %d %s", rec.Code, rec.Body)
+	}
+	paid := []Edit{}
+	for _, group := range []string{ts.adult, ts.childcare, ts.donation} {
+		for _, p := range h.s.Model().Table("PAYMENT").Referencing("group", group) {
+			paid = append(paid, Edit{Set: p["id"], Cells: map[string]any{"status": "paid", "stripe_checkout": "cs_paid"}})
+		}
+	}
+	if _, err := Write(t.Context(), h.s, access.System(stripeSystem), Env{System: stripeSystem, Now: testNow}, Batch{Batch: paid}); err != nil {
+		t.Fatal(err)
+	}
+	sold := heard(1)[0]
+	if !strings.HasSuffix(sold.Subject, "bought 2 tickets: $105") {
+		t.Errorf("the sale's subject is %q", sold.Subject)
+	}
+	for _, want := range []string{"Adult · $75", "Childcare · $20", "Donation · $10"} {
+		if !strings.Contains(sold.Text, want) {
+			t.Errorf("the sale's mail lacks %q: %s", want, sold.Text)
+		}
+	}
+	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.staffKid, "name": "Kit Rivera", "child": true}}}); rec.Code != http.StatusOK {
+		t.Fatalf("taking a free ticket answered %d %s", rec.Code, rec.Body)
+	}
+	free := heard(2)[1]
+	if !strings.HasSuffix(free.Subject, "took a ticket") || !strings.Contains(free.Text, "Kit Rivera · Staff Kid · Free") {
+		t.Errorf("the free ticket's mail reads %q: %s", free.Subject, free.Text)
+	}
+	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.pwyw, "person": avery, "amount": "20"}}}); rec.Code != http.StatusOK {
+		t.Fatalf("picking a ticket answered %d %s", rec.Code, rec.Body)
+	}
+	if rec := h.do(rowan, http.MethodPost, "/api/do/change-ticket", map[string]any{"event": h.event, "person": avery, "type": ts.pwyw, "amount": "0"}); rec.Code != http.StatusOK {
+		t.Fatalf("paying nothing answered %d %s", rec.Code, rec.Body)
+	}
+	all := heard(3)
+	if len(all) != 3 || !strings.Contains(all[2].Text, "Audience · Free") {
+		t.Errorf("after a pick paid nothing the hosts heard %d times: %s", len(all), all[len(all)-1].Text)
 	}
 }
 
