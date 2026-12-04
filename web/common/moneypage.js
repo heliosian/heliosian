@@ -7,18 +7,20 @@ const kinds = [['donation', 'Donations'], ['ticket', 'Ticket sales'], ['party', 
 
 export async function invitationMoney(inv) {
   const sold = `(select GROUP.id (= parent ${JSON.stringify(inv.id)}) (in kind "ticket" "item"))`;
-  const a = await queries({paid: `(from PAYMENT (where (in group ${sold}) (!= status "cancelled")) (include person for group) (columns person for group amount added status))`});
+  const a = await queries({paid: `(from PAYMENT (where (in group ${sold}) (= status "paid")) (include person for group) (columns person for group amount added))`});
   const people = a.paid.resources.PERSON || {};
   const groups = a.paid.resources.GROUP || {};
   const nameOf = id => (people[id] && people[id].name_show) || '';
   return rowsOf(a.paid, 'PAYMENT').map(p => {
     const group = groups[p.group] || {};
-    return {added: p.added || '', status: p.status || '', amount: p.amount, kind: group.kind === 'item' ? 'donation' : 'ticket', payer: nameOf(p.person) || 'Someone', what: [group.name, p.for && p.for !== p.person ? `for ${nameOf(p.for) || 'a guest'}` : ''].filter(Boolean).join(' ')};
+    return moneyEntry(p, group.kind === 'item' ? 'donation' : 'ticket', nameOf(p.person), nameOf(p.for), group.name);
   });
 }
 
-function standing(status) {
-  return status === 'paid' ? 'Paid' : status === 'requested' ? 'Invoiced' : 'Not paid';
+export function moneyEntry(p, kind, payer, guest, what) {
+  const buyer = payer || 'Someone';
+  const other = p.for && p.for !== p.person;
+  return {added: p.added || '', amount: p.amount, kind, who: other ? guest || 'A guest' : buyer, what, buyer: other ? `bought by ${buyer}` : ''};
 }
 
 function totals(rows) {
@@ -29,23 +31,23 @@ function totals(rows) {
     table.append(tr);
     return tr;
   };
-  const sum = (list, paid) => money(list.filter(r => (r.status === 'paid') === paid).reduce((n, r) => n + (centsOf(r.amount) || 0), 0));
-  line('th', '', 'Received', 'Not paid yet');
+  const sum = list => money(list.reduce((n, r) => n + (centsOf(r.amount) || 0), 0));
+  line('th', '', 'Received');
   for (const [kind, words] of kinds) {
     const own = rows.filter(r => r.kind === kind);
     if (own.length) {
-      line('td', words, sum(own, true), sum(own, false));
+      line('td', words, sum(own));
     }
   }
-  line('td', 'Total', sum(rows, true), sum(rows, false)).className = 'money-sum';
+  line('td', 'Total', sum(rows)).className = 'money-sum';
   return table;
 }
 
 function paymentRow(r) {
   const row = el('div', 'money-row');
   const words = el('div', 'money-words');
-  words.append(el('div', 'money-who', r.payer), el('div', 'money-what', [r.what, r.added.slice(0, 10)].filter(Boolean).join(' · ')));
-  row.append(words, el('span', 'money-state' + (r.status === 'paid' ? ' is-paid' : ''), standing(r.status)), el('strong', 'money-amount', money(centsOf(r.amount) || 0)));
+  words.append(el('div', 'money-who', r.who), el('div', 'money-what', [r.what, r.buyer, r.added.slice(0, 10)].filter(Boolean).join(' · ')));
+  row.append(words, el('strong', 'money-amount', money(centsOf(r.amount) || 0)));
   return row;
 }
 

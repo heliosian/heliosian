@@ -2,16 +2,15 @@ import {state, celebration, shownCelebration, party} from '../state.js';
 import {el} from '/elements.js';
 import {setTitle} from '/shell.js';
 import {themedPage, pageHeadMain} from '../chrome.js';
-import {moneyBody, invitationMoney} from '/moneypage.js';
+import {moneyBody, moneyEntry, invitationMoney} from '/moneypage.js';
 
 function partyMoney(c) {
-  return state.model.payments.filter(p => p.status !== 'cancelled').flatMap(p => {
+  return state.model.payments.filter(p => p.status === 'paid').flatMap(p => {
     const found = party(p.group);
     if (!(p.group === c.id || (found && found.celebration === c.id))) {
       return [];
     }
-    const what = [found ? found.title : p.name || c.title, p.for && p.for !== p.person ? `for ${p.forName || 'a guest'}` : ''].filter(Boolean).join(' ');
-    return [{added: p.added || '', status: p.status || '', amount: p.amount, kind: 'party', payer: p.payerName || p.payerEmail || 'Someone', what}];
+    return [moneyEntry(p, 'party', p.payerName || p.payerEmail, p.forName, found ? found.title : p.name || c.title)];
   });
 }
 

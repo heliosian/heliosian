@@ -26,3 +26,5 @@ Last verified: bff8f634
 
 # Issues
 
+- Fix the failing page preload test
+  Add `/history.js` to the module preloads in `web/wiki/index.html`; `TestEveryPagePreloadsItsWholeModuleGraph` in `internal/app/preload_test.go` fails without it.

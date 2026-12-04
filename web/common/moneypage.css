@@ -26,8 +26,4 @@
 
 .money-what { font-size: 13px; color: var(--muted); }
 
-.money-state { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
-
-.money-state.is-paid { color: var(--yes-text, #1d6b48); }
-
 .money-amount { min-width: 4.5em; text-align: right; }
