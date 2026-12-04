@@ -22,15 +22,16 @@ A registration that also draws pages (`RegisterInvitations`, `RegisterDashboard`
 
 Every app's mux also carries the opt-in form at `/optin`; stored bytes are served by `/api/blob/` alone (`docs/datamodel.md`, The query API). Sign-in's own routes (`/auth/…`, Spoof Mode's `/auth/spoof`) are `internal/auth`'s, registered on each mux with the gate (`docs/toolbar.md`, Spoof Mode).
 
-## On one host
+## Routes by host
 
-What an app adds outside `/api/` is only what it alone needs, registered in `internal/app/wiring.go`:
+Each app's routes outside the shared routers are registered in `internal/app/wiring.go`.
 
 - **Heliosian** — its page and `/admin` (`HomePages` in `internal/db/homepages.go`) and its share card.
 - **Helios Who?** — its pages, `GET /maps.js` and its about card (`registerDirectoryPages` in `internal/app/directory.go`).
-- **Helios When** — its page shell for each address, the feeds (`/open/feed/`), share cards and previews (`WhenPages`), the outside guest's routes (`RegisterInvitations`), the delivery webhook `POST /hooks/events`, and the calendar watch's hook (Cloud Run only).
+- **Helios When** — its page shell, feeds (`/open/feed/`), share cards and previews, the outside guest page and its routes (`/ext/{token}` and `/open/ext/`), the invitation reply webhook (`POST /hooks/replies/mime`), the delivery webhook (`POST /hooks/events`), and the calendar watch's hook (Cloud Run only).
 - **HCA-Team** — its page shell, share cards and redirects (`ActivityPages`).
-- **Helios Celebrate** — share cards, previews and redirects (`PartyPages`).
+- **Helios Celebrate** — its page shell, share cards, previews and redirects (`PartyPages`), the signed-out celebration routes (`/open/celebrate/`), Gather's outside guest page and invitation routes (`/ext/{token}`, `/open/ext/`, and `/open/invitation/`), payment links (`/open/pay/{token}`), and the Stripe webhook (`POST /open/payments/stripe`).
+- **Helios Gather** — its invitation pages, share cards and previews (`WhenPages.RegisterGather`), the outside guest page and invitation routes (`/ext/{token}`, `/open/ext/`, and `/open/invitation/`), and payment links (`/open/pay/{token}`).
 - **Helios Staff Birthdays** — its page shell and about card.
 - **Helios Loop** — its page shell and about card, the list mail's hook `POST /hooks/mail/mime` and unsubscribe page (`RegisterListMail`), and the delivery webhook.
 - **Helios Ask** — its page and the school mail's hook `POST /hooks/mail/mime` (`RegisterMailHook` in `internal/db/mailhook.go`, `docs/datamodel.md`, Documents).

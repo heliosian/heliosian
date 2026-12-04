@@ -36,7 +36,7 @@ func celebrationPageChecked(m *Model, c Change) ([]Edit, error) {
 	}
 	slug := c.New["slug"]
 	if strings.HasPrefix(slug, "_button-") && !celebrationButtonLink.MatchString(c.New["body"]) {
-		return nil, access.Invalid("a button's link is a path on this site or an https address, not %q", c.New["body"])
+		return nil, access.Invalid("a button link must be a site path like /parties or start with http:// or https:// (got %q)", c.New["body"])
 	}
 	if !celebrationMenuRow.MatchString(slug) && (!celebrationPageSlug.MatchString(slug) || len(slug) > celebrationPageSlugLimit) {
 		return nil, access.Invalid("a page's address is lowercase letters, digits and single hyphens, at most %d, not %q", celebrationPageSlugLimit, slug)

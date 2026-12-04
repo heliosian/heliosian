@@ -1596,14 +1596,16 @@ function siteLink(href) {
   return /^https?:\/\/\S+$/.test(href) || sitePath.test(href);
 }
 
-function linkPick(c, page, current) {
+const buttonLinkHelp = 'Use a site path like /parties or a link starting with http:// or https://.';
+
+function linkPick(c, page, current, hint = '') {
   const where = el('select');
   for (const [label, path] of pageDestinations(c, page)) {
     where.append(new Option(label, path));
   }
   where.append(new Option('Another link…', ''));
-  const url = text('', {placeholder: 'https://…'});
-  const urlField = field('Link', url);
+  const url = text('', {placeholder: '/parties or https://…'});
+  const urlField = field('Link', url, hint);
   if (current) {
     const known = [...where.options].some(o => o.value === current);
     where.value = known ? current : '';
@@ -1618,7 +1620,7 @@ function linkPick(c, page, current) {
 
 function insertPageButton(body, c, page) {
   const words = text('', {required: true, maxLength: 60, placeholder: 'Get tickets'});
-  const pick = linkPick(c, page);
+  const pick = linkPick(c, page, '', 'Replace each closing parenthesis with %29.');
   const status = el('small', 'describe-status');
   const form = el('div');
   const actions = el('div', 'modal-actions');
@@ -1631,7 +1633,7 @@ function insertPageButton(body, c, page) {
       return;
     }
     if (!siteLink(href)) {
-      status.textContent = 'A link starts with https://';
+      status.textContent = buttonLinkHelp;
       return;
     }
     const line = `> [!button] [${words.value.trim().replace(/[[\]]/g, '')}](${href})`;
@@ -1652,8 +1654,8 @@ function insertPageButton(body, c, page) {
 }
 
 const pageAudiences = [
-  ['', 'Public', () => 'Anyone with the link, signed in or not.'],
-  ['helios', 'Helios Only', () => 'Anyone signed in to Helios.'],
+  ['', 'Public', () => 'Everyone who can open this celebration, including visitors when it’s public.'],
+  ['helios', 'Helios Only', () => 'Anyone signed in who can open this celebration.'],
   ['invited', 'Only Invited', c => (c.inv ? 'Families on the invitation’s guest list.' : 'Families on the invitation’s guest list. This celebration has no invitation, so only those who run it will see this page.')],
   ['private', 'Hidden', () => 'Nobody sees it in the menu, you included.'],
 ];
@@ -1840,7 +1842,7 @@ function openFootButton(celebrationId, entry, after) {
     submit: () => {
       const body = pick.href();
       if (!siteLink(body)) {
-        throw new Error('A link starts with https://');
+        throw new Error(buttonLinkHelp);
       }
       const cells = {title: words.value.trim(), body, audience: audience.input.value};
       if (entry) {
