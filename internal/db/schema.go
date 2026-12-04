@@ -647,7 +647,7 @@ var Tables = []Table{
 		Name:        "CELEBRATION_PAGE",
 		Sheet:       GroupsSheet,
 		Unique:      []string{"group", "slug"},
-		Description: "A page a celebration's admins add to Celebrate at an address they choose - sponsors, a schedule, a FAQ - shown under that celebration alone, to everyone who sees it; a row whose slug starts with an underscore instead sets one of the site's own menu buttons.",
+		Description: "A page a celebration's admins add to Celebrate at an address they choose - sponsors, a schedule, a FAQ - shown under that celebration alone. Whoever runs the celebration sees every page; who else reads it is its audience. A row whose slug starts with an underscore instead sets one of the site's own menu buttons.",
 		Columns: []Column{
 			ident(CelebrationPagePrefix),
 			ref("group", "GROUP").required().about("The celebration it belongs to."),

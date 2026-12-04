@@ -105,7 +105,7 @@ function categoriesCard() {
 function pagesCard() {
   const card = el('div', 'card');
   card.append(el('h2', '', 'Pages'));
-  card.append(el('div', 'hint', 'Pages of your own at an address you choose, listed in the menu in this order. Each belongs to one celebration: it shows only while that celebration is the one shown, and everyone who sees the celebration sees its pages.'));
+  card.append(el('div', 'hint', 'Pages of your own at an address you choose, listed in the menu in this order. Each belongs to one celebration: it shows only while that celebration is the one shown. The tag beside its name says who sees it, and whoever runs the celebration sees every page.'));
   let shown = firstRan(state.celebration);
   const holder = el('div');
   const status = el('span', 'save-status');
