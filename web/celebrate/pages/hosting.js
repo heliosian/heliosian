@@ -1,4 +1,4 @@
-import {state, allows, canApprove, hostedParties, pendingParties, partyPath, whenLine, money, canHost} from '../state.js';
+import {state, allows, canApprove, hostedParties, pendingParties, parties, shownCelebration, partyPath, whenLine, money, canHost} from '../state.js';
 import {el, link, button, imageThumb, svg} from '/elements.js';
 import {tabStrip} from '/tabs.js';
 import {hostingShown, themedPage, pageHeadMain, siteName} from '../chrome.js';
@@ -7,6 +7,12 @@ import {openParty, setPartyStatus} from '../edit.js';
 import {availabilityBadge} from '../cards.js';
 
 let query = '';
+
+const intros = {
+  mine: 'The parties you run. Open one to see who is coming, offer waitlist places, and change its settings.',
+  approvals: 'Parties from any year waiting for an admin to approve them.',
+  all: 'Every party in this celebration, whoever hosts it.',
+};
 
 function hostRow(p) {
   const row = link(partyPath(p), 'row is-link' + (p.status !== 'Open' ? ' is-muted' : ''));
@@ -46,8 +52,9 @@ export function hostingPage() {
   setTitle('Hosting');
   const page = themedPage();
   const head = el('div', 'page-head');
-  const main = pageHeadMain('Hosting', siteName() && `${siteName()} · Your parties`);
-  main.append(el('p', 'page-intro', 'The parties you run. Open one to see who is coming, offer waitlist places, and change its settings.'));
+  const main = pageHeadMain('Hosting', siteName());
+  const intro = el('p', 'page-intro');
+  main.append(intro);
   head.append(main);
   if (canHost()) {
     head.append(button('Donate a Party', 'plus', 'button', () => openParty(null)));
@@ -61,7 +68,7 @@ export function hostingPage() {
     items.push({key: 'approvals', label: 'Approval Needed', count: pendingParties().length});
   }
   if (allows('celebrate.see-all')) {
-    items.push({key: 'all', label: 'All Parties', count: state.model.parties.length});
+    items.push({key: 'all', label: 'All Parties', count: parties(shownCelebration()).length});
   }
   state.hostingTab = hostingShown();
   if (!items.some(i => i.key === state.hostingTab)) {
@@ -75,7 +82,8 @@ export function hostingPage() {
       renderChrome();
     }));
     body.replaceChildren();
-    let list = state.hostingTab === 'mine' ? hostedParties() : state.hostingTab === 'approvals' ? pendingParties() : state.model.parties;
+    intro.textContent = intros[state.hostingTab];
+    let list = state.hostingTab === 'mine' ? hostedParties() : state.hostingTab === 'approvals' ? pendingParties() : parties(shownCelebration());
     list = list.filter(p => !query || p.title.toLowerCase().includes(query));
     const panel = el('div', 'panel');
     if (!list.length) {

@@ -640,6 +640,10 @@ export function canApprove(p) {
   return p.can.status && p.status === 'Pending';
 }
 
+export function seesAllHosting() {
+  return allows('celebrate.see-all') && parties(shownCelebration()).length > 0;
+}
+
 export function hostedParties() {
   return state.model.parties.filter(p => p.hosting && p.celebration === shownCelebration());
 }

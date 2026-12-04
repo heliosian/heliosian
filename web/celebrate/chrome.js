@@ -1,4 +1,4 @@
-import {state, me, anyAllowance, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, celebrationPagePath, guestsPath, managePath, questionsPath, notesPath, rsvpPath, photosPath, highlightYears, menuEntry, menuList, footList} from './state.js';
+import {state, me, anyAllowance, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, celebrationPagePath, guestsPath, managePath, questionsPath, notesPath, rsvpPath, photosPath, highlightYears, menuEntry, menuList, footList, seesAllHosting} from './state.js';
 import {el, svg, link, button} from '/elements.js';
 import {initShell, appSymbol} from '/shell.js';
 import {initResults, showResults, closeResults, resultDay} from '/searchmenu.js';
@@ -12,7 +12,7 @@ import {themed, sealMark} from '/themes.js';
 const primary = [
   {href: '/', icon: 'app', label: 'Parties', shown: () => parties().length || !shownInvitation()},
   {href: '/my', icon: 'home', label: "My Family's Parties", count: () => familyParties().length, quiet: true},
-  {href: '/hosting', icon: 'star', label: 'Hosting', count: () => hostedParties().length},
+  {href: '/hosting', icon: 'star', label: 'Hosting', count: () => hostedParties().length, kept: seesAllHosting},
   {href: '/approvals', icon: 'hourglass', label: 'Approval Needed', admin: true, count: () => pendingParties().length},
 ];
 
@@ -21,7 +21,7 @@ function familyParties() {
 }
 
 function navItems() {
-  return primary.map(item => ({...item, n: item.count ? item.count() : 0})).filter(item => (!item.admin || anyAllowance()) && (!item.count || item.n) && (!item.shown || item.shown()));
+  return primary.map(item => ({...item, n: item.count ? item.count() : 0})).filter(item => (!item.admin || anyAllowance()) && (!item.count || item.n || (item.kept && item.kept())) && (!item.shown || item.shown()));
 }
 
 export function shownTabs(onList) {
@@ -338,7 +338,7 @@ function fillTabbar(bar) {
   if (photosShown() && photos.shown) {
     bar.append(tab(photosPath(), 'image', photos.label, location.pathname === photosPath()));
   }
-  if (hostedParties().length) {
+  if (hostedParties().length || seesAllHosting()) {
     bar.append(tab('/hosting', 'star', 'Host', location.pathname === '/hosting'));
   } else if (canHost() && entryFor('_donate').shown) {
     const host = tab('#', 'star', 'Host', false);
