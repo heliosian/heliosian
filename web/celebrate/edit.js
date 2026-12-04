@@ -1655,7 +1655,7 @@ const pageAudiences = [
   ['', 'Public', () => 'Anyone with the link, signed in or not.'],
   ['helios', 'Helios Only', () => 'Anyone signed in to Helios.'],
   ['invited', 'Only Invited', c => (c.inv ? 'Families on the invitation’s guest list.' : 'Families on the invitation’s guest list. This celebration has no invitation, so only those who run it will see this page.')],
-  ['private', 'Private', () => 'Only Celebrate admins and the invitation’s co-hosts.'],
+  ['private', 'Hidden', () => 'Nobody sees it in the menu, you included.'],
 ];
 
 function audienceLabel(value) {

@@ -436,7 +436,7 @@ export function menuEntry(c, slug) {
   const own = row && row.title && row.title !== slug ? row.title : '';
   const standard = def.label(c);
   return {
-    slug, row, own, standard, label: own || standard, shown: !row || Boolean(row.title),
+    slug, row, own, standard, label: own || standard, shown: !row || (Boolean(row.title) && row.audience !== 'private'),
     audience: (row && row.audience) || '', hasAudience: Boolean(def.audience), order: row ? row.order : '',
     invite: def.invite || null, custom: Boolean(def.custom), href: (row && row.body) || '',
   };

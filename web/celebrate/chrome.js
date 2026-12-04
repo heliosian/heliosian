@@ -260,7 +260,9 @@ function menuLinks(holder, inv) {
   const targets = menuTargets(inv);
   for (const item of menuList(c)) {
     if (item.page) {
-      holder.append(menuLink(celebrationPagePath(item.page), 'doc', item.page.title));
+      if (item.page.audience !== 'private') {
+        holder.append(menuLink(celebrationPagePath(item.page), 'doc', item.page.title));
+      }
       continue;
     }
     const entry = item.entry;
