@@ -29,10 +29,10 @@ function drawSection(inv, key, section, pageId) {
     return el('div', 'list-page');
   }
   sidebarIn(inv.look);
-  loadPages(inv).then(renderChrome);
-  loadHighlights(inv).then(renderChrome);
+  const pagesReady = loadPages(inv).then(renderChrome);
+  const highlightsReady = loadHighlights(inv).then(renderChrome);
   if (section === 'photos') {
-    return sectionPage(inv, key, 'Photos', photosBody(inv, `/g/${encodeURIComponent(key)}`));
+    return sectionPage(inv, key, 'Photos', photosBody(inv, `/g/${encodeURIComponent(key)}`, highlightsReady));
   }
   if (section === 'guests') {
     return sectionPage(inv, key, guestListWords(inv), guestsBody(inv));
@@ -51,7 +51,7 @@ function drawSection(inv, key, section, pageId) {
   if (section === 'p') {
     opened.add(inv.id);
   }
-  return draw(inv, key, section === 'p' ? pageId : '');
+  return draw(inv, key, section === 'p' ? pageId : '', pagesReady);
 }
 
 function sectionPage(inv, key, title, body) {
@@ -147,7 +147,7 @@ function hostTools(inv, key) {
   return tools;
 }
 
-function draw(inv, key, focus) {
+function draw(inv, key, focus, pagesReady) {
   setTitle(inv.name);
   const page = themed(el('div', 'invite-page'), inv.look);
   const column = el('div', 'invite-column');
@@ -175,7 +175,7 @@ function draw(inv, key, focus) {
   const redraw = async () => fillSide(await loadDetails(inv));
   loadDetails(inv).then(details => {
     if (opened.has(inv.id)) {
-      loadPages(inv).then(() => {
+      pagesReady.then(() => {
         const item = deck(inv, key, focus, above, below);
         if (item.card) {
           showCard(inv, details, stage, false);
@@ -192,7 +192,7 @@ function draw(inv, key, focus) {
       page.classList.remove('is-sealed');
       showCard(inv, details, stage, from);
       fillSide(details);
-      setTimeout(() => loadPages(inv).then(() => deck(inv, key, '', above, below)), 900);
+      setTimeout(() => pagesReady.then(() => deck(inv, key, '', above, below)), 900);
       noteOpened(inv, details);
     });
     stage.replaceChildren(sealed);

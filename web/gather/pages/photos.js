@@ -271,10 +271,10 @@ function photosView(inv) {
   return [head, wall];
 }
 
-export function photosBody(inv, base) {
+export function photosBody(inv, base, highlightsReady) {
   const body = el('div', 'photos-body');
   body.append(el('p', 'highlight-empty', 'Loading…'));
-  loadHighlights(inv).then(() => {
+  highlightsReady.then(() => {
     if (!inv.host && !hasPhotos(inv) && body.isConnected) {
       location.replace(base);
       return;
