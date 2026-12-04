@@ -157,7 +157,6 @@ export async function loadModel() {
     c.inv = row ? inviteOf(row, a.linkedHosted.result.includes(row.id)) : null;
     if (c.inv) {
       c.inv.allPages = pageRows.filter(p => p.group === c.inv.id).map(pageOf);
-      c.inv.pages = c.inv.allPages;
       c.inv.highlights = highlightRows.filter(p => p.highlight === c.inv.id).map(p => ({id: p.id, thumb: `${pictureRoot}${p.id}/thumbnail`, image: `${pictureRoot}${p.id}/image`}));
       c.inv.hostNames = hostRows.filter(m => m.group === c.inv.managers).map(m => nameOf(m.person)).filter(Boolean);
     }

@@ -1591,8 +1591,9 @@ function pageDestinations(c, page) {
   return out;
 }
 
-function insertPageButton(body, c, page) {
-  const words = text('', {required: true, maxLength: 60, placeholder: 'Get tickets'});
+const siteLink = /^(https?:\/\/\S+|\/([^/\\\s]\S*)?)$/;
+
+function linkPick(c, page, current) {
   const where = el('select');
   for (const [label, path] of pageDestinations(c, page)) {
     where.append(new Option(label, path));
@@ -1600,22 +1601,33 @@ function insertPageButton(body, c, page) {
   where.append(new Option('Another link…', ''));
   const url = text('', {placeholder: 'https://…'});
   const urlField = field('Link', url);
-  urlField.hidden = true;
+  if (current) {
+    const known = [...where.options].some(o => o.value === current);
+    where.value = known ? current : '';
+    url.value = known ? '' : current;
+  }
+  urlField.hidden = where.value !== '';
   where.addEventListener('change', () => {
     urlField.hidden = where.value !== '';
   });
+  return {fields: [field('Goes to', where), urlField], href: () => where.value || url.value.trim()};
+}
+
+function insertPageButton(body, c, page) {
+  const words = text('', {required: true, maxLength: 60, placeholder: 'Get tickets'});
+  const pick = linkPick(c, page);
   const status = el('small', 'describe-status');
   const form = el('div');
   const actions = el('div', 'modal-actions');
   let shut = () => {};
   actions.append(button('Insert', 'plus', 'button', () => {
-    const href = where.value || url.value.trim();
+    const href = pick.href();
     status.classList.add('error');
     if (!words.value.trim()) {
       status.textContent = 'Give the button its words.';
       return;
     }
-    if (!/^https?:\/\/\S+$/.test(href) && !href.startsWith('/')) {
+    if (!siteLink.test(href)) {
       status.textContent = 'A link starts with https://';
       return;
     }
@@ -1631,7 +1643,7 @@ function insertPageButton(body, c, page) {
     shut();
     body.focus();
   }), status);
-  form.append(field('Words on the button', words, '', true), field('Goes to', where), urlField, actions);
+  form.append(field('Words on the button', words, '', true), ...pick.fields, actions);
   ({shut} = popup('Insert a button', form));
   words.focus();
 }
@@ -1817,28 +1829,14 @@ function openMenuEntry(celebrationId, slug, after) {
 function openFootButton(celebrationId, entry, after) {
   const c = celebration(celebrationId);
   const words = text(entry ? entry.label : '', {required: true, maxLength: 60, placeholder: 'Get tickets'});
-  const where = el('select');
-  for (const [label, path] of pageDestinations(c, null)) {
-    where.append(new Option(label, path));
-  }
-  where.append(new Option('Another link…', ''));
-  const url = text('', {placeholder: 'https://…'});
-  const urlField = field('Link', url);
-  if (entry) {
-    where.value = [...where.options].some(o => o.value === entry.href) ? entry.href : '';
-    url.value = where.value ? '' : entry.href;
-  }
-  urlField.hidden = where.value !== '';
-  where.addEventListener('change', () => {
-    urlField.hidden = where.value !== '';
-  });
+  const pick = linkPick(c, null, entry ? entry.href : '');
   const audience = audiencePick(c, entry ? entry.audience : '', '');
   openModal(entry ? `Edit the ${entry.label} button` : 'Add a button', [
-    field('Words on the button', words, '', true), field('Goes to', where), urlField, audience.field,
+    field('Words on the button', words, '', true), ...pick.fields, audience.field,
   ], {
     submit: () => {
-      const body = where.value || url.value.trim();
-      if (!/^(https?:\/\/\S+|\/([^/\s]\S*)?)$/.test(body)) {
+      const body = pick.href();
+      if (!siteLink.test(body)) {
         throw new Error('A link starts with https://');
       }
       const cells = {title: words.value.trim(), body, audience: audience.input.value};
