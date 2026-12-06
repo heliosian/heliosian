@@ -156,7 +156,7 @@ const homeQueries = since => ({
   audiences: '(from GROUP (where (or (in id (select WIDGET.visible_to)) (in id (select APP.visible_to)) (in id (select GROUP.visible_to (in parent (select WIDGET.group)))))) (columns name slug kind listed added_by))',
   audienceMembers: '(from MEMBER (where (= member "yes") (or (in group (select WIDGET.visible_to)) (in group (select APP.visible_to)) (in group (select GROUP.visible_to (in parent (select WIDGET.group)))))) (include person) (columns group person))',
   audienceRules: '(from RULE (where (or (in group (select WIDGET.visible_to)) (in group (select APP.visible_to)) (in group (select GROUP.visible_to (in parent (select WIDGET.group)))))) (order order asc) (columns group order exclude target replace_with within person search))',
-  mail: `(from DOCUMENT (where (= kind "mail") (blank parent) (>= published "${since}")) (order published desc) (columns name published summary key_points repeats message))`,
+  mail: `(from DOCUMENT (where (in id (addressed_mail "${since}")) (blank message)) (order published desc) (columns name published summary key_points repeats))`,
   marks: '(from TODO_MARK (where (= person @viewer)) (columns todo state changed))',
   recentTodos: `(from TODO (where (in id (mail_todos "${since}"))) (columns id))`,
   todos: `(from TODO
@@ -164,7 +164,7 @@ const homeQueries = since => ({
     (include document) (columns document point title summary details link due order))`,
   sentTo: `(from DOCUMENT_GROUP
     (where (= relation "sent_to") (or
-      (in document (select DOCUMENT.id (= kind "mail") (blank parent) (>= published "${since}")))
+      (in document (select DOCUMENT.id (in id (addressed_mail "${since}")) (blank message)))
       (in document (select TODO.document (or (in id (mail_todos "${since}")) (in id (select TODO_MARK.todo (= person @viewer))))))))
     (include group) (columns document group))`,
 });
@@ -255,7 +255,7 @@ function mailModel(h, today) {
     return current || t.me.state === 'saved';
   });
   todos.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || b.source.date.localeCompare(a.source.date) || a.title.localeCompare(b.title));
-  const school = rowsOf(h.mail, 'DOCUMENT').filter(d => !d.message).map(d => {
+  const school = rowsOf(h.mail, 'DOCUMENT').map(d => {
     const repeats = {};
     for (const line of (d.repeats || '').split('\n')) {
       const [point, todo] = line.split(':').map(s => s.trim());

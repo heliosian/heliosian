@@ -177,26 +177,46 @@ func TestHomeAndCalendarQueriesProbe(t *testing.T) {
 	}
 }
 
-func TestHomeRemindersFollowTheMailAudience(t *testing.T) {
+func TestHomeInboxAndRemindersFollowTheMailAudience(t *testing.T) {
 	s := sample(t)
 	const manager = "per00000020001"
 	const classroom = "grp00000000030"
 	const message = "doc00000000202"
+	const schoolMail = "doc00000000201"
 	const reminder = "tdo00000000203"
 	const schoolwide = "tdo00000000201"
 	apply(t, s, []Edit{{Set: classroom, Cells: map[string]any{"managed_by": "grp00000000003"}}})
 	src := readSource(t, "../../web/home/state.js")
 	qs := jsObject(t, map[string]string{"since": "2026-10-01"}, src, "const homeQueries = since => ({", "")
-	if !slices.Contains(ids(as(t, s, manager, qs["mail"]), "id"), message) {
-		t.Fatal("the list manager cannot see the classroom email in the Inbox")
+	if rows := as(t, s, manager, `(from DOCUMENT (where (= id "`+message+`")))`); len(rows) != 1 {
+		t.Fatal("the list manager cannot read the classroom document")
+	}
+	if !slices.Contains(ids(as(t, s, manager, qs["mail"]), "id"), schoolMail) {
+		t.Error("the list manager cannot see a message sent to staff in the Inbox")
 	}
 	if !slices.Contains(ids(as(t, s, manager, qs["todos"]), "id"), schoolwide) {
 		t.Error("the list manager cannot see a reminder sent to staff")
 	}
 	for viewer, want := range map[string]bool{manager: false, parent: true, staff: false} {
+		if seen := slices.Contains(ids(as(t, s, viewer, qs["mail"]), "id"), message); seen != want {
+			t.Errorf("classroom email in Inbox for %s: shown %t, want %t", viewer, seen, want)
+		}
 		if seen := slices.Contains(ids(as(t, s, viewer, qs["todos"]), "id"), reminder); seen != want {
 			t.Errorf("classroom reminder for %s: shown %t, want %t", viewer, seen, want)
 		}
+	}
+	groups := []string{}
+	for _, row := range as(t, s, manager, qs["sentTo"]) {
+		if row["document"] == message {
+			t.Error("the Inbox fetched audience labels for the manager-only email")
+		}
+		if row["document"] == schoolMail {
+			groups = append(groups, row["group"])
+		}
+	}
+	slices.Sort(groups)
+	if !slices.Equal(groups, []string{"grp00000000002", "grp00000000003"}) {
+		t.Errorf("an email addressed to two lists has audience labels %v", groups)
 	}
 	apply(t, s, []Edit{{Insert: "TODO_MARK", Row: map[string]any{"person": parent, "todo": reminder, "state": "saved"}}})
 	older := jsObject(t, map[string]string{"since": "2026-11-01"}, src, "const homeQueries = since => ({", "")
