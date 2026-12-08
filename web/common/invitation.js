@@ -14,7 +14,7 @@ import {ticketsPanel} from '/tickets.js';
 import {inviteHead} from '/sidebar.js';
 import {lookWords, lookFrom} from '/themes.js';
 
-export const invitationColumns = '(columns name subtitle managed_by start end all_day location place description theme envelope seal liner design card_picture backdrop_picture hosted_by path slug status rsvp_yes rsvp_no rsvp_maybe maybe visible_to members_visible_to when_href album)';
+export const invitationColumns = '(columns name subtitle managed_by start end all_day location place description theme envelope seal liner design card_picture backdrop_picture hosted_by path slug status rsvp_yes rsvp_no rsvp_maybe maybe visible_to members_visible_to when_href album join eligible)';
 export const mineOrHousehold = '(or (= person @viewer) (in person (household @viewer)))';
 export const gatherInvitation = '(= kind "event") (not (blank theme))';
 
@@ -64,7 +64,7 @@ export function inviteOf(g, hosting) {
     path: g.path || `/g/${g.id}`,
     passed: eventPassed(g.start, g.end),
     slug: g.slug || '', status: g.status || '', rsvpYes: g.rsvp_yes || '', rsvpNo: g.rsvp_no || '', rsvpMaybe: g.rsvp_maybe || '', maybe: g.maybe === 'Yes' && Boolean(g.rsvp_maybe),
-    listShown: Boolean(g.members_visible_to), anyoneWithLink: Boolean(g.visible_to) && g.visible_to !== g.id, whenHref: g.when_href || '', album: g.album || '', host: hosting, managers: g.managed_by || '', hostNames: [], pageWords: '',
+    listShown: Boolean(g.members_visible_to), bringsGuests: g.join === 'others' && (!g.eligible || g.eligible === g.id), anyoneWithLink: Boolean(g.visible_to) && g.visible_to !== g.id, whenHref: g.when_href || '', album: g.album || '', host: hosting, managers: g.managed_by || '', hostNames: [], pageWords: '',
   };
 }
 
@@ -318,15 +318,19 @@ function lockedRow(inv, details, person, redraw) {
 
 export function rsvpPanel(inv, details, redraw) {
   const sent = inv.rsvpYes && inv.rsvpNo && details.household.every(p => p.answer) && !missingAnswers(details).length;
-  const tickets = ticketsPanel(inv, details);
-  const slot = person => (person.answer && person.answer.word === 'yes' ? tickets.slot(person.id) : null);
-  const guests = tickets.guests();
-  const panel = sent ? rsvpSent(inv, details, redraw, slot, guests) : rsvpForm(inv, details, redraw, slot, guests);
+  const panel = withTickets(sent ? rsvpSent : rsvpForm, inv, details, redraw);
   panel.id = 'rsvp';
-  panel.append(tickets.box);
   if (inv.rsvpYes && !inv.host) {
     panel.append(notesInline(asEvent(inv)));
   }
+  return panel;
+}
+
+function withTickets(build, inv, details, redraw, changed) {
+  const tickets = ticketsPanel(inv, details, changed);
+  const slot = person => (person.answer && person.answer.word === 'yes' ? tickets.slot(person.id) : null);
+  const panel = build(inv, details, redraw, slot, tickets.guests());
+  panel.append(tickets.box);
   return panel;
 }
 
@@ -367,11 +371,12 @@ function rsvpSent(inv, details, redraw, slot, guests) {
 
 function openRsvp(inv, details, redraw) {
   const body = el('div', 'reply-popup');
+  const form = latest => withTickets(rsvpForm, inv, latest, again, redraw);
   const again = async () => {
-    body.replaceChildren(rsvpForm(inv, await loadDetails(inv), again));
+    body.replaceChildren(form(await loadDetails(inv)));
     redraw();
   };
-  body.append(rsvpForm(inv, details, again));
+  body.append(form(details));
   popup(lookWords(inv.look).rsvpTitle, body);
 }
 
@@ -385,7 +390,7 @@ function rsvpForm(inv, details, redraw, slot, guests) {
     return panel;
   }
   for (const person of details.household) {
-    const ticket = slot && !reopened.has(person.id) ? slot(person) : null;
+    const ticket = reopened.has(person.id) ? null : slot(person);
     if (personDone(details, person) && !reopened.has(person.id)) {
       panel.append(lockedRow(inv, details, person, redraw));
       if (ticket) {
@@ -402,9 +407,7 @@ function rsvpForm(inv, details, redraw, slot, guests) {
       panel.append(block);
     }
   }
-  if (guests) {
-    panel.append(guests);
-  }
+  panel.append(guests);
   for (const node of [familyBlock(details, redraw), missingNote(details)]) {
     if (node) {
       panel.append(node);

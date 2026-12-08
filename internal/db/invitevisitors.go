@@ -38,7 +38,7 @@ func (m *Model) visitorRSVPEvent(key string, now time.Time) (store.Row, error) {
 	return g, nil
 }
 
-func (m *Model) visitorsBringGuests(g store.Row) bool {
+func (m *Model) bringsGuests(g store.Row) bool {
 	return g["join"] == "others" && (g["eligible"] == "" || g["eligible"] == g["id"])
 }
 
@@ -159,7 +159,7 @@ func (iv *Invitations) visitorView(w http.ResponseWriter, r *http.Request) {
 	view := m.eventView(g, time.Now(), func(part string) string { return base + "/picture/" + part + "?c=" + g[part+"_picture"] }, func(p store.Row) string {
 		return base + "/page/" + p["id"] + "/picture?c=" + p["picture"]
 	})
-	view.Guests = m.visitorsBringGuests(g)
+	view.Guests = m.bringsGuests(g)
 	view.Questions = m.questionViews(g)
 	view.Sold = m.soldToVisitors(g["id"])
 	w.Header().Set("Cache-Control", "no-store")
@@ -320,7 +320,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 		}
 		ticketGuests := false
 		for i := range ask.Guests {
-			if !m.visitorsBringGuests(g) {
+			if !m.bringsGuests(g) {
 				if !holding["guest"+strconv.Itoa(i)] {
 					return access.Forbidden("this invitation doesn't take guests")
 				}
@@ -477,7 +477,7 @@ func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer strin
 			return nil, 0, nil, access.Invalid("%s doesn't sell that ticket", g["name"])
 		}
 		holder := ids[t.Person]
-		skippable := t.Person == "" || m.visitorsBringGuests(g)
+		skippable := t.Person == "" || m.bringsGuests(g)
 		if _, replaced := m.stoppedPicks(event, holder, []string{buyer}); !replaced && m.ticketHolder(event, holder) {
 			picks := m.tentativePicks(event, holder)
 			if len(picks) != 1 || picks[0]["group"] != t.Type || picks[0]["person"] != buyer {

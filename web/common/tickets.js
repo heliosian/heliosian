@@ -67,16 +67,16 @@ export async function loadSales(inv) {
   };
 }
 
-export function ticketsPanel(inv, details) {
+export function ticketsPanel(inv, details, changed = () => {}) {
   const box = el('div', 'tickets-panel');
   box.hidden = true;
   const slots = new Map();
   loadSales(inv).then(d => {
-    if (d.closed ? !d.types.length && !d.held.length && !d.extras.length && !d.owed.length : !d.types.length && !d.items.length && !d.retired.length && !d.extras.length && !d.owed.length) {
+    if (!takesGuests(inv) && !d.guests.length && (d.closed ? !d.types.length && !d.held.length && !d.extras.length && !d.owed.length : !d.types.length && !d.items.length && !d.retired.length && !d.extras.length && !d.owed.length)) {
       return;
     }
     box.hidden = false;
-    paint(box, inv, d, slots, details);
+    paint(box, inv, d, slots, details, changed);
   }).catch(err => console.error('tickets', err));
   return {box, slot: person => {
     const node = el('div', 'tickets-slot');
@@ -87,6 +87,10 @@ export function ticketsPanel(inv, details) {
     slots.set('', node);
     return node;
   }};
+}
+
+function takesGuests(inv) {
+  return inv.bringsGuests && inv.status === 'open' && !inv.passed && Boolean(inv.rsvpYes);
 }
 
 function paid(pay) {
@@ -112,7 +116,7 @@ function owedButton(d, owed) {
   });
 }
 
-function paint(box, inv, loaded, slots, details) {
+function paint(box, inv, loaded, slots, details, changed) {
   let d = loaded;
   box.replaceChildren();
   const words = lookWords(inv.look);
@@ -250,6 +254,7 @@ function paint(box, inv, loaded, slots, details) {
         return;
       }
       redraw();
+      changed();
     };
     pick.addEventListener('change', () => {
       const t = typeOf(pick.value);
@@ -357,78 +362,13 @@ function paint(box, inv, loaded, slots, details) {
   };
   const addButtons = add => {
     adds.append(button('Add Adult Guest', 'plus', 'button button-secondary tickets-add-guest', add(false)));
-    if (d.types.some(t => agesFit(t, true, true))) {
+    if (takesGuests(inv) || d.types.some(t => agesFit(t, true, true))) {
       adds.append(button('Add Child Guest', 'plus', 'button button-secondary tickets-add-guest', add(true)));
     }
     home.append(adds);
   };
   const guests = el('div', 'tickets-guests');
   const adds = el('div', 'tickets-add-guests');
-  if (d.closed) {
-    const free = el('div', 'tickets-free-guests');
-    const listed = () => free.replaceChildren(...d.guests.filter(g => !household.has(g.id) && !d.ticketed.has(g.id)).map(g => freeGuest(g, listed)));
-    const freeGuest = (g, redraw) => {
-      const line = el('div', 'reply-locked-line');
-      const mark = el('span', 'reply-sent-said is-yes');
-      mark.append(svg('check'));
-      const remove = el('button', 'icon-button tickets-guest-remove');
-      remove.type = 'button';
-      remove.setAttribute('aria-label', `Remove ${g.name}`);
-      remove.append(svg('close'));
-      remove.addEventListener('click', async () => {
-        if (!confirm(`Take ${g.name} off your RSVP?`)) {
-          return;
-        }
-        try {
-          await api('POST', '/api/do/remove-guest', {group: inv.id, person: g.id});
-          d = await loadSales(inv);
-        } catch (err) {
-          toast(err.message);
-          return;
-        }
-        redraw();
-      });
-      line.append(el('div', 'avatar reply-sent-avatar', g.name[0].toUpperCase()), el('span', 'reply-name', g.name), mark, remove);
-      return line;
-    };
-    listed();
-    home.append(free, guests);
-    const addFree = child => () => {
-      const {card, name, answers, block, remove} = guestCard(child);
-      remove.addEventListener('click', () => card.remove());
-      const save = button('Add to RSVP', 'check', 'button tickets-guest-save', async () => {
-        if (!name.value.trim()) {
-          toast('Write your guest’s name.');
-          return;
-        }
-        save.disabled = true;
-        try {
-          await api('POST', '/api/do/add-rsvp-guest', {event: inv.id, name: name.value.trim(), child, answers: given(answers)});
-          card.remove();
-          d = await loadSales(inv);
-        } catch (err) {
-          save.disabled = false;
-          toast(err.message);
-          return;
-        }
-        listed();
-      });
-      if (block) {
-        card.append(block);
-      }
-      card.append(save);
-      guests.append(card);
-      name.focus();
-    };
-    if (d.types.length) {
-      addButtons(addFree);
-    }
-    box.append(...gave());
-    tally();
-    box.append(owed);
-    return;
-  }
-  home.append(guests);
   const addGuest = child => () => {
     const choices = d.types.filter(t => agesFit(t, child, true));
     const {card, line, name, answers, block, remove} = guestCard(child);
@@ -457,8 +397,77 @@ function paint(box, inv, loaded, slots, details) {
     guests.append(card);
     name.focus();
   };
-  if (d.types.length) {
+  if (d.closed || !d.types.length) {
+    const free = el('div', 'tickets-free-guests');
+    const listed = () => free.replaceChildren(...d.guests.filter(g => !household.has(g.id) && !d.ticketed.has(g.id)).map(g => freeGuest(g, listed)));
+    const freeGuest = (g, redraw) => {
+      const line = el('div', 'reply-locked-line');
+      const mark = el('span', 'reply-sent-said is-yes');
+      mark.append(svg('check'));
+      const remove = el('button', 'icon-button tickets-guest-remove');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `Remove ${g.name}`);
+      remove.append(svg('close'));
+      remove.addEventListener('click', async () => {
+        if (!confirm(`Take ${g.name} off your RSVP?`)) {
+          return;
+        }
+        try {
+          await api('POST', '/api/do/remove-guest', {group: inv.id, person: g.id});
+          d = await loadSales(inv);
+        } catch (err) {
+          toast(err.message);
+          return;
+        }
+        redraw();
+        changed();
+      });
+      line.append(el('div', 'avatar reply-sent-avatar', g.name[0].toUpperCase()), el('span', 'reply-name', g.name), mark, remove);
+      return line;
+    };
+    listed();
+    home.append(free, guests);
+    const addFree = child => () => {
+      const {card, name, answers, block, remove} = guestCard(child);
+      remove.addEventListener('click', () => card.remove());
+      const save = button('Add to RSVP', 'check', 'button tickets-guest-save', async () => {
+        if (!name.value.trim()) {
+          toast('Write your guest’s name.');
+          return;
+        }
+        save.disabled = true;
+        try {
+          await api('POST', '/api/do/add-rsvp-guest', {event: inv.id, name: name.value.trim(), child, answers: given(answers)});
+          card.remove();
+          d = await loadSales(inv);
+        } catch (err) {
+          save.disabled = false;
+          toast(err.message);
+          return;
+        }
+        listed();
+        changed();
+      });
+      if (block) {
+        card.append(block);
+      }
+      card.append(save);
+      guests.append(card);
+      name.focus();
+    };
+    if (d.types.length || takesGuests(inv)) {
+      addButtons(addFree);
+    }
+  } else {
+    home.append(guests);
     addButtons(addGuest);
+  }
+  if (d.closed || (!d.types.length && !d.items.length)) {
+    box.append(...gave());
+    tally();
+    box.append(owed);
+    box.hidden = !d.extras.length && !d.owed.length;
+    return;
   }
   if (d.items.length) {
     const support = el('section', 'tickets-support');
@@ -485,9 +494,7 @@ function paint(box, inv, loaded, slots, details) {
     box.append(...gave());
   }
   box.append(owed);
-  if (d.types.length || d.items.length) {
-    box.append(total, go);
-  }
+  box.append(total, go);
   tally();
   const submit = async () => {
     if (amounts.some(i => i.isConnected && !i.hidden && !amountOk(i.value))) {
@@ -513,7 +520,8 @@ function paint(box, inv, loaded, slots, details) {
         return;
       }
       toast('You have your tickets. Check your email.');
-      paint(box, inv, await loadSales(inv), slots, details);
+      paint(box, inv, await loadSales(inv), slots, details, changed);
+      changed();
     } catch (err) {
       toast(err.message);
       go.disabled = false;

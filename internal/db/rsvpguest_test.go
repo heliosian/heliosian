@@ -58,9 +58,9 @@ func TestGuestsJoinAnRSVPWhileTicketSalesAreClosed(t *testing.T) {
 
 func TestOnlyTicketedInvitationsAndTheirGuestsTakeAFreeGuest(t *testing.T) {
 	h := newInviteHarness(t)
-	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"sales_closed": true}}, {Insert: "MEMBER", Row: map[string]any{"group": h.event, "person": parent, "member": "yes"}}})
+	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"sales_closed": true, "join": ""}}, {Insert: "MEMBER", Row: map[string]any{"group": h.event, "person": parent, "member": "yes"}}})
 	if code := h.addGuest(rowan, "Luna Rivera", true); code == http.StatusOK {
-		t.Error("an invitation selling no tickets took a guest")
+		t.Error("an invitation selling no tickets and taking no guests took one")
 	}
 	h.ticketTypes()
 	if code := h.addGuest(avery, "Luna Brook", true); code == http.StatusOK {
@@ -82,5 +82,23 @@ func TestAFreeGuestIsTakenBackWhereTheEventTakesNoJoining(t *testing.T) {
 		if rec := h.do(rowan, http.MethodPost, "/api/do/remove-guest", removeGuestAsk{Group: h.event, Person: row["person"]}); rec.Code != http.StatusOK {
 			t.Errorf("taking the guest back answered %d %s", rec.Code, rec.Body)
 		}
+	}
+}
+
+func TestGuestsJoinWhereNoTicketIsSoldAndPeopleInviteOthers(t *testing.T) {
+	h := newInviteHarness(t)
+	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"join": "others", "eligible": h.event}}, {Insert: "MEMBER", Row: map[string]any{"group": h.event, "person": parent, "member": "yes"}}})
+	if code := h.addGuest(rowan, "Luna Rivera", true); code != http.StatusOK {
+		t.Fatalf("an invitation with no tickets answered %d", code)
+	}
+	h.ticketTypes()
+	if code := h.addGuest(rowan, "Nova Rivera", false); code == http.StatusOK {
+		t.Error("a guest came without a ticket while tickets were on sale")
+	}
+	for _, g := range h.s.Model().offered(h.event, "ticket") {
+		h.setup([]Edit{{Set: g["id"], Cells: map[string]any{"sales_closed": true}}})
+	}
+	if code := h.addGuest(rowan, "Nova Rivera", false); code != http.StatusOK {
+		t.Errorf("with every ticket off sale, adding a guest answered %d", code)
 	}
 }

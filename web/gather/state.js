@@ -227,7 +227,7 @@ export async function createInvite(body) {
     {set: '@hosts', cells: {managed_by: '@hosts'}},
     {insert: 'MEMBER', row: {group: '@hosts', person: me().id, member: 'yes'}},
     {set: '@event', cells: {managed_by: '@hosts'}},
-    {set: '@event', cells: {visible_to: body.anyoneWithLink ? state.model.everyone : '@event', resend_days: '3'}},
+    {set: '@event', cells: {visible_to: body.anyoneWithLink ? state.model.everyone : '@event', resend_days: '3', join: 'others', eligible: '@event'}},
     {insert: 'MEMBER', row: {group: '@event', person: me().id, member: 'yes', added_by: me().id, added: sheetStamp()}},
   ]);
   return id;

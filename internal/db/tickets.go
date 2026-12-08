@@ -86,10 +86,11 @@ type rsvpGuest struct {
 }
 
 func (m *Model) rsvpGuestEdits(event store.Row, by string, ask rsvpGuest, now time.Time) ([]Edit, error) {
-	if event["status"] != "open" || event["sales_closed"] != "Yes" || event["rsvp_yes"] == "" || passed(event, now) {
-		return nil, access.Forbidden("that event isn't taking guests without a ticket")
-	}
-	if !slices.ContainsFunc(m.offered(event["id"], "ticket"), func(t store.Row) bool { return agesFit(t["ages"], ask.Child, true) }) {
+	tickets := m.offered(event["id"], "ticket")
+	closed := event["sales_closed"] == "Yes"
+	ticketed := closed && slices.ContainsFunc(tickets, func(t store.Row) bool { return agesFit(t["ages"], ask.Child, true) })
+	selling := !closed && len(tickets) > 0
+	if event["status"] != "open" || event["rsvp_yes"] == "" || passed(event, now) || selling || (!ticketed && !m.bringsGuests(event)) {
 		return nil, access.Forbidden("that event isn't taking guests without a ticket")
 	}
 	if !slices.ContainsFunc(m.householdOf(by), func(p string) bool { return m.effectivelyIn(event["id"], p) || m.effectivelyIn(event["rsvp_yes"], p) }) {
@@ -137,7 +138,7 @@ func (iv *Invitations) addRSVPGuest(ctx context.Context, m *Model, env Env, _ ac
 	if err != nil {
 		return none, err
 	}
-	slog.InfoContext(ctx, "tickets: added a guest while sales are closed", "event", ask.Event)
+	slog.InfoContext(ctx, "tickets: added a guest without a ticket", "event", ask.Event)
 	return none, nil
 }
 
