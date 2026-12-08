@@ -298,7 +298,7 @@ func (v Invitation) page(build lineBuilder, d *font.Drawer, width int) ([]textLi
 		out = out[:pageLines]
 		last := &out[pageLines-1]
 		d.Face = last.face
-		for d.MeasureString(last.text+" …") > fixed.I(width) && strings.Contains(last.text, " ") {
+		for measure(d, last.text+" …") > fixed.I(width) && strings.Contains(last.text, " ") {
 			last.text = last.text[:strings.LastIndex(last.text, " ")]
 		}
 		last.text = strings.TrimRight(last.text, " ,;:.-–—") + " …"

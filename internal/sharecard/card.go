@@ -130,7 +130,7 @@ func Wrap(d *font.Drawer, text string, width fixed.Int26_6) []string {
 		if line != "" {
 			try = line + " " + word
 		}
-		if d.MeasureString(try) > width && line != "" {
+		if measure(d, try) > width && line != "" {
 			lines = append(lines, line)
 			line = word
 			continue
@@ -214,14 +214,14 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 		}
 		d.Face = wordmark
 		d.Dot = fixed.P(x, y+40)
-		d.DrawString(s.Wordmark)
+		write(d, s.Wordmark)
 		small, err := face(medium, 16)
 		if err != nil {
 			return nil, err
 		}
 		d.Face, d.Src = small, image.NewUniform(s.Accent)
 		d.Dot = fixed.P(x+2, y+62)
-		d.DrawString(strings.ToUpper(tagline))
+		write(d, strings.ToUpper(tagline))
 	}
 
 	width := fixed.I(textRight - 72)
@@ -242,7 +242,7 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 			kickerLines[0] += "…"
 		}
 		d.Dot = fixed.P(72, 176)
-		d.DrawString(kickerLines[0])
+		write(d, kickerLines[0])
 		top = 238
 	}
 	if c.Section != "" {
@@ -271,7 +271,7 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 		step := int(sectionSize * 1.2)
 		for i, l := range sectionLines {
 			d.Dot = fixed.P(72, 204+i*step)
-			d.DrawString(l)
+			write(d, l)
 		}
 		top = 204 + (len(sectionLines)-1)*step + 62
 	}
@@ -288,7 +288,7 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 		}
 		d.Face = titleFace
 		lines = Wrap(d, c.Title, width)
-		if len(lines) <= 3 && !slices.ContainsFunc(lines, func(l string) bool { return d.MeasureString(l) > width }) {
+		if len(lines) <= 3 && !slices.ContainsFunc(lines, func(l string) bool { return measure(d, l) > width }) {
 			break
 		}
 	}
@@ -296,7 +296,7 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 	lineHeight := int(size * 1.12)
 	for i, l := range lines {
 		d.Dot = fixed.P(72, top+i*lineHeight)
-		d.DrawString(l)
+		write(d, l)
 	}
 	last := top + (len(lines)-1)*lineHeight
 	swooshY := last + int(size*0.34)
@@ -325,7 +325,7 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 		subY := swooshY + 20 + int(subSize)
 		for i, l := range subLines {
 			d.Dot = fixed.P(72, subY+i*int(subSize*1.25))
-			d.DrawString(l)
+			write(d, l)
 		}
 		y = subY + (len(subLines)-1)*int(subSize*1.25) + 52
 	}
@@ -337,7 +337,7 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 		}
 		d.Face = lineFace
 		for _, text := range texts {
-			if d.MeasureString(text) > fixed.I(textRight-72-int(size*1.45)) {
+			if measure(d, text) > fixed.I(textRight-72-int(size*1.45)) {
 				return false, nil
 			}
 		}
@@ -380,7 +380,7 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 		}
 		d.Face = lineFace
 		text, words := line.Text, strings.Fields(line.Text)
-		for d.MeasureString(text) > fixed.I(textRight-72-int(lineSize*1.45)) && len(words) > 1 {
+		for measure(d, text) > fixed.I(textRight-72-int(lineSize*1.45)) && len(words) > 1 {
 			words = words[:len(words)-1]
 			text = strings.Join(words, " ") + "…"
 		}
@@ -399,7 +399,7 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 		}
 		d.Src = image.NewUniform(s.Ink)
 		d.Dot = fixed.P(72+int(lineSize*1.45), y)
-		d.DrawString(text)
+		write(d, text)
 		y += int(lineSize * 1.55)
 	}
 
@@ -409,7 +409,7 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 			return nil, err
 		}
 		d.Face = label
-		textW := d.MeasureString(c.Button).Ceil()
+		textW := measure(d, c.Button).Ceil()
 		h := 62
 		w := 40 + 30 + 14 + textW + 40
 		at := image.Rect(72, y+4, 72+w, y+4+h)
@@ -418,7 +418,7 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 		DrawCheckIcon(img, check, color.RGBA{255, 255, 255, 255})
 		d.Src = image.NewUniform(color.RGBA{255, 255, 255, 255})
 		d.Dot = fixed.P(at.Min.X+40+30+14, at.Min.Y+h/2+9)
-		d.DrawString(c.Button)
+		write(d, c.Button)
 	}
 
 	var out bytes.Buffer
@@ -443,7 +443,7 @@ func (s *Style) drawListing(img *image.RGBA, panel image.Rectangle, l *Listing, 
 		d.Face = heading
 		headY := 128
 		d.Dot = fixed.P(left, headY)
-		d.DrawString(l.Heading)
+		write(d, l.Heading)
 		swooshY := headY + 14
 		draw.Draw(img, image.Rect(left, swooshY, right, swooshY+6), image.NewUniform(s.Yellow), image.Point{}, draw.Over)
 		y = swooshY + 84
@@ -456,7 +456,7 @@ func (s *Style) drawListing(img *image.RGBA, panel image.Rectangle, l *Listing, 
 		d.Face, d.Src = empty, image.NewUniform(s.Accent)
 		for i, line := range Wrap(d, l.Empty, width) {
 			d.Dot = fixed.P(left, y+i*34)
-			d.DrawString(line)
+			write(d, line)
 		}
 		return nil
 	}
@@ -512,7 +512,7 @@ func (s *Style) drawListing(img *image.RGBA, panel image.Rectangle, l *Listing, 
 		}
 		d.Src = image.NewUniform(s.Ink)
 		d.Dot = fixed.P(left+indent, y)
-		d.DrawString(text)
+		write(d, text)
 		if item.Note != "" {
 			note, err := face(medium, noteSize)
 			if err != nil {
@@ -520,7 +520,7 @@ func (s *Style) drawListing(img *image.RGBA, panel image.Rectangle, l *Listing, 
 			}
 			d.Face, d.Src = note, image.NewUniform(s.Accent)
 			d.Dot = fixed.P(left+indent, y+int(noteSize*1.4))
-			d.DrawString(item.Note)
+			write(d, item.Note)
 		}
 		y += step
 	}

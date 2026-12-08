@@ -73,9 +73,9 @@ func shade(dst *image.RGBA, within *image.Alpha, a, b, toward point, width, stre
 }
 
 func centered(d *font.Drawer, text string, cx, baseline int) {
-	w := d.MeasureString(text).Round()
+	w := measure(d, text).Round()
 	d.Dot = fixed.P(cx-w/2, baseline)
-	d.DrawString(text)
+	write(d, text)
 }
 
 func DrawEnvelope(e Envelope) ([]byte, error) {
@@ -127,8 +127,9 @@ func DrawEnvelope(e Envelope) ([]byte, error) {
 	lines := Wrap(d, e.Title, fixed.I(card.Dx()-96))
 	if len(lines) > 2 {
 		lines = append(lines[:1], strings.Join(lines[1:], " "))
-		for d.MeasureString(lines[1]) > fixed.I(card.Dx()-96) && len(lines[1]) > 1 {
-			lines[1] = strings.TrimSpace(lines[1][:len(lines[1])-2]) + "…"
+		for measure(d, lines[1]) > fixed.I(card.Dx()-96) && len(lines[1]) > 1 {
+			cut := []rune(lines[1])
+			lines[1] = strings.TrimSpace(string(cut[:len(cut)-2])) + "…"
 		}
 	}
 	for i, line := range lines {
@@ -146,7 +147,7 @@ func DrawEnvelope(e Envelope) ([]byte, error) {
 		if len(subs) > 2 {
 			words := []rune(strings.Join(subs[1:], " "))
 			subs = subs[:2]
-			for d.MeasureString(subs[1]+"…") > width && len(words) > 1 {
+			for measure(d, subs[1]+"…") > width && len(words) > 1 {
 				words = words[:len(words)-1]
 				subs[1] = strings.TrimSpace(string(words))
 			}
