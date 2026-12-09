@@ -122,7 +122,7 @@
 
 .card-picture { display: block; width: 100%; height: auto; }
 
-.card-words-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.invite-card .card-words-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 600px) {
   .invite-card .card-body { padding: var(--card-phone-padding); }

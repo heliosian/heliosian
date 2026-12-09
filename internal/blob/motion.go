@@ -105,7 +105,7 @@ func FitsMotion(src []byte) bool {
 
 func overMotionBudget(w, h, frames int) bool {
 	area := int64(w) * int64(h)
-	return area < 1 || int64(frames) > int64(4*maxPixels)/(area+frameHeader)
+	return area < 1 || int64(frames) > int64(4*MaxPixels)/(area+frameHeader)
 }
 
 var errGIF = errors.New("gif: not an animation this server can read")

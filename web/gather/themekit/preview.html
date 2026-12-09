@@ -41,10 +41,10 @@ body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, san
 <body>
 <header class="kit-head">
   <h1>Gather theme preview</h1>
-  <p>Choose a theme’s folder: its <code>theme.json</code> and the pictures it names. This page draws the envelope and card the way Gather does, and lists anything Gather would refuse when you upload it. Nothing leaves your computer except the request for the theme’s Google Fonts. After you change the theme, choose the folder again.</p>
+  <p>Choose a theme’s folder, a zip of it, or its <code>theme.json</code> with the pictures it names. This page draws the envelope and card the way Gather does, and lists anything Gather would refuse when you upload it. Nothing leaves your computer except the request for the theme’s Google Fonts. After you change the theme, choose the folder again.</p>
   <div class="kit-pick">
     <label>Choose a theme folder<input type="file" id="folder" webkitdirectory multiple></label>
-    <label class="is-secondary">Choose files<input type="file" id="files" multiple></label>
+    <label class="is-secondary">Choose files or a zip<input type="file" id="files" multiple></label>
   </div>
 </header>
 <section class="kit-report" id="report" hidden></section>
@@ -67,7 +67,6 @@ const {el} = modules['/elements.js'];
 const urlPattern = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^"'()\s]*))\s*\)/g;
 const anyHex = /#[0-9a-fA-F]{6}\b/;
 const wholeHex = /^#[0-9a-fA-F]{6}$/;
-const pictureTypes = /\.(jpe?g|png|gif|webp)$/i;
 const sample = {
   name: 'Theo Turns Eight', subtitle: 'An afternoon of games and cake', start: '2026-12-12 14:00', hours: '2:00 – 4:00 PM',
   location: '14 Cypress Ave, Half Moon Bay', description: 'Bring a jacket for the backyard games. Pizza at three, cake at half past.', hosts: [], hostedBy: 'the Lindqvists',
@@ -106,30 +105,36 @@ function eachString(v, visit, path = '') {
   }
 }
 
-function strangers(over, base, path, out) {
+function unknownSettings(over, base, path = '') {
+  return Object.keys(over).flatMap(k => {
+    if (!Object.hasOwn(base, k)) {
+      return [path + k];
+    }
+    return isSection(over[k]) && isSection(base[k]) ? unknownSettings(over[k], base[k], `${path}${k}.`) : [];
+  });
+}
+
+function settingKinds(over, base, path, out) {
   for (const [k, v] of Object.entries(over)) {
-    const p = path ? `${path}.${k}` : k;
-    if (!(k in base)) {
-      out.push(`${p} is not a setting standard.json has.`);
+    const p = path + k;
+    if (!Object.hasOwn(base, k)) {
       continue;
     }
     const b = base[k];
     if (Array.isArray(b)) {
-      if (!Array.isArray(v) || v.some(x => typeof x !== 'string')) {
+      if (!Array.isArray(v) || v.some(x => typeof x !== 'string' || !x)) {
         out.push(`${p} is a list of text.`);
       }
-      continue;
-    }
-    if (isSection(b)) {
-      if (!isSection(v)) {
+    } else if (isSection(b)) {
+      if (isSection(v)) {
+        settingKinds(v, b, `${p}.`, out);
+      } else {
         out.push(`${p} is a section of settings, not ${JSON.stringify(v)}.`);
-        continue;
       }
-      strangers(v, b, p, out);
-      continue;
-    }
-    if (typeof v !== 'string') {
+    } else if (typeof v !== 'string') {
       out.push(`${p} is text, not ${JSON.stringify(v)}. Put it in quotes.`);
+    } else if (!v) {
+      out.push(`${p} is blank. Write none for a part the theme does without.`);
     }
   }
 }
@@ -144,31 +149,41 @@ function urlTargets(design) {
   return out;
 }
 
-function check(theme, pictures) {
+function check(theme) {
   const problems = [];
   if (!isSection(theme)) {
-    return ['theme.json is not a JSON object.'];
+    return ['The theme file is not a JSON object.'];
+  }
+  const strangers = Object.keys(theme).filter(k => !rules.ownFields.includes(k) && !Object.hasOwn(standard, k));
+  if (strangers.length) {
+    problems.push(`This isn’t written as a Gather theme: Gather has no ${strangers.join(', ')}. A theme holds only ${[...rules.ownFields, ...Object.keys(standard)].join(', ')}. Give README.md to whoever or whatever made the file.`);
   }
   if (typeof theme.key !== 'string' || !new RegExp(rules.key).test(theme.key)) {
-    problems.push(`key is lower-case letters, digits and dashes, like "ice-rink", not ${JSON.stringify(theme.key)}.`);
+    problems.push(`key is required: lower-case letters, digits and dashes, like "ice-rink", not ${JSON.stringify(theme.key) ?? 'missing'}.`);
   }
   if (typeof theme.name !== 'string' || !theme.name) {
     problems.push('name is required, as text.');
   }
-  if (theme.blurb !== undefined && typeof theme.blurb !== 'string') {
+  if (theme.blurb !== undefined && theme.blurb !== null && typeof theme.blurb !== 'string') {
     problems.push('blurb is text.');
   }
-  const {key, name, blurb, ...design} = theme;
-  strangers(design, standard, '', problems);
-  if (problems.length) {
+  for (const field of rules.ownFields) {
+    if (typeof theme[field] === 'string' && [...theme[field]].length > rules.cellLimit) {
+      problems.push(`${field} is longer than ${rules.cellLimit} characters.`);
+    }
+  }
+  const {key, name, blurb, ...rest} = theme;
+  const design = Object.fromEntries(Object.entries(rest).filter(([k]) => !strangers.includes(k)));
+  const unknown = unknownSettings(design, standard);
+  if (unknown.length) {
+    problems.push(`The design has settings Gather doesn't: ${unknown.join(', ')}. Check the spelling against standard.json.`);
+  }
+  const kinds = problems.length;
+  settingKinds(design, standard, '', problems);
+  if (problems.length > kinds) {
     return problems;
   }
   const whole = merged(standard, design);
-  eachString(whole, (s, path) => {
-    if (s === '') {
-      problems.push(`${path} is blank. Write none for a part the theme does without.`);
-    }
-  });
   if (!rules.shapes.includes(whole.seal.shape)) {
     problems.push(`seal.shape is ${rules.shapes.join(', ')}, not ${JSON.stringify(whole.seal.shape)}.`);
   }
@@ -208,25 +223,185 @@ function check(theme, pictures) {
       problems.push(`text.${role}.color is ink, accent or a #rrggbb color, not ${JSON.stringify(c)}.`);
     }
   }
-  const named = [];
   for (const target of urlTargets(design)) {
-    if (target.startsWith('data:')) {
-      continue;
-    }
-    if (!target || /[\/:\\]/.test(target)) {
+    if (!target.startsWith('data:') && (!target || /[\/:\\]/.test(target))) {
       problems.push(`The design names ${JSON.stringify(target)}. A picture is a data: address or the file name of a picture in the theme’s folder.`);
-      continue;
-    }
-    if (!named.includes(target)) {
-      named.push(target);
-    }
-  }
-  for (const n of named) {
-    if (!pictures.has(n)) {
-      problems.push(`The design names ${n}, which isn’t in the folder.`);
     }
   }
   return problems;
+}
+
+function sniff(bytes) {
+  const starts = (at, ...want) => want.every((b, i) => bytes[at + i] === b);
+  if (starts(0, 0xff, 0xd8, 0xff)) {
+    return 'jpg';
+  }
+  if (starts(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) {
+    return 'png';
+  }
+  if (starts(0, 0x47, 0x49, 0x46, 0x38) && (bytes[4] === 0x37 || bytes[4] === 0x39) && bytes[5] === 0x61) {
+    return 'gif';
+  }
+  if (starts(0, 0x52, 0x49, 0x46, 0x46) && starts(8, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50)) {
+    return 'webp';
+  }
+  return '';
+}
+
+async function pictureProblem(name, blob) {
+  let picture;
+  try {
+    picture = await createImageBitmap(blob);
+  } catch {
+    return `${name} can’t be read as a picture.`;
+  }
+  const {width, height} = picture;
+  picture.close();
+  return width * height > rules.maxPixels ? `${name} is ${width}×${height} pixels, over the limit of ${rules.maxPixels}.` : '';
+}
+
+function dataBytes(address) {
+  const comma = address.indexOf(',');
+  if (comma < 0 || /%(?![0-9a-fA-F]{2})/.test(address.slice(comma + 1))) {
+    return null;
+  }
+  const parts = address.slice(comma + 1).split(/(%[0-9a-fA-F]{2})/);
+  const raw = parts.flatMap((p, i) => (i % 2 ? [parseInt(p.slice(1), 16)] : [...new TextEncoder().encode(p)]));
+  if (!/;base64$/i.test(address.slice(0, comma))) {
+    return new Uint8Array(raw);
+  }
+  const text = raw.reduce((out, b) => out + String.fromCharCode(b), '').replace(/\s+/g, '');
+  if (text.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) {
+    return null;
+  }
+  return Uint8Array.from(atob(text), c => c.charCodeAt(0));
+}
+
+async function inlinePictures(design, files, problems) {
+  const names = new Map();
+  const taken = new Set(files.map(f => f.name));
+  for (const target of urlTargets(design)) {
+    if (!target.startsWith('data:') || names.has(target)) {
+      continue;
+    }
+    const bytes = dataBytes(target);
+    if (!bytes) {
+      problems.push('A picture written into the design can’t be read. In an inline SVG, write a % sign as %25.');
+      continue;
+    }
+    const type = sniff(bytes);
+    if (!type) {
+      continue;
+    }
+    const bad = await pictureProblem('A picture written into the design', new Blob([bytes]));
+    if (bad) {
+      problems.push(bad);
+    }
+    let name = '';
+    for (let n = names.size + 1; !name || taken.has(name); n++) {
+      name = `inline-${n}.${type}`;
+    }
+    taken.add(name);
+    names.set(target, name);
+  }
+  return names;
+}
+
+function storedLength(design, inline) {
+  const filed = resolved(design, inline);
+  return [...JSON.stringify(filed).replace(/[<>&\u2028\u2029]/g, '\\u0000')].length;
+}
+
+async function unzipped(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const view = new DataView(bytes.buffer);
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) {
+    end--;
+  }
+  if (end < 0) {
+    throw new Error(`${file.name} could not be opened.`);
+  }
+  const out = [];
+  let at = view.getUint32(end + 16, true);
+  for (let i = 0; i < view.getUint16(end + 10, true); i++) {
+    const method = view.getUint16(at + 10, true);
+    const size = view.getUint32(at + 20, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const path = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
+    const local = view.getUint32(at + 42, true);
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    const name = path.split('/').pop();
+    if (path.endsWith('/') || path.startsWith('__MACOSX/') || name.startsWith('.')) {
+      continue;
+    }
+    const from = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    let data = new Blob([bytes.subarray(from, from + size)]);
+    if (method === 8) {
+      data = await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    } else if (method !== 0) {
+      throw new Error(`${path} in ${file.name} could not be read.`);
+    }
+    out.push(new File([data], name));
+  }
+  return out;
+}
+
+async function inspect(dropped) {
+  const files = [];
+  for (const f of dropped) {
+    const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+    const zipped = head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
+    files.push(...(zipped ? await unzipped(f) : [f]));
+  }
+  const refused = problem => ({problems: [problem], theme: null, pictures: new Map()});
+  if (files.reduce((total, f) => total + f.size, 0) > rules.fileLimit) {
+    return refused(`That is more than a theme’s worth of files: at most ${rules.fileLimit >> 20} MB.`);
+  }
+  let found = files.filter(f => f.name === 'theme.json');
+  if (!found.length) {
+    found = files.filter(f => /\.json$/i.test(f.name));
+  }
+  if (found.length !== 1) {
+    return refused(found.length ? `That holds ${found.length} theme files. Choose one theme at a time.` : 'There’s no theme file there. Choose the theme’s folder, a zip of it, or its theme.json.');
+  }
+  let theme;
+  try {
+    theme = JSON.parse(await found[0].text());
+  } catch (err) {
+    return refused(`${found[0].name} is not JSON: ${err.message}`);
+  }
+  const problems = check(theme);
+  const pictures = new Map();
+  if (!isSection(theme)) {
+    return {problems, theme: null, pictures};
+  }
+  const {key, name, blurb, ...design} = theme;
+  const inline = await inlinePictures(design, files, problems);
+  const length = storedLength(design, inline);
+  if (length > rules.cellLimit) {
+    problems.push(`The design is ${length} characters long, even with its pictures moved into files; at most ${rules.cellLimit}. Make its inline drawings smaller, or save them as PNG files.`);
+  }
+  for (const target of new Set(urlTargets(design).filter(t => t && !t.startsWith('data:') && !/[\/:\\]/.test(t)))) {
+    const named = files.filter(f => f.name === target);
+    if (!named.length) {
+      problems.push(`The design names ${target}, which isn’t there.`);
+      continue;
+    }
+    if (named.length > 1) {
+      problems.push(`There are two pictures named ${target}. Keep one.`);
+    }
+    if (!sniff(new Uint8Array(await named[0].slice(0, 16).arrayBuffer()))) {
+      problems.push(`${target} is not a JPEG, PNG, GIF or WebP picture.`);
+    } else {
+      const bad = await pictureProblem(target, named[0]);
+      if (bad) {
+        problems.push(bad);
+      }
+    }
+    pictures.set(target, named[0]);
+  }
+  return {problems, theme, pictures};
 }
 
 function resolved(v, urls) {
@@ -306,25 +481,20 @@ function draw(theme, urls) {
 }
 
 async function choose(list) {
-  const files = [...list].filter(f => !f.name.startsWith('.'));
-  const themes = files.filter(f => f.name === 'theme.json');
   document.getElementById('empty').hidden = true;
-  if (themes.length !== 1) {
-    report([themes.length ? 'That holds more than one theme.json. Choose one theme’s own folder.' : 'There’s no theme.json there. Choose the folder that holds it.'], {});
-    return;
-  }
-  const folder = (themes[0].webkitRelativePath || '').split('/').slice(0, -1).join('/');
-  const pictures = new Map(files.filter(f => pictureTypes.test(f.name) && (f.webkitRelativePath || '').split('/').slice(0, -1).join('/') === folder).map(f => [f.name, f]));
-  let theme;
+  document.getElementById('stage').hidden = true;
+  document.getElementById('parts').hidden = true;
+  let result;
   try {
-    theme = JSON.parse(await themes[0].text());
+    const picked = [...list].filter((f, i, all) => !f.name.startsWith('.') && all.findIndex(x => x.name === f.name && x.size === f.size) === i);
+    result = await inspect(picked);
   } catch (err) {
-    report([`theme.json is not JSON: ${err.message}`], {});
+    report([err.message], {});
     return;
   }
-  const problems = check(theme, pictures);
-  report(problems, theme);
-  if (problems.length && !isSection(theme)) {
+  const {problems, theme, pictures} = result;
+  report(problems, theme || {});
+  if (!theme) {
     return;
   }
   const urls = new Map([...pictures].map(([n, f]) => [n, URL.createObjectURL(f)]));

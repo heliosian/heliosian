@@ -374,6 +374,35 @@ export function pictureInput(label, current, upload, clear, changed) {
   const wrap = el('div', 'field picture-field');
   const status = el('span', 'save-status');
   let url = current;
+  const send = async picked => {
+    if (!picked) {
+      return;
+    }
+    status.textContent = 'Uploading…';
+    try {
+      await upload(picked);
+      url = URL.createObjectURL(picked);
+      status.textContent = '';
+      paint();
+      changed(url);
+    } catch (err) {
+      status.textContent = err.message;
+    }
+  };
+  wrap.addEventListener('dragover', e => {
+    e.preventDefault();
+    wrap.classList.add('is-dragover');
+  });
+  wrap.addEventListener('dragleave', e => {
+    if (!wrap.contains(e.relatedTarget)) {
+      wrap.classList.remove('is-dragover');
+    }
+  });
+  wrap.addEventListener('drop', e => {
+    e.preventDefault();
+    wrap.classList.remove('is-dragover');
+    send(e.dataTransfer.files[0]);
+  });
   const paint = () => {
     const row = el('div', 'picture-row');
     if (url) {
@@ -397,23 +426,8 @@ export function pictureInput(label, current, upload, clear, changed) {
     file.type = 'file';
     file.accept = 'image/*';
     file.hidden = true;
-    file.addEventListener('change', async () => {
-      const picked = file.files[0];
-      if (!picked) {
-        return;
-      }
-      status.textContent = 'Uploading…';
-      try {
-        await upload(picked);
-        url = URL.createObjectURL(picked);
-        status.textContent = '';
-        paint();
-        changed(url);
-      } catch (err) {
-        status.textContent = err.message;
-      }
-    });
-    row.append(file, button(url ? 'Change picture' : 'Upload a picture', 'upload', 'button button-secondary', () => file.click()));
+    file.addEventListener('change', () => send(file.files[0]));
+    row.append(file, button(url ? 'Change picture' : 'Upload a picture', 'upload', 'button button-secondary', () => file.click()), el('span', 'picture-drop-hint', 'or drag one here'));
     wrap.replaceChildren(el('span', '', label), row, el('small', '', 'A photo or drawing. An animated GIF keeps moving.'), status);
   };
   paint();

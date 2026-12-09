@@ -132,8 +132,8 @@ func TestManyTinyFramesStillScale(t *testing.T) {
 }
 
 func TestTooManyTinyFramesAreRefusedBeforeDecode(t *testing.T) {
-	frames := int(int64(4*maxPixels)/(1+frameHeader)) + 1
-	if frames > 4*maxPixels {
+	frames := int(int64(4*MaxPixels)/(1+frameHeader)) + 1
+	if frames > 4*MaxPixels {
 		t.Fatalf("%d frames still fits the pixel-only budget", frames)
 	}
 	frame := []byte{
@@ -194,8 +194,8 @@ func TestATransparentGIFStillScales(t *testing.T) {
 
 func TestTooManyTransparentFramesAreRefusedBeforeDecode(t *testing.T) {
 	const oldHeader = 256
-	frames := int(int64(4*maxPixels) / (1 + oldHeader))
-	if int64(frames) <= int64(4*maxPixels)/(1+frameHeader) {
+	frames := int(int64(4*MaxPixels) / (1 + oldHeader))
+	if int64(frames) <= int64(4*MaxPixels)/(1+frameHeader) {
 		t.Fatalf("%d transparent frames still fit the budget", frames)
 	}
 	frame := []byte{

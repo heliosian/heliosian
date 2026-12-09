@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 
+	"heliosian/internal/blob"
 	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
@@ -81,7 +82,8 @@ func themePreview() ([]byte, error) {
 	}
 	rules, err := json.Marshal(map[string]any{
 		"key": themeKey.String(), "shapes": sealShapes, "aligns": cardAligns, "details": cardDetails, "dateParts": dateParts,
-		"mailPaths": themeMailPaths, "textRoles": themeTextRoles, "tilt": photoTilt.String(),
+		"mailPaths": themeMailPaths, "textRoles": themeTextRoles, "tilt": photoTilt.String(), "ownFields": themeOwnFields,
+		"cellLimit": store.CellLimit, "fileLimit": fileLimit, "maxPixels": blob.MaxPixels,
 	})
 	if err != nil {
 		return nil, err

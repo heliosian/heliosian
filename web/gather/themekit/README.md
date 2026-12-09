@@ -1,6 +1,6 @@
 # Gather theme kit
 
-A Helios Gather invitation arrives as an envelope. Tapping its seal opens it to a card. A **theme** is the design for all of it: the envelope, its liner and seal, the card, its fonts and the page behind it.
+Helios Gather and Helios Celebrate use one theme format: this one. A Gather invitation arrives as an envelope. Tapping its seal opens it to a card. A **theme** is the design for all of it: the envelope, its liner and seal, the card, its fonts and the page behind it.
 
 When Helios Celebrate draws a celebration from an invitation, the invitation's theme dresses the whole Celebrate site too: `page.backdrop` behind every page, `page.ink` and `page.muted` for the words on it, the `sidebar` colors on Celebrate's sidebar and top bar, `card.accent` and `card.accentInk` on its buttons and highlights, and the title font and rule on its page headings. Party cards and panels stay white, so the backdrop needs a wash dark or light enough for `page.ink` to read on it. A Celebrate admin can also upload a theme in Edit Celebration and pick it as the celebration's site theme, dressing Celebrate in it while the invitation keeps its own.
 
@@ -24,6 +24,8 @@ This kit holds everything needed to make one:
 Only your own invitations can use a theme you upload. Uploading again with the same `key` replaces it, and every invitation in it changes with it.
 
 ## The theme file
+
+**This is the only format Gather and Celebrate read.** Don't invent your own: a file of `colors`, `typography`, `style`, `event` or `decorations` describes a look, and the upload refuses it. The whole file holds these top-level fields and no others: `key`, `name`, `blurb`, `fonts`, `page`, `sidebar`, `envelope`, `seal`, `card`, `text`, `photos` and `words`. The event's name, date, time and place are never in a theme: each invitation brings its own, and the card writes them.
 
 `theme.json` is one JSON object. It has three fields of its own:
 
@@ -139,9 +141,11 @@ Keep each short; they sit on buttons.
 
 Gather checks a theme when it's uploaded and refuses it with the reason if:
 
-- It has a setting `standard.json` doesn't have, or a value that isn't text (`fonts.load` is a list of text).
+- The theme file isn't one JSON object, or has a top-level field other than `key`, `name`, `blurb` and the design's sections.
+- `key` or `name` is missing, `blurb` isn't text, or `key` isn't lower-case letters, digits and dashes.
+- It has a setting `standard.json` doesn't have, spelled exactly as it is there, capitals included, or a value that isn't text (`fonts.load` is a list of text).
 - A setting is blank. Write `none` for a part a theme does without.
-- `seal.shape` isn't `circle`, `square` or `stamp`, or `card.align` isn't `center` or `left`.
+- `seal.shape` isn't `circle`, `square` or `stamp`, `card.align` isn't `center` or `left`, or `card.details` isn't `stacked` or `side-by-side`.
 - `seal.picture` isn't `none` or picture layers with no color of their own.
 - Any of these has no `#rrggbb` color in it: `page.backdrop`, `page.ink`, `page.muted`, `envelope.body`, `envelope.side`, `envelope.front`, `envelope.flap`, `envelope.liner`, `seal.color`, `seal.ink`, `card.background`, `card.ink`, `card.accent` and `card.accentInk`. Gather draws the invitation email and the link preview from these, and those can't show gradients or pictures. A gradient or picture works when it ends with a color layer, like `url("liner.jpg") center / cover, #1d4e89`.
 - A `text` color isn't `ink`, `accent` or `#rrggbb`.
@@ -150,8 +154,11 @@ Gather checks a theme when it's uploaded and refuses it with the reason if:
 - `words.emailRsvpFor` or `words.emailFor` names a part in braces other than `{names}`.
 - A `url(...)` points anywhere but a picture in the theme's folder or a `data:` address. Write a picture by its file name alone, like `url("card-top.jpg")`. No web addresses.
 - A picture the theme names is missing, or two pictures share its name.
+- A picture isn't really a JPEG, PNG, GIF or WebP, whatever its name says (an iPhone's HEIC isn't), can't be read, or has more than 40 million pixels.
+- An inline `data:` address has a bare `%` in it (write `%25`, so `width='100%25'`) or base64 that doesn't decode.
+- The files together are more than 200 MB.
 - `theme.json` is longer than 50,000 characters once its JPEG, PNG, GIF and WebP pictures are moved into files (Pictures, below). Inline SVG drawings stay in it, so keep them small.
-- There's no theme file, or more than one. Drop one theme at a time.
+- There's no theme file, or more than one. The theme file is `theme.json`, or, with none of that name, the one `.json` file there. Drop one theme at a time.
 
 ## Pictures
 
@@ -179,7 +186,9 @@ A picture behind the page does more for a theme than anything else. It fills the
   `fixed` keeps it still while the page scrolls. Pick `page.ink` and `page.muted` to read on the washed picture.
 - **The same picture, elsewhere:** a crop of it often makes a good `envelope.liner` or band of `card.art`, so the envelope, the card and the page feel like one place.
 
-## Making it look right
+## Starting from a flyer or poster
+
+A finished flyer can't be the card: its words would sit under the words Gather writes, with a date that can't change. Take its colors and fonts into the settings, and crop out a part of its art that has no words in it, as its own picture file, for `card.art` and `page.backdrop`. Pictures in the folder that the theme never names are left out.
 
 ## Making it look right
 
@@ -193,6 +202,6 @@ A picture behind the page does more for a theme than anything else. It fills the
 
 Give an AI this whole kit, or at least `README.md`, `standard.json` and one example, along with this:
 
-> Make a Helios Gather invitation theme for **[the occasion, the mood, the colors you like]**. Follow README.md exactly. Write one `theme.json` with a `key`, `name` and `blurb`, holding only the settings that differ from standard.json. Give it a background picture: name `backdrop.jpg` in `page.backdrop` with a wash over it, as README.md's "Give it a background picture" shows, and also make the picture, or if you can't, describe it in a few sentences I can give an image generator. Draw the card art and the liner pattern with CSS gradients or small inline SVG in `data:` addresses, or name other picture files and make or describe them the same way. Never write a photo or painted picture into theme.json as base64; give it as a file. A picture that should move must be an animated GIF, as README.md's "Pictures that move" says. Keep the words easy to read over the art: use `card.padding` and `card.artMask` to keep the middle of the card clear. Every color the rules list must contain a `#rrggbb` color. Check every rule in README.md's "The rules" before you answer, and give me the finished `theme.json` and the pictures or their descriptions.
+> Make a Helios Gather invitation theme for **[the occasion, the mood, the colors you like]**. Follow README.md exactly. Write one `theme.json` with a `key`, `name` and `blurb`, holding only the settings that differ from standard.json. Use that format exactly: no fields of your own, and nothing about the event itself such as its date or place. If I give you a flyer, follow README.md's "Starting from a flyer or poster". Give it a background picture: name `backdrop.jpg` in `page.backdrop` with a wash over it, as README.md's "Give it a background picture" shows, and also make the picture, or if you can't, describe it in a few sentences I can give an image generator. Draw the card art and the liner pattern with CSS gradients or small inline SVG in `data:` addresses, or name other picture files and make or describe them the same way. Never write a photo or painted picture into theme.json as base64; give it as a file. A picture that should move must be an animated GIF, as README.md's "Pictures that move" says. Keep the words easy to read over the art: use `card.padding` and `card.artMask` to keep the middle of the card clear. Every color the rules list must contain a `#rrggbb` color. Check every rule in README.md's "The rules" before you answer, and give me the finished `theme.json` and the pictures or their descriptions.
 
 Then put the file in a folder of its own with its pictures, named as the theme names them, and check it in `preview.html`.

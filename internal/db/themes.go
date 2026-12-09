@@ -12,12 +12,12 @@ import (
 	"maps"
 	"net/http"
 	"path"
-	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
@@ -38,6 +38,7 @@ var themeBase = func() map[string]any {
 }()
 
 var (
+	themeOwnFields = []string{"key", "name", "blurb"}
 	themeKey       = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	cssURL         = regexp.MustCompile(`url\(\s*(?:"([^"]*)"|'([^']*)'|([^"'()\s]*))\s*\)`)
 	photoTilt      = regexp.MustCompile(`^\d{1,2}(\.\d+)?deg$`)
@@ -46,125 +47,6 @@ var (
 )
 
 const themePictureRoute = "/open/theme-picture/"
-
-type themeText struct {
-	Font       string `json:"font"`
-	Size       string `json:"size"`
-	Weight     string `json:"weight"`
-	Style      string `json:"style"`
-	Case       string `json:"case"`
-	Spacing    string `json:"spacing"`
-	LineHeight string `json:"lineHeight"`
-	Color      string `json:"color"`
-}
-
-type gatherDesign struct {
-	Fonts struct {
-		Display string   `json:"display"`
-		Body    string   `json:"body"`
-		Load    []string `json:"load"`
-	} `json:"fonts"`
-	Page struct {
-		Backdrop string `json:"backdrop"`
-		Ink      string `json:"ink"`
-		Muted    string `json:"muted"`
-	} `json:"page"`
-	Sidebar struct {
-		Background string `json:"background"`
-		Ink        string `json:"ink"`
-		Active     string `json:"active"`
-	} `json:"sidebar"`
-	Envelope struct {
-		Body   string `json:"body"`
-		Side   string `json:"side"`
-		Front  string `json:"front"`
-		Flap   string `json:"flap"`
-		Liner  string `json:"liner"`
-		Radius string `json:"radius"`
-	} `json:"envelope"`
-	Seal struct {
-		Color   string `json:"color"`
-		Ink     string `json:"ink"`
-		Shape   string `json:"shape"`
-		Text    string `json:"text"`
-		Picture string `json:"picture"`
-	} `json:"seal"`
-	Card struct {
-		Background string `json:"background"`
-		Ink        string `json:"ink"`
-		Accent     string `json:"accent"`
-		AccentInk  string `json:"accentInk"`
-		Radius     string `json:"radius"`
-		Padding    string `json:"padding"`
-		PhonePad   string `json:"phonePadding"`
-		Align      string `json:"align"`
-		Details    string `json:"details"`
-		Width      string `json:"width"`
-		MinHeight  string `json:"minHeight"`
-		Border     string `json:"border"`
-		Shadow     string `json:"shadow"`
-		Art        string `json:"art"`
-		ArtMask    string `json:"artMask"`
-		ArtOpacity string `json:"artOpacity"`
-		Frame      struct {
-			Inset  string `json:"inset"`
-			Border string `json:"border"`
-			Shadow string `json:"shadow"`
-		} `json:"frame"`
-	} `json:"card"`
-	Text struct {
-		Kicker struct {
-			Words string `json:"words"`
-			themeText
-		} `json:"kicker"`
-		Title themeText `json:"title"`
-		Day   struct {
-			Format string `json:"format"`
-			themeText
-		} `json:"day"`
-		Hours   themeText `json:"hours"`
-		Place   themeText `json:"place"`
-		Message themeText `json:"message"`
-		Hosts   themeText `json:"hosts"`
-		Rule    struct {
-			Width  string `json:"width"`
-			Height string `json:"height"`
-			Style  string `json:"style"`
-			Color  string `json:"color"`
-		} `json:"rule"`
-	} `json:"text"`
-	Photos struct {
-		Frame   string `json:"frame"`
-		Ink     string `json:"ink"`
-		Font    string `json:"font"`
-		Size    string `json:"size"`
-		Radius  string `json:"radius"`
-		Padding string `json:"padding"`
-		Shadow  string `json:"shadow"`
-		Tilt    string `json:"tilt"`
-	} `json:"photos"`
-	Words struct {
-		Coming       string `json:"coming"`
-		Yes          string `json:"yes"`
-		Maybe        string `json:"maybe"`
-		No           string `json:"no"`
-		None         string `json:"none"`
-		Support      string `json:"support"`
-		SupportNote  string `json:"supportNote"`
-		SealHint     string `json:"sealHint"`
-		HostedBy     string `json:"hostedBy"`
-		Cancelled    string `json:"cancelled"`
-		RsvpAsk      string `json:"rsvpAsk"`
-		RsvpTitle    string `json:"rsvpTitle"`
-		RsvpSent     string `json:"rsvpSent"`
-		RsvpSentNote string `json:"rsvpSentNote"`
-		EmailOpen    string `json:"emailOpen"`
-		EmailCal     string `json:"emailCalendar"`
-		EmailMap     string `json:"emailMap"`
-		EmailRsvpFor string `json:"emailRsvpFor"`
-		EmailFor     string `json:"emailFor"`
-	} `json:"words"`
-}
 
 var (
 	sealShapes  = []string{"circle", "square", "stamp"}
@@ -179,26 +61,6 @@ func themedDay(card map[string]any, from time.Time) string {
 	return datePart.ReplaceAllStringFunc(designValue(card, "text.day.format"), func(part string) string {
 		return from.Format(dateLayouts[part[1:len(part)-1]])
 	})
-}
-
-func blankFields(v reflect.Value, at string) []string {
-	out := []string{}
-	switch v.Kind() {
-	case reflect.String:
-		if v.String() == "" {
-			out = append(out, at)
-		}
-	case reflect.Struct:
-		for i := range v.NumField() {
-			f := v.Type().Field(i)
-			if f.Anonymous {
-				out = append(out, blankFields(v.Field(i), at)...)
-				continue
-			}
-			out = append(out, blankFields(v.Field(i), at+"."+f.Tag.Get("json"))...)
-		}
-	}
-	return out
 }
 
 func designStrings(v any, visit func(string)) {
@@ -234,48 +96,87 @@ func pictureNames(design map[string]any) ([]string, error) {
 	return names, bad
 }
 
+func unknownSettings(over, base map[string]any, at string) []string {
+	out := []string{}
+	for _, k := range slices.Sorted(maps.Keys(over)) {
+		standard, known := base[k]
+		if !known {
+			out = append(out, at+k)
+			continue
+		}
+		section, isSection := standard.(map[string]any)
+		if inner, ok := over[k].(map[string]any); ok && isSection {
+			out = append(out, unknownSettings(inner, section, at+k+".")...)
+		}
+	}
+	return out
+}
+
+func settingKinds(over, base map[string]any, at string) error {
+	for _, k := range slices.Sorted(maps.Keys(over)) {
+		v, name := over[k], at+k
+		switch standard := base[k].(type) {
+		case map[string]any:
+			section, ok := v.(map[string]any)
+			if !ok {
+				return fmt.Errorf("%s is a section of settings", name)
+			}
+			if err := settingKinds(section, standard, name+"."); err != nil {
+				return err
+			}
+		case []any:
+			list, ok := v.([]any)
+			if !ok || slices.ContainsFunc(list, func(e any) bool { s, isText := e.(string); return !isText || s == "" }) {
+				return fmt.Errorf("%s is a list of text", name)
+			}
+		case string:
+			text, ok := v.(string)
+			if !ok {
+				return fmt.Errorf("%s is text, in quotes", name)
+			}
+			if text == "" {
+				return fmt.Errorf("%s is blank; write none for a part the theme does without", name)
+			}
+		}
+	}
+	return nil
+}
+
 func standardDesign(over map[string]any) error {
-	whole, err := json.Marshal(mergedDesign(themeBase, over))
-	if err != nil {
+	if unknown := unknownSettings(over, themeBase, ""); len(unknown) > 0 {
+		return fmt.Errorf("the design has settings Gather doesn't: %s", strings.Join(unknown, ", "))
+	}
+	if err := settingKinds(over, themeBase, ""); err != nil {
 		return err
 	}
-	dec := json.NewDecoder(bytes.NewReader(whole))
-	dec.DisallowUnknownFields()
-	var d gatherDesign
-	if err := dec.Decode(&d); err != nil {
-		return fmt.Errorf("the design does not keep the standard: %v", err)
+	merged := mergedDesign(themeBase, over)
+	if !slices.Contains(sealShapes, designValue(merged, "seal.shape")) {
+		return fmt.Errorf("a seal is shaped circle, square or stamp, not %q", designValue(merged, "seal.shape"))
 	}
-	if blank := blankFields(reflect.ValueOf(d), "design"); len(blank) > 0 {
-		return fmt.Errorf("the design leaves blank %s; write none for a part it does without", strings.Join(blank, ", "))
+	if seal := designValue(merged, "seal.picture"); seal != "none" && (!cssURL.MatchString(seal) || hexColor.MatchString(seal)) {
+		return fmt.Errorf("seal.picture is none or picture layers drawn over seal.color, with no color of its own, not %q", seal)
 	}
-	if !slices.Contains(sealShapes, d.Seal.Shape) {
-		return fmt.Errorf("a seal is shaped circle, square or stamp, not %q", d.Seal.Shape)
+	if !slices.Contains(cardAligns, designValue(merged, "card.align")) {
+		return fmt.Errorf("a card aligns center or left, not %q", designValue(merged, "card.align"))
 	}
-	if d.Seal.Picture != "none" && (!cssURL.MatchString(d.Seal.Picture) || hexColor.MatchString(d.Seal.Picture)) {
-		return fmt.Errorf("seal.picture is none or picture layers drawn over seal.color, with no color of its own, not %q", d.Seal.Picture)
+	if !slices.Contains(cardDetails, designValue(merged, "card.details")) {
+		return fmt.Errorf("a card's details are stacked or side-by-side, not %q", designValue(merged, "card.details"))
 	}
-	if !slices.Contains(cardAligns, d.Card.Align) {
-		return fmt.Errorf("a card aligns center or left, not %q", d.Card.Align)
+	if tilt := designValue(merged, "photos.tilt"); !photoTilt.MatchString(tilt) {
+		return fmt.Errorf("photos.tilt is an angle like 2.5deg, or 0deg for straight photos, not %q", tilt)
 	}
-	if !slices.Contains(cardDetails, d.Card.Details) {
-		return fmt.Errorf("a card's details are stacked or side-by-side, not %q", d.Card.Details)
-	}
-	if !photoTilt.MatchString(d.Photos.Tilt) {
-		return fmt.Errorf("photos.tilt is an angle like 2.5deg, or 0deg for straight photos, not %q", d.Photos.Tilt)
-	}
-	for _, m := range datePart.FindAllStringSubmatch(d.Text.Day.Format, -1) {
+	for _, m := range datePart.FindAllStringSubmatch(designValue(merged, "text.day.format"), -1) {
 		if _, ok := dateLayouts[m[1]]; !ok {
 			return fmt.Errorf("text.day.format names {%s}; it takes {%s}", m[1], strings.Join(dateParts, "}, {"))
 		}
 	}
-	for _, w := range []string{d.Words.EmailRsvpFor, d.Words.EmailFor} {
+	for _, w := range []string{designValue(merged, "words.emailRsvpFor"), designValue(merged, "words.emailFor")} {
 		for _, m := range datePart.FindAllStringSubmatch(w, -1) {
 			if m[1] != "names" {
 				return fmt.Errorf("the email's words name {%s}; they take only {names}", m[1])
 			}
 		}
 	}
-	merged := mergedDesign(themeBase, over)
 	for _, p := range themeMailPaths {
 		if hexColor.FindString(designValue(merged, p)) == "" {
 			return fmt.Errorf("design %s has no #rrggbb color for the invitation drawn in mail", p)
@@ -287,7 +188,7 @@ func standardDesign(over map[string]any) error {
 			return fmt.Errorf("design text.%s.color is ink, accent or a #rrggbb color, not %q", role, c)
 		}
 	}
-	_, err = pictureNames(over)
+	_, err := pictureNames(over)
 	return err
 }
 
@@ -665,9 +566,16 @@ func readThemeUpload(r *http.Request) (themeUpload, error) {
 	if err != nil {
 		return themeUpload{}, err
 	}
-	d, err := storedDesign(string(file.content))
+	d, err := storedDesign(string(bytes.TrimPrefix(file.content, []byte("\ufeff"))))
 	if err != nil {
 		return themeUpload{}, access.Invalid("%s: %v", file.name, err)
+	}
+	strangers := slices.DeleteFunc(slices.Sorted(maps.Keys(d)), func(k string) bool {
+		_, setting := themeBase[k]
+		return setting || slices.Contains(themeOwnFields, k)
+	})
+	if len(strangers) > 0 {
+		return themeUpload{}, access.Invalid("%s isn't written as a Gather theme: Gather has no %s. A theme holds only %s and %s. Give the theme kit's instructions to whoever or whatever made the file.", file.name, strings.Join(strangers, ", "), strings.Join(themeOwnFields, ", "), strings.Join(slices.Sorted(maps.Keys(themeBase)), ", "))
 	}
 	t := themeUpload{design: d, pictures: map[string]upload{}}
 	for _, field := range []struct {
@@ -678,6 +586,9 @@ func readThemeUpload(r *http.Request) (themeUpload, error) {
 		v, isText := d[field.name].(string)
 		if (field.required && v == "") || (d[field.name] != nil && !isText) {
 			return themeUpload{}, access.Invalid("the theme's file needs %s as text", field.name)
+		}
+		if utf8.RuneCountInString(v) > store.CellLimit {
+			return themeUpload{}, access.Invalid("the theme's %s is longer than %d characters", field.name, store.CellLimit)
 		}
 		*field.into = v
 		delete(d, field.name)

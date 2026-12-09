@@ -33,7 +33,7 @@ import (
 const (
 	MediaBucket = "heliosian-media"
 	thumbWidth  = 480
-	maxPixels   = 40_000_000
+	MaxPixels   = 40_000_000
 
 	reencodeSide    = 2048
 	reencodeQuality = 85
@@ -357,8 +357,8 @@ func Check(src []byte) error {
 	if err != nil {
 		return err
 	}
-	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > maxPixels/cfg.Height {
-		return fmt.Errorf("image declares %dx%d pixels, over the limit of %d", cfg.Width, cfg.Height, maxPixels)
+	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > MaxPixels/cfg.Height {
+		return fmt.Errorf("image declares %dx%d pixels, over the limit of %d", cfg.Width, cfg.Height, MaxPixels)
 	}
 	return nil
 }
