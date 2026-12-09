@@ -1,5 +1,5 @@
 import {host} from '/guesthost.js';
-import {el, svg, link, button, iconButton, toast, longToast, fileDrop} from '/elements.js';
+import {el, svg, link, button, toast, longToast, fileDrop} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {popup} from '/modal.js';
 import {checkbox, field, select, segmented} from '/form.js';
@@ -598,6 +598,39 @@ export function guestListSection(e, view, refresh) {
   return section;
 }
 
+export function paintManageList(body, e, view, {refresh, reload, address}) {
+  const again = async () => {
+    await reload();
+    paintManageList(body, e, await fetchInvites(e), {refresh, reload, address});
+  };
+  const settings = el('section', 'side-card manage-card');
+  settings.append(el('div', 'guests-title', 'Settings'), settingsPanel(e, view, () => again().catch(err => toast(err.message))));
+  body.classList.add('manage-list');
+  body.replaceChildren(
+    ...(address ? [addressCard(e, view, refresh)] : []),
+    view.list.some(r => r.invited) ? guestListSection(e, view, refresh) : inviteHostCall(e, view, refresh),
+    settings,
+  );
+}
+
+function addressCard(e, view, refresh) {
+  const url = `${appOrigin('gather')}/g/${view.group.slug || e.id}`;
+  const card = el('section', 'side-card manage-card manage-address');
+  const words = el('div', 'manage-address-words');
+  const shown = link(url, 'manage-address-url');
+  shown.textContent = url.replace(/^https?:\/\//, '');
+  words.append(el('div', 'guests-title', 'Invitation link'), shown);
+  const actions = el('div', 'guests-tools');
+  actions.append(
+    button('Copy', 'copy', 'button button-secondary button-small', () => {
+      navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast('Couldn’t copy'));
+    }),
+    button('Set URL', 'edit', 'button button-secondary button-small', () => openSetUrl(e, view, refresh)),
+  );
+  card.append(words, actions);
+  return card;
+}
+
 export function openGuestSettings(e, view, refresh) {
   const panel = el('div');
   const again = async () => {
@@ -691,6 +724,20 @@ function emailPanel(e, view, refresh) {
 
 function urlPanel(e, view, refresh) {
   const box = el('div', 'guests-settings');
+  box.append(...urlFields(e, view, refresh), sharePanel(e, view, refresh));
+  return box;
+}
+
+function openSetUrl(e, view, refresh) {
+  const box = el('div', 'guests-settings');
+  const {shut} = popup('Set URL', box);
+  box.append(...urlFields(e, view, () => {
+    shut();
+    refresh();
+  }));
+}
+
+function urlFields(e, view, refresh) {
   let saved = view.group.slug || '';
   const input = el('input', 'link-word');
   input.type = 'text';
@@ -732,8 +779,7 @@ function urlPanel(e, view, refresh) {
   wrap.append(el('span', '', 'Custom URL'), row, el('small', '', 'A short word for the link you share - letters, digits and dashes. Change it any time; links already sent keep working.'));
   const foot = el('div', 'modal-actions');
   foot.append(save, status);
-  box.append(wrap, foot, sharePanel(e, view, refresh));
-  return box;
+  return [wrap, foot];
 }
 
 const sharePictureKinds = ['event', 'party', 'celebration'];
@@ -960,7 +1006,7 @@ function guestsHead(e, view, refresh) {
   if (subtitle) {
     headWords.append(el('div', 'guests-subtitle', subtitle));
   }
-  head.append(headMark, headWords, iconButton('gear', 'Guest List Settings', 'guests-settings-button', () => openGuestSettings(e, view, refresh)));
+  head.append(headMark, headWords, button('Edit Settings', 'gear', 'button button-secondary button-small guests-settings-button', () => openGuestSettings(e, view, refresh)));
   if (!view.list.length) {
     return head;
   }

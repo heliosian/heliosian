@@ -1284,9 +1284,11 @@ body.is-themed .app-shell .themed-panel .page-head-switch { color: var(--paper-i
 
 .themed-panel .rsvps-pending-title { color: var(--title-color); font-family: var(--title-font); }
 
-.themed-panel :is(.guests-section, .questions-panel) { padding-left: 0; padding-right: 0; border: 0; background: none; }
+.themed-panel :is(.guests-section, .questions-panel, .manage-card) { padding-left: 0; padding-right: 0; border: 0; background: none; }
 
 .themed-panel .guests-title { color: var(--title-color); font-family: var(--title-font); }
+
+.themed-panel .manage-card select { color: var(--ink); }
 
 .themed-panel .guests-head-mark { justify-content: flex-start; color: var(--kicker-color); }
 

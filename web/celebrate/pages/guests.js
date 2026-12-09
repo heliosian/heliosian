@@ -1,4 +1,4 @@
-import {state, shownInvitation} from '../state.js';
+import {state, shownInvitation, loadModel} from '../state.js';
 import {el} from '/elements.js';
 import {setTitle} from '/shell.js';
 import {notFound, load} from '/router.js';
@@ -6,7 +6,7 @@ import {visitor} from '/api.js';
 import {lookWords} from '/themes.js';
 import {asEvent, guestListWords, guestListShown, loadDetails} from '/invitation.js';
 import {fetchInvites} from '/guestlist.js';
-import {comingCard, guestListSection, inviteHostCall} from '/invites.js';
+import {comingCard, paintManageList} from '/invites.js';
 import {hostQuestions} from '/questions.js';
 import {notesPanel} from '/hostnotes.js';
 import {themedPage, pageHeadMain} from '../chrome.js';
@@ -67,7 +67,7 @@ export function managePage() {
   return hostPage('Manage list', (inv, body) => {
     const e = asEvent(inv);
     const show = () => fetchInvites(e).then(view => {
-      body.replaceChildren(view.list.some(r => r.invited) ? guestListSection(e, view, load) : inviteHostCall(e, view, load));
+      paintManageList(body, e, view, {refresh: load, reload: loadModel});
     }, err => {
       body.replaceChildren(el('p', 'save-status error', 'Couldn’t load the guest list: ' + err.message));
     });

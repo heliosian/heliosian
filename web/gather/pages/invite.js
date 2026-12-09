@@ -1,11 +1,11 @@
-import {el, svg, button} from '/elements.js';
+import {el, svg, button, toast} from '/elements.js';
 import {setTitle, renderChrome, pageHead} from '/shell.js';
 import {loadRow, load, navigate} from '/router.js';
 import {appOrigin} from '/origins.js';
 import {openSheet, fillDeck} from '/sheets.js';
 import {fetchInvites as fetchGuestList} from '/guestlist.js';
-import {guestListSection, inviteHostCall, comingCard, dropMenu} from '/invites.js';
-import {findInvite, fetchInvite, me, loadPages, pagesOf, loadHighlights, state} from '../state.js';
+import {paintManageList, openGuestSettings, comingCard, dropMenu} from '/invites.js';
+import {findInvite, fetchInvite, me, loadPages, pagesOf, loadHighlights, loadModel, state} from '../state.js';
 import {photosBody, openPhotosEditor} from './photos.js';
 import {loadDetails, noteOpened, asEvent, rsvpPanel, guestListWords, deckOf, cardWords} from '/invitation.js';
 import {openPageEditor} from '../pageeditor.js';
@@ -80,11 +80,18 @@ function guestsBody(inv, manage = false) {
       body.replaceChildren(comingCard(e, view, refresh));
       return;
     }
-    body.replaceChildren(view.list.some(r => r.invited) ? guestListSection(e, view, refresh) : inviteHostCall(e, view, refresh));
+    paintManageList(body, e, view, {refresh, reload: () => reloadInvite(inv.id), address: true});
   }, err => {
     body.replaceChildren(el('p', 'save-status error', 'Couldn’t load the guest list: ' + err.message));
   });
   return body;
+}
+
+async function reloadInvite(id) {
+  await loadModel();
+  if (!findInvite(id)) {
+    await fetchInvite(id);
+  }
 }
 
 function openPage(inv, key, p) {
@@ -132,12 +139,17 @@ function editSplit(inv, key) {
   toggle.append(svg('chevron-down'));
   const menu = dropMenu(toggle, [
     {icon: 'edit', words: 'Edit Event', run: () => openEditor(inv)},
-    {icon: 'groups', words: 'Event Guest List', run: () => navigate(`/g/${encodeURIComponent(key)}/guests`)},
+    {icon: 'groups', words: 'Edit Guest List Settings', run: () => editGuestSettings(inv)},
     ...(inv.passed ? [] : [{icon: 'ticket', words: 'Edit Tickets', run: () => openTicketsWindow(inv)}]),
     {icon: 'image', words: 'Edit Photos', run: () => openPhotosEditor(inv)},
   ]);
   split.append(main, menu);
   return split;
+}
+
+function editGuestSettings(inv) {
+  const e = asEvent(inv);
+  fetchGuestList(e).then(view => openGuestSettings(e, view, () => load()), err => toast(err.message));
 }
 
 function hostTools(inv, key) {
