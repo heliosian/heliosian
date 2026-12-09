@@ -1,4 +1,4 @@
-import {el, button, svg, toast} from '/elements.js';
+import {el, button, svg, toast, fileDrop} from '/elements.js';
 import {openModal, closeLayers} from '/modal.js';
 import {field, text, textarea, whenPickers} from '/form.js';
 import {navigate} from '/router.js';
@@ -389,20 +389,7 @@ export function pictureInput(label, current, upload, clear, changed) {
       status.textContent = err.message;
     }
   };
-  wrap.addEventListener('dragover', e => {
-    e.preventDefault();
-    wrap.classList.add('is-dragover');
-  });
-  wrap.addEventListener('dragleave', e => {
-    if (!wrap.contains(e.relatedTarget)) {
-      wrap.classList.remove('is-dragover');
-    }
-  });
-  wrap.addEventListener('drop', e => {
-    e.preventDefault();
-    wrap.classList.remove('is-dragover');
-    send(e.dataTransfer.files[0]);
-  });
+  fileDrop(wrap, send);
   const paint = () => {
     const row = el('div', 'picture-row');
     if (url) {

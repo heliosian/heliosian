@@ -433,8 +433,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .picture-field.is-dragover .picture-row { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 6%, transparent); }
 
-.picture-drop-hint { color: var(--muted); font-size: 13px; }
-
 .picture-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
 
 .check-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
@@ -634,6 +632,8 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .te-field { display: flex; flex-direction: column; gap: 8px; margin: 0 16px; padding: 7px 0 7px 10px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
 
 .te-field:last-child { border-bottom: 0; }
+
+.te-field.is-dragover { background: color-mix(in srgb, var(--brand) 6%, transparent); outline: 2px dashed var(--brand); }
 
 .te-field[data-status="theme"] { border-left-color: var(--brand); }
 

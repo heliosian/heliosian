@@ -258,3 +258,35 @@ export async function copyText(text, message) {
   await navigator.clipboard.writeText(text);
   toast(message || 'Copied');
 }
+
+const files = e => e.dataTransfer.types.includes('Files');
+
+function refuseStrayFile(e) {
+  if (files(e) && !e.defaultPrevented && e.target.type !== 'file') {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'none';
+  }
+}
+
+export function fileDrop(node, send) {
+  window.addEventListener('dragover', refuseStrayFile);
+  window.addEventListener('drop', refuseStrayFile);
+  node.addEventListener('dragover', e => {
+    if (files(e)) {
+      e.preventDefault();
+      node.classList.add('is-dragover');
+    }
+  });
+  node.addEventListener('dragleave', e => {
+    if (!node.contains(e.relatedTarget)) {
+      node.classList.remove('is-dragover');
+    }
+  });
+  node.addEventListener('drop', e => {
+    if (files(e)) {
+      e.preventDefault();
+      node.classList.remove('is-dragover');
+      send(e.dataTransfer.files[0]);
+    }
+  });
+}

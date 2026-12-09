@@ -1526,7 +1526,7 @@ export function openCelebration(c) {
 
 function sharePicker(x, query) {
   return imagePicker(x.sharePicture, x.sharePictureUrl, {
-    plain: true, query, label: 'Link preview picture',
+    dropzone: true, plain: true, query, label: 'Link preview picture',
     hint: 'What a link to it shows when shared in a message or post, cropped to a wide 1200 × 630. None draws the preview from its details.',
   });
 }

@@ -1,5 +1,5 @@
 import {host} from '/guesthost.js';
-import {el, svg, link, button, iconButton, toast, longToast} from '/elements.js';
+import {el, svg, link, button, iconButton, toast, longToast, fileDrop} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {popup} from '/modal.js';
 import {checkbox, field, select, segmented} from '/form.js';
@@ -774,9 +774,7 @@ function sharePanel(e, view, refresh) {
     remove.disabled = false;
     note.textContent = own ? 'Your own picture, cropped to fill the preview.' : 'The standard preview, drawn from the invitation. Download it to start your own from it.';
   };
-  file.addEventListener('change', async () => {
-    const picked = file.files[0];
-    file.value = '';
+  const send = async picked => {
     if (!picked) {
       return;
     }
@@ -793,6 +791,10 @@ function sharePanel(e, view, refresh) {
     paint(URL.createObjectURL(picked), true);
     toast('Links show your picture now.');
     refresh();
+  };
+  file.addEventListener('change', () => {
+    send(file.files[0]);
+    file.value = '';
   });
   paint(view.group.share_picture ? `${gather}/open/share/${e.id}.png?v=${view.group.share_picture}` : `${gather}/open/share/drawn/${e.id}.png`, Boolean(view.group.share_picture));
   const actions = el('div', 'share-preview-actions');
@@ -806,7 +808,8 @@ function sharePanel(e, view, refresh) {
     note.textContent = 'Drawn from its details.';
     return wrap;
   }
-  actions.append(choose, download, remove, status);
+  fileDrop(wrap, send);
+  actions.append(choose, el('span', 'picture-drop-hint', 'or drag one here'), download, remove, status);
   wrap.append(el('small', '', 'Your own picture: 1200 × 630 pixels (a wide 1.91 : 1), JPEG or PNG, up to 30 MB. Another shape is cropped from the middle to fill it, so keep words and faces away from the edges.'));
   return wrap;
 }

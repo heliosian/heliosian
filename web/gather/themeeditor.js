@@ -1,4 +1,4 @@
-import {el, button, svg, toast} from '/elements.js';
+import {el, button, svg, toast, fileDrop} from '/elements.js';
 import {openModal} from '/modal.js';
 import {field, text, textarea, select} from '/form.js';
 import {queries, rowsOf} from '/rail.js';
@@ -307,6 +307,7 @@ function control(kind, options, value, onChange, pickPicture) {
   box.append(input);
   let picker = null;
   let chip = null;
+  let take = null;
   if (kind === 'color' || kind === 'paint') {
     picker = el('input', 'color-swatch');
     picker.type = 'color';
@@ -324,14 +325,22 @@ function control(kind, options, value, onChange, pickPicture) {
     file.type = 'file';
     file.accept = 'image/png,image/jpeg,image/gif,image/webp';
     file.hidden = true;
-    file.addEventListener('change', () => {
-      if (file.files[0]) {
-        input.value = pickPicture(file.files[0], input.value);
-        file.value = '';
-        emit(input.value);
+    take = picked => {
+      if (!picked) {
+        return;
       }
+      if (!file.accept.split(',').includes(picked.type)) {
+        toast('Use a PNG, JPEG, GIF or WebP picture.');
+        return;
+      }
+      input.value = pickPicture(picked, input.value);
+      emit(input.value);
+    };
+    file.addEventListener('change', () => {
+      take(file.files[0]);
+      file.value = '';
     });
-    box.append(file, button('Use a picture', 'image', 'button button-secondary button-small', () => file.click()));
+    box.append(file, button('Use a picture', 'image', 'button button-secondary button-small', () => file.click()), el('span', 'picture-drop-hint', 'or drag one here'));
     box.prepend(chip);
   }
   const set = v => {
@@ -341,7 +350,7 @@ function control(kind, options, value, onChange, pickPicture) {
     }
   };
   set(value);
-  return {box, set, paint: url => {
+  return {box, set, take, paint: url => {
     if (chip) {
       chip.style.background = url;
     }
@@ -739,6 +748,9 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
       }
       edit.append(tools);
       fieldRow.append(head, edit);
+      if (ctl.take) {
+        fileDrop(fieldRow, ctl.take);
+      }
       fieldRow.addEventListener('focusin', () => stage.querySelector(`[data-part="${partOf(path)}"]`)?.scrollIntoView({block: 'nearest', behavior: 'smooth'}));
       box.append(fieldRow);
       g.paths.push(path);
