@@ -811,3 +811,12 @@ func TestPartyOutsideInvitationsStayLimitedAndClose(t *testing.T) {
 		t.Fatalf("a closed party accepted an outside guest: %d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestAnEventWithoutAnswerGroupsIsGivenThem(t *testing.T) {
+	h := newInviteHarness(t)
+	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"rsvp_yes": "", "rsvp_no": "", "rsvp_maybe": ""}}})
+	h.waitFor("the event's answer groups made", func() bool {
+		g, _ := h.s.Model().Table("GROUP").Get(h.event)
+		return g["rsvp_yes"] != "" && g["rsvp_no"] != ""
+	})
+}

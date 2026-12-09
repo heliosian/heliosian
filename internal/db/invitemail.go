@@ -66,11 +66,29 @@ func (iv *Invitations) run() {
 }
 
 func (iv *Invitations) pass(ctx context.Context) {
+	iv.giveAnswerGroups(ctx)
 	iv.dropDeclined(ctx)
 	iv.closeStopped(ctx)
 	iv.autoInvite(ctx)
 	iv.autoRemind(ctx)
 	iv.sendQueued(ctx)
+}
+
+func (iv *Invitations) giveAnswerGroups(ctx context.Context) {
+	for _, g := range iv.s.Model().Table("GROUP").All() {
+		if g["kind"] != "event" {
+			continue
+		}
+		edits := answerGroupEdits(g)
+		if len(edits) == 0 {
+			continue
+		}
+		if _, err := iv.writeGuests(ctx, access.System(invitationsJob), edits, g["id"], "", nil, nil, 0); err != nil {
+			slog.ErrorContext(ctx, "invitations: answer groups not made", "group", g["id"], "error", err)
+			continue
+		}
+		slog.InfoContext(ctx, "invitations: answer groups made", "group", g["id"])
+	}
 }
 
 func (iv *Invitations) autoInvite(ctx context.Context) {
