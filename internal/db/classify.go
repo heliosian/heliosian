@@ -32,22 +32,26 @@ var errAskAgain = errors.New("asking again may answer")
 
 const classifySystem = `You read one email the Helios School community received - the school's newsletter, a notice from the school's mailer, a message to all the families or to one class - and say whom it was written to.
 
-The school's classrooms and grades are listed with the email, and so are the classrooms its sender teaches, when they teach any. A classroom holds two grades (Condors are 5th and 6th graders), so say each as the email does. If the email is written to the families or students of particular classrooms - its greeting ("Hi Condor Families"), its sign-off, or what it is about (one class's play, trip or homework) says so - list those classrooms. If it is written to particular grades - "Dear Parents of 2nd, 4th, 6th, and 8th graders", "for our 8th graders" - list those grades, and not the classrooms that hold them. List both only when it names both ("6th graders in Condors"). The middle school is grades 5 through 8, so an email to the middle school or its families is written to Grade 5, Grade 6, Grade 7 and Grade 8. The lower school is kindergarten through grade 4, so an email to the lower school or its families is written to Kindergarten, Grade 1, Grade 2, Grade 3 and Grade 4. The Yellowstone trip is for 7th and 8th graders, so an email about it is written to Grade 7 and Grade 8. Camp Augusta is the middle school's camping trip, so an email about it is written to Grade 5, Grade 6, Grade 7 and Grade 8. Use the names given. If it is for the whole school, or a program you cannot tie to classrooms or grades, or you cannot tell, list neither. An email that names every classroom or every grade - each class's trip in a list of them all, or the lower school and the middle school together - is for the whole school, so list neither. An email to one lit circle, or another group smaller than a classroom or grade, is written to none of them: say nobody, and list neither. When the sender teaches classrooms and the email is about their class's week, its lessons or its trip, it is written to those classrooms, whatever its greeting.`
+The school's classrooms and grades are listed with the email, and so are the classrooms its sender teaches, when they teach any. A classroom holds two grades (Condors are 5th and 6th graders), so say each as the email does. If the email is written to the families or students of particular classrooms - its greeting ("Hi Condor Families"), its sign-off, or what it is about (one class's play, trip or homework) says so - list those classrooms. If it is written to particular grades - "Dear Parents of 2nd, 4th, 6th, and 8th graders", "for our 8th graders" - list those grades, and not the classrooms that hold them. List both only when it names both ("6th graders in Condors"). The middle school is grades 5 through 8, so an email to the middle school or its families is written to Grade 5, Grade 6, Grade 7 and Grade 8. The lower school is kindergarten through grade 4, so an email to the lower school or its families is written to Kindergarten, Grade 1, Grade 2, Grade 3 and Grade 4. The Yellowstone trip is for 7th and 8th graders, so an email about it is written to Grade 7 and Grade 8. Camp Augusta is the middle school's camping trip, so an email about it is written to Grade 5, Grade 6, Grade 7 and Grade 8. Use the names given. When the email is about a classroom the sender teaches, use that classroom even if the greeting is generic. The sender's classroom assignment alone does not identify the audience of an email about a separate class or program.
+
+Say schoolwide and list neither only when the email itself indicates an audience across the whole school, such as a school newsletter covering both the lower and middle school. A generic greeting alone does not establish a schoolwide audience. When the audience is unclear, when it is an individual or household (for example a personalized tuition or overdue library notice), or when it is a course, team or program whose membership cannot be expressed by the listed classrooms or grades, say neither schoolwide nor nobody and leave both lists empty. A Level 1 Math update addressed to math families is for that math class; the number is a course level, and the teacher's homeroom does not establish the roster. An email to one lit circle or a similarly small subgroup within a classroom is written to none of the listed groups: say nobody and leave both lists empty.`
 
 var classifySchema = map[string]any{
 	"type": "object",
 	"properties": map[string]any{
 		"classrooms": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "the classrooms it was written to, by the names given; none for the whole school, for grades alone, or when unclear"},
-		"grades":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "the grades it was written to, by the names given; none unless the email names grades"},
-		"nobody":     map[string]any{"type": "boolean", "description": "true when it is written to a group smaller than any classroom or grade, such as one lit circle"},
+		"grades":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "the grades it was written to, by the names given; none unless the email identifies grades"},
+		"schoolwide": map[string]any{"type": "boolean", "description": "true only when the email itself indicates an audience across the whole school"},
+		"nobody":     map[string]any{"type": "boolean", "description": "true when it is written to a small subgroup within a classroom, such as one lit circle"},
 	},
-	"required":             []string{"classrooms", "grades", "nobody"},
+	"required":             []string{"classrooms", "grades", "schoolwide", "nobody"},
 	"additionalProperties": false,
 }
 
 type audience struct {
 	Classrooms []string `json:"classrooms"`
 	Grades     []string `json:"grades"`
+	Schoolwide bool     `json:"schoolwide"`
 	Nobody     bool     `json:"nobody"`
 }
 
@@ -205,9 +209,13 @@ func (c *Classifier) classify(id string) (string, error) {
 	if out.Nobody {
 		return "nobody: deleted", c.discard(id)
 	}
-	sentTo, err := m.audienceGroups(known(out.Classrooms, classrooms), known(out.Grades, grades))
+	schoolwide := out.Schoolwide && len(out.Classrooms) == 0 && len(out.Grades) == 0
+	sentTo, err := m.audienceGroups(known(out.Classrooms, classrooms), known(out.Grades, grades), schoolwide)
 	if err != nil {
 		return "", err
+	}
+	if len(sentTo) == 0 {
+		return "unresolved audience", c.file(id, sentTo)
 	}
 	return strings.Join(sentTo, " "), c.file(id, sentTo)
 }
@@ -312,7 +320,7 @@ func (m *Model) teaches(person string) []string {
 	return out
 }
 
-func (m *Model) audienceGroups(classrooms, grades []string) ([]string, error) {
+func (m *Model) audienceGroups(classrooms, grades []string, schoolwide bool) ([]string, error) {
 	slugs := []string{}
 	for _, name := range classrooms {
 		slugs = append(slugs, strings.ToLower(name)+"-parents")
@@ -324,8 +332,11 @@ func (m *Model) audienceGroups(classrooms, grades []string) ([]string, error) {
 			}
 		}
 	}
-	if len(slugs) == 0 {
+	if schoolwide {
 		slugs = []string{"everyone"}
+	}
+	if len(slugs) == 0 {
+		return []string{}, nil
 	}
 	return m.groupsWhere(func(g map[string]string) bool { return g["kind"] == "group" && slices.Contains(slugs, g["slug"]) }, len(slugs), strings.Join(slugs, ", "))
 }

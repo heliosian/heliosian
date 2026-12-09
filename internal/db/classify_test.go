@@ -87,21 +87,25 @@ func TestUnlistedMailIsSentToWhomClaudeReads(t *testing.T) {
 		defer mu.Unlock()
 		switch {
 		case strings.Contains(request, "Field trip") && circled:
-			return `{"classrooms": [], "grades": [], "nobody": true}`
+			return `{"classrooms": [], "grades": [], "schoolwide": false, "nobody": true}`
 		case strings.Contains(request, "Field trip") && regraded:
-			return `{"classrooms": [], "grades": ["Grade 3"], "nobody": false}`
+			return `{"classrooms": [], "grades": ["Grade 3"], "schoolwide": false, "nobody": false}`
 		case strings.Contains(request, "Field trip"):
 			asked = append(asked, "Field trip")
-			return `{"classrooms": ["hummingbirds"], "grades": [], "nobody": false}`
+			return `{"classrooms": ["hummingbirds"], "grades": [], "schoolwide": false, "nobody": false}`
 		case strings.Contains(request, "Third grade play"):
 			asked = append(asked, "Third grade play")
-			return `{"classrooms": [], "grades": ["Grade 3"], "nobody": false}`
+			return `{"classrooms": [], "grades": ["Grade 3"], "schoolwide": false, "nobody": false}`
 		case strings.Contains(request, "Lit circle"):
 			asked = append(asked, "Lit circle")
-			return `{"classrooms": [], "grades": [], "nobody": true}`
+			return `{"classrooms": [], "grades": [], "schoolwide": false, "nobody": true}`
+		case strings.Contains(request, "December level 1 math update"):
+			return `{"classrooms": [], "grades": [], "schoolwide": false, "nobody": false}`
+		case strings.Contains(request, "Unknown classroom"):
+			return `{"classrooms": ["not a classroom"], "grades": [], "schoolwide": true, "nobody": false}`
 		}
 		asked = append(asked, "Picnic")
-		return `{"classrooms": [], "grades": [], "nobody": false}`
+		return `{"classrooms": [], "grades": [], "schoolwide": true, "nobody": false}`
 	}))
 	s := sample(t)
 	gradeParents := apply(t, s, []Edit{{Insert: "GROUP", Row: map[string]any{"posting": "members", "replying": "members", "kind": "group", "status": "open", "slug": "grade-3-parents", "name": "Grade 3 Parents", "visible_to": "grp00000000004"}}})[0]
@@ -119,21 +123,31 @@ func TestUnlistedMailIsSentToWhomClaudeReads(t *testing.T) {
 	trip := uploadMail(t, s, pics, mail("Field trip", ""))
 	play := uploadMail(t, s, pics, mail("Third grade play", ""))
 	picnic := uploadMail(t, s, pics, mail("Picnic", ""))
+	math := uploadMail(t, s, pics, mail("December level 1 math update", ""))
+	unknown := uploadMail(t, s, pics, mail("Unknown classroom", ""))
 	circle := uploadMail(t, s, pics, mail("Lit circle", ""))
 	listed := uploadMail(t, s, pics, mail("Staff lunch", "parentsandstaff.heliosschool.org"))
+	wantGroups := map[string]string{trip: "grp00000000030", play: gradeParents, picnic: "grp00000000004", listed: "grp00000000002 grp00000000003", math: "", unknown: ""}
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		_, gone := s.Model().Table("DOCUMENT").Get(circle)
-		through, _ := s.Model().Table("DOCUMENT").Get(listed)
-		if len(sentTo(s, trip)) > 0 && len(sentTo(s, play)) > 0 && len(sentTo(s, picnic)) > 0 && !gone && through["classified"] == ClassifyRevision {
+		docs := s.Model().Table("DOCUMENT")
+		_, circleHeld := docs.Get(circle)
+		pending := []string{}
+		for id := range wantGroups {
+			row, _ := docs.Get(id)
+			if row["classified"] != ClassifyRevision {
+				pending = append(pending, id)
+			}
+		}
+		if len(pending) == 0 && !circleHeld {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("not classified after two seconds: trip %v, play %v, picnic %v, lit circle still there %v", sentTo(s, trip), sentTo(s, play), sentTo(s, picnic), gone)
+			t.Fatalf("not classified after two seconds: pending %v, lit circle still there %v", pending, circleHeld)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	for document, want := range map[string]string{trip: "grp00000000030", play: gradeParents, picnic: "grp00000000004", listed: "grp00000000002 grp00000000003"} {
+	for document, want := range wantGroups {
 		if got := strings.Join(sentTo(s, document), " "); got != want {
 			t.Errorf("%s was sent to %s, want %s", document, got, want)
 		}
@@ -143,10 +157,9 @@ func TestUnlistedMailIsSentToWhomClaudeReads(t *testing.T) {
 			t.Fatalf("a part of the lit circle's email is left: %v", row)
 		}
 	}
-	for _, document := range []string{trip, play, picnic, listed} {
-		if row, _ := s.Model().Table("DOCUMENT").Get(document); row["classified"] != ClassifyRevision {
-			t.Errorf("%s is classified at %q, want %q", document, row["classified"], ClassifyRevision)
-		}
+	inbox := ids(as(t, s, parent, `(from DOCUMENT (where (in id (addressed_mail "2026-02-01")) (blank message)))`), "id")
+	if !slices.Contains(inbox, picnic) || slices.Contains(inbox, math) || slices.Contains(inbox, unknown) {
+		t.Errorf("parent's Inbox must include the schoolwide picnic and omit unresolved mail, got %v", inbox)
 	}
 	mu.Lock()
 	regraded = true
