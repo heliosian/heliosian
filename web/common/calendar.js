@@ -1,4 +1,5 @@
 import {queries, rowsOf, write} from '/rail.js';
+import {api} from '/api.js';
 import {parseWhen} from '/datecard.js';
 import {andList} from '/andlist.js';
 import {eventPassed} from '/stamp.js';
@@ -305,6 +306,9 @@ export async function answerEvent(e, word, viewer) {
   }
   const kept = e.passed ? ['yes', 'no', 'maybe'] : [];
   const batch = Object.entries(e.myRows).filter(([word, id]) => id && !kept.includes(word)).map(([, id]) => ({delete: id}));
+  if (word && word !== 'hidden' && !e.groups[answerGroups[word]]) {
+    Object.assign(e.groups, await api('POST', '/api/do/answer-groups', {group: e.id}));
+  }
   if (word) {
     batch.push({insert: 'MEMBER', row: {group: e.groups[answerGroups[word]], person: viewer, member: 'yes', added_by: viewer}});
   }

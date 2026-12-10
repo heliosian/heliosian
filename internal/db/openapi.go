@@ -561,6 +561,19 @@ func spec() schema {
 				"responses": refusals(schema{"200": answers("The sold-out tickets, in soldOut.", "Places")}),
 			},
 		},
+		"/api/do/answer-groups": schema{
+			"post": schema{
+				"tags":        []string{"do"},
+				"summary":     "Make an event's answer groups",
+				"description": "Makes the Going, Not Going and (where the event offers Maybe) Maybe groups an event, party or activity the caller can see is missing, so a Yes, No or Maybe has a group to land in, and answers the three groups' ids, blank for one that is not offered.",
+				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": schema{
+					"type":       "object",
+					"required":   []string{"group"},
+					"properties": schema{"group": schema{"type": "string", "pattern": idPattern(GroupPrefix)}},
+				}}}},
+				"responses": refusals(schema{"200": schema{"description": "The groups, in rsvp_yes, rsvp_no and rsvp_maybe.", "content": schema{"application/json": schema{"schema": schema{"type": "object", "properties": schema{"rsvp_yes": schema{"type": "string"}, "rsvp_no": schema{"type": "string"}, "rsvp_maybe": schema{"type": "string"}}}}}}}),
+			},
+		},
 		"/api/do/add-rsvp-guest": schema{
 			"post": schema{
 				"tags":        []string{"do"},

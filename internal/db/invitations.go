@@ -52,6 +52,7 @@ func RegisterInvitations(mux, api *http.ServeMux, s *Store, pics *Pictures, toke
 	api.HandleFunc("POST /api/do/add-guests", modelAction(s, tokens, iv.addGuests))
 	api.HandleFunc("POST /api/do/remove-guest", modelAction(s, tokens, iv.removeGuest))
 	api.HandleFunc("POST /api/do/preview-invitation", modelAction(s, tokens, iv.previewInvitation))
+	api.HandleFunc("POST /api/do/answer-groups", modelAction(s, tokens, iv.makeAnswerGroups))
 	api.HandleFunc("POST /api/do/add-rsvp-guest", modelAction(s, tokens, iv.addRSVPGuest))
 	api.HandleFunc("POST /api/do/buy-tickets", modelAction(s, tokens, iv.buyTickets))
 	api.HandleFunc("POST /api/do/change-ticket", modelAction(s, tokens, iv.changeTicket))
@@ -591,6 +592,28 @@ func (iv *Invitations) guestMail(ctx context.Context, m *Model, env Env, actor a
 	}
 	slog.InfoContext(ctx, "invitations: guest list mailed", "viewer", env.Viewer, "group", g["id"], "kind", ask.Kind, "people", len(people))
 	return sentAnswer{Result: []string{}, Sent: len(people)}, nil
+}
+
+type answerGroupsAsk struct {
+	Group string `json:"group"`
+}
+
+type answerGroupsAnswer struct {
+	Yes   string `json:"rsvp_yes"`
+	No    string `json:"rsvp_no"`
+	Maybe string `json:"rsvp_maybe"`
+}
+
+func (iv *Invitations) makeAnswerGroups(ctx context.Context, m *Model, env Env, _ access.Actor, ask answerGroupsAsk) (answerGroupsAnswer, error) {
+	g, err := m.guestList(ctx, env, ask.Group)
+	if err != nil {
+		return answerGroupsAnswer{}, err
+	}
+	if _, err := iv.writeGuests(ctx, access.System(invitationsJob), answerGroupEdits(g), g["id"], "", nil, nil, 0); err != nil {
+		return answerGroupsAnswer{}, err
+	}
+	g, _ = iv.s.Model().Table("GROUP").Get(ask.Group)
+	return answerGroupsAnswer{Yes: g["rsvp_yes"], No: g["rsvp_no"], Maybe: g["rsvp_maybe"]}, nil
 }
 
 type guestAsk struct {

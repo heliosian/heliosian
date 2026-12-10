@@ -820,3 +820,13 @@ func TestAnEventWithoutAnswerGroupsIsGivenThem(t *testing.T) {
 		return g["rsvp_yes"] != "" && g["rsvp_no"] != ""
 	})
 }
+
+func TestAnAnswerMakesItsGroupsWhenTheEventHasNone(t *testing.T) {
+	h := newInviteHarness(t)
+	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"rsvp_yes": "", "rsvp_no": "", "rsvp_maybe": ""}}})
+	rec := h.do(maya, "POST", "/api/do/answer-groups", map[string]any{"group": h.event})
+	var groups answerGroupsAnswer
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &groups) != nil || groups.Yes == "" || groups.No == "" {
+		t.Fatalf("answer groups: %d %s", rec.Code, rec.Body)
+	}
+}
