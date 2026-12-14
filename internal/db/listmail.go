@@ -134,6 +134,18 @@ func (m *Model) personAt(address string) string {
 	return ""
 }
 
+func (m *Model) visitorPersonAt(address string) string {
+	address = mail.Normalize(address)
+	if local, domain, ok := strings.Cut(address, "@"); ok && slices.Contains(schoolDomains, domain) {
+		if base, _, tagged := strings.Cut(local, "+"); tagged && base != "" {
+			if person := m.PersonOf(base + "@" + domain); person != "" {
+				return person
+			}
+		}
+	}
+	return m.personAt(address)
+}
+
 func (m *Model) addressOf(person string) string {
 	for _, e := range m.Shown("PERSON_EMAIL").Referencing("person", person) {
 		if primary, _ := cells.YesNo(e["primary"], false); primary {

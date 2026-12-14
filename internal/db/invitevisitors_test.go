@@ -290,3 +290,50 @@ func invitationsTo(m *Model, group, person string) []string {
 	slices.Sort(kinds)
 	return kinds
 }
+
+func TestVisitorsWithSchoolAddressesAnswerAsDirectoryPeople(t *testing.T) {
+	h := newVisitorHarness(t)
+	const directory = "per00000000002"
+	people := h.s.Model().Table("PERSON").Len()
+	for _, address := range []string{"jordan.whitfield@heliosschool.org", "Jordan.Whitfield@HeliosSchool.org", "jordan.whitfield+gala@heliosschool.org", " jordan.whitfield+a+b@heliosschool.org "} {
+		rec := h.post(map[string]any{"name": "Jordan", "email": address, "answer": "yes"})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%q answering signed out: %d %s", address, rec.Code, rec.Body)
+		}
+		m := h.s.Model()
+		g, _ := m.Table("GROUP").Get(gala)
+		if m.answerOf(g, directory) != "yes" || !m.effectivelyIn(gala, directory) {
+			t.Errorf("%q did not answer as the directory person", address)
+		}
+		if m.Table("PERSON").Len() != people {
+			t.Fatalf("%q made a new person", address)
+		}
+		if _, ok := m.Table("PERSON_EMAIL").Find(mailNormalizeForTest(address), "Yes"); ok {
+			t.Errorf("%q was saved as an outside guest address", address)
+		}
+	}
+
+	rec := h.post(map[string]any{"name": "Nobody", "email": "nobody+x@heliosschool.org", "answer": "yes"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("an unknown school address: %d %s", rec.Code, rec.Body)
+	}
+	m := h.s.Model()
+	if _, ok := m.Table("PERSON_EMAIL").Find("nobody+x@heliosschool.org", "Yes"); !ok {
+		t.Error("an address not in the directory should stay an outside guest")
+	}
+	if m.Table("PERSON").Len() != people+1 {
+		t.Error("an address not in the directory should make one outside guest")
+	}
+
+	rec = h.post(map[string]any{"name": "Sam", "email": "jordan.whitfield+x@example.com", "answer": "yes"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("an outside address: %d %s", rec.Code, rec.Body)
+	}
+	if h.s.Model().personAt("jordan.whitfield+x@example.com") == directory {
+		t.Error("plus addresses at other domains must stay outside guests")
+	}
+}
+
+func mailNormalizeForTest(address string) string {
+	return strings.ToLower(strings.TrimSpace(address))
+}

@@ -363,7 +363,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 		edits := answerGroupEdits(g)
 		var person string
 		if ask.seats == nil {
-			person = m.personAt(address)
+			person = m.visitorPersonAt(address)
 		} else {
 			var binding *Edit
 			person, binding, err = m.seatAccountEdits(ask.account, address, names[0])
