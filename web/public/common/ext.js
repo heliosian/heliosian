@@ -243,10 +243,14 @@ function paint() {
   const sidebar = el('aside', 'sidebar');
   sidebar.append(nav);
   const shell = el('div', 'ext-shell');
-  shell.append(sidebar, page);
+  shell.append(...(view.seatRsvp && !view.pages.length ? [] : [sidebar]), page);
   root.replaceChildren(...(preview ? [previewBar()] : []), shell);
   sidebarIn(lookOf());
   nav.replaceChildren(sideHead(null), madeWith());
+  if (view.signIn) {
+    stage.replaceChildren(seatRsvp(view.seatRsvp, '', null, true));
+    return;
+  }
   const deck = [{id: '', title: view.title, card: true}, ...view.pages.map(p => ({...p, pictureUrl: p.picture || ''}))];
   const show = item => {
     shownPage = item.id;
@@ -319,6 +323,12 @@ async function load() {
     return;
   }
   view = await res.json();
+  if (view.signIn) {
+    const byId = await fetch(view.seatRsvp.replace(/\/seat-rsvp$/, ''));
+    if (byId.ok) {
+      view = await byId.json();
+    }
+  }
   await loadThemes([view.theme, view.envelope, view.seal, view.liner]);
   paint();
 }

@@ -44,6 +44,7 @@ type seatOrder struct {
 }
 
 func (iv *Invitations) RegisterSeatRSVP(mux *http.ServeMux, accounts *auth.Auth) {
+	iv.seats = accounts
 	const path = "/open/invitation/{key}/seat-rsvp"
 	mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 		m := iv.s.Model()
@@ -62,9 +63,9 @@ func (iv *Invitations) RegisterSeatRSVP(mux *http.ServeMux, accounts *auth.Auth)
 		serve.Write(w, r, http.StatusOK, m.seatRSVP(g, account, person["id"], accounts.InvitationClient()))
 	})
 	mux.HandleFunc("POST "+path+"/sign-in", func(w http.ResponseWriter, r *http.Request) {
-		g, err := iv.s.Model().seatInvitation(r.PathValue("key"), time.Now())
-		if err != nil {
-			serve.Error(w, r, err)
+		g, ok := iv.s.Model().publicInvitation(r.PathValue("key"))
+		if !ok || g["rsvp_style"] != "party" {
+			serve.Error(w, r, access.Missing("this invitation does not take party-size RSVPs"))
 			return
 		}
 		accounts.SignInInvitation(w, r, g["id"])

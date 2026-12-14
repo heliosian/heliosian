@@ -111,7 +111,7 @@ func TestInvitationSignInDistinguishesAuthoritativeEmail(t *testing.T) {
 				}
 				return
 			}
-			if len(cookies) != 1 || cookies[0].Path != "/open/invitation/first/" || !cookies[0].HttpOnly || !cookies[0].Secure || cookies[0].Domain != "" {
+			if len(cookies) != 1 || cookies[0].Path != "/open/invitation/first" || !cookies[0].HttpOnly || !cookies[0].Secure || cookies[0].Domain != "" {
 				t.Fatalf("invitation session cookie: %v", cookies)
 			}
 			req := httptest.NewRequest("GET", "/open/invitation/first/seat-rsvp", nil)

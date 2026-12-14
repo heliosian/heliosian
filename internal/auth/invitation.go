@@ -82,7 +82,7 @@ func (a *Auth) SignInInvitation(w http.ResponseWriter, r *http.Request, event st
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: invitationCookie, Value: signedSession(a.invitationKey(), s),
-		Path: "/open/invitation/" + event + "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: int(sessionLength.Seconds()),
+		Path: "/open/invitation/" + event, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: int(sessionLength.Seconds()),
 	})
 	w.WriteHeader(http.StatusNoContent)
 }

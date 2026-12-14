@@ -101,6 +101,7 @@ type extView struct {
 	Questions   []extQuestion `json:"questions"`
 	Sold        []extSold     `json:"sold,omitempty"`
 	SeatRSVP    string        `json:"seatRsvp,omitempty"`
+	SignIn      bool          `json:"signIn,omitempty"`
 	SeatPreview *seatRSVP     `json:"seatPreview,omitempty"`
 	Replies     []extReply    `json:"replies"`
 	FamilyGroup *extFamily    `json:"familyGroup,omitempty"`

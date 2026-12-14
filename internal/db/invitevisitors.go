@@ -169,6 +169,9 @@ func (iv *Invitations) visitorView(w http.ResponseWriter, r *http.Request) {
 	})
 	if g["rsvp_style"] == "party" {
 		view.SeatRSVP = base + "/seat-rsvp"
+		if account := iv.seats.InvitationAccount(r, g["id"]); account.Subject == "" && !account.ReadOnly {
+			view = extView{Title: view.Title, Theme: view.Theme, Envelope: view.Envelope, Seal: view.Seal, Liner: view.Liner, Design: view.Design, CardPicture: view.CardPicture, Backdrop: view.Backdrop, SeatRSVP: view.SeatRSVP, SignIn: true, Hosts: []string{}, Brought: []extPerson{}, Family: []extPerson{}, Pages: []extPage{}, Notes: []extNote{}, Questions: []extQuestion{}, Replies: []extReply{}}
+		}
 	} else {
 		view.Guests = m.bringsGuests(g)
 		view.Questions = m.questionViews(g)

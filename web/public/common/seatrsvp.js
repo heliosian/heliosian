@@ -39,9 +39,21 @@ function choices(label, options, selected, changed) {
   const group = el('div', 'visitor-choices seat-choices');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', label);
-  for (const [value, words] of options) {
-    const pick = el('button', 'seat-choice', words);
-    pick.type = 'button';
+  for (const [value, words, extra] of options) {
+    const pick = extra ? el('div', 'seat-choice seat-other', words) : el('button', 'seat-choice', words);
+    if (extra) {
+      pick.setAttribute('role', 'button');
+      pick.tabIndex = 0;
+      pick.append(extra);
+      pick.addEventListener('keydown', ev => {
+        if (ev.target === pick && (ev.key === 'Enter' || ev.key === ' ')) {
+          ev.preventDefault();
+          pick.click();
+        }
+      });
+    } else {
+      pick.type = 'button';
+    }
     pick.setAttribute('aria-pressed', String(value === selected));
     pick.addEventListener('click', () => {
       for (const button of group.children) {
@@ -54,7 +66,7 @@ function choices(label, options, selected, changed) {
   return group;
 }
 
-export function seatRsvp(endpoint, closed, preview) {
+export function seatRsvp(endpoint, closed, preview, gated) {
   const panel = el('section', 'visitor-rsvp');
   const status = el('p', 'visitor-note');
   status.setAttribute('role', 'status');
@@ -95,7 +107,8 @@ export function seatRsvp(endpoint, closed, preview) {
       return;
     }
     if (state.clientId) {
-      panel.replaceChildren(el('h2', 'visitor-title', 'RSVP'), googleButton(state.clientId, endpoint, status, async () => render(await request())), status);
+      const signedIn = gated ? async () => location.reload() : async () => render(await request());
+      panel.replaceChildren(el('h2', 'visitor-title', gated ? 'Sign in to see the invitation and RSVP' : 'RSVP'), googleButton(state.clientId, endpoint, status, signedIn), status);
       return;
     }
     const returning = state.seats !== null || state.donated > 0;
@@ -107,11 +120,12 @@ export function seatRsvp(endpoint, closed, preview) {
       Array.from({length: state.limit + 1}, (_, i) => [i, String(i)]), seats, value => {
         seats = value;
       }));
-    const custom = el('input', 'visitor-input seat-other-amount');
+    const custom = el('input', 'seat-other-amount');
     custom.inputMode = 'decimal';
-    custom.placeholder = 'Amount in dollars';
+    custom.value = '100';
     custom.setAttribute('aria-label', 'Other donation amount in dollars');
-    custom.hidden = true;
+    const field = el('span', 'seat-other-field', '$');
+    field.append(custom);
     if (state.donated) {
       form.append(el('p', 'visitor-note', `You’ve donated ${money(state.donated)}. Thank you!`));
     }
@@ -121,13 +135,19 @@ export function seatRsvp(endpoint, closed, preview) {
       if (state.donation.about) {
         form.append(el('p', 'visitor-note', state.donation.about));
       }
-      form.append(choices(donationLabel, [...state.donation.amounts.map(cents => [cents, money(cents)]), ['other', 'Other'], [0, 'Maybe later']], donation, value => {
+      const group = choices(donationLabel, [...state.donation.amounts.map(cents => [cents, money(cents)]), ['other', 'Other', field], [0, 'Maybe later']], donation, value => {
         donation = value;
-        custom.hidden = value !== 'other';
-        if (!custom.hidden) {
+        if (value === 'other' && document.activeElement !== custom) {
           custom.focus();
+          custom.select();
         }
-      }), custom);
+      });
+      custom.addEventListener('input', () => {
+        if (donation !== 'other') {
+          custom.closest('.seat-other').click();
+        }
+      });
+      form.append(group);
     }
     const send = el('button', 'visitor-send', returning ? 'Update RSVP' : 'Submit RSVP');
     send.type = 'submit';

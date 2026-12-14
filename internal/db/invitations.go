@@ -43,6 +43,7 @@ type Invitations struct {
 	kick    wake
 	limits  visitorLimits
 	started atomic.Bool
+	seats   *auth.Auth
 }
 
 func RegisterInvitations(mux, api *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens, config InvitationConfig) *Invitations {
