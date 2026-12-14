@@ -2,6 +2,7 @@ import {state, me, allows, household, billable, admits, inAudience, audienceWord
 import {write, queries, rowsOf} from '/rail.js';
 import {sheetStamp} from '/stamp.js';
 import {addressSuggest} from '/address.js';
+import {heliosPlace, heliosAddressLine} from '/heliosaddress.js';
 import {createPersonPicker} from '/picker.js';
 import {listed, known, personByEmail, emailOf, photoOf, wordsOf, gradeOf, isStudent, isParent, isStaff, relativesOf} from '/directory.js';
 import {openPersonCard} from '/personcard.js';
@@ -1007,8 +1008,8 @@ export function openParty(p) {
   whenWrap.append(start.wrap, end.wrap);
   // Named place, not location: window.location is what the address hint
   // under the friendly-address field reads.
-  const place = text(p ? p.location : '', {maxLength: 120, placeholder: "The Parks' House in Los Altos"});
-  const address = addressSuggest(text(p ? p.row.address_override || '' : '', {maxLength: 200, placeholder: '1420 Alder Court, Los Altos, CA 94024'}));
+  const place = text(p ? p.location : '', {maxLength: 120, placeholder: heliosPlace});
+  const address = addressSuggest(text(p ? p.row.address_override || '' : '', {maxLength: 200, placeholder: heliosAddressLine}));
   const when = [
     field('When', whenWrap),
     field('Where, in words', place, 'Shown to everyone: the neighborhood or the venue, not the street.'),
