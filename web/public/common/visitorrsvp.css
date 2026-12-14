@@ -48,3 +48,9 @@
 .visitor-error { margin: 0; font-size: 13px; color: var(--alert, #b3261e); }
 
 .visitor-warning { color: var(--ink); font-weight: 600; }
+
+.seat-rsvp-form { display: grid; gap: 12px; }
+.seat-choices { gap: 6px; }
+.seat-choice { min-width: 34px; padding: 7px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.seat-choice[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
+.seat-other-amount[hidden] { display: none; }

@@ -1,6 +1,6 @@
 import {el, button, svg, toast, fileDrop} from '/elements.js';
 import {openModal, closeLayers} from '/modal.js';
-import {field, text, textarea, whenPickers} from '/form.js';
+import {field, select, text, textarea, whenPickers} from '/form.js';
 import {navigate} from '/router.js';
 import {themes, lookTheme, themed, wrapped, sealMark, fontChoices, kickerWords, loadThemes} from '/themes.js';
 import {writeWithAI, writeGuestWords} from '/aiwrite.js';
@@ -606,6 +606,8 @@ export async function openEditor(inv) {
   const template = () => lookTheme({theme: chosen.theme});
   const hostedBy = hostedByField(inv ? inv.hostedBy : '');
   const sharing = sharingField(Boolean(inv && inv.anyoneWithLink));
+  const replyStyle = select([{label: 'Named guests', value: ''}, {label: 'Party size', value: 'party'}], inv?.partyRSVP ? 'party' : '');
+  const replyField = field('RSVP style', replyStyle, 'Party size lets each guest sign in and RSVP with one headcount. Set sharing to Anyone with the link.');
   const sample = () => ({start: inv ? inv.start : '2026-12-12 14:00', hours: inv ? hourWords(inv) : '2:00 – 4:00 PM', location: '', description: '', hosts: [], hostedBy: ''});
   const fallback = {
     envelope: () => chosen.theme,
@@ -709,8 +711,12 @@ export async function openEditor(inv) {
     if (end && start && end < start) {
       throw new Error('The end is before the start.');
     }
+    if (replyStyle.value === 'party' && !sharing.value()) {
+      pages.show(1);
+      throw new Error('Party-size RSVP needs Anyone with the link.');
+    }
     return {
-      name: name.value.trim(), subtitle: subtitle.value.trim(), start, end, place: place.value.trim(), location: location.value.trim(), description: summary.value.trim(),
+      partyRSVP: replyStyle.value === 'party', name: name.value.trim(), subtitle: subtitle.value.trim(), start, end, place: place.value.trim(), location: location.value.trim(), description: summary.value.trim(),
       theme: chosen.theme, envelope: chosen.envelope, seal: chosen.seal, liner: chosen.liner, design: designOf(), hostedBy: hostedBy.value(), anyoneWithLink: sharing.value(),
     };
   };
@@ -797,7 +803,7 @@ export async function openEditor(inv) {
         where: whereWords({place: place.value.trim(), location: location.value.trim()}), hosts: hostedBy.words(), kicker: kickerWords(lookNow()),
       };
     }))]},
-    {label: 'Essentials', icon: 'groups', fields: [hostsField(inv, hostedBy), hostedBy.wrap, sharing.wrap]},
+    {label: 'Essentials', icon: 'groups', fields: [hostsField(inv, hostedBy), hostedBy.wrap, sharing.wrap, replyField]},
     {label: 'Theme', icon: 'doc', fields: [themeArea], onShow: paintTheme, onToggle: () => {
       subsOpen = !subsOpen;
       revealSubs();
@@ -824,7 +830,7 @@ export async function openEditor(inv) {
     },
     afterSave: id => {
       if (!inv && id) {
-        navigate(`/g/${id}`);
+        navigate(`/g/${id}${replyStyle.value === 'party' ? '/manage' : ''}`);
         return;
       }
       if (inv && changed.length) {

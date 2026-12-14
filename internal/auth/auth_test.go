@@ -130,7 +130,7 @@ func TestSignInReturnsOnlyToThisSite(t *testing.T) {
 	} {
 		req := httptest.NewRequest(http.MethodPost, "https://who.heliosian.com/auth/login?next="+url.QueryEscape(next), nil)
 		rec := httptest.NewRecorder()
-		a.signIn(rec, req, "parent@heliosschool.org")
+		a.signIn(rec, req, session{Email: "parent@heliosschool.org"})
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != want {
 			t.Errorf("next %q: got %d to %q, want 303 to %q", next, rec.Code, rec.Header().Get("Location"), want)
 		}
@@ -318,7 +318,7 @@ func TestSignInSetsOneCookie(t *testing.T) {
 	set := func(host string) map[string]*http.Cookie {
 		req := httptest.NewRequest(http.MethodPost, "https://"+host+"/auth/login", nil)
 		rec := httptest.NewRecorder()
-		a.setSession(rec, req, "parent@heliosschool.org")
+		a.setSession(rec, req, session{Email: "parent@heliosschool.org"})
 		out := map[string]*http.Cookie{}
 		for _, c := range rec.Result().Cookies() {
 			if c.Name != cookieName {
@@ -338,8 +338,8 @@ func TestSignInSetsOneCookie(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, "https://who.heliosian.com/api/people", nil)
 	req.AddCookie(&http.Cookie{Name: cookieName, Value: got["heliosian.com"].Value})
-	if email, _ := a.sessionEmail(req); email != "parent@heliosschool.org" {
-		t.Errorf("who: the set cookie reads as %q", email)
+	if s := a.schoolSession(req); s.Email != "parent@heliosschool.org" {
+		t.Errorf("who: the set cookie reads as %q", s.Email)
 	}
 	got = set("who.heliosiandev.com:8080")
 	if len(got) != 1 || got[""] == nil || got[""].MaxAge != int(sessionLength.Seconds()) {

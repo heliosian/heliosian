@@ -234,6 +234,9 @@ func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label stri
 		if err == nil {
 			err = checkModel(tx.Context(), before, after)
 		}
+		if err == nil {
+			err = after.checkSeatRSVPChange(c)
+		}
 		checking.Add(time.Since(start))
 		if err != nil {
 			return nil, access.Invalid("%s: %v", where, err)

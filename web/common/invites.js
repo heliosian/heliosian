@@ -966,7 +966,7 @@ function settingsPanel(e, view, refresh) {
     on => guests.setGuestsInvite(e, view, on), on => (on ? 'People can invite others now.' : 'Only the hosts add to the list now.'));
   setting('Send new guests their invitation', view.autoInvite, 'Whoever comes onto the list later - a family joining a class, someone a rule now takes in - is sent the invitation as they come. Off, they wait in Pending for you to send.',
     on => guests.setAutoInvite(e, on), on => (on ? 'New guests are sent the invitation as they come.' : 'New guests wait in Pending for you to send.'));
-  if (view.group.kind === 'event') {
+  if (view.group.kind === 'event' && view.group.rsvp_style !== 'party') {
     setting('Guests can answer Maybe', view.maybe, 'Beside Yes and No, a Maybe for guests who aren’t sure yet. Off, the Maybe answers already given stay.',
       on => guests.setMaybe(e, on), on => (on ? 'Guests can answer Maybe now.' : 'Guests answer Yes or No now.'));
   }
@@ -1061,7 +1061,7 @@ function guestCounts(e, view, refresh) {
   const waiting = r => !r.answer && sent(r);
   const items = [
     {icon: 'mail', label: view.sent ? 'Invited' : 'On the list', count: view.list.filter(view.sent ? sent : () => true).length, tone: 'all', expand: listOf(view.sent ? sent : () => true)},
-    {icon: 'check', label: 'Yes', count: c.yes, tone: 'yes', expand: listOf(r => r.answer === 'yes')},
+    {icon: 'check', label: view.group.rsvp_style === 'party' ? 'Seats reserved' : 'Yes', count: c.yes, tone: 'yes', expand: listOf(r => r.answer === 'yes')},
     ...(view.maybe || c.maybe ? [{icon: 'clock', label: 'Maybe', count: c.maybe, tone: 'maybe', expand: listOf(r => r.answer === 'maybe')}] : []),
     {icon: 'ban', label: 'No', count: c.no, tone: 'no', expand: listOf(r => r.answer === 'no')},
     {icon: 'reply', label: 'No reply yet', count: view.list.filter(waiting).length, tone: 'waiting', expand: listOf(waiting)},
@@ -1074,7 +1074,8 @@ function guestCounts(e, view, refresh) {
 }
 
 function guestPlainRow(e, view, r, refresh) {
-  const bits = [r.guestOf ? `Guest of ${r.guestOfName}` : r.line, r.pending ? 'Not sent' : r.opened ? 'Opened' : ''].filter(Boolean);
+  const seats = view.group.rsvp_style === 'party' && r.seats > 0 ? `${r.seats} ${r.seats === 1 ? 'seat' : 'seats'}` : '';
+  const bits = [seats, r.guestOf ? `Guest of ${r.guestOfName}` : r.line, r.pending ? 'Not sent' : r.opened ? 'Opened' : ''].filter(Boolean);
   const after = [];
   if (r.warning) {
     const warn = el('span', 'guests-plain-warn');

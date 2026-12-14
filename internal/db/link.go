@@ -38,6 +38,8 @@ func groupLinks(row store.Row, origin func(app string) string) {
 	on("celebrate", kind == "party")
 	row["path"] = path
 	switch {
+	case row["rsvp_style"] == "party":
+		row["href"] = origin("gather") + path
 	case groupHome[kind] != "":
 		row["href"] = origin(groupHome[kind]) + path
 	case row["who_href"] != "":

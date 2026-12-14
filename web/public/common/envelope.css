@@ -143,6 +143,8 @@
 
 .invite-column .invite-stage { z-index: 50; }
 
+.invite-stage .envelope-stage.is-outgoing { position: absolute; inset: 0; pointer-events: none; }
+
 .invite-stage:has(.invite-card), .invite-stage:has(.invite-sheet) { min-height: 0; padding-top: 0; }
 
 .invite-stage > .invite-sheet { width: min(var(--card-width), 100%); }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"heliosian/internal/access"
+	"heliosian/internal/auth"
 	"heliosian/internal/mail"
 	"heliosian/internal/serve"
 	"heliosian/internal/store"
@@ -64,6 +65,10 @@ func (iv *Invitations) visitorSupport(w http.ResponseWriter, r *http.Request) {
 		serve.Error(w, r, err)
 		return
 	}
+	if g["rsvp_style"] == "party" {
+		serve.Error(w, r, access.Forbidden("donate from the RSVP on the invitation"))
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	serve.Write(w, r, http.StatusOK, map[string][]extSold{"items": m.soldAs(g["id"], "item")})
 }
@@ -104,6 +109,9 @@ func (iv *Invitations) give(ctx context.Context, key, address, name string, pick
 		g, err := m.visitorRSVPEvent(key, now)
 		if err != nil {
 			return err
+		}
+		if g["rsvp_style"] == "party" {
+			return access.Forbidden("donate from the RSVP on the invitation")
 		}
 		if err := takingOrders(g, now); err != nil {
 			return err
@@ -159,9 +167,13 @@ func (iv *Invitations) visitorView(w http.ResponseWriter, r *http.Request) {
 	view := m.eventView(g, time.Now(), func(part string) string { return base + "/picture/" + part + "?c=" + g[part+"_picture"] }, func(p store.Row) string {
 		return base + "/page/" + p["id"] + "/picture?c=" + p["picture"]
 	})
-	view.Guests = m.bringsGuests(g)
-	view.Questions = m.questionViews(g)
-	view.Sold = m.soldToVisitors(g["id"])
+	if g["rsvp_style"] == "party" {
+		view.SeatRSVP = base + "/seat-rsvp"
+	} else {
+		view.Guests = m.bringsGuests(g)
+		view.Questions = m.questionViews(g)
+		view.Sold = m.soldToVisitors(g["id"])
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	serve.Write(w, r, http.StatusOK, view)
 }
@@ -210,17 +222,20 @@ type visitorTicket struct {
 }
 
 type visitorAnswerAsk struct {
-	Name    string          `json:"name"`
-	Email   string          `json:"email"`
-	Answer  string          `json:"answer"`
-	Guests  []visitorGuest  `json:"guests"`
-	Replies []extReply      `json:"replies"`
-	Tickets []visitorTicket `json:"tickets"`
-	Items   []itemPick      `json:"items"`
+	Name     string          `json:"name"`
+	Email    string          `json:"email"`
+	Answer   string          `json:"answer"`
+	Guests   []visitorGuest  `json:"guests"`
+	Replies  []extReply      `json:"replies"`
+	Tickets  []visitorTicket `json:"tickets"`
+	Items    []itemPick      `json:"items"`
+	seats    *int
+	donation int
+	account  auth.InvitationIdentity
 }
 
 func (ask visitorAnswerAsk) ordering() bool {
-	return len(ask.Tickets)+len(ask.Items) > 0
+	return len(ask.Tickets)+len(ask.Items) > 0 || ask.donation > 0
 }
 
 func (ask visitorAnswerAsk) holders() (map[string]bool, error) {
@@ -308,12 +323,16 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 	var event, buyer string
 	var payments, notes []string
 	var taken int
+	var retry bool
 	_, err = iv.s.Transact(r.Context(), access.System(visitorReplies), func(tx *store.Tx[Model]) error {
-		event, buyer, payments, notes, taken = "", "", nil, nil, 0
+		event, buyer, payments, notes, taken, retry = "", "", nil, nil, 0, false
 		m := iv.s.In(tx)
 		g, err := m.visitorRSVPEvent(key, now)
 		if err != nil {
 			return err
+		}
+		if (g["rsvp_style"] == "party") != (ask.seats != nil) {
+			return access.Invalid("use the RSVP on the invitation")
 		}
 		if ask.Answer != "yes" && ask.Answer != "no" && !(ask.Answer == "maybe" && g["maybe"] == "Yes") {
 			return access.Invalid("answer yes or no, not %q", ask.Answer)
@@ -330,7 +349,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 		ordering := ask.ordering()
 		if ordering {
 			if err := offeredWithRSVP(g, now); err != nil {
-				if ticketGuests {
+				if ticketGuests || ask.seats != nil {
 					return err
 				}
 				ordering = false
@@ -339,7 +358,19 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 		}
 		at := stamp(now)
 		edits := answerGroupEdits(g)
-		person := m.personAt(address)
+		var person string
+		if ask.seats == nil {
+			person = m.personAt(address)
+		} else {
+			var binding *Edit
+			person, binding, err = m.seatAccountEdits(ask.account, address, names[0])
+			if err != nil {
+				return err
+			}
+			if binding != nil {
+				edits = append(edits, *binding)
+			}
+		}
 		family := ""
 		if person == "" {
 			person = "@visitor"
@@ -347,10 +378,15 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 				Edit{Insert: "PERSON", As: "visitor", Row: map[string]any{"source": "guest", "name_long_override": names[0]}},
 				Edit{Insert: "PERSON_EMAIL", Row: map[string]any{"person": "@visitor", "address": address, "primary": true, "source": "guest"}},
 			)
-		} else if f, ok := m.familyOf(person); ok {
-			family = f["id"]
+		} else if !strings.HasPrefix(person, "@") {
+			if f, ok := m.familyOf(person); ok {
+				family = f["id"]
+			}
 		}
 		if !strings.HasPrefix(person, "@") && m.keptOff(g, person) {
+			if ask.seats != nil {
+				return access.Forbidden("this invitation is not taking your RSVP")
+			}
 			if ask.ordering() {
 				notes = []string{"We couldn’t add your tickets or support. Contact the hosts."}
 			}
@@ -368,9 +404,19 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 		if _, ok := m.currentCopies(g["id"])[person]; !ok {
 			edits = append(edits, invitationEdits(g["id"], "", "skip", []string{person}, now)...)
 		}
-		edits = append(edits, m.answerEdits(g, person, ask.Answer, person, now)...)
+		current, _ := m.Table("MEMBER").Find(g["rsvp_yes"], person)
+		if ask.seats == nil || m.answerOf(g, person) != ask.Answer || (*ask.seats > 0 && reservedSeats(current) != *ask.seats) {
+			edits = append(edits, m.answerEdits(g, person, ask.Answer, person, now)...)
+			if ask.seats != nil && *ask.seats > 0 {
+				edits[len(edits)-1].Row["seats"] = strconv.Itoa(*ask.seats)
+			}
+		}
 		kept := map[int]string{}
-		for _, old := range m.broughtGuests(g, person) {
+		oldGuests := []string{}
+		if ask.seats == nil {
+			oldGuests = m.broughtGuests(g, person)
+		}
+		for _, old := range oldGuests {
 			p, _ := m.Table("PERSON").Get(old)
 			again := -1
 			for i, guest := range ask.Guests {
@@ -440,6 +486,20 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 			}
 		}
 		event, buyer = g["id"], person
+		if ask.donation > 0 {
+			m = iv.s.In(tx)
+			item := m.seatDonation(g)
+			if item == nil {
+				return access.Invalid("this invitation is not taking donations")
+			}
+			for _, payment := range m.Table("PAYMENT").Referencing("group", item["id"]) {
+				if payment["person"] == buyer && payment["status"] == "" && centsOf(payment["amount"]) == ask.donation {
+					payments, retry = []string{payment["id"]}, true
+					return nil
+				}
+			}
+			ask.Items = []itemPick{{Item: item["id"], Amount: dollarsOf(ask.donation)}}
+		}
 		payments, taken, notes, err = iv.stageVisitorOrder(tx, event, buyer, ask, ids, typed, held, now)
 		return err
 	})
@@ -453,9 +513,11 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 	if len(payments) > 0 {
 		bought.Pay = PayPath(iv.config.PayKey, payments)
 	}
-	m := iv.s.Model()
-	g, _ := m.Table("GROUP").Get(event)
-	go iv.ticketsLetter(context.WithoutCancel(r.Context()), m, g, buyer, payments, now)
+	if !retry {
+		m := iv.s.Model()
+		g, _ := m.Table("GROUP").Get(event)
+		go iv.ticketsLetter(context.WithoutCancel(r.Context()), m, g, buyer, payments, now)
+	}
 	return bought, nil
 }
 
@@ -595,6 +657,9 @@ func (iv *Invitations) visitorConfirmation(ctx context.Context, m *Model, g stor
 	l := iv.letter(g, link)
 	l.Heading = "Thanks for your RSVP"
 	l.Intro = fmt.Sprintf("You answered %s to %s. To change your answer, your guests or your answers to the hosts' questions, open your invitation.", answerWord(answer), g["name"])
+	if g["rsvp_style"] == "party" {
+		l.Intro = seatConfirmation(m, g, person, answer) + " Open your invitation to update your RSVP."
+	}
 	l.Button = "Open your invitation"
 	subject := "Your RSVP: " + g["name"]
 	var attachments []mail.Attachment

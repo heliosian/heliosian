@@ -56,6 +56,8 @@ type Config struct {
 	Bucket        *blob.Bucket
 	ChatKey       []byte
 	AccessKey     []byte
+	SessionKey    []byte
+	LoginClientID string
 	BrowserKey    string
 	ImageSearch   imagesearch.Search
 	Mail          *mail.Mailgun
@@ -111,6 +113,11 @@ func NewCore(cfg Config) *Core {
 	cfg.ImageSearch.Stock = db.NewStock(dataStore, cfg.Bucket)
 	cfg.ImageSearch.Limits = imagesearch.NewLimits()
 	sessions := db.NewSessions(dataStore)
+	spoof := spoofing(dataStore)
+	invitationAuth := auth.New(cfg.Domain, cfg.LoginClientID, cfg.SessionKey, auth.Login{}, func(email string) bool {
+		return dataStore.Model().SignedIn(email) != ""
+	}, nil, sessions)
+	invitationAuth.Spoof = spoof
 	pictures := db.NewPictures(dataStore, cfg.Bucket)
 	payKey := hmac.New(sha256.New, cfg.AccessKey)
 	payKey.Write([]byte("payment links"))
@@ -223,6 +230,7 @@ func NewCore(cfg Config) *Core {
 	whenPages.RegisterCelebrate(celebrateMux)
 	invitations.RegisterVisitorPages(gatherMux)
 	invitations.RegisterVisitorPages(celebrateMux)
+	invitations.RegisterSeatRSVP(gatherMux, invitationAuth)
 	birthdays := db.NewBirthdayMailer(dataStore, db.BirthdayMailConfig{Sender: cfg.BirthdayMail, Origin: hosts.Origin(cfg.Domain), Shared: cfg.Writer})
 	shared := tools.New(tools.Deps{Search: search, Bucket: cfg.Bucket, Now: schoolNow})
 	mcpMux := http.NewServeMux()
@@ -233,13 +241,13 @@ func NewCore(cfg Config) *Core {
 		{Key: "team", Title: "HCA-Team: HCA Volunteer Portal", Mux: teamMux, Preview: activityPages.PreviewHead, Wrap: activityPages.Redirected, Moved: map[string]string{"/v/": "/g/", "/activities/": "/g/"}},
 		{Key: "birthday", Title: "Helios Staff Birthdays", Mux: birthdayMux, Preview: birthdayAbout.PreviewHead},
 		{Key: "celebrate", Title: "Helios Celebrate: Fun(d)raiser Parties", Mux: celebrateMux, Preview: partyPages.PreviewHead, Visitors: partyPages.VisitorPages(), Wrap: partyPages.Redirected, Moved: map[string]string{"/p/": "/g/", "/parties/": "/g/"}},
-		{Key: "when", Title: "Helios When: The school year, day by day", Mux: calendarMux, Preview: whenPages.PreviewHead, Moved: map[string]string{"/e/": "/g/", "/events/": "/g/"}},
+		{Key: "when", Title: "Helios When: The school year, day by day", Mux: calendarMux, Preview: whenPages.PreviewHead, Wrap: whenPages.SeatInvitationLinks, Moved: map[string]string{"/e/": "/g/", "/events/": "/g/"}},
 		{Key: "loop", Title: "Helios Loop", Mux: loopMux, Preview: loopAbout.PreviewHead, Moved: map[string]string{"/groups/": "/g/"}},
 		{Key: "ask", Title: "Helios Ask", Mux: askMux, Preview: askAbout.PreviewHead},
 		{Key: "admin", Title: "Helios Admin", Mux: adminMux},
 		{Key: "wiki", Title: "Helios Wiki", Mux: wikiMux, Preview: wikiShare.PreviewHead},
 		{Key: "mcp", Title: "Helios MCP", Mux: mcpMux},
-		{Key: "gather", Title: "Helios Gather: Invitations in an envelope", Mux: gatherMux, Preview: whenPages.PreviewHead, Visitors: whenPages.GatherVisitors()},
+		{Key: "gather", Title: "Helios Gather: Invitations in an envelope", Mux: gatherMux, Preview: whenPages.PreviewHead, Visitors: whenPages.GatherVisitors(), Wrap: whenPages.SeatInvitations},
 	}
 	ask.Register(askMux, api, ask.Sources{Data: dataStore, Tools: shared, Now: schoolNow}, cfg.Asker, spend, cfg.ChatKey, askAbout)
 	feedback := db.NewFeedback(dataStore, cfg.Bucket, tokens, db.FeedbackConfig{Sender: cfg.Mail, Base: cfg.FeedbackBase, Filer: cfg.FeedbackFiler})
@@ -265,7 +273,7 @@ func NewCore(cfg Config) *Core {
 	go vitals.Sampler()
 	return &Core{
 		Sessions: sessions, Data: dataStore, Pictures: pictures, Search: search, ListMail: listMail, Invites: invitations, Birthdays: birthdays,
-		Spoof:   spoofing(dataStore),
+		Spoof:   spoof,
 		Settled: dataStore.Refreshed(),
 		apps:    apps,
 		api:     api,
@@ -348,6 +356,8 @@ func Production(domain, site string) (*http.Server, *db.Store) {
 		Bucket:        bucket,
 		ChatKey:       chatKey.Sum(nil),
 		AccessKey:     auth.AccessKey([]byte(sessionKey)),
+		SessionKey:    []byte(sessionKey),
+		LoginClientID: client,
 		BrowserKey:    env.Required("GOOGLE_MAPS_BROWSER_KEY"),
 		ImageSearch:   ImageSearchKeys(),
 		Describer:     describe.New(anthropicKey, spend),

@@ -10,7 +10,7 @@ import {photosBody, openPhotosEditor} from './photos.js';
 import {loadDetails, noteOpened, asEvent, rsvpPanel, guestListWords, deckOf, cardWords} from '/invitation.js';
 import {openPageEditor} from '../pageeditor.js';
 import {andList} from '/andlist.js';
-import {sealedEnvelope, inviteCard} from '/envelope.js';
+import {sealedEnvelope, inviteCard, showOpenedCard} from '/envelope.js';
 import {openEditor} from '../editor.js';
 import {openTicketsWindow} from '../ticketseditor.js';
 import {themed, sidebarIn} from '/themes.js';
@@ -51,6 +51,10 @@ function drawSection(inv, key, section, pageId) {
   }
   if (section === 'money' && inv.money) {
     return sectionPage(inv, key, 'Money', moneyBody(() => invitationMoney(inv)));
+  }
+  if (inv.partyRSVP && !section) {
+    location.assign(inv.path);
+    return el('div');
   }
   if (section === 'p') {
     opened.add(inv.id);
@@ -112,24 +116,6 @@ function addressedTo(inv, details) {
   return inv.host ? 'How your guests will see it' : 'For you';
 }
 
-function showCard(inv, details, stage, from) {
-  const card = inviteCard(cardWords(inv, details));
-  if (!from) {
-    stage.replaceChildren(card);
-    return;
-  }
-  const old = stage.firstChild;
-  old.classList.add('is-outgoing', 'is-leaving');
-  stage.append(card);
-  const to = card.getBoundingClientRect();
-  card.style.transformOrigin = 'top left';
-  card.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`;
-  card.getBoundingClientRect();
-  card.style.transition = 'transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1)';
-  card.style.transform = '';
-  setTimeout(() => old.remove(), 600);
-}
-
 function editSplit(inv, key) {
   const split = el('div', 'invite-edit-split');
   const main = button('Edit', 'edit', 'button button-secondary button-small invite-edit', () => openEditor(inv));
@@ -140,7 +126,7 @@ function editSplit(inv, key) {
   const menu = dropMenu(toggle, [
     {icon: 'edit', words: 'Edit Event', run: () => openEditor(inv)},
     {icon: 'groups', words: 'Edit Guest List Settings', run: () => editGuestSettings(inv)},
-    ...(inv.passed ? [] : [{icon: 'ticket', words: 'Edit Tickets', run: () => openTicketsWindow(inv)}]),
+    ...(inv.passed ? [] : [{icon: 'ticket', words: inv.partyRSVP ? 'Edit Donation' : 'Edit Tickets', run: () => openTicketsWindow(inv)}]),
     {icon: 'image', words: 'Edit Photos', run: () => openPhotosEditor(inv)},
   ]);
   split.append(main, menu);
@@ -194,7 +180,7 @@ function draw(inv, key, focus, pagesReady) {
       pagesReady.then(() => {
         const item = deck(inv, key, focus, above, below);
         if (item.card) {
-          showCard(inv, details, stage, false);
+          showOpenedCard(stage, inviteCard(cardWords(inv, details)));
         } else {
           stage.replaceChildren(openPage(inv, key, item));
         }
@@ -206,7 +192,7 @@ function draw(inv, key, focus, pagesReady) {
     const sealed = sealedEnvelope(inv.look, inv.name, addressedTo(inv, details), from => {
       opened.add(inv.id);
       page.classList.remove('is-sealed');
-      showCard(inv, details, stage, from);
+      showOpenedCard(stage, inviteCard(cardWords(inv, details)), from);
       fillSide(details);
       setTimeout(() => pagesReady.then(() => deck(inv, key, '', above, below)), 900);
       noteOpened(inv, details);

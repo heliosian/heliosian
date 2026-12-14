@@ -1,4 +1,4 @@
-id,group,person,member,opened,guest_of,note,added_by,added,invited
+id,group,person,member,opened,guest_of,note,added_by,added,invited,seats
 mem00000000001,grp00000000001,per00000000001,yes,,,,,,
 mem00000000002,grp00000000002,per00000000002,yes,,,,,,
 mem00000000003,grp00000000003,per00000000003,yes,,,,,,

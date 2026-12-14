@@ -2,10 +2,11 @@ import {el, svg} from '/elements.js';
 import {loadThemes, themed, sidebarIn, lookWords, lookFrom} from '/themes.js';
 import {inviteHead, madeWith} from '/sidebar.js';
 import {andList} from '/andlist.js';
-import {sealedEnvelope, inviteCard} from '/envelope.js';
+import {sealedEnvelope, inviteCard, showOpenedCard} from '/envelope.js';
 import {replyKey, replyRows} from '/questionfields.js';
 import {openSheet, fillDeck} from '/sheets.js';
 import {visitorRsvp} from '/visitorrsvp.js';
+import {seatRsvp} from '/seatrsvp.js';
 const token = location.pathname.split('/').filter(Boolean).pop();
 const preview = location.pathname.startsWith('/preview/');
 const visitor = document.documentElement.hasAttribute('data-visitor') && location.pathname.startsWith('/g/');
@@ -252,25 +253,34 @@ function paint() {
     paintDeck();
     column.scrollIntoView({behavior: 'smooth', block: 'start'});
   };
-  const paintDeck = () => {
+  const paintDeck = from => {
     const item = fillDeck(lookOf(), deck, shownPage, above, below, show);
-    stage.replaceChildren(item.card ? card() : openSheet(lookOf(), item));
+    if (item.card) {
+      showOpenedCard(stage, card(), from);
+    } else {
+      stage.replaceChildren(openSheet(lookOf(), item));
+    }
     nav.replaceChildren(sideHead(show), ...deck.map(p => sideLink(p, show)), madeWith());
   };
-  const fill = () => {
-    paintDeck();
+  const fill = from => {
+    paintDeck(from);
+    if (view.seatRsvp || view.seatPreview) {
+      const closed = view.cancelled ? 'This event was cancelled.' : view.past ? 'This event has passed.' : '';
+      side.replaceChildren(seatRsvp(view.seatRsvp, closed, view.seatPreview));
+      return;
+    }
     side.replaceChildren(...(view.cancelled ? [] : visitor ? [visitorRsvp(view, api, lookOf())] : view.past ? [notesPanel()] : [rsvpPanel(), notesPanel()]));
   };
-  if (opened) {
+  if (opened || view.seatRsvp || view.seatPreview) {
     fill();
     return;
   }
   page.classList.add('is-sealed');
   const to = visitor ? 'For you' : view.family.length ? 'For ' + andList(['you', ...view.family.map(p => p.name.split(' ')[0])]) : 'For ' + view.name;
-  stage.append(sealedEnvelope(lookOf(), view.title, to, () => {
+  stage.append(sealedEnvelope(lookOf(), view.title, to, from => {
     opened = true;
     page.classList.remove('is-sealed');
-    fill();
+    fill(from);
   }));
 }
 
@@ -287,7 +297,8 @@ function previewBar() {
   const again = el('button', 'preview-bar-again', 'Start over');
   again.type = 'button';
   again.addEventListener('click', () => location.reload());
-  bar.append(el('span', '', `Preview as the McBirds: ${andList([view.name, ...view.family.map(p => p.name)].map(n => n.split(' ')[0]))}. Nothing here is saved or sent.`), again, back);
+  const note = view.seatPreview ? 'Party RSVP preview. Nothing here is saved or sent.' : `Preview as the McBirds: ${andList([view.name, ...view.family.map(p => p.name)].map(n => n.split(' ')[0]))}. Nothing here is saved or sent.`;
+  bar.append(el('span', '', note), again, back);
   return bar;
 }
 

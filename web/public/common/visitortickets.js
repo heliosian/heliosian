@@ -79,7 +79,7 @@ export function visitorTickets(view) {
   };
 }
 
-export function unpaidNotice() {
+export function unpaidNotice(message = 'Your order isn’t paid yet. Tickets aren’t held until paid: pay now, or later from the link in your tickets email.') {
   const unpaid = new URLSearchParams(location.search).get('unpaid');
   if (!unpaid) {
     return null;
@@ -87,6 +87,6 @@ export function unpaidNotice() {
   const box = el('div', 'tickets-unpaid');
   const pay = el('a', 'button visitor-send', 'Pay Now');
   pay.href = '/open/pay/' + encodeURIComponent(unpaid);
-  box.append(el('p', 'visitor-note', 'Your order isn’t paid yet. Tickets aren’t held until paid: pay now, or later from the link in your tickets email.'), pay);
+  box.append(el('p', 'visitor-note', message), pay);
   return box;
 }

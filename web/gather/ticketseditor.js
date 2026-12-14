@@ -4,6 +4,7 @@ import {sheetStamp} from '/stamp.js';
 import {keyBetween} from '/order.js';
 import {popup} from '/modal.js';
 import {field, text, textarea, checkbox, segmented} from '/form.js';
+import {amountOk, centsOf} from '/addons.js';
 import {lookWords} from '/themes.js';
 import {load as reload} from '/router.js';
 import {me} from './state.js';
@@ -59,7 +60,7 @@ export function openTicketsWindow(inv) {
     const id = JSON.stringify(inv.id);
     const all = `(select GROUP.id (= parent ${id}) (in kind "ticket" "item"))`;
     const a = await queries({
-      sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item")) (order order asc) (columns kind name price pricing ages capacity description per_person order status sales_closed))`,
+      sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item")) (order order asc) (columns kind name price pricing donation_amounts ages capacity description per_person order status sales_closed))`,
       holders: `(from MEMBER (where (in group ${all}) (= member "yes")) (include person) (columns group person))`,
       paid: `(from PAYMENT (where (in group ${all})) (include person) (columns group for person amount status stripe_invoice))`,
       event: `(from GROUP (where (= id ${id})) (columns sales_closed))`,
@@ -95,7 +96,7 @@ export function openTicketsWindow(inv) {
     const priced = el('div', 'tickets-window-priced');
     priced.append(el('span', '', '$'), price);
     const top = el('div', 'tickets-window-row');
-    top.append(field('Name', name), field('Price', priced));
+    top.append(field('Name', name), field(inv.partyRSVP ? 'Default donation' : 'Price', priced));
     const selling = checkbox('On sale', g.sales_closed !== 'Yes', 'When off, nobody can buy it or pay for an unpaid pick, and only hosts see it. Whoever already paid, or took it free, keeps theirs.');
     const sales = () => (selling.input.checked ? '' : 'Yes');
     if (g.kind === 'item') {
@@ -103,6 +104,12 @@ export function openTicketsWindow(inv) {
       const about = textarea(g.description, 3);
       const most = text(g.per_person, {placeholder: 'No limit'});
       most.inputMode = 'numeric';
+      if (inv.partyRSVP) {
+        const presets = textarea(g.donation_amounts, 3);
+        presets.placeholder = '25\n50';
+        const cells = () => ({name: name.value.trim(), price: amount(price.value), pricing: 'suggested', donation_amounts: presets.value.trim(), description: about.value.trim(), per_person: '', sales_closed: sales()});
+        return {parts: [selling.wrap, top, field('Donation amounts', presets, 'One dollar amount per line. Guests can also enter their own or choose Maybe later.'), field('What it pays for', about)], cells, name};
+      }
       const cells = () => ({name: name.value.trim(), price: amount(price.value), pricing: open.input.checked ? 'suggested' : '', description: about.value.trim(), per_person: most.value.trim(), sales_closed: sales()});
       const bottom = el('div', 'tickets-window-row');
       bottom.append(field('Most per person', most, 'At 1, guests just tick it; above 1, they choose how many.'));
@@ -190,7 +197,7 @@ export function openTicketsWindow(inv) {
   };
   const add = kind => {
     keep();
-    const draft = {key: `draft-${++drafted}`, kind};
+    const draft = {key: `draft-${++drafted}`, kind, ...(inv.partyRSVP ? {name: 'Donation'} : {})};
     drafts.push(draft);
     selected = draft.key;
     paint();
@@ -343,16 +350,18 @@ export function openTicketsWindow(inv) {
     paint();
   };
   const paintSide = () => {
-    const sale = checkbox('Offer payment with RSVP', onSale, onSale ? 'The RSVP box offers the tickets and add-ons that are on sale.' : 'The RSVP box offers nothing to buy. What’s on sale can still be bought from a Celebrate page.');
+    const sale = inv.partyRSVP
+      ? checkbox('Offer a donation with RSVP', onSale)
+      : checkbox('Offer payment with RSVP', onSale, onSale ? 'The RSVP box offers the tickets and add-ons that are on sale.' : 'The RSVP box offers nothing to buy. What’s on sale can still be bought from a Celebrate page.');
     sale.wrap.classList.add('tickets-window-sale');
     sale.input.addEventListener('change', () => {
       onSale = sale.input.checked;
       paintSide();
     });
     side.replaceChildren(sale.wrap);
-    for (const kind of ['ticket', 'item']) {
+    for (const kind of inv.partyRSVP ? ['item'] : ['ticket', 'item']) {
       const heading = el('div', 'tickets-window-heading tickets-window-all');
-      heading.append(el('span', '', kinds[kind].title));
+      heading.append(el('span', '', inv.partyRSVP ? 'Donation' : kinds[kind].title));
       if (listed(kind).length + drafts.filter(x => x.kind === kind).length) {
         heading.append(button('All on', null, 'link-button', () => setAll(kind, '')), button('All off', null, 'link-button', () => setAll(kind, 'Yes')));
       }
@@ -364,7 +373,13 @@ export function openTicketsWindow(inv) {
       for (const d of drafts.filter(x => x.kind === kind)) {
         list.append(sideItem(d.key, kind, {...d}, true));
       }
-      side.append(list, button(kinds[kind].add, 'plus', 'button button-secondary button-small tickets-window-add', () => add(kind)));
+      side.append(list);
+      if (!inv.partyRSVP || listed(kind).length + drafts.length === 0) {
+        side.append(button(inv.partyRSVP ? 'Add donation' : kinds[kind].add, 'plus', 'button button-secondary button-small tickets-window-add', () => add(kind)));
+      }
+    }
+    if (inv.partyRSVP) {
+      return;
     }
     side.append(el('div', 'tickets-window-heading', 'Wording'));
     const words = el('button', 'tickets-window-item' + (selected === 'wording' ? ' is-on' : ''));
@@ -376,13 +391,13 @@ export function openTicketsWindow(inv) {
   const paint = () => {
     const valid = selected === 'wording' || draftOf(selected) || rowOf(selected);
     if (!valid) {
-      const rows = live();
+      const rows = inv.partyRSVP ? listed('item') : live();
       if (rows.length) {
         selected = rows[0].id;
       } else if (drafts.length) {
         selected = drafts[0].key;
       } else {
-        add('ticket');
+        add(inv.partyRSVP ? 'item' : 'ticket');
         return;
       }
     }
@@ -392,6 +407,12 @@ export function openTicketsWindow(inv) {
   const problem = (g, cells) => {
     if (!cells.name) {
       return 'Give it a name.';
+    }
+    if (inv.partyRSVP) {
+      const amounts = (cells.donation_amounts || '').split('\n').map(v => v.trim()).filter(Boolean);
+      if (amounts.some(v => !amountOk(v) || centsOf(v) < 50) || new Set(amounts.map(centsOf)).size !== amounts.length) {
+        return 'Enter distinct donation amounts of at least $0.50, one per line.';
+      }
     }
     if (cells.per_person && !(Number.isInteger(Number(cells.per_person)) && Number(cells.per_person) >= 1)) {
       return 'Write the most per person as a whole number, like 1 or 4, or leave it blank.';
@@ -463,7 +484,7 @@ export function openTicketsWindow(inv) {
     }
     saving.disabled = false;
   });
-  const shut = popup('Edit tickets', wrap, {wide: true}).shut;
+  const shut = popup(inv.partyRSVP ? 'Edit donation' : 'Edit tickets', wrap, {wide: true}).shut;
   foot.append(button('Cancel', null, 'button button-secondary', () => {
     keep();
     if (!pending() || confirm('Discard your unsaved changes?')) {

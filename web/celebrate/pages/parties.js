@@ -14,7 +14,7 @@ import {partyCard} from '../cards.js';
 import {themed} from '/themes.js';
 import {inviteCard} from '/envelope.js';
 import {openSheet, fillDeck} from '/sheets.js';
-import {loadDetails, noteOpened, rsvpPanel, deckOf, cardWords} from '/invitation.js';
+import {loadDetails, noteOpened, rsvpPanel, deckOf, cardWords, partyRsvpLink} from '/invitation.js';
 import {openPhotoLightbox} from '/crop.js';
 
 export function signInPanel(title, words, label) {
@@ -25,7 +25,7 @@ export function signInPanel(title, words, label) {
 
 function visitorRsvpPanel(inv) {
   const holder = el('div', 'visitor-rsvp-holder');
-  api('GET', `/open/invitation/${inv.id}`).then(view => holder.replaceChildren(visitorRsvp(view, `/open/invitation/${inv.id}`, inv.look))).catch(err => toast(err.message));
+  api('GET', `/open/invitation/${inv.id}`).then(view => holder.replaceChildren(view.seatRsvp ? partyRsvpLink(inv) : visitorRsvp(view, `/open/invitation/${inv.id}`, inv.look))).catch(err => toast(err.message));
   return holder;
 }
 

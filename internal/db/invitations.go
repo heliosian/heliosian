@@ -659,6 +659,9 @@ func (iv *Invitations) addGuests(ctx context.Context, m *Model, env Env, actor a
 			}
 		}
 	}
+	if g["rsvp_style"] == "party" && ask.Answer != "" && !runs {
+		return sentAnswer{}, access.Forbidden("use the RSVP on the invitation")
+	}
 	if ask.Answer != "" && ask.Answer != "yes" && !(runs && answerColumn(g, ask.Answer) != "") {
 		return sentAnswer{}, access.Invalid("a guest is answered for as yes or not at all, not %q", ask.Answer)
 	}

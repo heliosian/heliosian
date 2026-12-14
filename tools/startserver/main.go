@@ -212,6 +212,8 @@ func localCore(dir *data.Dir, bucket *blob.Bucket) *app.Core {
 		Bucket:        bucket,
 		ChatKey:       []byte("sample"),
 		AccessKey:     []byte("sample"),
+		SessionKey:    []byte("sample"),
+		LoginClientID: "sample",
 		BrowserKey:    os.Getenv("GOOGLE_MAPS_BROWSER_KEY"),
 		ImageSearch:   app.ImageSearchKeys(),
 		Describer:     describe.New("sample", claude.NewLimiter()),

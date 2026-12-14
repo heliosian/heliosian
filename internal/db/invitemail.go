@@ -178,6 +178,9 @@ func (iv *Invitations) organizer(token string) string {
 
 func (iv *Invitations) linkFor(m *Model, g store.Row, person, token string) string {
 	app := iv.appOf(g)
+	if g["rsvp_style"] == "party" {
+		return iv.config.Origin("gather") + g["path"]
+	}
 	if p, ok := m.Table("PERSON").Get(person); ok && p["source"] == "guest" {
 		return iv.config.Origin(app) + "/ext/" + token
 	}
@@ -185,7 +188,7 @@ func (iv *Invitations) linkFor(m *Model, g store.Row, person, token string) stri
 }
 
 func (iv *Invitations) guestLink(m *Model, g store.Row, person, token string) string {
-	if g["kind"] != "event" || len(m.celebrationsForInvitation(g["id"])) == 0 {
+	if g["kind"] != "event" || g["rsvp_style"] == "party" || len(m.celebrationsForInvitation(g["id"])) == 0 {
 		return iv.linkFor(m, g, person, token)
 	}
 	if p, _ := m.Table("PERSON").Get(person); p["source"] == "guest" {
@@ -277,7 +280,7 @@ func (iv *Invitations) calendarEvent(m *Model, g store.Row, person, token, link 
 		UID: g["id"] + whenUID, Start: from, End: until, AllDay: allDay, Summary: eventTitle(g),
 		Description: strings.TrimSpace(g["subtitle"] + "\n\n" + withoutMarkers(g["description"]) + "\n\n" + link), Location: whereWords(g), URL: link,
 		Organizer: mail.Person{Name: hosts, Email: organizer},
-		Attendees: []mail.Person{{Name: m.nameOf(person), Email: m.addressOf(person)}}, RSVP: true,
+		Attendees: []mail.Person{{Name: m.nameOf(person), Email: m.addressOf(person)}}, RSVP: g["rsvp_style"] != "party",
 	}, true
 }
 
@@ -933,6 +936,9 @@ func (iv *Invitations) tellHosts(ctx context.Context, m *Model, g store.Row, per
 		for _, row := range m.Table("MEMBER").Referencing("group", g["rsvp_yes"]) {
 			if memberAs(row) == "yes" {
 				yes++
+				if g["rsvp_style"] == "party" {
+					yes += reservedSeats(row) - 1
+				}
 			}
 		}
 	}
@@ -944,6 +950,10 @@ func (iv *Invitations) tellHosts(ctx context.Context, m *Model, g store.Row, per
 		l.Intro = fmt.Sprintf("%s answered %s for %s on %s.", m.nameOf(by), strings.ToUpper(answer[:1])+answer[1:], m.nameOf(person), g["name"])
 	}
 	l.Rows = [][2]string{{"Coming so far", fmt.Sprint(yes)}}
+	if g["rsvp_style"] == "party" {
+		l.Rows[0][0] = "Seats reserved"
+		l.Path = g["href"] + "/manage"
+	}
 	l.Button = "See the guest list"
 	subject := fmt.Sprintf("[%s] %s: %s", g["name"], m.nameOf(person), strings.ToUpper(answer[:1])+answer[1:])
 	iv.sendNow(ctx, m, g, "notice", to, l.Message(subject, nil, nil, nil))

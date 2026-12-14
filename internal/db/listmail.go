@@ -140,7 +140,8 @@ func (m *Model) addressOf(person string) string {
 			return e["address"]
 		}
 	}
-	return ""
+	row, _ := m.Shown("PERSON").Get(person)
+	return row["google_email"]
 }
 
 func (m *Model) mayPost(g store.Row, sender string, reply bool) bool {

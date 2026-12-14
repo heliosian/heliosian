@@ -788,6 +788,9 @@ func offeredWithRSVP(g store.Row, now time.Time) error {
 }
 
 func (iv *Invitations) buyTickets(ctx context.Context, m *Model, env Env, actor access.Actor, order ticketOrder) (ticketsBought, error) {
+	if g, _ := m.Table("GROUP").Get(order.Event); g["rsvp_style"] == "party" {
+		return ticketsBought{}, access.Forbidden("donate from the RSVP on the invitation")
+	}
 	if err := iv.mayBuy(ctx, m, env, order.Event); err != nil {
 		return ticketsBought{}, err
 	}
@@ -885,6 +888,13 @@ func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row,
 		l.Heading = "Your support"
 		l.Intro = fmt.Sprintf("%s - here's what you chose to give for %s.", m.greeting(buyer), g["name"])
 		l.Rows[0][0] = "Support"
+	}
+	if g["rsvp_style"] == "party" {
+		subject = "Your donation: " + g["name"]
+		l.Heading = "Your donation"
+		l.Intro = seatConfirmation(m, g, buyer, m.answerOf(g, buyer)) + " Pay below to complete your donation."
+		l.Rows[0][0] = "Donation"
+		l.PayLink = iv.config.Origin("gather") + PayPath(iv.config.PayKey, payments)
 	}
 	if unpaidTicket {
 		subject = "Pay for your tickets to " + g["name"]

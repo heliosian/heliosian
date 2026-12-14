@@ -295,15 +295,21 @@ func (m *Model) PersonOf(email string) string {
 // pass through this, so looking up guest addresses ("Yes") here lets every guest into everything.
 // TestGuestsNeverSignIn holds this.
 func (m *Model) SignedIn(email string) string {
-	person := m.PersonOf(email)
-	p, ok := m.Shown("PERSON").Get(person)
-	if !ok || p["deactivated"] != "" {
-		return ""
+	return m.activePerson(m.PersonOf(email))["id"]
+}
+
+func (m *Model) activePerson(id string) store.Row {
+	if _, ok := m.Shown("PERSON").Get(id); !ok {
+		return nil
+	}
+	p, _ := m.Table("PERSON").Get(id)
+	if p["deactivated"] != "" {
+		return nil
 	}
 	if hidden, _ := cells.YesNo(p["hidden"], false); hidden {
-		return ""
+		return nil
 	}
-	return person
+	return p
 }
 
 func (m *Model) SignedInAs(email string) (string, string, bool) {

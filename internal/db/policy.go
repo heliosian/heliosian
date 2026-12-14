@@ -459,7 +459,7 @@ const PolicySource = `
    vc_grade grade_override grade vc_classroom classroom_override classroom vc_crew crew_override crew
    vc_department department_override department vc_job_title job_title_override job_title
    phone vc_phone_visibility vc_address_visibility pronouns pronunciation facts facts_updated
-   photo_updated vc_bio child path href who_href)
+   photo_updated vc_bio child google_email path href who_href)
   true)
 ; whoever brought an outside guest, or their own family, says whether they are a child
 (set PERSON.child
@@ -576,7 +576,7 @@ const PolicySource = `
 (read GROUP
   (id parent kind status slug name subtitle description color flyer share_picture pronunciation url listed
    default order visible_to members_visible_to managed_by address phone posting replying unsubscribed join adding
-   eligible notify capacity minimum waitlist rsvp_yes rsvp_no rsvp_maybe maybe chair_offers leads audience hidden_for guests_invited_by auto_invite remind_days remind_after_days resend_days invite_subject invite_message invite_picture theme envelope seal liner hosted_by invitation sales_closed design card_picture backdrop_picture album priority price unit pricing ages per_person parent_ticket_required
+   eligible notify capacity minimum waitlist rsvp_yes rsvp_no rsvp_maybe maybe rsvp_style chair_offers leads audience hidden_for guests_invited_by auto_invite remind_days remind_after_days resend_days invite_subject invite_message invite_picture theme envelope seal liner hosted_by invitation sales_closed design card_picture backdrop_picture album priority price unit pricing donation_amounts ages per_person parent_ticket_required
    parent_attendance restriction start end all_day timing location place added_by added path href who_href loop_href when_href team_href celebrate_href)
   true)
 ; whether a family's adults all share their address and phone, to its members
@@ -673,7 +673,7 @@ const PolicySource = `
       (runs_answers group)))
 ; every column of a membership
 (read MEMBER
-  (id group person member invited opened guest_of note added_by added)
+  (id group person member invited opened seats guest_of note added_by added)
   true)
 ; say someone is coming, or not, to a group the viewer may see, for whoever the viewer may answer for
 (insert MEMBER
@@ -1377,6 +1377,7 @@ const PolicySource = `
 (set GROUP.price (and (runs_list @old) (in @old.kind "party" "ticket" "item")))
 ; an event's hosts say whether a ticket's or item's price only suggests what to pay
 (set GROUP.pricing (and (runs_list @old) (in @old.kind "ticket" "item")))
+(set GROUP.donation_amounts (and (runs_list @old) (= @old.kind "item")))
 ; an event's hosts say who a ticket is for by age
 (set GROUP.ages (and (runs_list @old) (= @old.kind "ticket")))
 ; an event's hosts say the most of an item one buyer takes
@@ -1414,6 +1415,7 @@ const PolicySource = `
 (set GROUP.invite_subject (runs_list @old))
 (set GROUP.invite_message (runs_list @old))
 (set GROUP.invite_picture (runs_list @old))
+(set GROUP.rsvp_style (and (= @old.kind "event") (runs_list @old)))
 ; an event's hosts choose the design Helios Gather draws its invitation in, from the site's themes and their own
 (set GROUP.theme (and (= @old.kind "event") (runs_list @old) (usable_theme @new.theme)))
 (set GROUP.envelope (and (= @old.kind "event") (runs_list @old) (usable_theme @new.envelope)))
@@ -2241,6 +2243,9 @@ func (m *Model) Authorize(env Env, c Change) error {
 	if env.System != "" {
 		return nil
 	}
+	if c.Table == "PERSON" && c.New != nil && (c.New["google_subject"] != c.Old["google_subject"] || c.New["google_email"] != c.Old["google_email"]) {
+		return access.Forbidden("only a verified Google sign-in assigns an RSVP account")
+	}
 	if c.Table == "GROUP" && c.New != nil && !m.superAdmin(env.Viewer) {
 		if err := m.authorizeServingGroups(env.Viewer, c); err != nil {
 			return err
@@ -2248,8 +2253,13 @@ func (m *Model) Authorize(env Env, c Change) error {
 	}
 	if c.Table == "MEMBER" {
 		row := changedRow(c)
-		if g, ok := m.answeredFor(row["group"]); ok && g["kind"] == "event" && passed(g, env.Now) {
-			return access.Forbidden("this event has passed")
+		if g, ok := m.answeredFor(row["group"]); ok && g["kind"] == "event" {
+			if passed(g, env.Now) {
+				return access.Forbidden("this event has passed")
+			}
+			if g["rsvp_style"] == "party" && !m.runsGroup(g["id"], env.Viewer) && !m.superAdmin(env.Viewer) {
+				return access.Forbidden("use the RSVP on the invitation")
+			}
 		}
 	}
 	if c.Table == "GROUP" {

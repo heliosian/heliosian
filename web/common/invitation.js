@@ -12,9 +12,10 @@ import {personBlock, familyBlock, missingNote, missingAnswers, personDone, given
 import {whereWords} from '/envelope.js';
 import {ticketsPanel} from '/tickets.js';
 import {inviteHead} from '/sidebar.js';
+import {appOrigin} from '/origins.js';
 import {lookWords, lookFrom} from '/themes.js';
 
-export const invitationColumns = '(columns name subtitle managed_by start end all_day location place description theme envelope seal liner design card_picture backdrop_picture hosted_by path slug status rsvp_yes rsvp_no rsvp_maybe maybe visible_to members_visible_to when_href album join eligible)';
+export const invitationColumns = '(columns name subtitle managed_by start end all_day location place description theme envelope seal liner design card_picture backdrop_picture hosted_by path slug status rsvp_style rsvp_yes rsvp_no rsvp_maybe maybe visible_to members_visible_to when_href album join eligible)';
 export const mineOrHousehold = '(or (= person @viewer) (in person (household @viewer)))';
 export const gatherInvitation = '(= kind "event") (not (blank theme))';
 
@@ -63,7 +64,7 @@ export function inviteOf(g, hosting) {
     look: lookFrom({theme: g.theme, envelope: g.envelope, seal: g.seal, liner: g.liner, design: g.design, cardPicture: pictureOf(g, 'card_picture'), backdrop: pictureOf(g, 'backdrop_picture')}),
     path: g.path || `/g/${g.id}`,
     passed: eventPassed(g.start, g.end),
-    slug: g.slug || '', status: g.status || '', rsvpYes: g.rsvp_yes || '', rsvpNo: g.rsvp_no || '', rsvpMaybe: g.rsvp_maybe || '', maybe: g.maybe === 'Yes' && Boolean(g.rsvp_maybe),
+    slug: g.slug || '', status: g.status || '', partyRSVP: g.rsvp_style === 'party', rsvpYes: g.rsvp_yes || '', rsvpNo: g.rsvp_no || '', rsvpMaybe: g.rsvp_maybe || '', maybe: g.maybe === 'Yes' && Boolean(g.rsvp_maybe),
     listShown: Boolean(g.members_visible_to), bringsGuests: g.join === 'others' && (!g.eligible || g.eligible === g.id), anyoneWithLink: Boolean(g.visible_to) && g.visible_to !== g.id, whenHref: g.when_href || '', album: g.album || '', host: hosting, managers: g.managed_by || '', hostNames: [], pageWords: '',
   };
 }
@@ -316,7 +317,16 @@ function lockedRow(inv, details, person, redraw) {
   return row;
 }
 
+export function partyRsvpLink(inv) {
+  const link = el('a', 'button', 'RSVP on Gather');
+  link.href = appOrigin('gather') + inv.path;
+  return link;
+}
+
 export function rsvpPanel(inv, details, redraw) {
+  if (inv.partyRSVP) {
+    return partyRsvpLink(inv);
+  }
   const sent = inv.rsvpYes && inv.rsvpNo && details.household.every(p => p.answer) && !missingAnswers(details).length;
   const panel = withTickets(sent ? rsvpSent : rsvpForm, inv, details, redraw);
   panel.id = 'rsvp';

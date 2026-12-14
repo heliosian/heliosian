@@ -73,6 +73,36 @@ func (p *WhenPages) visitorInvitation(w http.ResponseWriter, r *http.Request) {
 		auth.SignInPage(w, r)
 		return
 	}
+	p.writeVisitorInvitation(w, r, g)
+}
+
+func (p *WhenPages) SeatInvitations(next http.Handler) http.Handler {
+	pages := http.NewServeMux()
+	pages.HandleFunc("GET /g/{key}", func(w http.ResponseWriter, r *http.Request) {
+		if g, ok := p.s.Model().publicInvitation(r.PathValue("key")); ok && g["rsvp_style"] == "party" {
+			p.writeVisitorInvitation(w, r, g)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+	pages.Handle("/", next)
+	return pages
+}
+
+func (p *WhenPages) SeatInvitationLinks(next http.Handler) http.Handler {
+	pages := http.NewServeMux()
+	pages.HandleFunc("GET /g/{key}", func(w http.ResponseWriter, r *http.Request) {
+		if g, ok := p.s.Model().publicInvitation(r.PathValue("key")); ok && g["rsvp_style"] == "party" {
+			http.Redirect(w, r, g["href"], http.StatusSeeOther)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+	pages.Handle("/", next)
+	return pages
+}
+
+func (p *WhenPages) writeVisitorInvitation(w http.ResponseWriter, r *http.Request, g store.Row) {
 	page, err := os.ReadFile(gatherVisitorShell)
 	if err != nil {
 		serve.Error(w, r, err)
@@ -131,6 +161,10 @@ func (p *WhenPages) extPage(shell string) http.HandlerFunc {
 		m := p.s.Model()
 		head := ""
 		if _, g, ok := m.invitedGroup(r.PathValue("token")); ok {
+			if g["rsvp_style"] == "party" {
+				http.Redirect(w, r, g["href"], http.StatusSeeOther)
+				return
+			}
 			head = p.head(g, "https://"+r.Host)
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

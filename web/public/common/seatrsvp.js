@@ -1,0 +1,179 @@
+import {el} from '/elements.js';
+import {amountOk, centsOf, money} from '/addons.js';
+import {unpaidNotice} from '/visitortickets.js';
+
+function googleButton(clientId, endpoint, status, signedIn) {
+  const holder = el('div', 'seat-sign-in');
+  const script = el('script');
+  script.src = 'https://accounts.google.com/gsi/client';
+  script.async = true;
+  script.addEventListener('load', () => {
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      callback: async ({credential}) => {
+        try {
+          const response = await fetch(endpoint + '/sign-in', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({credential}),
+          });
+          if (!response.ok) {
+            throw new Error((await response.text()).trim());
+          }
+          await signedIn();
+        } catch (err) {
+          status.textContent = err.message;
+        }
+      },
+    });
+    window.google.accounts.id.renderButton(holder, {type: 'standard', size: 'large', shape: 'pill', text: 'continue_with'});
+  });
+  script.addEventListener('error', () => {
+    status.textContent = 'Google sign-in could not load. Reload the invitation to try again.';
+  });
+  holder.append(script);
+  return holder;
+}
+
+function choices(label, options, selected, changed) {
+  const group = el('div', 'visitor-choices seat-choices');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', label);
+  for (const [value, words] of options) {
+    const pick = el('button', 'seat-choice', words);
+    pick.type = 'button';
+    pick.setAttribute('aria-pressed', String(value === selected));
+    pick.addEventListener('click', () => {
+      for (const button of group.children) {
+        button.setAttribute('aria-pressed', String(button === pick));
+      }
+      changed(value);
+    });
+    group.append(pick);
+  }
+  return group;
+}
+
+export function seatRsvp(endpoint, closed, preview) {
+  const panel = el('section', 'visitor-rsvp');
+  const status = el('p', 'visitor-note');
+  status.setAttribute('role', 'status');
+  panel.append(status);
+
+  async function request(body) {
+    const response = await fetch(endpoint, body ? {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body),
+    } : {cache: 'no-store'});
+    if (!response.ok) {
+      const error = (await response.text()).trim();
+      throw new Error(error || 'Could not load or save your RSVP. Try again.');
+    }
+    return response.json();
+  }
+
+  function render(state, message = '') {
+    status.textContent = message;
+    const manage = state.manage ? el('a', 'visitor-link', 'Manage invitation') : null;
+    if (manage) {
+      manage.href = state.manage;
+    }
+    if (state.readOnly) {
+      const answer = state.seats === null ? 'No RSVP yet.' : `RSVP for ${state.seats} ${state.seats === 1 ? 'seat' : 'seats'}.`;
+      panel.replaceChildren(
+        el('h2', 'visitor-title', 'RSVP'),
+        el('p', 'visitor-note', 'Read-only in Spoof Mode.'),
+        el('p', 'visitor-note', answer),
+        ...(state.donated ? [el('p', 'visitor-note', `Donated ${money(state.donated)}.`)] : []),
+        ...(manage ? [manage] : []),
+      );
+      return;
+    }
+    if (closed) {
+      panel.replaceChildren(el('p', 'visitor-note', closed), ...(manage ? [manage] : []));
+      return;
+    }
+    if (state.clientId) {
+      panel.replaceChildren(el('h2', 'visitor-title', 'RSVP'), googleButton(state.clientId, endpoint, status, async () => render(await request())), status);
+      return;
+    }
+    const returning = state.seats !== null || state.donated > 0;
+    let seats = state.seats ?? 1;
+    let donation = returning ? 0 : state.donation?.default || 0;
+    const form = el('form', 'seat-rsvp-form');
+    const seatLabel = 'How many people are coming?';
+    form.append(el('h3', 'visitor-subtitle', seatLabel), choices(seatLabel,
+      Array.from({length: state.limit + 1}, (_, i) => [i, String(i)]), seats, value => {
+        seats = value;
+      }));
+    const custom = el('input', 'visitor-input seat-other-amount');
+    custom.inputMode = 'decimal';
+    custom.placeholder = 'Amount in dollars';
+    custom.setAttribute('aria-label', 'Other donation amount in dollars');
+    custom.hidden = true;
+    if (state.donated) {
+      form.append(el('p', 'visitor-note', `You’ve donated ${money(state.donated)}. Thank you!`));
+    }
+    if (state.donation) {
+      const donationLabel = state.donated ? 'Make an additional donation?' : 'Would you like to donate?';
+      form.append(el('h3', 'visitor-subtitle', donationLabel));
+      if (state.donation.about) {
+        form.append(el('p', 'visitor-note', state.donation.about));
+      }
+      form.append(choices(donationLabel, [...state.donation.amounts.map(cents => [cents, money(cents)]), ['other', 'Other'], [0, 'Maybe later']], donation, value => {
+        donation = value;
+        custom.hidden = value !== 'other';
+        if (!custom.hidden) {
+          custom.focus();
+        }
+      }), custom);
+    }
+    const send = el('button', 'visitor-send', returning ? 'Update RSVP' : 'Submit RSVP');
+    send.type = 'submit';
+    form.append(send);
+    const unpaid = unpaidNotice('Your donation is still unpaid. You can pay now or use the link in your donation email.');
+    const title = state.seats > 0 ? `You’re on the list for ${state.seats}` : 'Reserve your seats';
+    panel.replaceChildren(el('h2', 'visitor-title', title), ...(unpaid ? [unpaid] : []), form, status, ...(manage ? [manage] : []));
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const amount = donation === 'other' ? centsOf(custom.value) : donation;
+      if (donation === 'other' && (!amountOk(custom.value) || !Number.isSafeInteger(amount) || amount < 50)) {
+        status.textContent = 'Enter a donation of at least $0.50, or choose Maybe later.';
+        return;
+      }
+      if (preview) {
+        render({...state, seats}, amount ? `This would open Checkout for ${money(amount)}.` : 'This would save your RSVP.');
+        return;
+      }
+      send.disabled = true;
+      try {
+        const order = await request({seats, donationCents: amount});
+        if (order.pay) {
+          location.assign(order.pay);
+          return;
+        }
+        const confirmed = seats ? `RSVP confirmed for ${seats}.` : 'RSVP updated to 0 seats.';
+        render({...state, seats}, confirmed);
+      } catch (err) {
+        status.textContent = err.message;
+        send.disabled = false;
+      }
+    });
+  }
+
+  if (preview) {
+    render(preview);
+    return panel;
+  }
+  request().then(state => {
+    const fromCheckout = new URLSearchParams(location.search).has('paid');
+    render(state, fromCheckout ? 'Thanks for your donation.' : '');
+    if (fromCheckout) {
+      history.replaceState(null, '', location.pathname);
+    }
+  }).catch(err => {
+    status.textContent = err.message;
+  });
+  return panel;
+}

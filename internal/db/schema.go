@@ -185,6 +185,7 @@ var Tables = []Table{
 	{
 		Name:        "PERSON",
 		Sheet:       PeopleSheet,
+		Distinct:    []string{"google_subject"},
 		Generate:    personGenerated,
 		Description: "Anyone the community touches: a student, parent or staff member, or a guest. Whether someone is a student, parent or staff member is their membership of the role groups. Never deleted: deactivated instead, so what names them keeps its record.",
 		Columns: []Column{
@@ -247,6 +248,8 @@ var Tables = []Table{
 			col("hidden", Bool).about("Out of every view but import mode's, with every row naming them, and refused at sign-in without being deactivated."),
 			col("deactivated", Moment).about("When they stopped being part of the community. A deactivated person can't sign in and is in no group's effective members."),
 			col("signed_out", Moment).about("When they last signed out everywhere; sessions from before it are refused."),
+			col("google_subject", Text).private().about("The Google account ID bound by a party-size RSVP, hex-encoded to preserve case."),
+			col("google_email", Email).about("The contact address for a party-size guest created from a Google account. It does not grant directory sign-in."),
 			generated("path").about("Their page's address within an app, /p/ and their slug, else their ID."),
 			generated("href").about("The address of their page on Who?."),
 			generated("who_href").about("The address of their page on Who?."),
@@ -492,8 +495,10 @@ var Tables = []Table{
 			col("place", Text).about("The name of the place it happens (Palo Alto Elks Lodge), shown over location's address; blank where location says it all."),
 			ref("added_by", "PERSON").about("Who added it."),
 			col("added", Date).about("When it was added."),
+			enum("rsvp_style", v("party", "each attendee reserves a number of seats under their name")).about("How guests answer a public invitation. Blank is an answer for each named person."),
+			col("donation_amounts", Text).about("Preset dollar amounts for a variable-price add-on, one per line."),
 			generated("path").about("Its page's address within an app, /g/ and its slug, else its ID; each app draws its own view of the group there."),
-			generated("href").about("The address of its main page: an event's on When, an activity's on Team, a party's on Celebrate, a family's, classroom's or grade's on Who?, any other group's on Loop when it has one there; blank on the rest."),
+			generated("href").about("The address of its main page: an event's on When or, for party-size RSVP, Gather; an activity's on Team, a party's on Celebrate, a family's, classroom's or grade's on Who?, any other group's on Loop when it has one there; blank on the rest."),
 			generated("who_href").about("A family's, classroom's or grade's page on Who?; blank on any other group."),
 			generated("loop_href").about("Its page on Loop, for a group, event, party or activity; blank on any other group."),
 			generated("when_href").about("Its page on When, for an event, party or activity with a start; blank on any other group."),
@@ -544,6 +549,7 @@ var Tables = []Table{
 			col("note", Text).about("Their note on it."),
 			ref("added_by", "PERSON").about("Who added them."),
 			col("added", Moment).about("When they were added; to the second on a waitlist, whose first in is first offered."),
+			col("seats", Int).about("The number of seats reserved by this person in an event's Coming group. A blank Coming membership counts as one."),
 		},
 	},
 	{

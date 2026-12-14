@@ -499,8 +499,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .invite-page.is-sealed .invite-side { display: none; }
 
-.invite-stage .envelope-stage.is-outgoing { position: absolute; inset: 0; pointer-events: none; }
-
 .invite-stage { position: relative; display: flex; justify-content: center; padding-top: 12px; min-height: 480px; }
 
 .invite-loading { align-self: center; color: var(--muted); }

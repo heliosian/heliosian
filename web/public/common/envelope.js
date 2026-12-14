@@ -102,6 +102,30 @@ export function sealedEnvelope(look, name, to, onOpen) {
   return stage;
 }
 
+export function showOpenedCard(stage, card, from) {
+  if (!from) {
+    stage.replaceChildren(card);
+    return;
+  }
+  const old = stage.firstChild;
+  old.classList.add('is-outgoing', 'is-leaving');
+  stage.append(card);
+  const to = card.getBoundingClientRect();
+  const scale = from.width / to.width;
+  const clipped = Math.max(0, to.height - from.height / scale);
+  card.style.transformOrigin = 'top left';
+  card.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${scale})`;
+  card.style.clipPath = `inset(0 0 ${clipped}px)`;
+  card.getBoundingClientRect();
+  card.style.transition = 'transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), clip-path 0.8s cubic-bezier(0.2, 0.8, 0.2, 1)';
+  card.style.transform = '';
+  card.style.clipPath = 'inset(-60px)';
+  card.addEventListener('transitionend', () => {
+    card.style.clipPath = '';
+  }, {once: true});
+  setTimeout(() => old.remove(), 600);
+}
+
 export function hostLine(hostedBy, hosts) {
   return hostedBy || andList(hosts);
 }

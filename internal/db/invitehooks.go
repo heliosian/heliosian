@@ -50,6 +50,9 @@ func (iv *Invitations) extAnswering(r *http.Request) (extCopy, error) {
 	if err != nil {
 		return c, err
 	}
+	if c.group["rsvp_style"] == "party" {
+		return extCopy{}, access.Forbidden("use the RSVP on the invitation")
+	}
 	if c.group["kind"] == "event" && passed(c.group, time.Now()) {
 		return extCopy{}, access.Forbidden("this event has passed")
 	}
@@ -97,6 +100,8 @@ type extView struct {
 	Notes       []extNote     `json:"notes"`
 	Questions   []extQuestion `json:"questions"`
 	Sold        []extSold     `json:"sold,omitempty"`
+	SeatRSVP    string        `json:"seatRsvp,omitempty"`
+	SeatPreview *seatRSVP     `json:"seatPreview,omitempty"`
 	Replies     []extReply    `json:"replies"`
 	FamilyGroup *extFamily    `json:"familyGroup,omitempty"`
 }
@@ -279,6 +284,10 @@ func (iv *Invitations) previewInvitation(ctx context.Context, m *Model, env Env,
 	}, func(p store.Row) string {
 		return "/api/blob/" + p["id"] + "/picture?c=" + p["picture"]
 	})
+	if g["rsvp_style"] == "party" {
+		view.SeatPreview = &seatRSVP{Limit: seatLimit, Donation: m.seatDonationOptions(g)}
+		return view, nil
+	}
 	view.Name, view.Key = "Piper McBird", "preview-piper"
 	view.Guests = g["kind"] != "activity" && g["join"] == "others"
 	view.Questions = m.questionViews(g)
@@ -566,6 +575,10 @@ func (iv *Invitations) replies(w http.ResponseWriter, r *http.Request) {
 	msg, _ := m.Table("MESSAGE").Get(rcp["message"])
 	g, ok := m.Table("GROUP").Get(msg["group"])
 	if !ok {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if g["rsvp_style"] == "party" {
 		w.WriteHeader(http.StatusOK)
 		return
 	}

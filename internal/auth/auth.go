@@ -126,8 +126,12 @@ func passed(r *http.Request) bool {
 }
 
 type session struct {
-	Email  string `json:"email"`
-	Issued int64  `json:"issued"`
+	Email              string `json:"email"`
+	Issued             int64  `json:"issued"`
+	Name               string `json:"name,omitempty"`
+	Event              string `json:"event,omitempty"`
+	Subject            string `json:"sub,omitempty"`
+	AuthoritativeEmail bool   `json:"authoritative_email,omitempty"`
 }
 
 type token struct {
@@ -136,7 +140,11 @@ type token struct {
 }
 
 func Token(key []byte, email string, issued time.Time) string {
-	payload, err := json.Marshal(session{Email: email, Issued: issued.Unix()})
+	return signedSession(key, session{Email: email, Issued: issued.Unix()})
+}
+
+func signedSession(key []byte, s session) string {
+	payload, err := json.Marshal(s)
 	if err != nil {
 		panic(err)
 	}
@@ -174,7 +182,8 @@ func (a *Auth) Wrap(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r.WithContext(slot(r.Context(), identity{open: true})))
 			return
 		}
-		email, since := a.sessionEmail(r)
+		s := a.schoolSession(r)
+		email := s.Email
 		if email == "" {
 			w.Header().Set("Cache-Control", "no-store")
 			slog.InfoContext(r.Context(), "signed out", "path", r.URL.Path, "page", page(r),
@@ -191,7 +200,7 @@ func (a *Auth) Wrap(next http.Handler) http.Handler {
 			return
 		}
 		id := a.resolve(r, email)
-		id.since = since
+		id.since = time.Unix(s.Issued, 0)
 		a.admit(w, r, id, next)
 	})
 }
@@ -267,19 +276,44 @@ func sameOrigin(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
-func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
+func (a *Auth) googleAccount(w http.ResponseWriter, r *http.Request) *idtoken.Payload {
 	if !sameOrigin(w, r) {
-		return
+		return nil
 	}
 	csrf, err := r.Cookie("g_csrf_token")
 	if err != nil || csrf.Value == "" || csrf.Value != r.FormValue("g_csrf_token") {
 		http.Error(w, "csrf check failed", http.StatusBadRequest)
-		return
+		return nil
 	}
-	payload, err := idtoken.Validate(r.Context(), r.FormValue("credential"), a.clientID)
+	return a.googleCredential(w, r, r.FormValue("credential"))
+}
+
+func (a *Auth) googleCredential(w http.ResponseWriter, r *http.Request, credential string) *idtoken.Payload {
+	payload, err := idtoken.Validate(r.Context(), credential, a.clientID)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "validate id token", "error", err)
 		http.Error(w, "invalid credential", http.StatusUnauthorized)
+		return nil
+	}
+	if (payload.Issuer != "https://accounts.google.com" && payload.Issuer != "accounts.google.com") || payload.Subject == "" {
+		http.Error(w, "Google did not verify this account", http.StatusForbidden)
+		return nil
+	}
+	return payload
+}
+
+func googleDisplayName(payload *idtoken.Payload, email string) string {
+	name, _ := payload.Claims["name"].(string)
+	if name = strings.TrimSpace(name); name != "" {
+		return name
+	}
+	name, _, _ = strings.Cut(email, "@")
+	return name
+}
+
+func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
+	payload := a.googleAccount(w, r)
+	if payload == nil {
 		return
 	}
 	email, _ := payload.Claims["email"].(string)
@@ -289,11 +323,11 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "account is not in the school domain", http.StatusForbidden)
 		return
 	}
-	a.signIn(w, r, email)
+	a.signIn(w, r, session{Email: email, Subject: payload.Subject, Name: googleDisplayName(payload, email)})
 }
 
-func (a *Auth) signIn(w http.ResponseWriter, r *http.Request, email string) {
-	a.setSession(w, r, email)
+func (a *Auth) signIn(w http.ResponseWriter, r *http.Request, s session) {
+	a.setSession(w, r, s)
 	w.Header().Set("Location", returnPath(r.URL.Query().Get("next")))
 	w.WriteHeader(http.StatusSeeOther)
 }
@@ -319,8 +353,9 @@ func setCookie(w http.ResponseWriter, name, value, domain string, maxAge int) {
 	})
 }
 
-func (a *Auth) setSession(w http.ResponseWriter, r *http.Request, email string) {
-	setCookie(w, cookieName, Token(a.key, email, time.Now()), a.cookieDomain(r.Host), int(sessionLength.Seconds()))
+func (a *Auth) setSession(w http.ResponseWriter, r *http.Request, s session) {
+	s.Issued = time.Now().Unix()
+	setCookie(w, cookieName, signedSession(a.key, s), a.cookieDomain(r.Host), int(sessionLength.Seconds()))
 }
 
 func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
@@ -339,34 +374,39 @@ func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-func (a *Auth) sessionEmail(r *http.Request) (string, time.Time) {
-	cookie, err := r.Cookie(cookieName)
+func (a *Auth) schoolSession(r *http.Request) session {
+	s, ok := readSession(r, cookieName, a.key)
+	if !ok || s.Event != "" || !strings.HasSuffix(s.Email, "@"+Domain) {
+		return session{}
+	}
+	if out, ok := a.sessions.SignedOut(s.Email); ok && s.Issued <= out.Unix() {
+		return session{}
+	}
+	return s
+}
+
+func readSession(r *http.Request, name string, key []byte) (session, bool) {
+	cookie, err := r.Cookie(name)
 	if err != nil {
-		return "", time.Time{}
+		return session{}, false
 	}
 	decoded, err := base64.RawURLEncoding.DecodeString(cookie.Value)
 	if err != nil {
-		return "", time.Time{}
+		return session{}, false
 	}
 	var t token
 	if err := json.Unmarshal(decoded, &t); err != nil {
-		return "", time.Time{}
+		return session{}, false
 	}
-	if !verify(a.key, string(t.Session), t.Signature) {
-		return "", time.Time{}
+	if !verify(key, string(t.Session), t.Signature) {
+		return session{}, false
 	}
 	var s session
 	if err := json.Unmarshal(t.Session, &s); err != nil {
-		return "", time.Time{}
+		return session{}, false
 	}
 	if time.Now().Unix() > s.Issued+int64(sessionLength.Seconds()) {
-		return "", time.Time{}
+		return session{}, false
 	}
-	if !strings.HasSuffix(s.Email, "@"+Domain) {
-		return "", time.Time{}
-	}
-	if out, ok := a.sessions.SignedOut(s.Email); ok && s.Issued <= out.Unix() {
-		return "", time.Time{}
-	}
-	return s.Email, time.Unix(s.Issued, 0)
+	return s, true
 }

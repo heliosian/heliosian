@@ -37,7 +37,7 @@ export async function asksChild(e) {
 export async function fetchInvites(e) {
   const id = JSON.stringify(e.id);
   const [a, index] = await Promise.all([queries({
-    group: `(from GROUP (where (= id ${id})) (columns kind name slug team_href managed_by visible_to members_visible_to join eligible guests_invited_by flyer auto_invite remind_days resend_days invite_subject invite_message invite_picture theme share_picture rsvp_yes rsvp_no rsvp_maybe maybe added_by status))`,
+    group: `(from GROUP (where (= id ${id})) (columns kind name slug team_href managed_by visible_to members_visible_to join eligible guests_invited_by flyer auto_invite remind_days resend_days invite_subject invite_message invite_picture theme share_picture rsvp_style rsvp_yes rsvp_no rsvp_maybe maybe added_by status))`,
     inviters: `(from GROUP @g (where (= id ${id}) (invites_guests @g @viewer)) (columns id))`,
     runs: `(from GROUP @g (where (= id ${id}) (runs_list @g)) (columns kind))`,
     hostGroup: `(from GROUP (where (in id (select GROUP.managed_by (= id ${id})))) (columns visible_to))`,
@@ -48,8 +48,8 @@ export async function fetchInvites(e) {
     rules: `(from RULE (where (= group ${id})) (order order asc) (include target within))`,
     messages: `(from MESSAGE (where (= group ${id}) (in kind "invitation" "skip")) (columns kind from_person created))`,
     copies: `(from RECIPIENT (where (in message (select MESSAGE.id (= group ${id}) (in kind "invitation" "skip"))) (or (not (blank sent)) (blank failed))) (order created asc id asc) (columns message person sent failed detail created))`,
-    answers: `(from MEMBER (where (or (in group (select GROUP.rsvp_yes (= id ${id}))) (in group (select GROUP.rsvp_no (= id ${id}))) (in group (select GROUP.rsvp_maybe (= id ${id}))))) (columns group person added added_by))`,
-    people: `(from PERSON (where ${onGuestList(id)}) (columns name_show name_short source grade classroom slug child))`,
+    answers: `(from MEMBER (where (or (in group (select GROUP.rsvp_yes (= id ${id}))) (in group (select GROUP.rsvp_no (= id ${id}))) (in group (select GROUP.rsvp_maybe (= id ${id}))))) (columns group person added added_by seats))`,
+    people: `(from PERSON (where ${onGuestList(id)}) (columns name_show name_short source grade classroom slug child google_email))`,
     emails: `(from PERSON_EMAIL (where primary (in person (select PERSON.id ${onGuestList(id)}))) (columns person address))`,
     household: '(from PERSON (where (in id (household @viewer))) (columns name_show))',
     families: '(from GROUP (where (= kind "family")) (columns name slug who_href))',
@@ -78,7 +78,7 @@ export async function fetchInvites(e) {
   }
   const answers = {};
   for (const m of rowsOf(a.answers, 'MEMBER')) {
-    answers[m.person] = {row: m.id, word: m.group === g.rsvp_yes ? 'yes' : m.group === g.rsvp_maybe ? 'maybe' : 'no', at: m.added, by: m.added_by};
+    answers[m.person] = {row: m.id, word: m.group === g.rsvp_yes ? 'yes' : m.group === g.rsvp_maybe ? 'maybe' : 'no', at: m.added, by: m.added_by, seats: Number(m.seats) || 1};
   }
   const rules = rowsOf(a.rules, 'RULE').map(r => ({...ruleOf(r), order: r.order}));
   for (const r of Object.values(a.rules.resources.GROUP || {})) {
@@ -103,7 +103,7 @@ export async function fetchInvites(e) {
     const excluded = keptOff(m, g.kind);
     const onList = !excluded && (effective.has(pid) || Boolean(copy));
     const outside = p.source === 'guest';
-    const email = emailOfId[pid] || (d ? emailOf(d) : '');
+    const email = emailOfId[pid] || p.google_email || (d ? emailOf(d) : '');
     const reasons = (effective.get(pid) || {reasons: ''}).reasons.split(', ').filter(Boolean);
     const byRule = reasons.find(w => w.startsWith('rule'));
     return {
@@ -112,7 +112,7 @@ export async function fetchInvites(e) {
       isStudent: Boolean(d && isStudent(d)), isParent: Boolean(d && isParent(d)), isStaff: Boolean(d && isStaff(d)),
       grade: d && isStudent(d) ? gradeOf(d) : '', grades: d && isStudent(d) && gradeOf(d) ? [gradeOf(d)] : [], classrooms: [],
       answerGroups: {yes: g.rsvp_yes || '', no: g.rsvp_no || '', maybe: g.maybe === 'Yes' ? g.rsvp_maybe || '' : ''},
-      answer: answer ? answer.word : '', answerRow: answer ? answer.row : '', answeredAt: answer ? answer.at : '', answeredBy: answer && answer.by && answer.by !== pid ? nameOf(answer.by) : '',
+      answer: answer ? answer.word : '', seats: answer?.word === 'yes' ? (g.rsvp_style === 'party' ? answer.seats : 1) : 0, answerRow: answer ? answer.row : '', answeredAt: answer ? answer.at : '', answeredBy: answer && answer.by && answer.by !== pid ? nameOf(answer.by) : '',
       invited: onList, excluded: Boolean(excluded), sent: Boolean(copy), pending: onList && !copy, opened: m ? m.opened || '' : '',
       memberRow: m || null, byRule: Boolean(byRule), byHand: Boolean(m && (m.member === 'yes' || m.invited === 'yes')), via: byRule && !(m && (m.member === 'yes' || m.invited === 'yes')) ? 'group:' + byRule : '',
       volunteer: g.kind === 'activity' && Boolean(m && m.member === 'yes'),
@@ -136,7 +136,7 @@ export async function fetchInvites(e) {
     id: e.id, answerWords: e.answerWords, group: g, host, sent, rules, mine, mayInvite, memberRows: Object.values(memberOf).filter(m => people[m.person]),
     list: host ? listed_ : listed_.filter(r => r.answer !== 'no'),
     coming: host ? listed_ : listed_.map(r => (r.answer === 'no' ? {...r, answer: ''} : r)),
-    counts: {yes: listed_.filter(r => r.answer === 'yes').length, maybe: listed_.filter(r => r.answer === 'maybe').length, no: listed_.filter(r => r.answer === 'no').length},
+    counts: {yes: listed_.reduce((total, r) => total + r.seats, 0), maybe: listed_.filter(r => r.answer === 'maybe').length, no: listed_.filter(r => r.answer === 'no').length},
     maybe: g.maybe === 'Yes',
     askChild: rowsOf(a.ages, 'QUESTION').length > 0,
     remindDays: g.remind_days || '', resendDays: g.resend_days || '',
