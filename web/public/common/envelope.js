@@ -1,5 +1,6 @@
 import {el, svg} from '/elements.js';
 import {andList} from '/andlist.js';
+import {render as markdown} from '/markdown.js';
 import {themed, wrapped, wordless, sealMark, kickerWords, lookTheme, lookWords} from '/themes.js';
 
 export function dayIn(look, start) {
@@ -150,7 +151,9 @@ export function inviteCard(words) {
     body.append(...parts.when, ...parts.where);
   }
   if (words.description) {
-    body.append(el('p', 'card-message', words.description));
+    const message = el('div', 'card-message');
+    message.append(markdown(words.description));
+    body.append(message);
   }
   const hosts = hostLine(words.hostedBy, words.hosts);
   if (hosts) {

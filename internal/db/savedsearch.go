@@ -104,7 +104,7 @@ func (m *Model) savedSearchICS(ctx context.Context, token, origin string, now ti
 		link := origin + g["path"]
 		c.Events = append(c.Events, mail.Event{
 			UID: id + "@when.heliosian.com", Start: start, End: end, AllDay: allDay, Summary: g["name"],
-			Description: strings.TrimSpace(withoutMarkers(g["description"]) + "\n\n" + link), Location: whereWords(g), URL: link,
+			Description: strings.TrimSpace(linkWords(withoutMarkers(g["description"])) + "\n\n" + link), Location: whereWords(g), URL: link,
 		})
 	}
 	return []byte(c.ICS()), true, nil

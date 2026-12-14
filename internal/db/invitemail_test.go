@@ -149,6 +149,26 @@ func TestThemedInvitationMailIsDrawnInItsDesign(t *testing.T) {
 	}
 }
 
+func TestInvitationMailLinksTheDescriptionsLinks(t *testing.T) {
+	iv, _, _, group := queuedInvitations(t, parent)
+	apply(t, iv.s, []Edit{{Set: group, Cells: map[string]any{"description": "Donations go to [Copper's Dream](https://www.coppersdream.org)."}}})
+	for _, theme := range []string{"", larpTheme} {
+		apply(t, iv.s, []Edit{{Set: group, Cells: map[string]any{"theme": theme}}})
+		m := iv.s.Model()
+		g, _ := m.Table("GROUP").Get(group)
+		msg, err := iv.invitation(m, g, "invitation", parent, "tok", "https://gather.test"+g["path"], true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(msg.HTML, `<a href="https://www.coppersdream.org" style="color:`) || !strings.Contains(msg.HTML, `>Copper&#39;s Dream</a>.`) {
+			t.Errorf("theme %q html lacks the link: %s", theme, msg.HTML)
+		}
+		if !strings.Contains(msg.Text, "Donations go to Copper's Dream (https://www.coppersdream.org).") {
+			t.Errorf("theme %q text lacks the link: %s", theme, msg.Text)
+		}
+	}
+}
+
 func TestAnInvitationNamesItsPlaceOverItsAddress(t *testing.T) {
 	iv, _, _, group := queuedInvitations(t, parent)
 	apply(t, iv.s, []Edit{{Set: group, Cells: map[string]any{"theme": larpTheme, "subtitle": "Save the date for Spring Celebration 2027", "place": "Palo Alto Elks Lodge", "location": "4249 El Camino Real, Palo Alto, CA 94306"}}})

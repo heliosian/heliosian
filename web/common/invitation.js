@@ -190,7 +190,7 @@ export function hourWords(inv) {
 }
 
 function calendarLinkOf(inv, url) {
-  return googleCalendarLink({title: inv.subtitle ? `${inv.name} (${inv.subtitle})` : inv.name, start: inv.start, end: inv.end, allDay: inv.allDay, location: whereWords(inv), details: [inv.subtitle, inv.description, url].filter(Boolean).join('\n\n')});
+  return googleCalendarLink({title: inv.subtitle ? `${inv.name} (${inv.subtitle})` : inv.name, start: inv.start, end: inv.end, allDay: inv.allDay, location: whereWords(inv), details: [inv.subtitle, (inv.description || '').replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1 ($2)'), url].filter(Boolean).join('\n\n')});
 }
 
 export function invitationHead(inv, href) {

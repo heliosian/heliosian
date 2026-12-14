@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	netmail "net/mail"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -24,6 +25,24 @@ const whenUID = "@when.heliosian.com"
 var whenBrand = mail.Brand{Name: "Helios When", Color: "#1f4d53", Tagline: "the school year, day by day"}
 
 var gatherBrand = mail.Brand{Name: "Helios Gather", Color: "#1f4d53", Tagline: "invitations in an envelope"}
+
+var descriptionLink = regexp.MustCompile(`\[([^\]\n]+)\]\((https?://[^)\s]+)\)`)
+
+func linkWords(markdown string) string {
+	return descriptionLink.ReplaceAllString(markdown, "$1 ($2)")
+}
+
+func linkHTML(markdown, color string) string {
+	var h strings.Builder
+	last := 0
+	for _, m := range descriptionLink.FindAllStringSubmatchIndex(markdown, -1) {
+		h.WriteString(html.EscapeString(markdown[last:m[0]]))
+		fmt.Fprintf(&h, `<a href="%s" style="color:%s">%s</a>`, html.EscapeString(markdown[m[4]:m[5]]), color, html.EscapeString(markdown[m[2]:m[3]]))
+		last = m[1]
+	}
+	h.WriteString(html.EscapeString(markdown[last:]))
+	return h.String()
+}
 
 func brandOf(g store.Row) mail.Brand {
 	if g["theme"] != "" {
@@ -282,7 +301,7 @@ func (iv *Invitations) calendarEvent(m *Model, g store.Row, person, token, link 
 	}
 	return mail.Event{
 		UID: g["id"] + whenUID, Start: from, End: until, AllDay: allDay, Summary: eventTitle(g),
-		Description: strings.TrimSpace(g["subtitle"] + "\n\n" + withoutMarkers(g["description"]) + "\n\n" + link), Location: whereWords(g), URL: link,
+		Description: strings.TrimSpace(g["subtitle"] + "\n\n" + linkWords(withoutMarkers(g["description"])) + "\n\n" + link), Location: whereWords(g), URL: link,
 		Organizer: mail.Person{Name: hosts, Email: organizer},
 		Attendees: []mail.Person{{Name: m.nameOf(person), Email: m.addressOf(person)}}, RSVP: g["rsvp_style"] != "party",
 	}, true
@@ -430,7 +449,7 @@ func (iv *Invitations) invitation(m *Model, g store.Row, kind, person, token, li
 	}
 	description := withoutMarkers(g["description"])
 	if description != "" {
-		fmt.Fprintf(&text, "\n%s\n", description)
+		fmt.Fprintf(&text, "\n%s\n", linkWords(description))
 	}
 	fmt.Fprintf(&text, "\n%s\n%s: %s\n", rsvpFor, open, link)
 	if where := whereWords(g); where != "" {
@@ -462,7 +481,7 @@ func (iv *Invitations) invitation(m *Model, g store.Row, kind, person, token, li
 	}
 	fmt.Fprintf(&h, `<p style="margin:0 0 28px;font-size:15px;text-align:center;color:#444">%s</p>`, esc(day))
 	if description != "" {
-		fmt.Fprintf(&h, `<p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#444;white-space:pre-wrap">%s</p>`, esc(description))
+		fmt.Fprintf(&h, `<p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#444;white-space:pre-wrap">%s</p>`, linkHTML(description, "#444"))
 	}
 	fmt.Fprintf(&h, `<p style="margin:0 0 12px;font-size:15px;font-weight:700;text-align:center"><a href="%s" style="color:#1b2a2c">%s</a></p>`, esc(link), esc(rsvpFor))
 	fmt.Fprintf(&h, `<p style="margin:0 0 28px;text-align:center"><a href="%s" style="display:inline-block;padding:13px 26px;border-radius:4px;background:#1f4d53;color:#fff;font-size:14px;font-weight:600;letter-spacing:0.06em;text-decoration:none">OPEN INVITATION</a></p>`, esc(link))
@@ -561,7 +580,7 @@ func (iv *Invitations) gatherLetter(m *Model, g store.Row, card map[string]any, 
 		fmt.Fprintf(&h, `<p style="margin:10px 0 0;font-size:15px;line-height:1.4;text-align:center;color:%s">%s</p>`, rgba(colors["ink"], 0.62), esc(l.hosting))
 	}
 	if l.description != "" {
-		fmt.Fprintf(&h, `<p style="margin:22px 0 0;font-size:16px;line-height:1.6;text-align:center;white-space:pre-wrap;color:%s">%s</p>`, colors["ink"], esc(l.description))
+		fmt.Fprintf(&h, `<p style="margin:22px 0 0;font-size:16px;line-height:1.6;text-align:center;white-space:pre-wrap;color:%s">%s</p>`, colors["ink"], linkHTML(l.description, colors["ink"]))
 	}
 	detail := func(icon, first, second, href, action string) {
 		fmt.Fprintf(&h, `<tr><td width="40" valign="top" style="padding:18px 0;border-top:1px solid %s;font-size:20px;line-height:1.3">%s</td><td valign="top" style="padding:18px 12px 18px 0;border-top:1px solid %s;font-size:16px;line-height:1.45;color:%s">`, rule, icon, rule, colors["ink"])
