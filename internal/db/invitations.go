@@ -52,6 +52,7 @@ func RegisterInvitations(mux, api *http.ServeMux, s *Store, pics *Pictures, toke
 	api.HandleFunc("POST /api/do/guest-mail", modelAction(s, tokens, iv.guestMail))
 	api.HandleFunc("POST /api/do/add-guests", modelAction(s, tokens, iv.addGuests))
 	api.HandleFunc("POST /api/do/remove-guest", modelAction(s, tokens, iv.removeGuest))
+	api.HandleFunc("POST /api/do/change-guest-email", modelAction(s, tokens, iv.changeGuestEmail))
 	api.HandleFunc("POST /api/do/preview-invitation", modelAction(s, tokens, iv.previewInvitation))
 	api.HandleFunc("POST /api/do/answer-groups", modelAction(s, tokens, iv.makeAnswerGroups))
 	api.HandleFunc("POST /api/do/add-rsvp-guest", modelAction(s, tokens, iv.addRSVPGuest))

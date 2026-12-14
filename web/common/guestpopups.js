@@ -122,33 +122,6 @@ export function openGuestForm(e, of, onDone) {
   form.querySelector('.person-picker input').focus();
 }
 
-function emailChange(e, p, refresh) {
-  const box = el('div', 'guest-card-email');
-  const input = textInput(p.email, {type: 'email', placeholder: 'name@heliosschool.org'});
-  const status = el('span', 'save-status');
-  const save = button('Change email', 'mail', 'button button-secondary button-small', async () => {
-    const address = input.value.trim();
-    if (!address || address.toLowerCase() === (p.email || '').toLowerCase()) {
-      status.textContent = 'Type the new address first.';
-      return;
-    }
-    save.disabled = true;
-    try {
-      await changeGuestEmail(e, p, address);
-      toast(`${firstName(p)} now gets this invitation at ${address}`);
-      closeModal();
-      refresh();
-    } catch (err) {
-      status.textContent = err.message;
-      save.disabled = false;
-    }
-  });
-  const row = el('div', 'guest-card-email-row');
-  row.append(input, save);
-  box.append(el('div', 'rsvps-head', 'Their email'), row, el('div', 'hint', 'For this invitation only: their answer stays, and their invitations from anyone else keep going to the old address. Resend the invitation to reach the new one.'), status);
-  return box;
-}
-
 export function openGuestCard(e, p, view, refresh) {
   const person = {...p, line: p.guestOf ? `Guest of ${p.guestOfName}` : p.line};
   if (!view.host) {
@@ -173,9 +146,6 @@ export function openGuestCard(e, p, view, refresh) {
     ask.append(el('div', 'guests-by', answeredWords(p)));
   }
   fields.push(ask);
-  if (p.outside && p.invited) {
-    fields.push(emailChange(e, p, refresh));
-  }
   const links = el('div', 'guest-card-links');
   if (p.invited && p.email && !p.sent) {
     links.append(button('Send invitation', 'mail', 'link-button', async () => {
@@ -222,7 +192,11 @@ export function openGuestCard(e, p, view, refresh) {
   const foot = el('div', 'guest-card-foot');
   foot.append(links, doneButton());
   fields.push(foot);
-  return openPersonCard(person, [{label: 'Answer', icon: svg('calendar'), fields}], {actions: false});
+  return openPersonCard(person, [{label: 'Answer', icon: svg('calendar'), fields}], {actions: false, editEmail: p.outside ? async address => {
+    await changeGuestEmail(e, p, address);
+    closeModal();
+    refresh();
+  } : null});
 }
 
 export function warningChip(r) {

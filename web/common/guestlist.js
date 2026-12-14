@@ -213,9 +213,8 @@ export function bringGuest(e, body) {
   return api('POST', '/api/do/add-guests', {group: e.id, people: [guest], guest_of: body.of, answer: body.answer, send: Boolean(body.invite)});
 }
 
-export async function changeGuestEmail(e, row, email) {
-  await api('POST', '/api/do/add-guests', {group: e.id, people: [{name: row.name, email, child: row.child}], guest_of: row.guestOf, answer: row.answer, send: false});
-  await takeOff(e, row);
+export function changeGuestEmail(e, row, email) {
+  return api('POST', '/api/do/change-guest-email', {group: e.id, person: row.key, email});
 }
 
 export function takeOff(e, row) {

@@ -944,6 +944,25 @@ func spec() schema {
 				}),
 			},
 		},
+		"/api/do/change-guest-email": schema{
+			"post": schema{
+				"tags":        []string{"do"},
+				"summary":     "Correct a guest's email address",
+				"description": "For the hosts (runs_list) of a guest list the guest is on. Changes the address of a guest from outside the directory (PERSON source guest) in place, so the person, their answers and tickets stay the same and every list they are on reaches the new address. Nothing is mailed; an invitation already sent stays sent to the old address until it is sent again.",
+				"requestBody": jsonBody([]string{"group", "person", "email"}, schema{
+					"group":  schema{"type": "string", "pattern": idPattern(GroupPrefix)},
+					"person": schema{"type": "string", "pattern": idPattern(PersonPrefix)},
+					"email":  schema{"type": "string"},
+				}),
+				"responses": refusals(schema{
+					"200": answers("The PERSON_EMAIL row written.", "Sent"),
+					"400": failure("An address that is not one."),
+					"403": failure("The caller does not host the list."),
+					"404": failure("No such list, or the person is not a guest on it."),
+					"409": failure("Someone else already has the address."),
+				}),
+			},
+		},
 		"/api/do/preview-invitation": schema{
 			"post": schema{
 				"tags":        []string{"do"},

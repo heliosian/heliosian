@@ -3,8 +3,11 @@ package db
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"heliosian/internal/access"
+	"heliosian/internal/cells"
+	"heliosian/internal/mail"
 	"heliosian/internal/store"
 )
 
@@ -70,4 +73,48 @@ func stageGuestRemoval(s *Store, tx *store.Tx[Model], env Env, g store.Row, pers
 	}
 	edits = append(edits, edit)
 	return stageEdits(s, tx, env, edits, "remove guest", m.whole(env))
+}
+
+type guestEmailAsk struct {
+	Group  string `json:"group"`
+	Person string `json:"person"`
+	Email  string `json:"email"`
+}
+
+func (iv *Invitations) changeGuestEmail(ctx context.Context, _ *Model, env Env, actor access.Actor, ask guestEmailAsk) (sentAnswer, error) {
+	address := mail.Normalize(ask.Email)
+	if address == "" || mail.AddressOf(address) != address || !strings.Contains(address, "@") {
+		return sentAnswer{}, access.Invalid("%q is not an address", ask.Email)
+	}
+	var written []string
+	_, err := iv.s.Transact(ctx, actor, func(tx *store.Tx[Model]) error {
+		m := iv.s.In(tx)
+		g, err := m.guestList(ctx, env, ask.Group)
+		if err != nil {
+			return err
+		}
+		runs, err := m.passes(ctx, Env{Viewer: env.Viewer, Now: env.Now}, "GROUP", g["id"], "(runs_list @row)")
+		if err != nil {
+			return err
+		}
+		if !runs {
+			return access.Forbidden("only the hosts change a guest's address")
+		}
+		person, ok := m.Table("PERSON").Get(ask.Person)
+		if _, listed := m.Table("MEMBER").Find(g["id"], ask.Person); !ok || !listed || person["source"] != "guest" {
+			return access.Missing("no guest %s on this list", ask.Person)
+		}
+		if other := m.personAt(address); other != "" && other != ask.Person {
+			return access.Refuse(http.StatusConflict, "%s already has the address %s", m.nameOf(other), address)
+		}
+		edit := Edit{Insert: "PERSON_EMAIL", Row: map[string]any{"person": ask.Person, "address": address, "primary": true, "source": "guest"}}
+		for _, row := range m.Table("PERSON_EMAIL").Referencing("person", ask.Person) {
+			if primary, _ := cells.YesNo(row["primary"], false); primary {
+				edit = Edit{Set: row["id"], Cells: map[string]any{"address": address}}
+			}
+		}
+		written, err = stageEdits(iv.s, tx, Env{System: invitationsJob, Now: env.Now}, []Edit{edit}, "change guest email", m.whole(env))
+		return err
+	})
+	return sentAnswer{Result: written}, err
 }

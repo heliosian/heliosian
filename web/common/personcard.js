@@ -6,15 +6,16 @@ import {personByEmail, emailOf, photoOf, placeOf, wordsOf, gradeOf, isStudent, r
 export async function openPersonCard(person, tabs = [], options = {}) {
   const info = person.email ? await personByEmail(person.email) : null;
   const head = cardHead(person, info);
+  const card = () => cardContact(person, info, options.editEmail);
   if (!tabs.length) {
     const done = el('button', 'button button-secondary', 'Done');
     done.type = 'button';
     done.addEventListener('click', closeModal);
-    openModal('', [head, cardContact(person, info), cardFoot(info, done)], {...options, actions: false, wide: 'person'});
+    openModal('', [head, card(), cardFoot(info, done)], {...options, actions: false, wide: 'person'});
     return;
   }
   const panels = tabbedFields([
-    {label: 'Contact', icon: svg('people'), fields: [cardContact(person, info), cardFoot(info, options.actions === false ? doneButton() : null)]},
+    {label: 'Contact', icon: svg('people'), fields: [card(), cardFoot(info, options.actions === false ? doneButton() : null)]},
     ...tabs,
   ]);
   openModal('', [head, panels], {...options, wide: 'person'});
@@ -59,7 +60,7 @@ function cardHead(person, info) {
   return head;
 }
 
-function cardContact(person, info) {
+function cardContact(person, info, editEmail) {
   const card = el('div', 'who-rows');
   let group = null;
   const row = (icon, label, value, links = []) => {
@@ -85,6 +86,56 @@ function cardContact(person, info) {
   };
   if (person.email) {
     row('mail', 'Email', person.email, [['mail', 'Email', `mailto:${person.email}`]]);
+    if (editEmail) {
+      const value = group.lastChild.querySelector('.who-value');
+      const actions = group.lastChild.querySelector('.who-row-actions');
+      const pencil = el('button', 'who-row-action');
+      pencil.type = 'button';
+      pencil.title = 'Edit email';
+      pencil.setAttribute('aria-label', 'Edit email');
+      pencil.append(svg('edit'));
+      pencil.addEventListener('click', () => {
+        const input = el('input', 'who-email-input');
+        input.type = 'email';
+        input.value = person.email;
+        const status = el('div', 'who-email-status');
+        const save = async () => {
+          const address = input.value.trim();
+          if (!address || address.toLowerCase() === person.email.toLowerCase()) {
+            value.textContent = person.email;
+            actions.hidden = false;
+            return;
+          }
+          input.disabled = true;
+          try {
+            await editEmail(address);
+          } catch (err) {
+            input.disabled = false;
+            status.textContent = err.message;
+            input.focus();
+          }
+        };
+        input.addEventListener('keydown', ev => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            save();
+          }
+          if (ev.key === 'Escape') {
+            ev.stopPropagation();
+            value.textContent = person.email;
+            actions.hidden = false;
+          }
+        });
+        const confirm = el('button', 'button button-small', 'Save');
+        confirm.type = 'button';
+        confirm.addEventListener('click', save);
+        value.replaceChildren(input, confirm, status);
+        actions.hidden = true;
+        input.focus();
+        input.select();
+      });
+      actions.prepend(pencil);
+    }
   }
   if (info && info.phone) {
     const digits = info.phone.replace(/[^+\d]/g, '');
