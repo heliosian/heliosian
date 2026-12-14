@@ -1,0 +1,85 @@
+{
+  "key": "helios-circles",
+  "name": "Helios Circles",
+  "blurb": "Layered circles in rich Helios teal, yellow, coral and orange, with a clean card and matching envelope.",
+  "fonts": {
+    "body": "Nunito Sans, Arial, sans-serif",
+    "display": "Outfit, Arial, sans-serif",
+    "load": [
+      "Outfit:wght@500;600;700",
+      "Nunito+Sans:wght@400;600;700"
+    ]
+  },
+  "page": {
+    "backdrop": "linear-gradient(rgba(255, 255, 255, 0.41), rgba(255, 255, 255, 0.41)), url(\"backdrop.jpg\") center / cover fixed, #e7f0e9",
+    "ink": "#06252a",
+    "muted": "#06252a"
+  },
+  "sidebar": {
+    "active": "rgba(255, 230, 0, 0.18)",
+    "background": "linear-gradient(180deg, #0b353d, #104f55)"
+  },
+  "envelope": {
+    "body": "#286c71",
+    "flap": "#164e55",
+    "front": "#3d8588",
+    "liner": "radial-gradient(circle at 24px 24px, #ffe600 0 15px, transparent 16px) 0 0 / 110px 96px repeat, radial-gradient(circle at 44px 37px, #f34f3c 0 12px, transparent 13px) 0 0 / 110px 96px repeat, radial-gradient(circle at 85px 65px, #78b8b3 0 17px, transparent 18px) 0 0 / 110px 96px repeat, #e9f4ef",
+    "radius": "12px",
+    "side": "#1f5d63"
+  },
+  "seal": {
+    "color": "#104f55",
+    "ink": "#ffe600",
+    "picture": "url(\"data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Ccircle%20cx='59'%20cy='45'%20r='32'%20fill='%23ffe600'/%3E%3Ccircle%20cx='34'%20cy='57'%20r='23'%20fill='%23f34f3c'/%3E%3Cpath%20d='M37%2023a32%2032%200%200%200-9%2044%2023%2023%200%200%200%209-44'%20fill='%23f88e17'/%3E%3Ccircle%20cx='77'%20cy='79'%20r='7'%20fill='%23b5d8cc'/%3E%3C/svg%3E\") center / 96% no-repeat",
+    "text": "●"
+  },
+  "card": {
+    "accent": "#104f55",
+    "background": "url(\"data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='220'%20height='52'%20viewBox='0%200%20220%2052'%3E%3Ccircle%20cx='7'%20cy='-7'%20r='50'%20fill='%23104f55'/%3E%3Ccircle%20cx='56'%20cy='-8'%20r='42'%20fill='%23ffe600'/%3E%3Ccircle%20cx='94'%20cy='0'%20r='27'%20fill='%23f88e17'/%3E%3Ccircle%20cx='117'%20cy='-2'%20r='17'%20fill='%23f34f3c'/%3E%3Ccircle%20cx='155'%20cy='13'%20r='9'%20fill='%2379b7b4'/%3E%3Ccircle%20cx='185'%20cy='8'%20r='5'%20fill='%23104f55'/%3E%3C/svg%3E\") left top / 220px 52px no-repeat, url(\"data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='220'%20height='52'%20viewBox='0%200%20220%2052'%3E%3Ccircle%20cx='211'%20cy='61'%20r='49'%20fill='%23ffe600'/%3E%3Ccircle%20cx='164'%20cy='59'%20r='37'%20fill='%23f88e17'/%3E%3Ccircle%20cx='129'%20cy='60'%20r='25'%20fill='%23f34f3c'/%3E%3Ccircle%20cx='88'%20cy='38'%20r='9'%20fill='%2379b7b4'/%3E%3Ccircle%20cx='58'%20cy='45'%20r='5'%20fill='%23104f55'/%3E%3C/svg%3E\") right bottom / 220px 52px no-repeat, #f7fbf8",
+    "border": "1px solid #b7d9d2",
+    "details": "side-by-side",
+    "ink": "#123f45",
+    "minHeight": "620px",
+    "padding": "84px 52px 84px",
+    "radius": "20px",
+    "shadow": "0 24px 60px rgba(0, 30, 35, 0.24)",
+    "width": "680px"
+  },
+  "text": {
+    "day": {
+      "size": "20px",
+      "weight": "700"
+    },
+    "hosts": {
+      "size": "16px",
+      "spacing": "0.02em"
+    },
+    "kicker": {
+      "spacing": "0.12em",
+      "weight": "700",
+      "words": "Good things happen together"
+    },
+    "message": {
+      "lineHeight": "1.6"
+    },
+    "place": {
+      "style": "normal"
+    },
+    "rule": {
+      "color": "#d05913",
+      "height": "5px",
+      "width": "58px"
+    },
+    "title": {
+      "size": "52px",
+      "spacing": "-0.025em",
+      "weight": "600"
+    }
+  },
+  "words": {
+    "coming": "Coming together",
+    "no": "Can’t make it",
+    "none": "Checking plans",
+    "yes": "Count me in"
+  }
+}

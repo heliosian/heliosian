@@ -787,9 +787,9 @@ export async function openThemeEditor(id, {from = 'manage', event = '', sample =
   }
   const top = el('div', 'te-top');
   const download = el('a', 'link-button te-download');
-  download.href = `/open/theme-kit.zip?theme=${encodeURIComponent(row.id)}`;
+  download.href = `/open/theme.zip?theme=${encodeURIComponent(row.id)}`;
   download.download = '';
-  download.title = 'The theme as saved, with its pictures, in the kit for making themes';
+  download.title = 'The theme as saved, with its pictures: upload it again, or hand it to ChatGPT with the theme kit';
   download.append(svg('download'), el('span', '', 'Download theme'));
   top.append(field('Name', name, '', true), field('Blurb', blurb, 'The line under its name in the Theme picker.'));
   const editor = el('div', 'te-fields');

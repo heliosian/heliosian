@@ -412,7 +412,7 @@ func spec() schema {
 			"post": schema{
 				"tags":        []string{"do"},
 				"summary":     "Upload a Gather theme: its theme file and the pictures it names, loose or zipped",
-				"description": "The theme is the caller's own, which only their invitations use. Uploading the caller's theme with the same key again replaces it, its pictures included. The server unpacks any zip, takes the one theme.json (or, with none of that name, the one .json file) as the theme, and keeps the pictures the design names by file name; every other file is left out. The format and its rules are in the theme kit, GET /open/theme-kit.zip on Gather.",
+				"description": "The theme is the caller's own, which only their invitations use. Uploading the caller's theme with the same key again replaces it, its pictures included. The server unpacks any zip, takes the one theme.json (or, with none of that name, the one .json file) as the theme, and keeps the pictures the design names by file name; every other file is left out. When exactly one picture the design names is missing and exactly one dropped picture is unnamed, that picture is taken under the missing name. The format and its rules are in the theme kit, GET /open/theme-kit.md on Gather.",
 				"requestBody": schema{"required": true, "content": schema{"multipart/form-data": schema{"schema": schema{
 					"type":     "object",
 					"required": []string{"file"},

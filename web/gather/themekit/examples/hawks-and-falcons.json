@@ -1,0 +1,94 @@
+{
+  "key": "hawks-and-falcons",
+  "name": "Hawks & Falcons",
+  "blurb": "Soaring hawks and falcons, bright orange skies and a crisp, welcoming card for every kind of gathering.",
+  "fonts": {
+    "body": "Manrope, Arial, sans-serif",
+    "display": "Fraunces, Georgia, serif",
+    "load": [
+      "Fraunces:wght@500;600",
+      "Manrope:wght@400;500;600;700"
+    ]
+  },
+  "page": {
+    "backdrop": "linear-gradient(rgba(255, 255, 255, 0.50), rgba(255, 255, 255, 0.50)), url(\"backdrop.jpg\") center / cover fixed, #f4d3ae",
+    "ink": "#082c32",
+    "muted": "#123940"
+  },
+  "sidebar": {
+    "active": "rgba(255, 171, 91, 0.22)",
+    "background": "linear-gradient(180deg, #173743, #244f59)",
+    "ink": "#fff9ef"
+  },
+  "envelope": {
+    "body": "#cf642a",
+    "flap": "#953e24",
+    "front": "#e98239",
+    "liner": "linear-gradient(135deg, #ffe2b9 0 44%, #e57929 44% 48%, #fff4de 48%), #fff4de",
+    "radius": "6px",
+    "side": "#b64e26"
+  },
+  "seal": {
+    "color": "#fff8e8",
+    "ink": "#9c3f16",
+    "picture": "url(\"hawks-and-falcons.png\") center / 90% no-repeat",
+    "shape": "square",
+    "text": "✦"
+  },
+  "card": {
+    "accent": "#9c3f16",
+    "accentInk": "#ffffff",
+    "art": "url(\"hawks-and-falcons.png\") center top / auto 40px no-repeat",
+    "background": "linear-gradient(#e57929, #e57929) left top / 100% 5px no-repeat, #f0f6f5",
+    "border": "1px solid #c4d8d8",
+    "details": "side-by-side",
+    "frame": {
+      "inset": "12px"
+    },
+    "ink": "#193b43",
+    "minHeight": "640px",
+    "padding": "84px 52px 76px",
+    "radius": "10px",
+    "shadow": "0 24px 56px rgba(28, 52, 57, 0.20)",
+    "width": "680px"
+  },
+  "text": {
+    "day": {
+      "size": "20px",
+      "weight": "700"
+    },
+    "hosts": {
+      "size": "15px",
+      "spacing": "0.02em"
+    },
+    "kicker": {
+      "case": "none",
+      "size": "14px",
+      "spacing": "0.04em",
+      "weight": "600",
+      "words": "Let’s soar together"
+    },
+    "message": {
+      "lineHeight": "1.6"
+    },
+    "place": {
+      "style": "normal"
+    },
+    "rule": {
+      "height": "3px",
+      "width": "52px"
+    },
+    "title": {
+      "color": "accent",
+      "lineHeight": "1.10",
+      "size": "50px",
+      "weight": "600"
+    }
+  },
+  "words": {
+    "coming": "Who’s joining",
+    "no": "Can’t make it",
+    "none": "Making plans",
+    "yes": "Count me in"
+  }
+}

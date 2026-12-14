@@ -642,7 +642,7 @@ export async function openEditor(inv) {
   upload.type = 'button';
   const uploadArt = el('div', 'build-own-art');
   uploadArt.append(svg('doc'), el('span', '', 'A theme file'));
-  upload.append(uploadArt, el('span', 'theme-name', 'Upload a theme'), el('span', 'theme-blurb', 'A whole design, designed by hand or with AI (give it our toolkit and design guidance).'));
+  upload.append(uploadArt, el('span', 'theme-name', 'Upload a theme'), el('span', 'theme-blurb', 'A whole design, made by hand or by ChatGPT with our theme kit.'));
   const pick = id => {
     chosen.theme = id;
     themeChosen = true;

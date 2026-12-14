@@ -6,57 +6,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
-	"regexp"
+	"path/filepath"
+	"slices"
 	"strings"
 
-	"heliosian/internal/blob"
 	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
 
 const themeKitDir = "web/gather/themekit/"
-
-var (
-	kitModules = []struct{ file, name string }{
-		{"web/public/common/elements.js", "/elements.js"},
-		{"web/public/common/andlist.js", "/andlist.js"},
-		{"web/public/common/themes.js", "/themes.js"},
-		{"web/public/common/envelope.js", "/envelope.js"},
-	}
-	kitImport = regexp.MustCompile(`^import \{([^}]*)\} from '([^']+)';$`)
-	kitExport = regexp.MustCompile(`^export (?:async function|function|const|let) (\w+)`)
-)
-
-func bundledModules() (string, error) {
-	var out strings.Builder
-	out.WriteString("const modules = {};\n")
-	for _, mod := range kitModules {
-		raw, err := os.ReadFile(mod.file)
-		if err != nil {
-			return "", err
-		}
-		names := []string{}
-		fmt.Fprintf(&out, "modules[%q] = (() => {\n", mod.name)
-		for _, line := range strings.Split(string(raw), "\n") {
-			if m := kitImport.FindStringSubmatch(line); m != nil {
-				fmt.Fprintf(&out, "const {%s} = modules[%q];\n", m[1], m[2])
-				continue
-			}
-			if strings.HasPrefix(line, "import ") {
-				return "", fmt.Errorf("%s: the theme kit can't bundle %q", mod.file, line)
-			}
-			if m := kitExport.FindStringSubmatch(line); m != nil {
-				names = append(names, m[1])
-				line = strings.TrimPrefix(line, "export ")
-			}
-			out.WriteString(line + "\n")
-		}
-		fmt.Fprintf(&out, "return {%s};\n})();\n", strings.Join(names, ", "))
-	}
-	return out.String(), nil
-}
 
 func prettyJSON(v any) ([]byte, error) {
 	var buf bytes.Buffer
@@ -67,43 +28,61 @@ func prettyJSON(v any) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
-func themePreview() ([]byte, error) {
-	page, err := os.ReadFile(themeKitDir + "preview.html")
+func themeKitText() ([]byte, error) {
+	page, err := os.ReadFile(themeKitDir + "kit.md")
 	if err != nil {
 		return nil, err
 	}
-	style, err := os.ReadFile("web/public/common/envelope.css")
+	files, err := filepath.Glob(themeKitDir + "examples/*.json")
 	if err != nil {
 		return nil, err
 	}
-	code, err := bundledModules()
-	if err != nil {
-		return nil, err
-	}
-	rules, err := json.Marshal(map[string]any{
-		"key": themeKey.String(), "shapes": sealShapes, "aligns": cardAligns, "details": cardDetails, "dateParts": dateParts,
-		"mailPaths": themeMailPaths, "textRoles": themeTextRoles, "tilt": photoTilt.String(), "ownFields": themeOwnFields,
-		"cellLimit": store.CellLimit, "fileLimit": fileLimit, "maxPixels": blob.MaxPixels,
-	})
-	if err != nil {
-		return nil, err
+	var examples strings.Builder
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		d, err := storedDesign(string(raw))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %v", file, err)
+		}
+		names, err := pictureNames(d)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %v", file, err)
+		}
+		pictures := "It uses no picture files."
+		if len(names) > 0 {
+			pictures = "Picture files it names: " + strings.Join(names, ", ") + "."
+		}
+		fmt.Fprintf(&examples, "### %s\n\n%s\n\n```json\n%s\n```\n\n", d["name"], pictures, strings.TrimSpace(string(raw)))
 	}
 	out := string(page)
-	for placeholder, value := range map[string]string{
-		"/*GATHER-STYLE*/": string(style), "/*GATHER-CODE*/": code, "/*GATHER-STANDARD*/": string(themeBaseJSON), "/*GATHER-RULES*/": string(rules),
-	} {
+	for placeholder, value := range map[string]string{"{{STANDARD}}": strings.TrimSpace(string(themeBaseJSON)), "{{EXAMPLES}}": strings.TrimSpace(examples.String())} {
 		if !strings.Contains(out, placeholder) {
-			return nil, fmt.Errorf("preview.html has no %s", placeholder)
+			return nil, fmt.Errorf("kit.md has no %s", placeholder)
 		}
 		out = strings.Replace(out, placeholder, value, 1)
 	}
 	return []byte(out), nil
 }
 
-func (a *InvitationArt) themePackage(ctx context.Context, m *Model, row store.Row, folder string, files map[string][]byte) error {
+func (a *InvitationArt) themeKit(w http.ResponseWriter, r *http.Request) {
+	text, err := themeKitText()
+	if err != nil {
+		serve.Error(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="helios-theme-kit.md"`)
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Write(text)
+}
+
+func (a *InvitationArt) themePackage(ctx context.Context, m *Model, row store.Row) (map[string][]byte, error) {
 	design, err := storedDesign(row["design"])
 	if err != nil {
-		return err
+		return nil, err
 	}
 	pkg := map[string]any{"key": row["key"], "name": row["name"], "blurb": row["blurb"]}
 	for k, v := range design {
@@ -111,79 +90,47 @@ func (a *InvitationArt) themePackage(ctx context.Context, m *Model, row store.Ro
 	}
 	raw, err := prettyJSON(pkg)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	files[folder+"theme.json"] = raw
+	files := map[string][]byte{"theme.json": raw}
 	for _, pic := range m.Table("THEME_PICTURE").Referencing("theme", row["id"]) {
 		data, _, err := m.contentBytes(ctx, a.pics.bucket, pic["picture"])
 		if err != nil {
-			return err
+			return nil, err
 		}
-		files[folder+pic["name"]] = data
+		files[pic["name"]] = data
 	}
-	return nil
+	return files, nil
 }
 
-func (a *InvitationArt) themeKit(w http.ResponseWriter, r *http.Request) {
+func (a *InvitationArt) themeDownload(w http.ResponseWriter, r *http.Request) {
 	m := a.pics.s.Model()
-	files := map[string][]byte{"standard.json": themeBaseJSON}
-	readme, err := os.ReadFile(themeKitDir + "README.md")
+	row, ok := m.Table("THEME").Get(r.URL.Query().Get("theme"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	files, err := a.themePackage(r.Context(), m, row)
 	if err != nil {
 		serve.Error(w, r, err)
 		return
-	}
-	files["README.md"] = readme
-	filename := "gather-theme-kit.zip"
-	if id := r.URL.Query().Get("theme"); id != "" {
-		row, ok := m.Table("THEME").Get(id)
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-		if err := a.themePackage(r.Context(), m, row, "my-theme/", files); err != nil {
-			serve.Error(w, r, err)
-			return
-		}
-		filename = row["key"] + "-theme-kit.zip"
-	} else {
-		starter, err := os.ReadFile(themeKitDir + "starter.json")
-		if err != nil {
-			serve.Error(w, r, err)
-			return
-		}
-		files["my-theme/theme.json"] = starter
-	}
-	preview, err := themePreview()
-	if err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	files["preview.html"] = preview
-	for _, row := range m.Table("THEME").All() {
-		if row["added_by"] != "" || row["key"] == "plain" {
-			continue
-		}
-		if err := a.themePackage(r.Context(), m, row, "examples/"+row["key"]+"/", files); err != nil {
-			serve.Error(w, r, err)
-			return
-		}
 	}
 	var buf bytes.Buffer
 	z := zip.NewWriter(&buf)
-	for name, data := range files {
-		f, err := z.Create("gather-theme-kit/" + name)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		f, err := z.Create(name)
 		if err != nil {
 			serve.Error(w, r, err)
 			return
 		}
-		f.Write(data)
+		f.Write(files[name])
 	}
 	if err := z.Close(); err != nil {
 		serve.Error(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+row["key"]+`.zip"`)
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Write(buf.Bytes())
 }

@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -536,56 +537,22 @@ func TestGatherAdminsManageEveryTheme(t *testing.T) {
 	}
 }
 
-func TestTheThemeKitHoldsAPreviewAndTheSitesThemes(t *testing.T) {
+func TestTheThemeKitIsOneMarkdownFile(t *testing.T) {
 	s := sample(t)
 	t.Chdir("../..")
-	bucket := blob.NewMemoryBucket()
-	if err := bucket.FillFrom("sampledata/bucket"); err != nil {
-		t.Fatal(err)
-	}
 	mux := http.NewServeMux()
-	NewInvitationArt(NewPictures(s, bucket)).RegisterThemes(mux)
+	NewInvitationArt(newPictures(s)).RegisterThemes(mux)
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open/theme-kit.zip", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("theme kit: %d %s", rec.Code, rec.Body)
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open/theme-kit.md", nil))
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/markdown") || !strings.Contains(rec.Header().Get("Content-Disposition"), `filename="helios-theme-kit.md"`) {
+		t.Fatalf("theme kit: %d %v", rec.Code, rec.Header())
 	}
-	z, err := zip.NewReader(bytes.NewReader(rec.Body.Bytes()), int64(rec.Body.Len()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	files := map[string][]byte{}
-	for _, f := range z.File {
-		r, _ := f.Open()
-		files[strings.TrimPrefix(f.Name, "gather-theme-kit/")], _ = io.ReadAll(r)
-	}
-	for _, want := range []string{"README.md", "standard.json", "preview.html", "my-theme/theme.json", "examples/skating/theme.json", "examples/larp/theme.json", "examples/area/theme.json", "examples/area/aliens.jpg"} {
-		if _, ok := files[want]; !ok {
-			t.Errorf("the kit has no %s", want)
-		}
-	}
-	if _, ok := files["examples/plain/theme.json"]; ok {
-		t.Error("the kit holds Create Your Own's blank theme as an example")
-	}
-	preview := string(files["preview.html"])
-	if strings.Contains(preview, "/*GATHER-") || strings.Count(preview, "</script>") != 2 || !strings.Contains(preview, `modules["/envelope.js"] = (() => {`) {
-		t.Errorf("the preview's code is not filled in")
-	}
-	for _, name := range []string{"my-theme/theme.json", "examples/skating/theme.json"} {
-		d, err := storedDesign(string(files[name]))
-		if err != nil {
-			t.Fatal(err)
-		}
-		delete(d, "key")
-		delete(d, "name")
-		delete(d, "blurb")
-		if err := standardDesign(d); err != nil {
-			t.Errorf("%s: %v", name, err)
-		}
+	if n := rec.Body.Len(); n > 100000 {
+		t.Errorf("the kit is %d bytes", n)
 	}
 }
 
-func TestADownloadedThemeIsTheKitsStartingPoint(t *testing.T) {
+func TestADownloadedThemeUploadsAsItIs(t *testing.T) {
 	s := sample(t)
 	t.Chdir("../..")
 	bucket := blob.NewMemoryBucket()
@@ -595,33 +562,30 @@ func TestADownloadedThemeIsTheKitsStartingPoint(t *testing.T) {
 	mux := http.NewServeMux()
 	NewInvitationArt(NewPictures(s, bucket)).RegisterThemes(mux)
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open/theme-kit.zip?theme="+areaTheme, nil))
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Disposition"), `filename="area-theme-kit.zip"`) {
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open/theme.zip?theme="+areaTheme, nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Disposition"), `filename="area.zip"`) {
 		t.Fatalf("theme download: %d %s", rec.Code, rec.Header().Get("Content-Disposition"))
 	}
 	z, err := zip.NewReader(bytes.NewReader(rec.Body.Bytes()), int64(rec.Body.Len()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := map[string][]byte{}
+	names := []string{}
 	for _, f := range z.File {
-		r, _ := f.Open()
-		files[strings.TrimPrefix(f.Name, "gather-theme-kit/")], _ = io.ReadAll(r)
+		names = append(names, f.Name)
 	}
-	for _, want := range []string{"README.md", "standard.json", "preview.html", "my-theme/aliens.jpg", "examples/skating/theme.json"} {
-		if _, ok := files[want]; !ok {
-			t.Errorf("the download has no %s", want)
-		}
+	if !slices.Contains(names, "theme.json") || !slices.Contains(names, "aliens.jpg") {
+		t.Errorf("the download holds %v", names)
 	}
-	d, err := storedDesign(string(files["my-theme/theme.json"]))
+	got, err := readUpload(t, map[string][]byte{"area.zip": rec.Body.Bytes()})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("the download doesn't upload: %v", err)
 	}
-	if d["key"] != "area" {
-		t.Errorf("my-theme holds %v, not the theme asked for", d["key"])
+	if got.key != "area" {
+		t.Errorf("the download uploads as %q", got.key)
 	}
 	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open/theme-kit.zip?theme=nope", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open/theme.zip?theme=nope", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("a theme that doesn't exist downloads with %d", rec.Code)
 	}

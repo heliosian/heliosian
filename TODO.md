@@ -11,8 +11,6 @@ Last verified: bff8f634
   Fix the already-failing test `TestAVisitorIsMailedTheirRSVPWithTheirOwnPage` (`internal/db/invitevisitors_test.go`): the first email it finds to a signed-out guest reads "Thanks for your RSVP" and fails its check for their own page link. Find out whether the test or the email is wrong.
 - Try a real Google Photos pick on the live Gather
   After deploy, try one real Choose from Google Photos pick on the live Gather and confirm the copies land (the Google Cloud setup is already done).
-- Refuse web addresses in capital-letter theme pictures
-  A theme picture written as `URL(...)` in capitals can name a web address and passes the check: `cssURL` in `internal/db/themes.go` and `urlPattern` in `web/gather/themekit/preview.html` only match lower-case `url(`. Make both ignore case, and add a case to `TestTheKitsPreviewRefusesWhatTheUploadRefuses`.
 - Keep Preview and Edit under the theme editor
   Gather: the page's floating Preview and Edit buttons show on top of the theme editor window.
 - Stop Preview and Edit covering titles on phones

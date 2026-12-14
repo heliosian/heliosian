@@ -40,7 +40,7 @@ var themeBase = func() map[string]any {
 var (
 	themeOwnFields = []string{"key", "name", "blurb"}
 	themeKey       = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	cssURL         = regexp.MustCompile(`url\(\s*(?:"([^"]*)"|'([^']*)'|([^"'()\s]*))\s*\)`)
+	cssURL         = regexp.MustCompile(`(?i)url\(\s*(?:"([^"]*)"|'([^']*)'|([^"'()\s]*))\s*\)`)
 	photoTilt      = regexp.MustCompile(`^\d{1,2}(\.\d+)?deg$`)
 	themeMailPaths = []string{"page.backdrop", "page.ink", "page.muted", "envelope.body", "envelope.side", "envelope.front", "envelope.flap", "envelope.liner", "seal.color", "seal.ink", "card.background", "card.ink", "card.accent", "card.accentInk"}
 	themeTextRoles = []string{"kicker", "title", "day", "hours", "place", "message", "hosts", "rule"}
@@ -319,7 +319,8 @@ type shownTheme struct {
 
 func (a *InvitationArt) RegisterThemes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /open/themes", a.themes)
-	mux.HandleFunc("GET /open/theme-kit.zip", a.themeKit)
+	mux.HandleFunc("GET /open/theme-kit.md", a.themeKit)
+	mux.HandleFunc("GET /open/theme.zip", a.themeDownload)
 	mux.HandleFunc("GET /open/theme-standard", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(themeBaseJSON)
@@ -617,6 +618,16 @@ func (t *themeUpload) withPictures(files []droppedFile, kept []string) error {
 		return access.Invalid("the design is %d characters long, even with its pictures moved into files; a theme's design holds at most %d - make its inline drawings smaller, or save them as PNG files beside theme.json", n, store.CellLimit)
 	}
 	named, _ := pictureNames(t.design)
+	missing := slices.DeleteFunc(slices.Clone(named), func(name string) bool {
+		return slices.Contains(kept, name) || slices.ContainsFunc(files, func(f droppedFile) bool { return f.name == name })
+	})
+	unnamed := slices.DeleteFunc(slices.Clone(files), func(f droppedFile) bool {
+		_, picture := blob.ImageExtensions[http.DetectContentType(f.content)]
+		return !picture || slices.Contains(named, f.name)
+	})
+	if len(missing) == 1 && len(unnamed) == 1 {
+		files = append(slices.Clone(files), droppedFile{name: missing[0], content: unnamed[0].content})
+	}
 	for _, f := range files {
 		if !slices.Contains(named, f.name) {
 			continue

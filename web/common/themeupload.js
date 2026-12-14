@@ -56,6 +56,11 @@ function themeGroups(files) {
     }
     groups.get(key).files.push(f);
   }
+  const loose = groups.get('loose');
+  if (loose && groups.size === 2 && !loose.files.some(f => /\.json$/i.test(f.name))) {
+    groups.delete('loose');
+    [...groups.values()][0].files.push(...loose.files);
+  }
   return [...groups.values()];
 }
 
@@ -101,8 +106,9 @@ export function themeUpload(upload, onUploaded) {
   });
   const kit = el('p', 'theme-kit-note');
   const link = el('a', '', 'Download the theme kit');
-  link.href = '/open/theme-kit.zip';
-  kit.append(link, ': instructions, examples and a preview page that checks a theme before you upload it. Hand it to an AI to design one. Uploading a theme again with the same key replaces it.');
+  link.href = '/open/theme-kit.md';
+  link.download = '';
+  kit.append(link, ' and upload it to ChatGPT with your idea; drop the files it gives back here. Uploading a theme again with the same key replaces it.');
   openModal('Upload a theme', [kit, zone], {
     saveLabel: 'Upload',
     submit: async () => {
