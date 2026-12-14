@@ -37,6 +37,11 @@ startApp({
     '': () => homePage(),
     g: parts => (parts[1] ? invitePage(parts[1], parts[2] || '', parts[3] || '') : notFound('That invitation')),
   },
+  elsewhere: path => {
+    const [app, key, section] = new URL(path, location.origin).pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    const inv = app === 'g' && !section ? findInvite(key) : null;
+    return inv && inv.partyRSVP ? inv.path : '';
+  },
   missing: 'is not on Helios Gather.',
   prepare: entered => {
     sidebarIn(null);

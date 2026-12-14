@@ -48,11 +48,22 @@ function trailTo(path) {
 }
 
 export function navigate(path) {
+  const away = app.elsewhere ? app.elsewhere(path) : '';
+  if (away) {
+    location.assign(away);
+    return;
+  }
   closeLayers();
   history.replaceState({...history.state, scroll: main().scrollTop}, '');
   history.pushState({trail: trailTo(path)}, '', path);
   draw(true);
   main().scrollTo(0, 0);
+}
+
+function leave(to) {
+  // Loading the address this page is already at keeps its earlier in-page history entries on the new page, so step off it first.
+  history.replaceState(history.state, '', here() + '?');
+  location.replace(to);
 }
 
 export function setPath(path) {
@@ -121,6 +132,11 @@ export function render() {
 }
 
 function draw(entered) {
+  const away = app.elsewhere ? app.elsewhere(here()) : '';
+  if (away) {
+    leave(away);
+    return;
+  }
   app.prepare(entered);
   const node = route();
   document.body.classList.toggle('is-admin', location.pathname === '/admin');

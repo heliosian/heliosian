@@ -52,10 +52,6 @@ function drawSection(inv, key, section, pageId) {
   if (section === 'money' && inv.money) {
     return sectionPage(inv, key, 'Money', moneyBody(() => invitationMoney(inv)));
   }
-  if (inv.partyRSVP && !section) {
-    location.assign(inv.path);
-    return el('div');
-  }
   if (section === 'p') {
     opened.add(inv.id);
   }
