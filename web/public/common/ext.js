@@ -248,7 +248,14 @@ function paint() {
   sidebarIn(lookOf());
   nav.replaceChildren(sideHead(null), madeWith());
   if (view.signIn) {
-    stage.replaceChildren(seatRsvp(view.seatRsvp, '', null, true));
+    page.classList.add('is-gate');
+    const gate = themed(el('article', 'invite-card invite-gate'), lookOf());
+    const art = el('div', 'card-art');
+    art.setAttribute('aria-hidden', 'true');
+    const body = el('div', 'card-body');
+    body.append(el('h1', 'card-title', view.title), el('div', 'card-rule'), seatRsvp(view.seatRsvp, '', null, true));
+    gate.append(art, body);
+    stage.replaceChildren(gate);
     return;
   }
   const deck = [{id: '', title: view.title, card: true}, ...view.pages.map(p => ({...p, pictureUrl: p.picture || ''}))];
@@ -269,6 +276,7 @@ function paint() {
   const fill = from => {
     paintDeck(from);
     if (view.seatRsvp || view.seatPreview) {
+      page.classList.add('is-party');
       const closed = view.cancelled ? 'This event was cancelled.' : view.past ? 'This event has passed.' : '';
       side.replaceChildren(seatRsvp(view.seatRsvp, closed, view.seatPreview));
       return;

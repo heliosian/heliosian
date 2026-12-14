@@ -107,8 +107,7 @@ export function seatRsvp(endpoint, closed, preview, gated) {
       return;
     }
     if (state.clientId) {
-      const signedIn = gated ? async () => location.reload() : async () => render(await request());
-      panel.replaceChildren(el('h2', 'visitor-title', gated ? 'Sign in to see the invitation and RSVP' : 'RSVP'), googleButton(state.clientId, endpoint, status, signedIn), status);
+      panel.replaceChildren(el('h2', 'visitor-title', 'RSVP'), googleButton(state.clientId, endpoint, status, async () => render(await request())), status);
       return;
     }
     const returning = state.seats !== null || state.donated > 0;
@@ -142,6 +141,7 @@ export function seatRsvp(endpoint, closed, preview, gated) {
           custom.select();
         }
       });
+      group.classList.add('seat-donation');
       custom.addEventListener('input', () => {
         if (donation !== 'other') {
           custom.closest('.seat-other').click();
@@ -184,6 +184,14 @@ export function seatRsvp(endpoint, closed, preview, gated) {
 
   if (preview) {
     render(preview);
+    return panel;
+  }
+  if (gated) {
+    fetch('/auth/client').then(res => res.json()).then(({clientId}) => {
+      panel.replaceChildren(el('h2', 'visitor-title', 'Sign in to see the invitation and RSVP'), googleButton(clientId, endpoint, status, async () => location.reload()), status);
+    }).catch(err => {
+      status.textContent = err.message;
+    });
     return panel;
   }
   request().then(state => {

@@ -43,6 +43,11 @@ button { font: inherit; }
 .ext-shell .sidebar { position: sticky; top: 0; height: 100dvh; }
 .ext-shell .invite-page { flex: 1; min-width: 0; }
 .invite-page { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; padding: 48px max(24px, calc((100% - 1120px) / 2)) 96px; background: var(--backdrop); }
+.invite-page.is-party { grid-template-columns: minmax(0, var(--card-width)) 360px; justify-content: center; align-content: start; gap: 40px; padding: 48px 24px 96px; }
+.invite-page.is-gate { grid-template-columns: minmax(0, var(--card-width)); justify-content: center; align-content: center; padding: 48px 24px; }
+.invite-page.is-gate .invite-side { display: none; }
+.invite-gate .visitor-rsvp { align-items: center; margin-bottom: 34px; padding: 0; border: 0; background: none; box-shadow: none; text-align: center; }
+.invite-gate .visitor-title { font-size: 18px; font-weight: 700; }
 .invite-page.is-sealed { grid-template-columns: minmax(0, 1fr); }
 .invite-page.is-sealed .invite-side { display: none; }
 .invite-stage { position: relative; display: flex; justify-content: center; padding-top: 12px; }
@@ -87,12 +92,14 @@ button { font: inherit; }
 @media (max-width: 980px) {
   .invite-page { grid-template-columns: minmax(0, 1fr); padding: 24px 16px 60px; }
   .invite-side { position: static; max-width: 560px; width: 100%; margin: 0 auto; }
+  .invite-page.is-party { grid-template-columns: minmax(0, 1fr); padding: 24px 16px 60px; }
 }
 @media (max-width: 900px) {
   .ext-shell .sidebar { display: none; }
   .invite-side { display: contents; }
   .invite-side > * { order: 1; width: 100%; max-width: 560px; margin: 0 auto; }
   .invite-side > :first-child { order: -1; }
+  .invite-page.is-party .invite-side > :first-child { order: 1; }
 }
 </style>
 </head>
