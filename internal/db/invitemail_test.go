@@ -11,8 +11,22 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/data"
+	"heliosian/internal/store"
 	"heliosian/internal/testkit/mailtest"
 )
+
+func TestInvitationHoursShowOnlyScheduledTimes(t *testing.T) {
+	for _, tc := range []struct{ end, want string }{
+		{"", "6:00 PM"},
+		{"2027-01-30 18:00", "6:00 PM"},
+		{"2027-01-30 20:00", "6:00 PM – 8:00 PM"},
+	} {
+		day, hours := dayAndHours(store.Row{"start": "2027-01-30 18:00", "end": tc.end})
+		if day != "Saturday, January 30, 2027" || hours != tc.want {
+			t.Errorf("end %q: got %q at %q, want Saturday, January 30, 2027 at %q", tc.end, day, hours, tc.want)
+		}
+	}
+}
 
 func queuedInvitations(t *testing.T, people ...string) (*Invitations, *data.Dir, *mailtest.Recorder, string) {
 	t.Helper()
