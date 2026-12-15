@@ -139,7 +139,7 @@ function ruleLine(rule, {onChange, onRemove, count}) {
   return line;
 }
 
-export function rulesCard({list, onChange, onRemove, onAdd, count, empty = 'No rules yet: only the people added by hand are on the email list.', hint = 'Each rule takes in a group\'s members, or their parents, children or households, and can keep to one role. A Leave out rule keeps whoever it picks off the list.'}) {
+export function rulesCard({list, onChange, onRemove, onAdd, count, extra = () => [], empty = 'No rules yet: only the people added by hand are on the email list.', hint = 'Each rule takes in a group\'s members, or their parents, children or households, and can keep to one role. A Leave out rule keeps whoever it picks off the list.'}) {
   const card = el('div', 'card');
   const head = el('div', 'card-head');
   head.append(el('h2', '', 'Rules'));
@@ -161,7 +161,9 @@ export function rulesCard({list, onChange, onRemove, onAdd, count, empty = 'No r
     for (const rule of list()) {
       rows.append(ruleLine(rule, {onChange, onRemove: () => onRemove(rule), count}));
     }
-    if (!list().length) {
+    const more = extra();
+    rows.append(...more);
+    if (!list().length && !more.length) {
       rows.append(el('div', 'rule-empty', empty));
     }
   };

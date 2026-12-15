@@ -1,5 +1,5 @@
 import {host} from '/guesthost.js';
-import {el, svg, link, button, toast, longToast, fileDrop} from '/elements.js';
+import {el, svg, link, button, iconButton, toast, longToast, fileDrop} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {popup} from '/modal.js';
 import {checkbox, field, select, segmented} from '/form.js';
@@ -908,8 +908,9 @@ function paintGuests(e, view, panel, again) {
       changed();
     },
     count: rule => counts.get(rule),
+    extra: () => view.takenOff.length ? [takenOffRule(view, again)] : [],
     empty: 'No rules yet: everyone on the list was added one at a time.',
-    hint: 'Someone is on the guest list if a rule takes them in and no Leave out rule picks them, or if you or a guest added them by hand.',
+    hint: 'Someone is on the guest list if a rule takes them in and no Leave out rule picks them, or if you or a guest added them by hand. Taking someone off with × adds them to Leave out.',
   });
   const foot = el('div', 'modal-actions');
   foot.append(save, status);
@@ -946,33 +947,43 @@ function paintGuests(e, view, panel, again) {
   const shown = view.list.filter(r => r.invited).map(r => ({person: r.key, email: r.email, name: r.name, photoUrl: r.photoUrl, words: r.words, grade: r.grade, outside: r.outside, volunteer: r.volunteer, reasons: reasons(r)}));
   members.show({members: shown, rules: view.rules});
   panel.replaceChildren(made.card, members.card);
-  if (view.takenOff.length) {
-    panel.append(takenOffCard(view, again));
-  }
 }
 
-function takenOffCard(view, again) {
-  const card = el('div', 'card');
-  const head = el('div', 'card-head');
+const takenOffShown = 12;
+
+function takenOffRule(view, again) {
+  const people = view.takenOff;
   const putBack = async (rows, control) => {
     control.disabled = true;
     try {
       await guests.putBack(rows);
-      toast(rows.length === 1 ? `${rows[0].name} put back` : `${rows.length} people put back`);
+      toast(rows.length === 1 ? `${rows[0].name || rows[0].email} put back` : `${rows.length} people put back`);
       again();
     } catch (err) {
       toast(err.message);
       control.disabled = false;
     }
   };
-  const all = button('Put all back', 'plus', 'button button-small button-secondary taken-off-all', () => putBack(view.takenOff, all));
-  head.append(el('h2', '', `${view.takenOff.length} taken off`), all);
-  card.append(head, el('div', 'hint', 'People removed from the guest list with ×. No rule brings them back until they are put back.'));
-  for (const r of view.takenOff) {
-    const back = button('Put back', 'plus', 'button button-small button-secondary', () => putBack([r], back));
-    card.append(personRow(r, {className: 'taken-off-row', lines: [r.line || r.email], after: [back]}));
+  const names = el('div', 'taken-off-names');
+  const pill = r => {
+    const item = el('span', 'taken-off-name', r.name || r.email);
+    const back = iconButton('close', `Put ${r.name || r.email} back`, 'taken-off-back', () => putBack([r], back));
+    item.append(back);
+    return item;
+  };
+  names.append(...people.slice(0, takenOffShown).map(pill));
+  if (people.length > takenOffShown) {
+    const rest = el('button', 'link-button', `and ${people.length - takenOffShown} more`);
+    rest.type = 'button';
+    rest.addEventListener('click', () => rest.replaceWith(...people.slice(takenOffShown).map(pill)));
+    names.append(rest);
   }
-  return card;
+  const row = el('div', 'rule-edit-row');
+  const all = iconButton('close', people.length === 1 ? 'Put them back' : `Put all ${people.length} back`, 'compact-remove', () => putBack(people, all));
+  row.append(el('span', 'taken-off-kind', 'Leave out'), names, all);
+  const line = el('div', 'rule-edit taken-off-rule');
+  line.append(row, el('span', 'chip rule-count', `${people.length} left out`));
+  return line;
 }
 
 function settingsPanel(e, view, refresh) {

@@ -873,6 +873,16 @@ button.send-tile { font: inherit; text-align: left; }
 
 .answers-value { color: var(--muted); text-align: right; white-space: pre-line; }
 
-.taken-off-row { padding: 8px 0; border-top: 1px solid var(--line); }
+.taken-off-rule .rule-edit-row { align-items: flex-start; flex-wrap: nowrap; }
 
-.taken-off-row .person-row-words { flex: 1; min-width: 0; }
+.taken-off-kind { flex-shrink: 0; padding: 10px 14px; border: 1px solid var(--exclude-line, #f0c4bc); border-radius: 10px; background: var(--exclude-wash, #fef4f2); font-size: 15px; }
+
+.taken-off-names { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 6px; }
+
+.taken-off-name { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px 3px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 14px; }
+
+.taken-off-back { width: 22px; height: 22px; padding: 0; color: var(--muted); }
+
+.taken-off-back svg { width: 12px; height: 12px; }
+
+.taken-off-rule .compact-remove { margin-top: 8px; }
