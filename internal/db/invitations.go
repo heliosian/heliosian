@@ -749,7 +749,7 @@ func (iv *Invitations) addGuests(ctx context.Context, m *Model, env Env, actor a
 					restore = (!excluded || runs || ownGuest) && !active
 				}
 				if restore {
-					joined := guestMembership(g, env.Viewer, Edit{Set: row["id"], Cells: map[string]any{"member": "yes", "added_by": env.Viewer, "added": at}})
+					joined := guestMembership(g, env.Viewer, Edit{Set: row["id"], Cells: map[string]any{"member": "yes", "added_by": env.Viewer, "added": at}, server: runs})
 					if g["kind"] == "activity" {
 						if memberAs(row) == "excluded" {
 							joined.Cells["member"] = ""
