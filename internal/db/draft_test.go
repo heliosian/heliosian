@@ -110,8 +110,12 @@ func TestADraftsMembersAreWorkedOutWithoutSaving(t *testing.T) {
 			}
 		}
 	}
-	if _, out := ask("rowan.ashdown@example.org", `{"rules": [{"target": "`+hummingbirds+`", "replace_with": "parents"}], "members": [{"person": "`+parent+`", "member": "excluded"}]}`); len(out.Members) != 10 || slices.ContainsFunc(out.Members, func(m draftPerson) bool { return m.Person == parent }) {
+	_, out = ask("rowan.ashdown@example.org", `{"rules": [{"target": "`+hummingbirds+`", "replace_with": "parents"}], "members": [{"person": "`+parent+`", "member": "excluded"}]}`)
+	if len(out.Members) != 10 || slices.ContainsFunc(out.Members, func(m draftPerson) bool { return m.Person == parent }) {
 		t.Fatalf("someone kept off is on the draft: %+v", out)
+	}
+	if !slices.Equal(out.RuleCounts, []int{10}) || !slices.Equal(out.RuleKeptOff, []int{1}) {
+		t.Fatalf("a rule's count takes in someone kept off: %+v %+v", out.RuleCounts, out.RuleKeptOff)
 	}
 	if rec, _ := ask("rowan.ashdown@example.org", `{"rules": [{"target": "`+picnicManagers+`"}]}`); rec.Code != http.StatusForbidden {
 		t.Fatalf("a rule naming a group whose members are hidden answered %d", rec.Code)

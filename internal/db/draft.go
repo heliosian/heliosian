@@ -53,8 +53,9 @@ type draftPerson struct {
 }
 
 type draftAnswer struct {
-	Members    []draftPerson `json:"members"`
-	RuleCounts []int         `json:"ruleCounts"`
+	Members     []draftPerson `json:"members"`
+	RuleCounts  []int         `json:"ruleCounts"`
+	RuleKeptOff []int         `json:"ruleKeptOff"`
 }
 
 func (m *Model) visibleIDs(ctx context.Context, env Env, table, condition string, ids []string) (map[string]bool, error) {
@@ -136,9 +137,11 @@ func (m *Model) draftMembers(ctx context.Context, env Env, d groupDraft) (draftA
 	g, _ := m.Table("GROUP").Get(d.List)
 	reasons := map[string][]draftReason{}
 	excluded := map[string]bool{}
+	keptOff := map[string]bool{}
 	for _, mem := range d.Members {
 		if keptOffState(mem.Member, mem.Invited, g["kind"]) {
 			excluded[mem.Person] = true
+			keptOff[mem.Person] = true
 			continue
 		}
 		if mem.Member == "yes" {
@@ -148,12 +151,19 @@ func (m *Model) draftMembers(ctx context.Context, env Env, d groupDraft) (draftA
 			reasons[mem.Person] = append(reasons[mem.Person], draftReason{Invited: true})
 		}
 	}
-	counts := []int{}
+	counts, kept := []int{}, []int{}
 	resolver := membershipResolver{m: m, reads: reads{}, resolved: map[string]map[string][]string{}}
 	for i, r := range d.Rules {
 		row := store.Row{"target": r.Target, "person": r.Person, "search": r.Search, "replace_with": r.ReplaceWith, "within": r.Within}
 		selected := resolver.selectRule("", row)
-		counts = append(counts, len(selected))
+		off := 0
+		for person := range selected {
+			if keptOff[person] {
+				off++
+			}
+		}
+		counts = append(counts, len(selected)-off)
+		kept = append(kept, off)
 		for person := range selected {
 			if r.Exclude {
 				excluded[person] = true
@@ -174,7 +184,7 @@ func (m *Model) draftMembers(ctx context.Context, env Env, d groupDraft) (draftA
 	if err != nil {
 		return draftAnswer{}, err
 	}
-	out := draftAnswer{Members: []draftPerson{}, RuleCounts: counts}
+	out := draftAnswer{Members: []draftPerson{}, RuleCounts: counts, RuleKeptOff: kept}
 	for _, person := range ids {
 		p := draftPerson{Person: person, Reasons: reasons[person]}
 		if shown[person] {

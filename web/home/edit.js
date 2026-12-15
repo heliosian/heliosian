@@ -74,7 +74,7 @@ function audienceCard(mount, thing, everyoneNote, people = () => []) {
           members: named.map(person => ({person, member: 'yes'})),
         });
         counts.clear();
-        said.forEach((r, i) => counts.set(r, answer.ruleCounts[i]));
+        said.forEach((r, i) => counts.set(r, {match: answer.ruleCounts[i], off: answer.ruleKeptOff[i]}));
         card.render();
         const names = answer.members.map(m => m.name).filter(Boolean);
         const n = answer.members.length;

@@ -128,7 +128,7 @@ function ruleLine(rule, {onChange, onRemove, count}) {
   });
   const chip = el('span', 'chip rule-count');
   const n = count(rule);
-  chip.textContent = n === undefined ? '' : `${n} ${rule.exclude ? 'left out' : 'match'}`;
+  chip.textContent = n === undefined ? '' : `${n.match} ${rule.exclude ? 'left out' : 'match'}${n.off ? ` · ${n.off} taken off` : ''}`;
   chip.hidden = n === undefined;
   row.append(kind, targetInput(rule, onChange), who, only);
   if (onRemove) {

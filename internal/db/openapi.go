@@ -812,10 +812,10 @@ func spec() schema {
 			"post": schema{
 				"tags":        []string{"do"},
 				"summary":     "Work out whom an unsaved email list would hold",
-				"description": "Answers the draft's effective members, each with why, and how many people each rule picks out. Writes nothing. Refused unless the caller may see the members of every group a rule names and every person named, and runs list when one is given.",
+				"description": "Answers the draft's effective members, each with why, and how many people each rule picks out, apart from those kept off. Writes nothing. Refused unless the caller may see the members of every group a rule names and every person named, and runs list when one is given.",
 				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": component("Draft")}}},
 				"responses": refusals(schema{
-					"200": object("Who the draft holds.", []string{"members", "ruleCounts"}, schema{
+					"200": object("Who the draft holds.", []string{"members", "ruleCounts", "ruleKeptOff"}, schema{
 						"members": schema{"type": "array", "items": schema{"type": "object", "required": []string{"person", "reasons"}, "properties": schema{
 							"person": schema{"type": "string"},
 							"name":   schema{"type": "string", "description": "Their name, when the caller may see them."},
@@ -825,7 +825,8 @@ func spec() schema {
 								"invited": schema{"type": "boolean", "description": "On the draft as an activity guest, invited=yes."},
 							}}},
 						}}},
-						"ruleCounts": schema{"type": "array", "items": schema{"type": "integer"}, "description": "How many people each rule picks out, in the rules' order."},
+						"ruleCounts":  schema{"type": "array", "items": schema{"type": "integer"}, "description": "How many people each rule picks out and puts on the list, in the rules' order: those its membership rows keep off are left out."},
+						"ruleKeptOff": schema{"type": "array", "items": schema{"type": "integer"}, "description": "How many people each rule picks out whom their membership rows keep off the list, in the rules' order."},
 					}),
 					"400": failure("A membership other than blank, yes, excluded or cancelled, an activity invitation other than blank, yes or excluded, or a body that is not JSON."),
 				}),

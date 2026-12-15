@@ -148,6 +148,7 @@ export async function fetchInvites(e) {
     party: isParty(e), linked: e.source === 'celebrate' || e.source === 'team',
     can: {opened: Boolean(effective.has(viewer) || copies[viewer]) && !(myRow && myRow.opened)},
     myRow: myRow || null,
+    takenOff: host && g.kind !== 'activity' ? Object.values(memberOf).filter(m => m.member === 'excluded').map(m => ({...rowFor(m.person), memberRow: m})) : [],
   };
 }
 
@@ -321,6 +322,10 @@ export async function addRules(e, view, rules) {
     batch.push({insert: 'RULE', row: ruleRow(e.id, rule, last)});
   }
   await write(batch);
+}
+
+export function putBack(rows) {
+  return write(rows.map(r => ({set: r.memberRow.id, cells: {member: ''}})));
 }
 
 export function previewRules(e, view, rules) {

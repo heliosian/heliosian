@@ -506,7 +506,7 @@ async function refreshPreview(ed) {
     }
     renderChanges(ed, members, rules);
     ed.ruleCounts.clear();
-    rules.forEach((rule, i) => ed.ruleCounts.set(rule, preview.ruleCounts[i]));
+    rules.forEach((rule, i) => ed.ruleCounts.set(rule, {match: preview.ruleCounts[i], off: preview.ruleKeptOff[i]}));
     ed.rules.render();
     ed.keptOff();
     status.textContent = rules.length || members.length ? '' : 'Add a rule, or add people by hand.';

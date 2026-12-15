@@ -878,20 +878,22 @@ function paintGuests(e, view, panel, again) {
   });
   save.disabled = true;
   let timer = null;
+  const preview = async () => {
+    const said = draft.filter(r => r.target || r.person || r.search);
+    try {
+      const answer = await guests.previewRules(e, view, said);
+      counts.clear();
+      said.forEach((r, i) => counts.set(r, {match: answer.ruleCounts[i], off: answer.ruleKeptOff[i]}));
+      made.render();
+    } catch (err) {
+      status.textContent = err.message;
+      status.classList.add('error');
+    }
+  };
   const changed = () => {
     save.disabled = false;
     clearTimeout(timer);
-    timer = setTimeout(async () => {
-      try {
-        const preview = await guests.previewRules(e, view, draft.filter(r => r.target || r.person || r.search));
-        counts.clear();
-        draft.filter(r => r.target || r.person || r.search).forEach((r, i) => counts.set(r, preview.ruleCounts[i]));
-        made.render();
-      } catch (err) {
-        status.textContent = err.message;
-        status.classList.add('error');
-      }
-    }, 300);
+    timer = setTimeout(preview, 300);
   };
   const made = rulesCard({
     list: () => draft,
@@ -912,6 +914,9 @@ function paintGuests(e, view, panel, again) {
   const foot = el('div', 'modal-actions');
   foot.append(save, status);
   made.card.append(foot);
+  if (view.host && draft.length) {
+    preview();
+  }
   const adders = guestAdders(e, view, words => {
     longToast(words);
     again();
@@ -941,6 +946,33 @@ function paintGuests(e, view, panel, again) {
   const shown = view.list.filter(r => r.invited).map(r => ({person: r.key, email: r.email, name: r.name, photoUrl: r.photoUrl, words: r.words, grade: r.grade, outside: r.outside, volunteer: r.volunteer, reasons: reasons(r)}));
   members.show({members: shown, rules: view.rules});
   panel.replaceChildren(made.card, members.card);
+  if (view.takenOff.length) {
+    panel.append(takenOffCard(view, again));
+  }
+}
+
+function takenOffCard(view, again) {
+  const card = el('div', 'card');
+  const head = el('div', 'card-head');
+  const putBack = async (rows, control) => {
+    control.disabled = true;
+    try {
+      await guests.putBack(rows);
+      toast(rows.length === 1 ? `${rows[0].name} put back` : `${rows.length} people put back`);
+      again();
+    } catch (err) {
+      toast(err.message);
+      control.disabled = false;
+    }
+  };
+  const all = button('Put all back', 'plus', 'button button-small button-secondary taken-off-all', () => putBack(view.takenOff, all));
+  head.append(el('h2', '', `${view.takenOff.length} taken off`), all);
+  card.append(head, el('div', 'hint', 'People removed from the guest list with ×. No rule brings them back until they are put back.'));
+  for (const r of view.takenOff) {
+    const back = button('Put back', 'plus', 'button button-small button-secondary', () => putBack([r], back));
+    card.append(personRow(r, {className: 'taken-off-row', lines: [r.line || r.email], after: [back]}));
+  }
+  return card;
 }
 
 function settingsPanel(e, view, refresh) {

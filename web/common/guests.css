@@ -872,3 +872,7 @@ button.send-tile { font: inherit; text-align: left; }
 .answers-who { font-weight: 600; }
 
 .answers-value { color: var(--muted); text-align: right; white-space: pre-line; }
+
+.taken-off-row { padding: 8px 0; border-top: 1px solid var(--line); }
+
+.taken-off-row .person-row-words { flex: 1; min-width: 0; }
