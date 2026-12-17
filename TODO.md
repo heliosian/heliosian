@@ -7,10 +7,6 @@ Last verified: bff8f634
 # Helios When
 
 # Helios Gather
-- RSVP after donating looks like Maybe
-  @Gayle's feedback on the Helios "Applause for a Cause" RSVP page: "This flow after you pay is confusing. I donated, and then the most obvious thing is that now I'm on the Maybe screen."
-  The screenshot shows that after a $50 donation the RSVP box says "You're on the list for 3" and "You've donated $50. Thank you!", but "Maybe later" is highlighted under "Make an additional donation?", with an "Update RSVP" button below, so the page reads as if she's in a Maybe state.
-  Source: [Donation RSVP TODO](byre-app://task/tskNmosmxiIzmY)
 - Fix the signed-out RSVP email test
   Fix the already-failing test `TestAVisitorIsMailedTheirRSVPWithTheirOwnPage` (`internal/db/invitevisitors_test.go`): the first email it finds to a signed-out guest reads "Thanks for your RSVP" and fails its check for their own page link. Find out whether the test or the email is wrong.
 - Try a real Google Photos pick on the live Gather

@@ -68,7 +68,7 @@ function choices(label, options, selected, changed) {
 
 export function seatRsvp(endpoint, closed, preview, gated) {
   const panel = el('section', 'visitor-rsvp');
-  const status = el('p', 'visitor-note');
+  const status = el('p', 'visitor-note seat-rsvp-status');
   status.setAttribute('role', 'status');
   panel.append(status);
 
@@ -85,7 +85,7 @@ export function seatRsvp(endpoint, closed, preview, gated) {
     return response.json();
   }
 
-  function render(state, message = '') {
+  function render(state, message = '', fromCheckout = false) {
     status.textContent = message;
     const manage = state.manage ? el('a', 'visitor-link', 'Manage invitation') : null;
     if (manage) {
@@ -125,9 +125,6 @@ export function seatRsvp(endpoint, closed, preview, gated) {
     custom.setAttribute('aria-label', 'Other donation amount in dollars');
     const field = el('span', 'seat-other-field', '$');
     field.append(custom);
-    if (state.donated) {
-      form.append(el('p', 'visitor-note', `You’ve donated ${money(state.donated)}. Thank you!`));
-    }
     if (state.donation) {
       const donationLabel = state.donated ? 'Make an additional donation?' : 'Would you like to donate?';
       form.append(el('h3', 'visitor-subtitle', donationLabel));
@@ -153,8 +150,42 @@ export function seatRsvp(endpoint, closed, preview, gated) {
     send.type = 'submit';
     form.append(send);
     const unpaid = unpaidNotice('Your donation is still unpaid. You can pay now or use the link in your donation email.');
-    const title = state.seats > 0 ? `You’re on the list for ${state.seats}` : 'Reserve your seats';
-    panel.replaceChildren(el('h2', 'visitor-title', title), ...(unpaid ? [unpaid] : []), form, status, ...(manage ? [manage] : []));
+    const compact = state.donated > 0 || (fromCheckout && state.seats !== null);
+    let title = 'Reserve your seats';
+    if (state.seats > 0) {
+      title = `You’re on the list for ${state.seats}`;
+    } else if (compact && state.seats === 0) {
+      title = 'Your RSVP is for 0 seats';
+    }
+    panel.replaceChildren(el('h2', 'visitor-title', title));
+    if (state.donated > 0) {
+      panel.append(el('p', 'visitor-note', `You’ve donated ${money(state.donated)}. Thank you!`));
+    }
+    if (fromCheckout) {
+      const checkout = state.donated > 0
+        ? 'Your latest donation may take a moment to appear in your total.'
+        : 'Your donation is being processed.';
+      panel.append(el('p', 'visitor-note', checkout));
+    }
+    if (unpaid) {
+      panel.append(unpaid);
+    }
+    let edit;
+    if (compact) {
+      edit = el('button', 'visitor-link seat-edit', state.donation ? 'Edit RSVP or donate again' : 'Edit RSVP');
+      edit.type = 'button';
+      form.hidden = true;
+      edit.setAttribute('aria-expanded', 'false');
+      edit.addEventListener('click', () => {
+        form.hidden = !form.hidden;
+        edit.setAttribute('aria-expanded', String(!form.hidden));
+      });
+      panel.append(edit);
+    }
+    panel.append(form, status, ...(manage ? [manage] : []));
+    if (message) {
+      edit?.focus();
+    }
     form.addEventListener('submit', async event => {
       event.preventDefault();
       const amount = donation === 'other' ? centsOf(custom.value) : donation;
@@ -196,7 +227,7 @@ export function seatRsvp(endpoint, closed, preview, gated) {
   }
   request().then(state => {
     const fromCheckout = new URLSearchParams(location.search).has('paid');
-    render(state, fromCheckout ? 'Thanks for your donation.' : '');
+    render(state, '', fromCheckout);
     if (fromCheckout) {
       history.replaceState(null, '', location.pathname);
     }
