@@ -61,9 +61,9 @@ func TestInvitationSignInDistinguishesAuthoritativeEmail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prior := http.DefaultClient.Transport
-	t.Cleanup(func() { http.DefaultClient.Transport = prior })
-	http.DefaultClient.Transport = invitationTransport(func(r *http.Request) (*http.Response, error) {
+	prior := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = prior })
+	http.DefaultTransport = invitationTransport(func(r *http.Request) (*http.Response, error) {
 		if r.URL.String() != "https://www.googleapis.com/oauth2/v3/certs" {
 			t.Fatalf("unexpected credential request: %s", r.URL)
 		}

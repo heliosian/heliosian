@@ -10,11 +10,11 @@ import (
 	"math/bits"
 	"strings"
 
-	"github.com/hajimehoshi/go-mp3"
 	aacpcm "github.com/tphakala/go-aac/pcm"
 	m4a "github.com/tphakala/go-m4a"
 	"github.com/tphakala/go-m4a/aacm4a"
 	"github.com/tphakala/go-m4a/opusm4a"
+	mp3pcm "github.com/tphakala/go-mp3/pcm"
 	"github.com/tphakala/go-opus/oggopus"
 	"github.com/tphakala/go-opus/opus"
 	wavpcm "github.com/tphakala/go-wav/pcm"
@@ -84,12 +84,8 @@ func decodeAudio(mimeType string, content []byte) ([]byte, int, int, error) {
 		pcm, info, err := oggopus.DecodeInterleavedLimit(bytes.NewReader(content), maxDecodedPCM)
 		return pcm, int(info.OutputSampleRate), info.Channels, err
 	case "audio/mpeg":
-		dec, err := mp3.NewDecoder(bytes.NewReader(content))
-		if err != nil {
-			return nil, 0, 0, err
-		}
-		pcm, err := readLimited(dec)
-		return pcm, dec.SampleRate(), 2, err
+		pcm, info, err := mp3pcm.DecodeInterleavedLimit(bytes.NewReader(content), maxDecodedPCM)
+		return pcm, info.SampleRate, info.Channels, err
 	case "audio/wav":
 		pcm, info, err := wavpcm.DecodeInterleavedLimit(bytes.NewReader(content), maxDecodedPCM, wavpcm.WithConvertTo(16))
 		return pcm, info.SampleRate, info.Channels, err

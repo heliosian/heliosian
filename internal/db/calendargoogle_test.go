@@ -3,8 +3,8 @@ package db
 import (
 	"context"
 	"encoding/json"
-	"github.com/anthropics/anthropic-sdk-go"
-	"github.com/anthropics/anthropic-sdk-go/option"
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
 	"heliosian/internal/testkit"
 	"io"
 	"net/http"

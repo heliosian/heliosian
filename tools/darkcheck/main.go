@@ -216,12 +216,12 @@ func check(ctx context.Context, u, cookie, click, wait string, settle time.Durat
 	if err != nil {
 		return nil, err
 	}
-	actions := append([]chromedp.Action{chromedp.EmulateViewport(int64(width), int64(height))}, cookies...)
-	actions = append(actions, chromedp.Navigate(u), chromedp.WaitVisible(wait, chromedp.ByQuery))
+	actions := append([]chromedp.Action[chromedp.Void]{chromedp.EmulateViewport(int64(width), int64(height))}, cookies...)
+	actions = append(actions, chromedp.Navigate(u), chromedp.WaitVisible(chromedp.CSS(wait)))
 	actions = append(actions, capture.Clicks(click)...)
-	var raw json.RawMessage
-	actions = append(actions, chromedp.Sleep(settle), chromedp.Evaluate(script, &raw))
-	if err := chromedp.Run(ctx, actions...); err != nil {
+	var raw []byte
+	actions = append(actions, chromedp.Sleep(settle), capture.Into(chromedp.Evaluate[[]byte](script), &raw))
+	if err := chromedp.Do(ctx, actions...); err != nil {
 		return nil, err
 	}
 	var rep report

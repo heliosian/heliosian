@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/anthropics/anthropic-sdk-go"
-	"github.com/anthropics/anthropic-sdk-go/option"
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
 	"golang.org/x/net/html"
 	htmlatom "golang.org/x/net/html/atom"
 	gcal "google.golang.org/api/calendar/v3"

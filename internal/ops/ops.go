@@ -26,7 +26,7 @@ const (
 	readBuilds  = 30
 	measureAge  = 10 * time.Minute
 	costHost    = "https://api.anthropic.com"
-	costVersion = "2023-06-01"
+	costVersion = "2026-10-21"
 )
 
 type Deps struct {

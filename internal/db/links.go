@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/anthropics/anthropic-sdk-go"
+	"github.com/anthropics/anthropic-sdk-go/v2"
 	"golang.org/x/net/html"
 
 	"heliosian/internal/cells"

@@ -12,6 +12,7 @@ import (
 	aacpcm "github.com/tphakala/go-aac/pcm"
 	m4a "github.com/tphakala/go-m4a"
 	"github.com/tphakala/go-m4a/aacm4a"
+	mp3pcm "github.com/tphakala/go-mp3/pcm"
 	"github.com/tphakala/go-opus/oggopus"
 	wavpcm "github.com/tphakala/go-wav/pcm"
 )
@@ -57,6 +58,14 @@ func TestAnM4AAt44kIsReencoded(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkReencode(t, "audio/mp4", in.b)
+}
+
+func TestStereoMP3At44kIsReencoded(t *testing.T) {
+	mp3 := &bytes.Buffer{}
+	if err := mp3pcm.EncodeInterleaved(mp3, mp3pcm.Config{SampleRate: 44100, Channels: 2, Bitrate: 128000}, tone(44100, 2)); err != nil {
+		t.Fatal(err)
+	}
+	checkReencode(t, "audio/mpeg", mp3.Bytes())
 }
 
 func TestNotAudioIsRefused(t *testing.T) {

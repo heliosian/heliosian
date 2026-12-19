@@ -35,7 +35,7 @@ func main() {
 	ctx, cancelTimeout := context.WithTimeout(ctx, 40*time.Second)
 	defer cancelTimeout()
 	n := 0
-	chromedp.ListenTarget(ctx, func(ev any) {
+	err := chromedp.Listen(ctx, func(ev any) {
 		switch e := ev.(type) {
 		case *runtime.EventConsoleAPICalled:
 			n++
@@ -51,11 +51,8 @@ func main() {
 		case *page.EventJavascriptDialogOpening:
 			n++
 			fmt.Printf("%s: %s\n", e.Type, e.Message)
-			handle := page.HandleJavaScriptDialog(*dialog == "accept")
-			if *answer != "" {
-				handle = handle.WithPromptText(*answer)
-			}
-			go chromedp.Run(ctx, handle)
+			params := page.HandleJavaScriptDialogParams{Accept: *dialog == "accept", PromptText: *answer}
+			go chromedp.Call(ctx, page.HandleJavaScriptDialog, params)
 		case *runtime.EventExceptionThrown:
 			n++
 			d := e.ExceptionDetails
@@ -70,10 +67,14 @@ func main() {
 			fmt.Printf("exception%s: %s\n", where, text)
 		}
 	})
-	actions := []chromedp.Action{chromedp.EmulateViewport(1280, int64(*height)), chromedp.Navigate(*url), chromedp.Sleep(*wait / 2)}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "listen:", err)
+		os.Exit(1)
+	}
+	actions := []chromedp.Action[chromedp.Void]{chromedp.EmulateViewport(1280, int64(*height)), chromedp.Navigate(*url), chromedp.Sleep(*wait / 2)}
 	actions = append(actions, capture.Clicks(*click)...)
 	if *typed != "" {
-		actions = append(actions, chromedp.SendKeys(":focus", *typed, chromedp.ByQuery), chromedp.Sleep(500*time.Millisecond))
+		actions = append(actions, chromedp.SendKeys(chromedp.CSS(":focus"), *typed), chromedp.Sleep(500*time.Millisecond))
 	}
 	if *keys != "" {
 		actions = append(actions, chromedp.KeyEvent(*keys), chromedp.Sleep(500*time.Millisecond))
@@ -84,18 +85,18 @@ func main() {
 		if *scroll != "bottom" {
 			to = *scroll
 		}
-		actions = append(actions, chromedp.Evaluate("window.scrollTo(0, "+to+"), true", nil), chromedp.Sleep(300*time.Millisecond))
+		actions = append(actions, chromedp.Evaluate[chromedp.Void]("window.scrollTo(0, "+to+"), true"), chromedp.Sleep(300*time.Millisecond))
 	}
 	if *hover != "" {
 		script := fmt.Sprintf(`(() => { const e = document.querySelector(%q); for (const t of ['mouseover', 'mouseenter', 'pointerover', 'pointerenter']) { e.dispatchEvent(new (t.startsWith('pointer') ? PointerEvent : MouseEvent)(t, {bubbles: t.endsWith('over'), pointerType: 'mouse'})); } return true; })()`, *hover)
-		actions = append(actions, chromedp.WaitVisible(*hover, chromedp.ByQuery), chromedp.Evaluate(script, nil), chromedp.Sleep(300*time.Millisecond))
+		actions = append(actions, chromedp.WaitVisible(chromedp.CSS(*hover)), chromedp.Evaluate[chromedp.Void](script), chromedp.Sleep(300*time.Millisecond))
 	}
 	actions = append(actions, chromedp.Sleep(*wait/2))
 	var png []byte
 	if *out != "" {
-		actions = append(actions, chromedp.CaptureScreenshot(&png))
+		actions = append(actions, capture.Into(chromedp.CaptureScreenshot(), &png))
 	}
-	if err := chromedp.Run(ctx, actions...); err != nil {
+	if err := chromedp.Do(ctx, actions...); err != nil {
 		fmt.Fprintln(os.Stderr, "load:", err)
 		os.Exit(1)
 	}

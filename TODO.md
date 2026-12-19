@@ -9,6 +9,8 @@ Last verified: bff8f634
 # Helios Gather
 - Fix the signed-out RSVP email test
   Fix the already-failing test `TestAVisitorIsMailedTheirRSVPWithTheirOwnPage` (`internal/db/invitevisitors_test.go`): the first email it finds to a signed-out guest reads "Thanks for your RSVP" and fails its check for their own page link. Find out whether the test or the email is wrong.
+  It has failed on main since "Clarify RSVP confirmation after donating": the visitor's confirmation subject now reads "Your RSVP: Greetings, Earthlings" but the test expects the old wording.
+  Source: [Upgrade heliosian dependencies](byre-app://task/tskmOPoIsGvriZ?server=https://byre-iso.tailcecab.ts.net)
 - Try a real Google Photos pick on the live Gather
   After deploy, try one real Choose from Google Photos pick on the live Gather and confirm the copies land (the Google Cloud setup is already done).
 - Keep Preview and Edit under the theme editor
@@ -25,6 +27,9 @@ Last verified: bff8f634
   Signed-in ticket purchase and joining (the `joins` rule in `internal/db/policy.go`) have no date check, except for parties of a superseded celebration. Guard them, and tighten the signed-out check in `takeTickets` from a day to the party's end time (or its start when it has no end), in school time, as `passed` does for RSVPs.
 
 # Helios Who?
+- Fix the directory's search box focus error
+  Who's directory page throws `ReferenceError: input is not defined` at web/who/pages/people.js:189 (`queueMicrotask(() => input.focus())`) on every load, so the search box never takes focus.
+  Source: [Upgrade heliosian dependencies](byre-app://task/tskmOPoIsGvriZ?server=https://byre-iso.tailcecab.ts.net)
 
 # Data model
 

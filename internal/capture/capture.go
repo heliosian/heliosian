@@ -12,9 +12,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/remote"
 )
 
 const (
@@ -76,7 +78,7 @@ func Launch() (context.Context, context.CancelFunc) {
 }
 
 func Attach(id string) (context.Context, context.CancelFunc) {
-	ctx, cancelAllocator := chromedp.NewRemoteAllocator(context.Background(), DevTools)
+	ctx, cancelAllocator := remote.NewAllocator(context.Background(), DevTools)
 	ctx, cancelTab := chromedp.NewContext(ctx, chromedp.WithTargetID(target.ID(id)))
 	return ctx, func() {
 		cancelTab()
@@ -106,12 +108,12 @@ func NewTab() (string, error) {
 	return t.ID, nil
 }
 
-func Cookies(address, header string) ([]chromedp.Action, error) {
+func Cookies(address, header string) ([]chromedp.Action[chromedp.Void], error) {
 	u, err := url.Parse(address)
 	if err != nil {
 		return nil, fmt.Errorf("parse %s: %w", address, err)
 	}
-	actions := []chromedp.Action{}
+	actions := []chromedp.Action[chromedp.Void]{}
 	for _, pair := range strings.Split(header, ";") {
 		pair = strings.TrimSpace(pair)
 		if pair == "" {
@@ -121,21 +123,25 @@ func Cookies(address, header string) ([]chromedp.Action, error) {
 		if !ok {
 			return nil, fmt.Errorf("cookie must be name=value, got %q", pair)
 		}
-		actions = append(actions, network.SetCookie(name, value).WithDomain(u.Hostname()).WithPath("/"))
+		params := network.SetCookieParams{Name: name, Value: value, Domain: u.Hostname(), Path: "/"}
+		actions = append(actions, chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
+			_, err := cdp.Call(ctx, t, network.SetCookie, params)
+			return err
+		}))
 	}
 	return actions, nil
 }
 
-func Clicks(selectors string) []chromedp.Action {
-	actions := []chromedp.Action{}
+func Clicks(selectors string) []chromedp.Action[chromedp.Void] {
+	actions := []chromedp.Action[chromedp.Void]{}
 	if selectors == "" {
 		return actions
 	}
 	for _, sel := range strings.Split(selectors, "|") {
 		sel = strings.TrimSpace(sel)
 		actions = append(actions,
-			chromedp.WaitVisible(sel, chromedp.ByQuery),
-			chromedp.Click(sel, chromedp.ByQuery),
+			chromedp.WaitVisible(chromedp.CSS(sel)),
+			chromedp.Click(chromedp.CSS(sel)),
 			chromedp.Sleep(500*time.Millisecond),
 		)
 	}
@@ -164,19 +170,29 @@ func PNG(opts Options) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	actions := append([]chromedp.Action{chromedp.EmulateViewport(int64(opts.Width), int64(opts.Height))}, cookies...)
+	actions := append([]chromedp.Action[chromedp.Void]{chromedp.EmulateViewport(int64(opts.Width), int64(opts.Height))}, cookies...)
 	actions = append(actions,
 		chromedp.Navigate(opts.URL),
-		chromedp.WaitVisible(opts.Wait, chromedp.ByQuery),
+		chromedp.WaitVisible(chromedp.CSS(opts.Wait)),
 	)
 	actions = append(actions, Clicks(opts.Click)...)
 	if opts.Settle > 0 {
 		actions = append(actions, chromedp.Sleep(opts.Settle))
 	}
-	var png []byte
-	actions = append(actions, chromedp.FullScreenshot(&png, 100))
-	if err := chromedp.Run(ctx, actions...); err != nil {
+	if err := chromedp.Do(ctx, actions...); err != nil {
+		return nil, fmt.Errorf("capture %s: %w", opts.URL, err)
+	}
+	png, err := chromedp.Run(ctx, chromedp.FullScreenshot(100))
+	if err != nil {
 		return nil, fmt.Errorf("capture %s: %w", opts.URL, err)
 	}
 	return png, nil
+}
+
+func Into[T any](a chromedp.Action[T], dst *T) chromedp.Action[chromedp.Void] {
+	return func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+		v, err := a(ctx, t)
+		*dst = v
+		return chromedp.Void{}, err
+	}
 }

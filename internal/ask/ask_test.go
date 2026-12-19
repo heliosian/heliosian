@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/anthropics/anthropic-sdk-go"
+	"github.com/anthropics/anthropic-sdk-go/v2"
 
 	"heliosian/internal/access"
 	"heliosian/internal/artifacts"
@@ -200,7 +200,7 @@ func TestMain(m *testing.M) {
 			return
 		}
 		if last := req.Messages[len(req.Messages)-1]; last.Content[0].Type != "tool_result" {
-			key := r.Header.Get("X-Api-Key")
+			key := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 			claudeTurns.mu.Lock()
 			claudeTurns.byKey[key] = append(claudeTurns.byKey[key], req)
 			claudeTurns.mu.Unlock()
@@ -224,7 +224,7 @@ func sentTo(t *testing.T) []sentRequest {
 func systemMessages(messages []sentMessage) []string {
 	out := []string{}
 	for _, m := range messages {
-		if m.Role == string(anthropic.BetaMessageParamRoleSystem) {
+		if m.Role == "system" {
 			out = append(out, m.Content[0].Text)
 		}
 	}
@@ -296,7 +296,7 @@ func TestChatTellsOfNewMailOnce(t *testing.T) {
 		t.Fatalf("the first turn was told of %v", told)
 	}
 	messages := requests[1].Messages
-	if last := messages[len(messages)-1]; last.Role != string(anthropic.BetaMessageParamRoleSystem) || messages[len(messages)-2].Role != string(anthropic.BetaMessageParamRoleUser) {
+	if last := messages[len(messages)-1]; last.Role != "system" || messages[len(messages)-2].Role != "user" {
 		t.Fatalf("the arrival does not follow the question: %v", messages)
 	}
 	told := systemMessages(messages)
@@ -309,7 +309,7 @@ func TestChatTellsOfNewMailOnce(t *testing.T) {
 		}
 	}
 	third := requests[2].Messages
-	if len(systemMessages(third)) != 1 || third[len(third)-1].Role != string(anthropic.BetaMessageParamRoleUser) {
+	if len(systemMessages(third)) != 1 || third[len(third)-1].Role != "user" {
 		t.Fatalf("the arrival was told again: %v", systemMessages(third))
 	}
 }

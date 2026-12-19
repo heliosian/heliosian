@@ -18,7 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/anthropics/anthropic-sdk-go"
+	"github.com/anthropics/anthropic-sdk-go/v2"
 
 	"heliosian/internal/auth"
 	"heliosian/internal/db"
@@ -219,7 +219,7 @@ func (a app) chat(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	messages := append(history, anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(links.shorten(message))))
 	if len(notes) > 0 {
-		messages = append(messages, anthropic.BetaMessageParam{Role: anthropic.BetaMessageParamRoleSystem, Content: []anthropic.BetaContentBlockParamUnion{anthropic.NewBetaTextBlock(links.shorten(strings.Join(notes, "\n\n")))}})
+		messages = append(messages, anthropic.BetaMessageParam{OfSystem: &anthropic.BetaSystemMessageParam{Content: []anthropic.BetaSystemMessageParamContentUnion{{OfText: &anthropic.BetaTextBlockParam{Text: links.shorten(strings.Join(notes, "\n\n"))}}}}})
 	}
 	req := Request{
 		System:   system,
@@ -328,7 +328,7 @@ func writeContext(messages []anthropic.BetaMessageParam, links *links) json.RawM
 func asked(history []anthropic.BetaMessageParam) int {
 	n := 0
 	for _, m := range history {
-		if m.Role == anthropic.BetaMessageParamRoleUser && len(m.Content) > 0 && m.Content[0].OfText != nil {
+		if m.OfUser != nil && len(m.OfUser.Content) > 0 && m.OfUser.Content[0].OfText != nil {
 			n++
 		}
 	}

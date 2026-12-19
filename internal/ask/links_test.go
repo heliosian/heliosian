@@ -134,8 +134,8 @@ func TestContextReadsWithKeysAndWritesWithAddresses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	question := history[0].Content[0].OfText.Text
-	answer := history[1].Content[0].OfText.Text
+	question := history[0].OfUser.Content[0].OfText.Text
+	answer := history[1].OfAssistant.Content[0].OfText.Text
 	if question != "Is "+keyOf(picnic)+" on?" || answer != "Yes: [the picnic]("+keyOf(picnic)+"), with [Sam]("+keyOf(samURL)+")." {
 		t.Fatalf("read %q and %q", question, answer)
 	}

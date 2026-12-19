@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/browser"
-	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/storage"
 	"github.com/chromedp/chromedp"
 
@@ -48,19 +48,15 @@ type signedIn struct {
 }
 
 func session(ctx context.Context) (signedIn, error) {
-	var cookies []*network.Cookie
-	var userAgent string
-	err := chromedp.Run(ctx, chromedp.ActionFunc(func(ctx context.Context) error {
-		var err error
-		if cookies, err = storage.GetCookies().Do(ctx); err != nil {
-			return err
-		}
-		_, _, _, userAgent, _, err = browser.GetVersion().Do(ctx)
-		return err
-	}))
+	stored, err := chromedp.Call(ctx, storage.GetCookies, storage.GetCookiesParams{})
 	if err != nil {
 		return signedIn{}, err
 	}
+	version, err := chromedp.Call(ctx, browser.GetVersion, cdp.Empty{})
+	if err != nil {
+		return signedIn{}, err
+	}
+	cookies, userAgent := stored.Cookies, version.UserAgent
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		return signedIn{}, err

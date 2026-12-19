@@ -1,6 +1,6 @@
 package claude
 
-import "github.com/anthropics/anthropic-sdk-go"
+import "github.com/anthropics/anthropic-sdk-go/v2"
 
 const (
 	AskModel            = "claude-opus-5-5"

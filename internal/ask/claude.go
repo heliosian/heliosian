@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/anthropics/anthropic-sdk-go"
-	"github.com/anthropics/anthropic-sdk-go/option"
-	"github.com/anthropics/anthropic-sdk-go/shared/constant"
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+	"github.com/anthropics/anthropic-sdk-go/v2/shared/constant"
 
 	"heliosian/internal/claude"
 	"heliosian/internal/parallel"
@@ -105,7 +105,7 @@ func (c *Claude) Respond(ctx context.Context, req Request, emit Emitter) (Reply,
 		if msg.StopReason == anthropic.BetaStopReasonRefusal {
 			text.WriteString(refused)
 			emit("text", refused)
-			reply.Messages = append(reply.Messages, anthropic.BetaMessageParam{Role: anthropic.BetaMessageParamRoleAssistant, Content: []anthropic.BetaContentBlockParamUnion{anthropic.NewBetaTextBlock(refused)}})
+			reply.Messages = append(reply.Messages, anthropic.BetaMessageParam{OfAssistant: &anthropic.BetaAssistantMessageParam{Content: []anthropic.BetaContentBlockParamUnion{anthropic.NewBetaTextBlock(refused)}}})
 			break
 		}
 		reply.Messages = append(reply.Messages, msg.ToParam())

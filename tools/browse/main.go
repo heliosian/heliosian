@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 
@@ -132,12 +133,13 @@ func main() {
 		}
 		viewport = chromedp.EmulateViewport(width, height)
 	}
-	scrolled := struct {
+	type scrollState struct {
 		ScrollTop    float64 `json:"scrollTop"`
 		ScrollHeight float64 `json:"scrollHeight"`
 		ClientHeight float64 `json:"clientHeight"`
-	}{}
-	actions := []chromedp.Action{viewport}
+	}
+	scrolled := scrollState{}
+	actions := []chromedp.Action[chromedp.Void]{viewport}
 	if *nav != "" {
 		cookies, err := capture.Cookies(*nav, *cookie)
 		if err != nil {
@@ -150,10 +152,10 @@ func main() {
 		actions = append(actions, chromedp.NavigateBack())
 	}
 	if *scroll != 0 {
-		actions = append(actions, chromedp.Evaluate(fmt.Sprintf(scrollScript, *scroll), &scrolled))
+		actions = append(actions, capture.Into(chromedp.Evaluate[scrollState](fmt.Sprintf(scrollScript, *scroll)), &scrolled))
 	}
 	if *clickSel != "" {
-		actions = append(actions, chromedp.Click(*clickSel, chromedp.ByQuery))
+		actions = append(actions, chromedp.Click(chromedp.CSS(*clickSel)))
 	}
 	if *click != "" {
 		x, y, err := parseXY(*click)
@@ -163,13 +165,17 @@ func main() {
 		actions = append(actions, chromedp.MouseClickXY(x, y))
 	}
 	if *typeText != "" {
-		actions = append(actions, input.InsertText(*typeText))
+		params := input.InsertTextParams{Text: *typeText}
+		actions = append(actions, chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
+			_, err := cdp.Call(ctx, t, input.InsertText, params)
+			return err
+		}))
 	}
 	if *key != "" {
 		actions = append(actions, chromedp.KeyEvent(keyChord(*key)))
 	}
 	if *wait != "" {
-		actions = append(actions, chromedp.WaitVisible(*wait, chromedp.ByQuery))
+		actions = append(actions, chromedp.WaitVisible(chromedp.CSS(*wait)))
 	}
 	actions = append(actions, chromedp.Sleep(700*time.Millisecond))
 	var html string
@@ -177,15 +183,15 @@ func main() {
 	var evalResult any
 	switch {
 	case *dump:
-		actions = append(actions, chromedp.OuterHTML("html", &html, chromedp.ByQuery))
+		actions = append(actions, capture.Into(chromedp.OuterHTML(chromedp.CSS("html")), &html))
 	case *eval != "":
-		actions = append(actions, chromedp.Evaluate(*eval, &evalResult))
+		actions = append(actions, capture.Into(chromedp.Evaluate[any](*eval), &evalResult))
 	default:
-		actions = append(actions, chromedp.CaptureScreenshot(&png))
+		actions = append(actions, capture.Into(chromedp.CaptureScreenshot(), &png))
 	}
 	var location, title string
-	actions = append(actions, chromedp.Location(&location), chromedp.Title(&title))
-	if err := chromedp.Run(ctx, actions...); err != nil {
+	actions = append(actions, capture.Into(chromedp.Location(), &location), capture.Into(chromedp.Title(), &title))
+	if err := chromedp.Do(ctx, actions...); err != nil {
 		logging.Fatal("browse", "error", err)
 	}
 	if *dump {
