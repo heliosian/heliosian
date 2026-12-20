@@ -72,7 +72,7 @@ export async function setPicture(groupId, name, old) {
   }
 }
 
-export function imageTools(apiBase) {
+export function imageTools() {
   async function uploadImage(file) {
     const name = `upload:${held.size + 1}`;
     const url = URL.createObjectURL(file);
@@ -82,7 +82,7 @@ export function imageTools(apiBase) {
 
   function urlOf(name) {
     if (name.startsWith('stock:')) {
-      return `${apiBase}/images/thumb?id=${name.slice('stock:'.length)}`;
+      return `/api/images/thumb?id=${name.slice('stock:'.length)}`;
     }
     return held.get(name)?.url || name;
   }
@@ -120,7 +120,7 @@ export function imageTools(apiBase) {
       status.textContent = 'Importing…';
       tile.classList.add('is-picked');
       try {
-        const {stock} = await api('POST', `${apiBase}/images/import`, {id: hit.id});
+        const {stock} = await api('POST', '/api/images/import', {id: hit.id});
         shut();
         await onPicked({name: `stock:${stock}`, url: hit.thumb});
       } catch (err) {
@@ -138,7 +138,7 @@ export function imageTools(apiBase) {
       status.textContent = 'Searching…';
       grid.replaceChildren();
       try {
-        const hits = await api('GET', `${apiBase}/images/search?q=${encodeURIComponent(q)}`);
+        const hits = await api('GET', `/api/images/search?q=${encodeURIComponent(q)}`);
         status.textContent = hits.length ? '' : 'Nothing found.';
         for (const hit of hits) {
           const tile = el('button', 'image-search-hit');

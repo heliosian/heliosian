@@ -89,7 +89,7 @@ export function listPage() {
   return out;
 }
 
-const tools = imageTools('/api/wiki');
+const tools = imageTools();
 
 function headerSaver(p, hero) {
   return async name => {

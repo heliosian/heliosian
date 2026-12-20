@@ -76,7 +76,7 @@ func TestStockFetchedOnce(t *testing.T) {
 	}))
 	defer provider.Close()
 	stock, s := sampleStock(t)
-	search := Search{Pexels: "key", UserAgent: "test", Stock: stock}
+	search := Search{Pexels: "key", Stock: stock}
 	ids := stock.Remember([]db.StockHit{{Source: "Pexels", SourceID: "42", PreviewURL: provider.URL + "/thumb", URL: provider.URL + "/full"}})
 	id := ids[0]
 	if again := stock.Remember([]db.StockHit{{Source: "Pexels", SourceID: "42", PreviewURL: provider.URL + "/thumb", URL: provider.URL + "/full"}}); again[0] != id {
@@ -85,7 +85,7 @@ func TestStockFetchedOnce(t *testing.T) {
 
 	thumb := func(query string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
-		search.serveThumb(w, httptest.NewRequest(http.MethodGet, "/api/team/images/thumb?"+query, nil))
+		search.serveThumb(w, httptest.NewRequest(http.MethodGet, "/api/images/thumb?"+query, nil))
 		return w
 	}
 	for range 2 {
@@ -113,7 +113,7 @@ func TestStockFetchedOnce(t *testing.T) {
 
 	imported := func(body string) (int, string) {
 		w := httptest.NewRecorder()
-		serve.JSON(search.importImage)(w, httptest.NewRequest(http.MethodPost, "/api/team/images/import", strings.NewReader(body)))
+		serve.JSON(search.importImage)(w, httptest.NewRequest(http.MethodPost, "/api/images/import", strings.NewReader(body)))
 		var answer struct {
 			Stock string `json:"stock"`
 		}
@@ -140,7 +140,7 @@ func TestStockFetchedOnce(t *testing.T) {
 	}
 
 	w := httptest.NewRecorder()
-	serve.JSON(Search{Stock: stock}.search)(w, httptest.NewRequest(http.MethodGet, "/api/team/images/search?q=soccer", nil))
+	serve.JSON(Search{Stock: stock}.search)(w, httptest.NewRequest(http.MethodGet, "/api/images/search?q=soccer", nil))
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("search with no library: %d, want 400", w.Code)
 	}
@@ -157,7 +157,7 @@ func TestThumbnailFetchedOnceUnderLoad(t *testing.T) {
 	}))
 	defer provider.Close()
 	stock, _ := sampleStock(t)
-	search := Search{Pixabay: "key", UserAgent: "test", Stock: stock}
+	search := Search{Pixabay: "key", Stock: stock}
 	hits := []db.StockHit{}
 	for i := range 30 {
 		sourceID := letters(i)
@@ -176,7 +176,7 @@ func TestThumbnailFetchedOnceUnderLoad(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			w := httptest.NewRecorder()
-			search.serveThumb(w, httptest.NewRequest(http.MethodGet, "/api/team/images/thumb?id="+ids[i%len(ids)], nil))
+			search.serveThumb(w, httptest.NewRequest(http.MethodGet, "/api/images/thumb?id="+ids[i%len(ids)], nil))
 			codes[i] = w.Code
 		}()
 	}
@@ -200,16 +200,16 @@ func letters(i int) string {
 
 func TestImportsAndSearchesAreLimited(t *testing.T) {
 	stock, _ := sampleStock(t)
-	s := Search{Stock: stock, Limits: NewLimits()}
+	s := Search{Stock: stock}
 	mux := http.NewServeMux()
-	s.Register(mux, "/api/team")
+	s.Register(mux)
 	request := func(as, method, path, body string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		authtest.Fixed(as, mux).ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
 		return rec
 	}
 	importing := func(as string) *httptest.ResponseRecorder {
-		return request(as, http.MethodPost, "/api/team/images/import", `{"id":"stk00000000000"}`)
+		return request(as, http.MethodPost, "/api/images/import", `{"id":"stk00000000000"}`)
 	}
 	for i := range importsPerHour {
 		if rec := importing("robin.whitfield@heliosschool.org"); rec.Code == http.StatusTooManyRequests {
@@ -226,11 +226,11 @@ func TestImportsAndSearchesAreLimited(t *testing.T) {
 		t.Errorf("someone else: %d", rec.Code)
 	}
 	for i := range searchesPerHour {
-		if rec := request("robin.whitfield@heliosschool.org", http.MethodGet, "/api/team/images/search?q=soccer", ""); rec.Code == http.StatusTooManyRequests {
+		if rec := request("robin.whitfield@heliosschool.org", http.MethodGet, "/api/images/search?q=soccer", ""); rec.Code == http.StatusTooManyRequests {
 			t.Fatalf("search %d refused: %s", i, rec.Body)
 		}
 	}
-	if rec := request("robin.whitfield@heliosschool.org", http.MethodGet, "/api/team/images/search?q=soccer", ""); rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), searchRefusal) {
+	if rec := request("robin.whitfield@heliosschool.org", http.MethodGet, "/api/images/search?q=soccer", ""); rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), searchRefusal) {
 		t.Errorf("search over the limit: %d %s", rec.Code, rec.Body)
 	}
 }

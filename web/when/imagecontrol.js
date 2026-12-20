@@ -1,7 +1,7 @@
 import {el, svg, button, toast} from '/elements.js';
 import {imageTools} from '/images.js';
 
-export const {uploadImage, openImageSearch} = imageTools('/api/when');
+export const {uploadImage, openImageSearch} = imageTools();
 
 export function imageControl(t, onChange) {
   const wrap = el('span', 'admin-image');

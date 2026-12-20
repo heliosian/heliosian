@@ -109,7 +109,6 @@ func NewCore(cfg Config) *Core {
 		logging.Fatal("load the data sheets", "error", err)
 	}
 	cfg.ImageSearch.Stock = db.NewStock(dataStore, cfg.Bucket)
-	cfg.ImageSearch.Limits = imagesearch.NewLimits()
 	sessions := db.NewSessions(dataStore)
 	spoof := spoofing(dataStore)
 	invitationAuth := auth.New(cfg.Domain, cfg.LoginClientID, cfg.SessionKey, auth.Login{}, func(email string) bool {
@@ -154,29 +153,18 @@ func NewCore(cfg Config) *Core {
 	mux.Handle("GET /{$}", http.RedirectHandler("/people", http.StatusFound))
 	calendarMux := http.NewServeMux()
 	serve.Pages(calendarMux, "web/when/index.html", "/{$}", "/c/{id}", "/day/{date}", "/mine", "/mine/{list}", "/admin", "/g/{key}")
-	whenSearch := cfg.ImageSearch
-	whenSearch.UserAgent = "Helios When image search (+https://when.heliosian.com)"
-	whenSearch.Register(api, "/api/when")
+	cfg.ImageSearch.Register(api)
 	homeMux := http.NewServeMux()
 	homePages := db.NewHomePages(dataStore, homeStyle)
 	homePages.Register(homeMux)
-	homeSearch := cfg.ImageSearch
-	homeSearch.UserAgent = "Heliosian image search (+https://heliosian.com)"
-	homeSearch.Register(api, "/api/home")
 	teamMux := http.NewServeMux()
 	serve.Pages(teamMux, "web/team/index.html", "/{$}", "/my", "/my/{email}", "/calendar", "/approvals", "/admin", "/years/{year}", "/g/{path...}")
-	teamSearch := cfg.ImageSearch
-	teamSearch.UserAgent = "HCA-Team image search (+https://team.heliosian.com)"
-	teamSearch.Register(api, "/api/team")
 	activityPages := db.NewActivityPages(dataStore, cfg.Bucket, teamStyle)
 	activityPages.Register(teamMux)
 	birthdayMux := http.NewServeMux()
 	birthdayMux.Handle("GET /open/share/about.png", birthdayAbout)
 	serve.Pages(birthdayMux, "web/birthday/index.html", "/{$}", "/jobs", "/process", "/calendar", "/charities", "/charities/{name}", "/newsletters", "/newsletters/{date}", "/skipped", "/unassigned", "/admin", "/staff/{handle}")
 	celebrateMux := http.NewServeMux()
-	celebrateSearch := cfg.ImageSearch
-	celebrateSearch.UserAgent = "Helios Celebrate image search (+https://celebrate.heliosian.com)"
-	celebrateSearch.Register(api, "/api/celebrate")
 	invitationArt := db.NewInvitationArt(pictures)
 	whenPages := db.NewWhenPages(dataStore, cfg.Bucket, calendarStyle, invitationArt)
 	partyPages := db.NewPartyPages(dataStore, cfg.Bucket, celebrateStyle, invitationArt, payKey)
@@ -201,7 +189,6 @@ func NewCore(cfg Config) *Core {
 	}
 	wikiMux := http.NewServeMux()
 	serve.Pages(wikiMux, "web/wiki/index.html", "/{$}", "/new", "/p/{path...}")
-	cfg.ImageSearch.Register(api, "/api/wiki")
 	wikiShare := db.NewWikiShare(dataStore, pictures, appName("wiki"))
 	wikiShare.Register(wikiMux)
 	schoolNow := func() time.Time { return time.Now().In(db.School) }

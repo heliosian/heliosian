@@ -25,7 +25,7 @@ import {writeWithAI} from '/aiwrite.js';
 import {textTools, calloutPick, indentLists} from '/texttools.js';
 import {sitePath} from '/markdown.js';
 
-export const {uploadImage, openImageSearch, imagePicker} = imageTools('/api/celebrate');
+export const {uploadImage, openImageSearch, imagePicker} = imageTools();
 
 function inDirectory(p, person) {
   const family = household().find(h => h.id === person.id);

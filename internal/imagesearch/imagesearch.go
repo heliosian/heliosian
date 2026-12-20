@@ -26,12 +26,10 @@ import (
 )
 
 type Search struct {
-	Unsplash  string
-	Pexels    string
-	Pixabay   string
-	UserAgent string
-	Stock     *db.Stock
-	Limits    *Limits
+	Unsplash string
+	Pexels   string
+	Pixabay  string
+	Stock    *db.Stock
 }
 
 func (s Search) On() bool {
@@ -51,15 +49,6 @@ type result struct {
 	rec db.StockHit
 }
 
-type Limits struct {
-	searches *ratelimit.Limiter
-	imports  *ratelimit.Limiter
-}
-
-func NewLimits() *Limits {
-	return &Limits{searches: ratelimit.New(searchesPerHour, time.Hour), imports: ratelimit.New(importsPerHour, time.Hour)}
-}
-
 const (
 	maxThumb        = 2 << 20
 	maxImageSize    = 8 << 20
@@ -68,6 +57,7 @@ const (
 	importsPerHour  = 20
 	searchRefusal   = "too many picture searches in the last hour; try again later"
 	importRefusal   = "too many pictures added in the last hour; try again later"
+	userAgent       = "Heliosian image search (+https://heliosian.com)"
 )
 
 var (
@@ -76,10 +66,10 @@ var (
 	imageClient = &http.Client{Timeout: 20 * time.Second}
 )
 
-func (s Search) Register(mux *http.ServeMux, prefix string) {
-	mux.HandleFunc("GET "+prefix+"/images/search", limited(s.Limits.searches, searchRefusal, serve.JSON(s.search)))
-	mux.HandleFunc("GET "+prefix+"/images/thumb", s.serveThumb)
-	mux.HandleFunc("POST "+prefix+"/images/import", limited(s.Limits.imports, importRefusal, serve.JSON(s.importImage)))
+func (s Search) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/images/search", limited(ratelimit.New(searchesPerHour, time.Hour), searchRefusal, serve.JSON(s.search)))
+	mux.HandleFunc("GET /api/images/thumb", s.serveThumb)
+	mux.HandleFunc("POST /api/images/import", limited(ratelimit.New(importsPerHour, time.Hour), importRefusal, serve.JSON(s.importImage)))
 }
 
 type importRequest struct {
@@ -195,7 +185,7 @@ func (s Search) prefetch(ids []string) {
 }
 
 func (s Search) fetchPreview(row store.Row) ([]byte, string, error) {
-	return fetch(context.Background(), s.UserAgent, row["preview_url"], maxThumb)
+	return fetch(context.Background(), row["preview_url"], maxThumb)
 }
 
 func (s Search) searchUnsplash(ctx context.Context, q string) ([]result, error) {
@@ -203,7 +193,7 @@ func (s Search) searchUnsplash(ctx context.Context, q string) ([]result, error) 
 	req, _ := http.NewRequestWithContext(ctx, "GET", "https://api.unsplash.com/search/photos?"+params.Encode(), nil)
 	req.Header.Set("Authorization", "Client-ID "+s.Unsplash)
 	req.Header.Set("Accept-Version", "v1")
-	req.Header.Set("User-Agent", s.UserAgent)
+	req.Header.Set("User-Agent", userAgent)
 	resp, err := imageClient.Do(req)
 	if err != nil {
 		return nil, errors.New("Unsplash did not answer")
@@ -250,7 +240,7 @@ func (s Search) searchPexels(ctx context.Context, q string) ([]result, error) {
 	params := url.Values{"query": {q}, "per_page": {"24"}, "orientation": {"landscape"}}
 	req, _ := http.NewRequestWithContext(ctx, "GET", "https://api.pexels.com/v1/search?"+params.Encode(), nil)
 	req.Header.Set("Authorization", s.Pexels)
-	req.Header.Set("User-Agent", s.UserAgent)
+	req.Header.Set("User-Agent", userAgent)
 	resp, err := imageClient.Do(req)
 	if err != nil {
 		return nil, errors.New("Pexels did not answer")
@@ -296,7 +286,7 @@ func (s Search) searchPixabay(ctx context.Context, q string) ([]result, error) {
 		"safesearch": {"true"}, "image_type": {"all"},
 	}
 	req, _ := http.NewRequestWithContext(ctx, "GET", "https://pixabay.com/api/?"+params.Encode(), nil)
-	req.Header.Set("User-Agent", s.UserAgent)
+	req.Header.Set("User-Agent", userAgent)
 	resp, err := imageClient.Do(req)
 	if err != nil {
 		return nil, errors.New("Pixabay did not answer")
@@ -334,7 +324,7 @@ func (s Search) searchPixabay(ctx context.Context, q string) ([]result, error) {
 	return results, nil
 }
 
-func fetch(ctx context.Context, userAgent, src string, limit int64) ([]byte, string, error) {
+func fetch(ctx context.Context, src string, limit int64) ([]byte, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", src, nil)
@@ -396,7 +386,7 @@ func (s Search) importImage(r *http.Request, body importRequest) (imported, erro
 	}
 	ctx := r.Context()
 	_, fetched, err := s.Stock.Keep(ctx, body.ID, "picture", func(row store.Row) ([]byte, string, error) {
-		return fetch(ctx, s.UserAgent, row["url"], maxImageSize)
+		return fetch(ctx, row["url"], maxImageSize)
 	})
 	switch {
 	case errors.Is(err, blob.ErrNotFound):
