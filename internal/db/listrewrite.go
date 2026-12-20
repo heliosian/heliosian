@@ -139,7 +139,7 @@ func rewrite(lines []mail.HeaderLine, g store.Row) ([]byte, error) {
 			w.Header("Subject", subjectValue)
 		case droppedHeaders[l.Name()]:
 		default:
-			w.WriteString(string(l) + "\r\n")
+			w.WriteString(copiedHeader(l) + "\r\n")
 		}
 	}
 	if !hasSubject {
@@ -152,6 +152,24 @@ func rewrite(lines []mail.HeaderLine, g store.Row) ([]byte, error) {
 	w.Header("Precedence", "list")
 	w.Header(loopHeader, g["slug"])
 	return w.Result()
+}
+
+func copiedHeader(l mail.HeaderLine) string {
+	s := string(l)
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\r' && i+2 < len(s) && s[i+1] == '\n' && (s[i+2] == ' ' || s[i+2] == '\t') {
+			b.WriteString("\r\n")
+			i++
+			continue
+		}
+		if s[i] == '\r' || s[i] == '\n' {
+			b.WriteByte(' ')
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }
 
 func render(head []byte, unsubscribe string, body []byte) ([]byte, error) {

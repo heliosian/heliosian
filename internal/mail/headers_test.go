@@ -42,6 +42,20 @@ func TestAuthenticatedTakesMailgunsAlignedResults(t *testing.T) {
 	}
 }
 
+func TestSplitMessageTreatsABareCRAsALineEnd(t *testing.T) {
+	raw := "From: a@x.org\r\nX-Note: hello\rList-Unsubscribe: <https://evil.example/unsub>\r\nSubject: Hi\r\n\r\nBody.\r\n"
+	lines, body := SplitMessage([]byte(raw))
+	if Header(lines, "x-note") != "hello" {
+		t.Errorf("X-Note %q", Header(lines, "x-note"))
+	}
+	if Header(lines, "list-unsubscribe") != "<https://evil.example/unsub>" {
+		t.Errorf("List-Unsubscribe %q", Header(lines, "list-unsubscribe"))
+	}
+	if string(body) != "Body.\r\n" {
+		t.Errorf("body %q", body)
+	}
+}
+
 func TestAuthenticatedTakesGooglesSealedResults(t *testing.T) {
 	const relayed = "Authentication-Results: mxa.mailgun.org;\r\n dkim=pass header.d=heliosian.com; spf=pass smtp.mailfrom=\"team+b@heliosian.com\"; dmarc=fail (dkim=none) header.from=x.org; arc="
 	seal := func(i, d string) string {

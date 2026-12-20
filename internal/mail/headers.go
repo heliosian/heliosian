@@ -22,17 +22,24 @@ func (h HeaderLine) Value() string {
 	return strings.TrimSpace(rest)
 }
 
+func nextLine(rest []byte) ([]byte, []byte) {
+	i := bytes.IndexAny(rest, "\r\n")
+	if i < 0 {
+		return rest, nil
+	}
+	line := rest[:i]
+	if rest[i] == '\r' && i+1 < len(rest) && rest[i+1] == '\n' {
+		return line, rest[i+2:]
+	}
+	return line, rest[i+1:]
+}
+
 func SplitMessage(raw []byte) ([]HeaderLine, []byte) {
 	lines := []HeaderLine{}
 	rest := raw
 	for len(rest) > 0 {
 		var line []byte
-		if i := bytes.IndexByte(rest, '\n'); i < 0 {
-			line, rest = rest, nil
-		} else {
-			line, rest = rest[:i], rest[i+1:]
-		}
-		line = bytes.TrimRight(line, "\r")
+		line, rest = nextLine(rest)
 		if len(line) == 0 {
 			break
 		}

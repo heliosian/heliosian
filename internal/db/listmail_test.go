@@ -387,6 +387,98 @@ func TestRewriteKeepsAnOrdinaryListAddress(t *testing.T) {
 	}
 }
 
+func TestRewriteDoesNotCopyAHeaderHiddenAfterABareCR(t *testing.T) {
+	raw := "From: Rowan Ashdown <rowan.ashdown@example.org>\r\nSubject: Field trip\r\nX-Note: hello\rList-Unsubscribe: <https://evil.example/unsub>\r\nBcc: attacker@example.net\r\nTo: a@example.org,\r\n b@example.org\r\n\r\nSee you.\r\n"
+	lines, _ := mail.SplitMessage([]byte(raw))
+	out, err := rewrite(lines, store.Row{"name": "Hummingbirds Parents", "slug": "hummingbirds-parents"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := string(out)
+	if strings.Contains(msg, "evil.example") || strings.Contains(msg, "Bcc:") || strings.Contains(msg, "attacker@example.net") {
+		t.Fatalf("rewrite copied a smuggled header:\n%s", msg)
+	}
+	if strings.Contains(strings.ReplaceAll(msg, "\r\n", ""), "\r") {
+		t.Fatalf("rewrite left a bare CR:\n%s", msg)
+	}
+	if !strings.Contains(msg, "X-Note: hello\r\n") {
+		t.Fatalf("rewrite lost the note:\n%s", msg)
+	}
+	if !strings.Contains(msg, "To: a@example.org,\r\n b@example.org\r\n") {
+		t.Fatalf("rewrite lost the folded To:\n%s", msg)
+	}
+}
+
+func TestRewriteKeepsALongFoldedHeaderWithinLineLimit(t *testing.T) {
+	addrs := make([]string, 40)
+	for i := range addrs {
+		addrs[i] = fmt.Sprintf("parent.familyname%02d@example.org", i)
+	}
+	if unfolded := "Cc: " + strings.Join(addrs, ", "); len(unfolded) <= 998 {
+		t.Fatalf("the unfolded Cc is %d bytes, want over 998", len(unfolded))
+	}
+	var folded strings.Builder
+	folded.WriteString("Cc: ")
+	for i, addr := range addrs {
+		if i > 0 {
+			folded.WriteString(",\r\n ")
+		}
+		folded.WriteString(addr)
+	}
+	raw := "From: Rowan Ashdown <rowan.ashdown@example.org>\r\nSubject: Field trip\r\n" + folded.String() + "\r\n\r\nSee you.\r\n"
+	lines, _ := mail.SplitMessage([]byte(raw))
+	out, err := rewrite(lines, store.Row{"name": "Hummingbirds Parents", "slug": "hummingbirds-parents"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := string(out)
+	if !strings.Contains(msg, folded.String()+"\r\n") {
+		t.Fatalf("rewrite unfolded the long Cc:\n%s", msg)
+	}
+	for _, line := range strings.Split(msg, "\r\n") {
+		if len(line) > 998 {
+			t.Fatalf("rewrite wrote a %d-byte header line: %q", len(line), line)
+		}
+	}
+}
+
+func TestRewriteReplacesABareCRLeftInACopiedHeader(t *testing.T) {
+	lines := []mail.HeaderLine{
+		"From: Rowan Ashdown <rowan.ashdown@example.org>",
+		"Subject: Field trip",
+		"X-Note: hello\rList-Unsubscribe: <https://evil.example/unsub>",
+	}
+	out, err := rewrite(lines, store.Row{"name": "Hummingbirds Parents", "slug": "hummingbirds-parents"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := string(out)
+	if strings.Contains(strings.ReplaceAll(msg, "\r\n", ""), "\r") {
+		t.Fatalf("rewrite left a bare CR:\n%s", msg)
+	}
+	if strings.Contains(msg, "\r\nList-Unsubscribe:") {
+		t.Fatalf("rewrite copied a smuggled List-Unsubscribe:\n%s", msg)
+	}
+	if !strings.Contains(msg, "X-Note: hello List-Unsubscribe: <https://evil.example/unsub>\r\n") {
+		t.Fatalf("rewrite did not keep the note as one header:\n%s", msg)
+	}
+}
+
+func TestAPostWithAutoSubmittedAfterABareCRIsDropped(t *testing.T) {
+	h := newListMailHarness(t)
+	raw := "X-Note: hello\rAuto-Submitted: auto-replied\r\n" + loopPost("Rowan Ashdown <rowan.ashdown@example.org>", "cr-auto@example.org", "Away", "")
+	if rec := h.inbound(loopNotice(raw, hummingbirdsTo)); rec.Code != http.StatusOK {
+		t.Fatalf("inbound answered %d: %s", rec.Code, rec.Body)
+	}
+	post := h.settled(parentsList)
+	if post["state"] != postDropped || post["detail"] != "auto-submitted mail" {
+		t.Fatalf("the post reads %v, want dropped as auto-submitted mail", post)
+	}
+	if n := len(h.sender.Raws()); n != 0 {
+		t.Fatalf("an auto-submitted post sent %d copies", n)
+	}
+}
+
 func TestRewriteRefusesASlugWithALineBreak(t *testing.T) {
 	lines, _ := mail.SplitMessage([]byte("From: Rowan Ashdown <rowan.ashdown@example.org>\r\nSubject: Field trip\r\n\r\nSee you.\r\n"))
 	raw, err := rewrite(lines, store.Row{"name": "Hummingbirds Parents", "slug": "team\r\nBcc: attacker@example.net\r\nX-Ignore: "})
