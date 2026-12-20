@@ -18,7 +18,7 @@ const routes = {
       find: group,
       load: fetchGroup,
       show: groupPage,
-      missing: key || 'That group',
+      missing: 'That email list',
     });
   },
 };
@@ -28,7 +28,7 @@ initModal(load);
 startApp({
   model: loadModel,
   routes,
-  missing: 'is not in the app.',
+  missing: 'is not in Helios Loop, or is not something you can see.',
   prepare: clearSearch,
   show: showPage,
 });

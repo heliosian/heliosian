@@ -29,15 +29,15 @@ const routes = {
       return charitiesPage();
     }
     const c = charityNamed(parts[1]);
-    return c ? charityPage(c) : notFound(parts[1]);
+    return c ? charityPage(c) : notFound('That charity');
   },
-  newsletters: parts => parts[1] && newsletterOn(parts[1]) ? newsletterPage(parts[1]) : parts[1] ? notFound(parts[1]) : newslettersPage(),
+  newsletters: parts => parts[1] && newsletterOn(parts[1]) ? newsletterPage(parts[1]) : parts[1] ? notFound('That newsletter') : newslettersPage(),
   skipped: () => isAdmin() ? skippedPage() : notFound('That page'),
   unassigned: () => unassignedPage(),
   admin: () => adminPage(),
   staff: parts => {
     const sv = staff(parts[1]);
-    return sv ? staffPage(sv) : notFound(parts[1] || 'That person');
+    return sv ? staffPage(sv) : notFound('That person');
   },
 };
 
@@ -46,7 +46,7 @@ initModal(load);
 startApp({
   model: loadModel,
   routes,
-  missing: 'is not in the app.',
+  missing: 'is not in Staff Birthdays.',
   prepare: clearSearch,
   show: showPage,
 }).then(() => {
