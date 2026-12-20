@@ -304,7 +304,7 @@ func passed(g store.Row, now time.Time) bool {
 		if err != nil {
 			continue
 		}
-		if _, err := time.ParseInLocation(DateLayout, cell, School); err == nil {
+		if _, err := time.ParseInLocation(time.DateOnly, cell, School); err == nil {
 			at = at.AddDate(0, 0, 1)
 		}
 		return !now.Before(at)

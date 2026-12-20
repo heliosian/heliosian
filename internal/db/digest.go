@@ -200,7 +200,7 @@ func (d *Digest) run() {
 }
 
 func (d *Digest) since() string {
-	return d.now().In(School).Add(-MailWindow).Format(DateLayout)
+	return d.now().In(School).Add(-MailWindow).Format(time.DateOnly)
 }
 
 func (d *Digest) pending() []string {
@@ -245,7 +245,7 @@ func (m *Model) sentToNames(document string) string {
 }
 
 func (d *Digest) listed(m *Model, except string) []listedToDo {
-	since, today := d.since(), d.now().In(School).Format(DateLayout)
+	since, today := d.since(), d.now().In(School).Format(time.DateOnly)
 	docs := m.Table("DOCUMENT")
 	out := []listedToDo{}
 	for _, t := range m.Table("TODO").All() {
@@ -437,7 +437,7 @@ func digestClean(answers []digestToDo, markdown string, points int) []digestToDo
 			t.Link = ""
 		}
 		if t.Due != "" {
-			if _, err := time.ParseInLocation(DateLayout, t.Due, School); err != nil {
+			if _, err := time.ParseInLocation(time.DateOnly, t.Due, School); err != nil {
 				slog.Info("digest: a due day that is not a date, dropped")
 				t.Due = ""
 			}

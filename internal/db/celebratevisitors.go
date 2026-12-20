@@ -361,7 +361,7 @@ func (p *PartyPages) takeTickets(r *http.Request, order visitorOrder, address st
 		if g["join"] != "direct" {
 			return access.Forbidden("this party isn't taking tickets")
 		}
-		if last := cmp.Or(g["end"], g["start"]); last != "" && last[:min(len(last), len(DateLayout))] < now.In(School).Format(DateLayout) {
+		if Ended(g, now) {
 			return access.Forbidden("this party has happened")
 		}
 		buyer, err := stageGuestBuyer(p.s, tx, Env{System: visitorSystem, Now: now}, address, order.Name, "visitor")

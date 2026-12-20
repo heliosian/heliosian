@@ -393,18 +393,18 @@ func (p *calendarPlan) addDay(date, dayType string, classrooms []string, source 
 }
 
 func weekdays(start, end string) []string {
-	from, err := time.ParseInLocation(DateLayout, start[:min(len(start), len(DateLayout))], School)
+	from, err := time.ParseInLocation(time.DateOnly, cells.Day(start), School)
 	if err != nil {
 		return nil
 	}
-	to, err := time.ParseInLocation(DateLayout, end[:min(len(end), len(DateLayout))], School)
+	to, err := time.ParseInLocation(time.DateOnly, cells.Day(end), School)
 	if err != nil || to.Before(from) {
 		to = from
 	}
 	out := []string{}
 	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
 		if d.Weekday() != time.Saturday && d.Weekday() != time.Sunday {
-			out = append(out, d.Format(DateLayout))
+			out = append(out, d.Format(time.DateOnly))
 		}
 	}
 	return out
@@ -537,7 +537,7 @@ func GooglePlan(rows CalendarRows, v *Vocabulary, feed []GoogleEvent, from, to t
 		p.googleDays(e, c, hash)
 	}
 	inWindow := func(s map[string]string) bool {
-		start, err := time.ParseInLocation(DateLayout, s["start"][:min(len(s["start"]), len(DateLayout))], School)
+		start, err := time.ParseInLocation(time.DateOnly, cells.Day(s["start"]), School)
 		return err == nil && !start.Before(from) && start.Before(to)
 	}
 	for key, s := range events {
@@ -571,7 +571,7 @@ func (p *calendarPlan) googleDays(e GoogleEvent, c Classification, hash string) 
 }
 
 func matchKey(date, title string) string {
-	return date[:min(len(date), len(DateLayout))] + "\x00" + strings.ToLower(Collapse(title))
+	return cells.Day(date) + "\x00" + strings.ToLower(Collapse(title))
 }
 
 func (p *calendarPlan) pdfSourcesOf(year string) []map[string]string {
@@ -596,8 +596,8 @@ func (p *calendarPlan) pdfEvents(cal YearCalendar) map[string][]map[string]strin
 }
 
 func dates(start, end string) (string, string) {
-	from := start[:min(len(start), len(DateLayout))]
-	to := end[:min(len(end), len(DateLayout))]
+	from := cells.Day(start)
+	to := cells.Day(end)
 	if to < from {
 		to = from
 	}
@@ -769,5 +769,5 @@ func (p *calendarPlan) dayKey(date, dayType string, classrooms []string) string 
 	if len(classrooms) > 0 && !p.everyClassroom(classrooms) {
 		who = strings.Join(slices.Sorted(slices.Values(classrooms)), " ")
 	}
-	return date[:min(len(date), len(DateLayout))] + "\x00" + dayType + "\x00" + who
+	return cells.Day(date) + "\x00" + dayType + "\x00" + who
 }

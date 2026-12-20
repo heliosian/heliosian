@@ -12,9 +12,8 @@ import (
 )
 
 const (
-	dateFormat      = "2006-01-02"
-	dateTimeFormat  = "2006-01-02 15:04"
-	StampFormat     = "2006-01-02 15:04:05"
+	MomentFormat    = "2006-01-02 15:04"
+	StampFormat     = time.DateTime
 	maxURLLength    = 1000
 	MaxPrettyLength = 40
 )
@@ -59,8 +58,12 @@ func When(cell string) (time.Time, error) {
 	return WhenIn(cell, time.UTC)
 }
 
+func Day(cell string) string {
+	return cell[:min(len(cell), len(time.DateOnly))]
+}
+
 func WhenIn(cell string, loc *time.Location) (time.Time, error) {
-	for _, layout := range []string{StampFormat, dateTimeFormat, dateFormat} {
+	for _, layout := range []string{StampFormat, MomentFormat, time.DateOnly} {
 		if t, err := time.ParseInLocation(layout, cell, loc); err == nil {
 			return t, nil
 		}

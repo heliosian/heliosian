@@ -149,7 +149,7 @@ func (t activityTree) picture(g store.Row) (string, bool) {
 
 func (t activityTree) needs(at time.Time) []store.Row {
 	start := SchoolYearStart(at)
-	year, today := fmt.Sprintf("%d - %d", start, start+1), at.Format(DateLayout)
+	year, today := fmt.Sprintf("%d - %d", start, start+1), at.Format(time.DateOnly)
 	dated, undated := []store.Row{}, []store.Row{}
 	for _, g := range t.groups.All() {
 		if !t.shown(g) || g["status"] != "open" || len(t.above(g)) > 0 || t.yearOf(g) != year || g["join"] == "none" {
@@ -160,7 +160,7 @@ func (t activityTree) needs(at time.Time) []store.Row {
 		}
 		if g["start"] == "" {
 			undated = append(undated, g)
-		} else if g["start"][:min(len(g["start"]), len(DateLayout))] >= today {
+		} else if cells.Day(g["start"]) >= today {
 			dated = append(dated, g)
 		}
 	}
@@ -215,8 +215,8 @@ func whenLines(g store.Row) (string, string) {
 		return "", ""
 	}
 	end, endErr := cells.When(g["end"])
-	startTimed := len(g["start"]) > len(DateLayout)
-	endTimed := endErr == nil && len(g["end"]) > len(DateLayout)
+	startTimed := len(g["start"]) > len(time.DateOnly)
+	endTimed := endErr == nil && len(g["end"]) > len(time.DateOnly)
 	day := start.Format("Monday, January 2")
 	if endErr == nil && (end.Year() != start.Year() || end.YearDay() != start.YearDay()) {
 		days := day + " – " + end.Format("Monday, January 2")

@@ -12,7 +12,6 @@ import (
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
 	"heliosian/internal/blob"
-	"heliosian/internal/cells"
 	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
@@ -112,17 +111,17 @@ func registerPDFPages(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.
 			if now["rendered"] != "" {
 				return access.Invalid("the pdf's pages are already complete")
 			}
-			stamp := time.Now().In(School).Format(cells.StampFormat)
+			at := stamp(time.Now())
 			writes := &pendingWrites{}
 			content, err := writes.content(m, kept)
 			if err != nil {
 				return err
 			}
 			number := strconv.Itoa(page)
-			writes.add(Edit{Insert: "DOCUMENT", Row: map[string]any{"parent": id, "relation": "page", "content": content, "first_page": number, "last_page": number, "name": spanName(page, page, total), "order": fmt.Sprintf("%020d1", page), "extracted": stamp}})
+			writes.add(Edit{Insert: "DOCUMENT", Row: map[string]any{"parent": id, "relation": "page", "content": content, "first_page": number, "last_page": number, "name": spanName(page, page, total), "order": fmt.Sprintf("%020d1", page), "extracted": at}})
 			set := map[string]any{"page_count": count}
 			if page == total {
-				set["rendered"] = stamp
+				set["rendered"] = at
 			}
 			writes.add(Edit{Set: id, Cells: set})
 			_, err = stageEdits(s, tx, env, writes.edits, "pdf page", true)

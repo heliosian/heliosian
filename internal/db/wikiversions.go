@@ -4,7 +4,6 @@ import (
 	"maps"
 	"slices"
 
-	"heliosian/internal/cells"
 	"heliosian/internal/store"
 )
 
@@ -125,7 +124,7 @@ func keepWikiVersions(s *Store, tx *store.Tx[Model], env Env) error {
 			}
 		}
 		if latest == nil || !sameWikiVersion(*latest, now) {
-			keep(now, env.Viewer, env.Now.In(School).Format(cells.StampFormat))
+			keep(now, env.Viewer, stamp(env.Now))
 		}
 	}
 	if len(w.edits) == 0 {

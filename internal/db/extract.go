@@ -20,7 +20,6 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/blob"
-	"heliosian/internal/cells"
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
 	"heliosian/internal/tomarkdown"
@@ -302,7 +301,7 @@ func (x *Extractor) extract(id string) (int, error) {
 			}
 			w.add(Edit{Insert: "DOCUMENT", Row: row})
 		}
-		w.add(Edit{Set: id, Cells: map[string]any{"extracted": time.Now().In(School).Format(cells.StampFormat)}})
+		w.add(Edit{Set: id, Cells: map[string]any{"extracted": stamp(time.Now())}})
 		_, err := stageEdits(x.s, tx, Env{System: extractActor}, w.edits, extractActor, true)
 		return err
 	})

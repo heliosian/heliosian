@@ -20,6 +20,7 @@ import (
 	"google.golang.org/api/googleapi"
 
 	"heliosian/internal/access"
+	"heliosian/internal/cells"
 )
 
 const (
@@ -52,7 +53,7 @@ func eventTime(t *gcal.EventDateTime) (time.Time, bool, error) {
 		return time.Time{}, false, fmt.Errorf("event with no time")
 	}
 	if t.Date != "" {
-		day, err := time.ParseInLocation(DateLayout, t.Date, School)
+		day, err := time.ParseInLocation(time.DateOnly, t.Date, School)
 		return day, true, err
 	}
 	at, err := time.Parse(time.RFC3339, t.DateTime)
@@ -95,9 +96,9 @@ func googleEvent(e *gcal.Event) (GoogleEvent, time.Time, error) {
 		if end.Before(start) {
 			end = start
 		}
-		out.Start, out.End = start.Format(DateLayout), end.Format(DateLayout)
+		out.Start, out.End = start.Format(time.DateOnly), end.Format(time.DateOnly)
 	} else {
-		out.Start, out.End = start.Format(MomentLayout), end.Format(MomentLayout)
+		out.Start, out.End = start.Format(cells.MomentFormat), end.Format(cells.MomentFormat)
 	}
 	if out.Title == "" {
 		out.Title = "(untitled)"
@@ -342,7 +343,7 @@ func (w *CalendarWatcher) renewCalendar(calendarID string) {
 		slog.Error("calendar watch", "error", err)
 		return
 	}
-	slog.Info("calendar watch opened", "channel", ch.Id, "expires", expiry(ch).In(School).Format(MomentLayout))
+	slog.Info("calendar watch opened", "channel", ch.Id, "expires", expiry(ch).In(School).Format(cells.MomentFormat))
 	old := w.channels[calendarID]
 	w.channels[calendarID] = ch
 	if old != nil {

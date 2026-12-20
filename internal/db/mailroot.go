@@ -65,7 +65,7 @@ func (m *Model) mailRoot(raw []byte) (map[string]any, []string, error) {
 	row := map[string]any{
 		"kind":      "mail",
 		"name":      strings.TrimSpace(subject),
-		"published": sent.In(School).Format(cells.StampFormat),
+		"published": stamp(sent),
 	}
 	if author := m.PersonOf(mail.AddressOf(msg.Header.Get("From"))); author != "" {
 		row["author"] = author

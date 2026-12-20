@@ -11,6 +11,7 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 
+	"heliosian/internal/cells"
 	"heliosian/internal/db"
 	"heliosian/internal/store"
 )
@@ -211,7 +212,7 @@ func (t *turn) documentsKnown(ids []string) ([]document, error) {
 }
 
 func (t *turn) timing(moment string) string {
-	day, err := time.ParseInLocation(time.DateOnly, moment[:min(len(moment), len(time.DateOnly))], t.env.Now.Location())
+	day, err := time.ParseInLocation(time.DateOnly, cells.Day(moment), t.env.Now.Location())
 	if err != nil {
 		return ""
 	}
@@ -247,7 +248,7 @@ func documentLines(t *turn, docs []document) string {
 	b := &strings.Builder{}
 	for _, d := range docs {
 		date := d.Published
-		if day, err := time.Parse(time.DateOnly, d.Published[:min(len(d.Published), len(time.DateOnly))]); err == nil {
+		if day, err := time.Parse(time.DateOnly, cells.Day(d.Published)); err == nil {
 			date = day.Format("Monday, January 2, 2006")
 		}
 		fmt.Fprintf(b, "- %s, %s: %s (id %s", date, t.timing(d.Published), d.Name, d.ID)

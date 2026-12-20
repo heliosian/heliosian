@@ -223,7 +223,7 @@ func extractMonth(ctx context.Context, client anthropic.Client, crop anthropic.C
 		if chosen == "" {
 			continue
 		}
-		days = append(days, db.ShadedDay{Date: time.Date(month.Year(), month.Month(), day, 0, 0, 0, 0, db.School).Format(db.DateLayout), DayType: chosen})
+		days = append(days, db.ShadedDay{Date: time.Date(month.Year(), month.Month(), day, 0, 0, 0, 0, db.School).Format(time.DateOnly), DayType: chosen})
 	}
 	slog.InfoContext(ctx, "calendar import: pdf month read", "month", name, "filled", len(days), "readings", len(readings))
 	return days, nil
@@ -339,7 +339,7 @@ func yearCalendar(x pdfExtraction, v *db.Vocabulary, reading string) (db.YearCal
 	firstDays, lastDays := 0, 0
 	for _, e := range x.Entries {
 		for _, date := range []string{e.Start, e.End} {
-			if _, err := time.ParseInLocation(db.DateLayout, date, db.School); err != nil {
+			if _, err := time.ParseInLocation(time.DateOnly, date, db.School); err != nil {
 				return db.YearCalendar{}, fmt.Errorf("entry %q: %q is not a date", e.Title, date)
 			}
 		}

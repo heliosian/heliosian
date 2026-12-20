@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"heliosian/internal/cells"
 )
 
 const (
@@ -168,17 +170,17 @@ func (e Event) GoogleLink() string {
 }
 
 func Span(start, end string, loc *time.Location) (from, until time.Time, allDay, ok bool) {
-	from, err := time.ParseInLocation(dateTimeFormat, start, loc)
+	from, err := time.ParseInLocation(cells.MomentFormat, start, loc)
 	allDay = err != nil
 	if allDay {
-		if from, err = time.ParseInLocation(dateFormat, start, loc); err != nil {
+		if from, err = time.ParseInLocation(time.DateOnly, start, loc); err != nil {
 			return from, until, false, false
 		}
 	}
-	if t, err := time.ParseInLocation(dateTimeFormat, end, loc); err == nil && !allDay && t.After(from) {
+	if t, err := time.ParseInLocation(cells.MomentFormat, end, loc); err == nil && !allDay && t.After(from) {
 		return from, t, false, true
 	}
-	if t, err := time.ParseInLocation(dateFormat, end, loc); err == nil && allDay && !t.Before(from) {
+	if t, err := time.ParseInLocation(time.DateOnly, end, loc); err == nil && allDay && !t.Before(from) {
 		return from, t.AddDate(0, 0, 1), true, true
 	}
 	if allDay {
@@ -186,11 +188,6 @@ func Span(start, end string, loc *time.Location) (from, until time.Time, allDay,
 	}
 	return from, from.Add(2 * time.Hour), false, true
 }
-
-const (
-	dateFormat     = "2006-01-02"
-	dateTimeFormat = "2006-01-02 15:04"
-)
 
 var escaper = strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\r\n", `\n`, "\n", `\n`, "\r", `\n`)
 

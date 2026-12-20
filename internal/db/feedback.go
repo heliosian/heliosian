@@ -17,7 +17,6 @@ import (
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
 	"heliosian/internal/blob"
-	"heliosian/internal/cells"
 	"heliosian/internal/feedback"
 	"heliosian/internal/hosts"
 	"heliosian/internal/mail"
@@ -131,7 +130,7 @@ func (f *Feedback) file(w http.ResponseWriter, r *http.Request, app, appName str
 		"url": clipText(in.URL, 1000), "page": clipText(in.Page, 200), "browser": clipText(r.UserAgent(), 400),
 		"viewport": clipText(in.Viewport, 40), "screen": clipText(in.Screen, 40), "language": clipText(in.Language, 40),
 		"time_zone": clipText(in.Timezone, 80), "errors": strings.Join(clipErrors(in.Errors), "\n"),
-		"status": "new", "added_by": env.Viewer, "added": now.In(School).Format(cells.StampFormat),
+		"status": "new", "added_by": env.Viewer, "added": stamp(now),
 	}
 	ids, err := Write(r.Context(), f.s, access.System(feedbackActor), Env{System: feedbackActor, Now: now}, Batch{Batch: []Edit{{Insert: "REPORT", Row: row}}})
 	if err != nil {
@@ -407,7 +406,7 @@ func (f *Feedback) RegisterTriage(mux *http.ServeMux, appName func(key string) s
 			return
 		}
 		slog.InfoContext(r.Context(), "feedback: filed", "id", report["id"], "issue", issue)
-		edit := Edit{Set: report["id"], Cells: map[string]any{"status": "filed", "issue": issue, "handled": env.Now.In(School).Format(cells.StampFormat), "handled_by": env.Viewer}}
+		edit := Edit{Set: report["id"], Cells: map[string]any{"status": "filed", "issue": issue, "handled": stamp(env.Now), "handled_by": env.Viewer}}
 		if _, err := Write(r.Context(), f.s, actor, env, Batch{Batch: []Edit{edit}}); err != nil {
 			serve.Error(w, r, err)
 			return

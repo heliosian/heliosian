@@ -159,7 +159,7 @@ func setThumbnail(ctx context.Context, s *Store, actor access.Actor, env Env, do
 			return nil
 		}
 		w := &pendingWrites{}
-		set := map[string]any{"thumbnailed": time.Now().In(School).Format(cells.StampFormat)}
+		set := map[string]any{"thumbnailed": stamp(time.Now())}
 		if kept.hash != "" {
 			id, err := w.content(m, kept)
 			if err != nil {

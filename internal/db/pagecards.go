@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"heliosian/internal/cells"
 	"heliosian/internal/sharecard"
 	"heliosian/internal/store"
 )
@@ -89,7 +90,7 @@ func pageBlurb(lines []sharecard.Passage) string {
 func (v visitorView) upcomingPartyNames(c store.Row, today string) ([]string, int) {
 	parties := []store.Row{}
 	for _, g := range byStart(v.parties, false) {
-		if v.celebrationOf(g)["id"] == c["id"] && g["start"] != "" && g["start"][:min(len(g["start"]), len(DateLayout))] >= today {
+		if v.celebrationOf(g)["id"] == c["id"] && g["start"] != "" && cells.Day(g["start"]) >= today {
 			parties = append(parties, g)
 		}
 	}
@@ -157,7 +158,7 @@ func (v visitorView) sectionCard(c store.Row, section string) *cardPage {
 	}
 	switch section {
 	case "parties":
-		names, rest := v.upcomingPartyNames(c, time.Now().In(School).Format(DateLayout))
+		names, rest := v.upcomingPartyNames(c, time.Now().In(School).Format(time.DateOnly))
 		card := &cardPage{key: c["id"] + "-parties", celebration: c["id"], title: partiesTitle, desc: partiesAbout, lines: []sharecard.Passage{{Text: partiesNone}}}
 		if len(names) == 0 {
 			return card

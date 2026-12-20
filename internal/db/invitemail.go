@@ -268,7 +268,7 @@ func dayAndHours(g store.Row) (string, string) {
 		return from.Format("Monday, January 2, 2006"), ""
 	}
 	hours := from.Format("3:04 PM")
-	if end, err := cells.WhenIn(g["end"], School); len(g["end"]) > len(DateLayout) && err == nil && end.After(from) {
+	if end, err := cells.WhenIn(g["end"], School); len(g["end"]) > len(time.DateOnly) && err == nil && end.After(from) {
 		hours += " – " + end.Format("3:04 PM")
 	}
 	return from.Format("Monday, January 2, 2006"), hours

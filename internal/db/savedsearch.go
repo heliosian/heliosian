@@ -76,7 +76,7 @@ func (m *Model) savedSearchICS(ctx context.Context, token, origin string, now ti
 		return nil, true, err
 	}
 	at := now.In(School)
-	q, err := Parse(savedSearchQuery(lists, at.AddDate(-1, 0, 0).Format(DateLayout), at.AddDate(2, 0, 0).Format(DateLayout)))
+	q, err := Parse(savedSearchQuery(lists, at.AddDate(-1, 0, 0).Format(time.DateOnly), at.AddDate(2, 0, 0).Format(time.DateOnly)))
 	if err != nil {
 		return nil, true, err
 	}
@@ -111,10 +111,10 @@ func (m *Model) savedSearchICS(ctx context.Context, token, origin string, now ti
 }
 
 func parseMoment(s string) (time.Time, error) {
-	if t, err := time.ParseInLocation(MomentLayout, s, School); err == nil {
+	if t, err := time.ParseInLocation(cells.MomentFormat, s, School); err == nil {
 		return t, nil
 	}
-	return time.ParseInLocation(DateLayout, s, School)
+	return time.ParseInLocation(time.DateOnly, s, School)
 }
 
 func wordCondition(w string) string {

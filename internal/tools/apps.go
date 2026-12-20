@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"heliosian/internal/db"
 	"heliosian/internal/store"
@@ -32,17 +31,7 @@ func (c *call) settings(app string) (map[string]string, error) {
 }
 
 func (c *call) past(g store.Row) bool {
-	if g["status"] == "done" {
-		return true
-	}
-	last := g["end"]
-	if last == "" {
-		last = g["start"]
-	}
-	if last == "" {
-		return false
-	}
-	return last[:min(len(last), len(time.DateOnly))] < c.env.Now.Format(time.DateOnly)
+	return g["status"] == "done" || db.Ended(g, c.env.Now)
 }
 
 func words(conds tree, text string, columns ...string) tree {

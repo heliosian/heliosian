@@ -6,7 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"heliosian/internal/cells"
 	"heliosian/internal/data"
 	"heliosian/internal/store"
 )
@@ -38,7 +37,7 @@ var ChangesColumns = []string{"id", "at", "actor", "real_actor", "action", "tabl
 
 var changeLog = &store.ChangeLog{Tab: ChangesTab, Columns: ChangesColumns, Row: func(c store.Change) store.Row {
 	return store.Row{
-		"id": Mint(ChangePrefix, func(string) bool { return false }), "at": c.At.In(School).Format(cells.StampFormat),
+		"id": Mint(ChangePrefix, func(string) bool { return false }), "at": stamp(c.At),
 		"actor": c.Actor, "real_actor": c.Real, "action": c.Action, "table": c.Tab, "row": c.Named["id"],
 		"column": c.Column, "previous": c.Previous,
 	}

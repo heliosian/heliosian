@@ -1,7 +1,6 @@
 package db
 
 import (
-	"cmp"
 	"context"
 	"log/slog"
 	"time"
@@ -22,11 +21,10 @@ func StartCelebrationClosing(s *Store) {
 	kick.poke()
 }
 
-func (m *Model) passedCelebrations(today string) []string {
+func (m *Model) passedCelebrations(now time.Time) []string {
 	ids := []string{}
 	for _, c := range m.celebrations() {
-		day := cmp.Or(c["end"], c["start"])
-		if c["adding"] != "" && day != "" && day[:min(len(day), len(DateLayout))] < today {
+		if c["adding"] != "" && Ended(c, now) {
 			ids = append(ids, c["id"])
 		}
 	}
@@ -34,7 +32,7 @@ func (m *Model) passedCelebrations(today string) []string {
 }
 
 func closePassedCelebrations(ctx context.Context, s *Store, now time.Time) {
-	ids := s.Model().passedCelebrations(now.Format(DateLayout))
+	ids := s.Model().passedCelebrations(now)
 	if len(ids) == 0 {
 		return
 	}

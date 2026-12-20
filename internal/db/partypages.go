@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"heliosian/internal/blob"
+	"heliosian/internal/cells"
 	"heliosian/internal/serve"
 	"heliosian/internal/sharecard"
 	"heliosian/internal/store"
@@ -167,10 +168,10 @@ func (p *PartyPages) PreviewHead(r *http.Request) string {
 }
 
 func (m *Model) upcomingParties(at time.Time) []store.Row {
-	today := at.Format(DateLayout)
+	today := at.Format(time.DateOnly)
 	out := []store.Row{}
 	for _, g := range m.Table("GROUP").All() {
-		if g["kind"] != "party" || g["status"] != "open" || g["start"] == "" || g["start"][:min(len(g["start"]), len(DateLayout))] < today || !slices.Contains([]string{"direct", "others"}, g["join"]) {
+		if g["kind"] != "party" || g["status"] != "open" || g["start"] == "" || cells.Day(g["start"]) < today || !slices.Contains([]string{"direct", "others"}, g["join"]) {
 			continue
 		}
 		if capacity, _ := strconv.Atoi(g["capacity"]); capacity > 0 && m.directMemberCount(g["id"]) >= capacity {

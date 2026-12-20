@@ -47,6 +47,6 @@ func (ss *Sessions) SignOut(ctx context.Context, email string) error {
 		return nil
 	}
 	now := time.Now().In(School)
-	_, err := Write(ctx, ss.s, access.Actor{Email: mail.Normalize(email)}, Env{System: signOutActor, Now: now}, Batch{Batch: []Edit{{Set: p["id"], Cells: map[string]any{"signed_out": now.Format(cells.StampFormat)}}}})
+	_, err := Write(ctx, ss.s, access.Actor{Email: mail.Normalize(email)}, Env{System: signOutActor, Now: now}, Batch{Batch: []Edit{{Set: p["id"], Cells: map[string]any{"signed_out": stamp(now)}}}})
 	return err
 }

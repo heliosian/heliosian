@@ -167,7 +167,7 @@ func (m *Model) queueCounts() modelQueues {
 		signIn.Parts = append(signIn.Parts, queueCount{Name: relation, Pending: signInBy[relation], Query: signInQuery(relation)})
 	}
 
-	since := time.Now().In(School).Add(-MailWindow).Format(DateLayout)
+	since := time.Now().In(School).Add(-MailWindow).Format(time.DateOnly)
 	digest := queueCount{Name: "digest", About: "mail from the last two weeks whose summary, key points and to-dos Claude has not written for the current digest revision; mail still extracting or classifying waits here too", Query: `(from DOCUMENT (where (= kind "mail") (blank parent) (>= published ` + strconv.Quote(since) + `) (or (blank digest) (< digest ` + strconv.Quote(DigestRevision) + `))))`}
 	for _, d := range m.Table("DOCUMENT").All() {
 		if d["kind"] != "mail" || d["parent"] != "" || d["published"] < since {

@@ -13,7 +13,6 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
-	"heliosian/internal/cells"
 	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
@@ -163,7 +162,7 @@ func saveWiki(ctx context.Context, s *Store, pics *Pictures, actor access.Actor,
 		}
 		edit := Edit{Set: page.Document, Cells: map[string]any{"name": name, "content": contentID}}
 		if page.Document == "" {
-			edit = Edit{Insert: "DOCUMENT", Row: map[string]any{"kind": "wiki", "name": name, "content": contentID, "parent": page.Parent, "slug": slug, "order": m.lastWikiOrder(page.Parent), "author": env.Viewer, "published": env.Now.In(School).Format(cells.StampFormat)}}
+			edit = Edit{Insert: "DOCUMENT", Row: map[string]any{"kind": "wiki", "name": name, "content": contentID, "parent": page.Parent, "slug": slug, "order": m.lastWikiOrder(page.Parent), "author": env.Viewer, "published": stamp(env.Now)}}
 		} else {
 			old, _ := m.Table("DOCUMENT").Get(page.Document)
 			if old["parent"] != page.Parent {
