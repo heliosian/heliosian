@@ -46,7 +46,7 @@ export function pictureMade(photo) {
     };
     events.onerror = () => {
       events.close();
-      reject(new Error('Could not finish saving that picture.'));
+      reject(new Error('Couldn’t finish saving that picture.'));
     };
   });
 }

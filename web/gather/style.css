@@ -199,11 +199,11 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .theme-tile-backdrop .theme-card-preview { width: 76%; margin: 0 auto; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25); }
 
-.theme-tile-preview { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.94); color: var(--ink); font-size: 12px; font-weight: 600; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22); cursor: pointer; }
+.theme-tile-preview { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 8px; border-radius: 999px; background: var(--disc, rgba(255, 255, 255, 0.94)); color: var(--ink); font-size: 12px; font-weight: 600; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22); cursor: pointer; }
 
 .theme-tile-preview svg { width: 14px; height: 14px; }
 
-.theme-tile-preview:hover { background: #ffffff; color: var(--brand); }
+.theme-tile-preview:hover { background: var(--disc-hover, #ffffff); color: var(--brand); }
 
 .theme-spec { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px 40px; margin: 20px 0 16px; }
 

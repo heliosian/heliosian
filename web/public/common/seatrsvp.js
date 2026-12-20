@@ -80,7 +80,7 @@ export function seatRsvp(endpoint, closed, preview, gated) {
     } : {cache: 'no-store'});
     if (!response.ok) {
       const error = (await response.text()).trim();
-      throw new Error(error || 'Could not load or save your RSVP. Try again.');
+      throw new Error(error || 'Couldn’t load or save your RSVP. Try again.');
     }
     return response.json();
   }

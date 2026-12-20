@@ -898,7 +898,7 @@ main {
 
 .category-calendar-toggle { display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
 
-.category-calendar-toggle:hover { color: var(--brand); background: rgba(255, 255, 255, 0.7); }
+.category-calendar-toggle:hover { color: var(--brand); background: var(--glass-strong, rgba(255, 255, 255, 0.7)); }
 
 .category-calendar-toggle > svg:first-child { width: 15px; height: 15px; }
 

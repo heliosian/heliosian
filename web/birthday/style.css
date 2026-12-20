@@ -707,7 +707,7 @@ h2.section { font-size: 20px; margin: 24px 0 12px; }
 
 .trow.thead { border-top: 0; padding-top: 14px; padding-bottom: 12px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 
-a.trow:hover { background: #fafcfc; }
+a.trow:hover { background: var(--wash, #fafcfc); }
 
 /* The bar down a row's left edge, in the ink of its stage. */
 a.trow::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 4px; border-radius: 0 3px 3px 0; background: var(--muted); }
