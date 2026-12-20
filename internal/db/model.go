@@ -449,47 +449,58 @@ func checkPhotos(people Sheet) error {
 }
 
 func checkDocuments(documents Sheet) error {
-	parents := map[string]string{}
-	replacements := map[string]string{}
-	kinds := map[string]string{}
-	for _, row := range documents["DOCUMENT"].rows {
-		parents[row["id"]], kinds[row["id"]] = row["parent"], row["kind"]
-		replacements[row["id"]] = row["superseded_by"]
+	docs := documents["DOCUMENT"]
+	kindOf := func(id string) string {
+		row, _ := docs.Get(id)
+		return row["kind"]
 	}
+	const walking, ends = 1, 2
+	path := []int{}
+	loopFrom := func(start int, column string, state []uint8) string {
+		path = path[:0]
+		at, ok := start, true
+		for ok && state[at] == 0 {
+			state[at] = walking
+			path = append(path, at)
+			at, ok = docs.byID[docs.rows[at][column]]
+		}
+		if ok && state[at] == walking {
+			return docs.rows[at]["id"]
+		}
+		for _, i := range path {
+			state[i] = ends
+		}
+		return ""
+	}
+	replacements, parents := make([]uint8, len(docs.rows)), make([]uint8, len(docs.rows))
 	slugs := map[[2]string]string{}
-	for _, row := range documents["DOCUMENT"].rows {
-		if row["relation"] == "side" && kinds[row["parent"]] != "wiki" {
+	for i, row := range docs.rows {
+		if row["relation"] == "side" && kindOf(row["parent"]) != "wiki" {
 			return fmt.Errorf("DOCUMENT %s: a side card sits under a wiki page", row["id"])
 		}
 		if err := checkWikiSlug(row["slug"], row["kind"]); err != nil {
 			return fmt.Errorf("DOCUMENT %s: %v", row["id"], err)
 		}
-		if other, taken := slugs[[2]string{row["parent"], row["slug"]}]; taken && row["slug"] != "" {
-			return fmt.Errorf("DOCUMENT %s: %s, under the same page, already has the slug %q", row["id"], other, row["slug"])
+		if row["slug"] != "" {
+			if other, taken := slugs[[2]string{row["parent"], row["slug"]}]; taken {
+				return fmt.Errorf("DOCUMENT %s: %s, under the same page, already has the slug %q", row["id"], other, row["slug"])
+			}
+			slugs[[2]string{row["parent"], row["slug"]}] = row["id"]
 		}
-		slugs[[2]string{row["parent"], row["slug"]}] = row["id"]
 		if row["hidden"] == "Yes" && row["kind"] != "wiki" {
 			return fmt.Errorf("DOCUMENT %s: only a wiki page is hidden", row["id"])
 		}
 		root := row["kind"] != "" && row["relation"] == "" && row["parent"] == ""
 		child := row["kind"] == "" && row["relation"] != "" && row["parent"] != ""
-		subpage := row["kind"] == "wiki" && row["relation"] == "" && kinds[row["parent"]] == "wiki"
+		subpage := row["kind"] == "wiki" && row["relation"] == "" && kindOf(row["parent"]) == "wiki"
 		if !root && !child && !subpage {
 			return fmt.Errorf("DOCUMENT %s: a document has a kind and no parent, a relation and a parent, or is a wiki page under another", row["id"])
 		}
-		seenReplacements := map[string]bool{}
-		for at := row["id"]; at != ""; at = replacements[at] {
-			if seenReplacements[at] {
-				return fmt.Errorf("DOCUMENT %s: its replacements lead back round to %s", row["id"], at)
-			}
-			seenReplacements[at] = true
+		if at := loopFrom(i, "superseded_by", replacements); at != "" {
+			return fmt.Errorf("DOCUMENT %s: its replacements lead back round to %s", row["id"], at)
 		}
-		seen := map[string]bool{}
-		for at := row["id"]; at != ""; at = parents[at] {
-			if seen[at] {
-				return fmt.Errorf("DOCUMENT %s: its parents lead back round to %s", row["id"], at)
-			}
-			seen[at] = true
+		if at := loopFrom(i, "parent", parents); at != "" {
+			return fmt.Errorf("DOCUMENT %s: its parents lead back round to %s", row["id"], at)
 		}
 	}
 	return nil
