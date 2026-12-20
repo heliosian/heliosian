@@ -549,7 +549,7 @@ var Tables = []Table{
 			col("note", Text).about("Their note on it."),
 			ref("added_by", "PERSON").about("Who added them."),
 			col("added", Moment).about("When they were added; to the second on a waitlist, whose first in is first offered."),
-			col("seats", Int).about("The number of seats reserved by this person in an event's Coming group. A blank Coming membership counts as one."),
+			col("seats", Int).about("The number of seats reserved by this person in an event's Going group. A blank Going membership counts as one."),
 		},
 	},
 	{

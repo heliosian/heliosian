@@ -86,7 +86,7 @@ func TestPartyRSVPKeepsOneContactAndReusesAnUnpaidDonation(t *testing.T) {
 	person := m.personAt(email)
 	row, ok := m.Table("MEMBER").Find(g["rsvp_yes"], person)
 	if !ok || row["seats"] != "3" {
-		t.Fatalf("Coming membership: %v", row)
+		t.Fatalf("Going membership: %v", row)
 	}
 	payments := m.Table("PAYMENT").Referencing("group", ids[1])
 	if len(payments) != 1 || payments[0]["person"] != person {

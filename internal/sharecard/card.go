@@ -351,9 +351,11 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 	}
 	dotSize := 30.0
 	for ; dotSize > 22; dotSize -= 2 {
-		if ok, err := fits(dotSize, dots...); err != nil {
+		ok, err := fits(dotSize, dots...)
+		if err != nil {
 			return nil, err
-		} else if ok {
+		}
+		if ok {
 			break
 		}
 	}
@@ -367,9 +369,11 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 		lineSize := dotSize
 		if line.Icon != "dot" {
 			for lineSize = 34.0; lineSize > 22; lineSize -= 2 {
-				if ok, err := fits(lineSize, line.Text); err != nil {
+				ok, err := fits(lineSize, line.Text)
+				if err != nil {
 					return nil, err
-				} else if ok {
+				}
+				if ok {
 					break
 				}
 			}
