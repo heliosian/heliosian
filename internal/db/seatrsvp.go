@@ -240,7 +240,7 @@ func (iv *Invitations) submitSeats(w http.ResponseWriter, r *http.Request, accou
 	visitor := visitorOrder{Name: account.Name, Email: account.Email, People: []string{account.Name}}
 	address, err := visitor.checked()
 	if err == nil {
-		err = iv.limits.check(address, g["id"], now)
+		err = iv.limits.check(address, g, now)
 	}
 	if err != nil {
 		serve.Error(w, r, err)

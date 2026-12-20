@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"heliosian/internal/access"
@@ -29,6 +30,7 @@ const (
 
 	visitorPerAddress = 5
 	visitorPerGroup   = 200
+	maxAddress        = 254
 	visitorSpan       = time.Hour
 )
 
@@ -298,11 +300,11 @@ type visitorTaken struct {
 func (o *visitorOrder) checked() (string, error) {
 	o.Name = strings.Join(strings.Fields(o.Name), " ")
 	o.Note = strings.TrimSpace(o.Note)
-	address := mail.Normalize(o.Email)
+	address := strings.Clone(mail.Normalize(o.Email))
 	if o.Name == "" {
 		return "", access.Invalid("give your name")
 	}
-	if !mail.IsAddress(address) {
+	if len(address) > maxAddress || !mail.IsAddress(address) {
 		return "", access.Invalid("%q is not an email address", o.Email)
 	}
 	people := []string{}
@@ -332,7 +334,12 @@ func (p *PartyPages) visitorTickets(w http.ResponseWriter, r *http.Request) {
 		serve.Error(w, r, err)
 		return
 	}
-	if err := p.limits.check(address, order.Party, time.Now()); err != nil {
+	party, ok := p.s.Model().visitorView().parties[order.Party]
+	if !ok {
+		serve.Error(w, r, access.Forbidden("that party isn't open to everyone"))
+		return
+	}
+	if err := p.limits.check(address, party, time.Now()); err != nil {
 		serve.Error(w, r, err)
 		return
 	}
@@ -422,16 +429,21 @@ func (p *PartyPages) takeTickets(r *http.Request, order visitorOrder, address st
 }
 
 type visitorLimits struct {
+	mu                 *sync.Mutex
 	byAddress, byGroup *ratelimit.Limiter
 }
 
 func newVisitorLimits() visitorLimits {
-	return visitorLimits{byAddress: ratelimit.New(visitorPerAddress, visitorSpan), byGroup: ratelimit.New(visitorPerGroup, visitorSpan)}
+	return visitorLimits{mu: &sync.Mutex{}, byAddress: ratelimit.New(visitorPerAddress, visitorSpan), byGroup: ratelimit.New(visitorPerGroup, visitorSpan)}
 }
 
-func (l visitorLimits) check(address, group string, now time.Time) error {
-	if !l.byAddress.Allow(address, now) || !l.byGroup.Allow(group, now) {
+func (l visitorLimits) check(address string, group store.Row, now time.Time) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.byAddress.Open(address, now) || !l.byGroup.Open(group["id"], now) {
 		return access.Refuse(http.StatusTooManyRequests, "that's a lot of requests in an hour; please try again later")
 	}
+	l.byAddress.Allow(address, now)
+	l.byGroup.Allow(group["id"], now)
 	return nil
 }

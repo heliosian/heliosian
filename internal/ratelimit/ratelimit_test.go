@@ -23,3 +23,15 @@ func TestLimiterCountsAWindow(t *testing.T) {
 		t.Error("a call after the window refused")
 	}
 }
+
+func TestLimiterForgetsKeysOnceTheirWindowPasses(t *testing.T) {
+	l := New(1, time.Minute)
+	now := time.Now()
+	for _, key := range []string{"a", "b", "c"} {
+		l.Allow(key, now)
+	}
+	l.Allow("d", now.Add(3*time.Minute))
+	if len(l.recent) != 1 {
+		t.Errorf("the limiter holds %d keys after their windows passed", len(l.recent))
+	}
+}

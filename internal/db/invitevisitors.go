@@ -91,7 +91,11 @@ func (iv *Invitations) visitorGive(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	key := r.PathValue("key")
-	if err := iv.limits.check(address, key, now); err != nil {
+	g, err := iv.s.Model().visitorRSVPEvent(key, now)
+	if err == nil {
+		err = iv.limits.check(address, g, now)
+	}
+	if err != nil {
 		serve.Error(w, r, err)
 		return
 	}
@@ -281,7 +285,11 @@ func (iv *Invitations) visitorRSVP(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	key := r.PathValue("key")
-	if err := iv.limits.check(address, key, now); err != nil {
+	g, err := iv.s.Model().visitorRSVPEvent(key, now)
+	if err == nil {
+		err = iv.limits.check(address, g, now)
+	}
+	if err != nil {
 		serve.Error(w, r, err)
 		return
 	}

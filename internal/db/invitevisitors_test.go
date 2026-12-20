@@ -7,11 +7,14 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"heliosian/internal/intercept"
+	"heliosian/internal/ratelimit"
+	"heliosian/internal/store"
 	"heliosian/internal/stripe"
 	"heliosian/internal/testkit/mailtest"
 )
@@ -402,4 +405,38 @@ func TestSchoolPlusTagsDoNotAnswerAsOutsideGuestsOfTheBaseAddress(t *testing.T) 
 
 func mailNormalizeForTest(address string) string {
 	return strings.ToLower(strings.TrimSpace(address))
+}
+
+func TestVisitorLimitsCountAnInvitationWhateverItsSpelling(t *testing.T) {
+	h := newVisitorHarness(t)
+	h.iv.limits = visitorLimits{mu: &sync.Mutex{}, byAddress: ratelimit.New(5, time.Hour), byGroup: ratelimit.New(1, time.Hour)}
+	answer := func(key, email string) int {
+		raw, _ := json.Marshal(map[string]any{"name": "Sam Rivera", "email": email, "answer": "no"})
+		rec := httptest.NewRecorder()
+		h.mux.ServeHTTP(rec, httptest.NewRequest("POST", "/open/invitation/"+key+"/rsvp", strings.NewReader(string(raw))))
+		return rec.Code
+	}
+	if got := answer("spring-gala", "a@example.com"); got != http.StatusOK {
+		t.Fatalf("the first answer is %d", got)
+	}
+	for _, key := range []string{"spring-gala", "Spring-Gala", "%20spring-gala", gala} {
+		if got := answer(key, "b@example.com"); got != http.StatusTooManyRequests {
+			t.Errorf("an answer to %q past the invitation's limit is %d", key, got)
+		}
+	}
+}
+
+func TestVisitorLimitsChargeNothingWhenOneRefuses(t *testing.T) {
+	limits := visitorLimits{mu: &sync.Mutex{}, byAddress: ratelimit.New(1, time.Hour), byGroup: ratelimit.New(1, time.Hour)}
+	now := time.Now()
+	full, other := store.Row{"id": "grp1"}, store.Row{"id": "grp2"}
+	if err := limits.check("a@example.com", full, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := limits.check("b@example.com", full, now); err == nil {
+		t.Fatal("a full invitation took another answer")
+	}
+	if err := limits.check("b@example.com", other, now); err != nil {
+		t.Errorf("an answer the full invitation refused was counted against its address: %v", err)
+	}
 }
