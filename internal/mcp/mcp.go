@@ -38,7 +38,7 @@ Use helios_write for updates the person asks for, after checking the current row
 
 func Register(mux, api *http.ServeMux, deps Deps) {
 	s := &Server{deps: deps}
-	s.server = sdk.NewServer(&sdk.Implementation{Name: "helios-school", Title: "Helios School", Description: about, Version: "1"}, &sdk.ServerOptions{Instructions: instructions})
+	s.server = sdk.NewServer(&sdk.Implementation{Name: "helios-school", Title: "Helios School", Description: about, Version: "1"}, &sdk.ServerOptions{Instructions: instructions, Capabilities: &sdk.ServerCapabilities{Logging: &sdk.LoggingCapabilities{}, Tools: &sdk.ToolCapabilities{}}})
 	s.addTools()
 	s.handler = sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return s.server }, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {

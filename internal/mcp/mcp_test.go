@@ -1,13 +1,16 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -688,5 +691,54 @@ func TestACodeBelongsToThePersonWhoApprovedIt(t *testing.T) {
 	g.Person = "perSomeoneElse"
 	if status, out := f.exchange(t, client, auth.Seal([]byte("test"), approvalPurpose, g), verifier); status != http.StatusBadRequest || out["error"] != "invalid_grant" {
 		t.Fatalf("a code approved by the address's former owner answered %d: %v", status, out)
+	}
+}
+
+type methodRecorder struct {
+	token   string
+	mu      sync.Mutex
+	methods []string
+}
+
+func (m *methodRecorder) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Body != nil {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			return nil, err
+		}
+		var msg struct {
+			Method string `json:"method"`
+		}
+		json.Unmarshal(body, &msg)
+		m.mu.Lock()
+		m.methods = append(m.methods, msg.Method)
+		m.mu.Unlock()
+		r.Body = io.NopCloser(bytes.NewReader(body))
+	}
+	return bearerTransport(m.token).RoundTrip(r)
+}
+
+func TestAClientOpensNoListenStreamForAToolListThatNeverChanges(t *testing.T) {
+	f := setup(t)
+	recorder := &methodRecorder{token: f.token(t)}
+	client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "1"}, &sdk.ClientOptions{ToolListChangedHandler: func(context.Context, *sdk.ToolListChangedRequest) {}})
+	session, err := client.Connect(context.Background(), &sdk.StreamableClientTransport{
+		Endpoint:   f.server.URL + "/mcp",
+		HTTPClient: &http.Client{Transport: recorder},
+		MaxRetries: -1,
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { session.Close() })
+	if caps := session.InitializeResult().Capabilities; caps.Tools == nil || caps.Tools.ListChanged {
+		t.Fatalf("the server offers tools %+v, want tools without list changes", caps.Tools)
+	}
+	callTool(t, session, "helios_whoami", nil)
+	time.Sleep(100 * time.Millisecond)
+	recorder.mu.Lock()
+	defer recorder.mu.Unlock()
+	if slices.Contains(recorder.methods, "subscriptions/listen") {
+		t.Fatalf("the client opened a listen stream: %v", recorder.methods)
 	}
 }
