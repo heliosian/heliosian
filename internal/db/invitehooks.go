@@ -423,7 +423,7 @@ func (iv *Invitations) extGuest(w http.ResponseWriter, r *http.Request) {
 	join := guestMembership(c.group, c.person, Edit{Insert: "MEMBER", Row: map[string]any{"group": c.group["id"], "person": guest, "member": "yes", "guest_of": c.person, "added_by": c.person, "added": stamp(at)}})
 	if row, ok := m.Table("MEMBER").Find(c.group["id"], guest); ok && c.group["kind"] == "activity" {
 		ownGuest := row["guest_of"] == c.person
-		if memberAs(row) == "excluded" || row["invited"] == "excluded" && !ownGuest {
+		if row["member"] == "excluded" || row["invited"] == "excluded" && !ownGuest {
 			serve.Error(w, r, access.Forbidden("the hosts kept this person off the guest list"))
 			return
 		}
@@ -432,11 +432,11 @@ func (iv *Invitations) extGuest(w http.ResponseWriter, r *http.Request) {
 		delete(join.Cells, "person")
 	}
 	if row, ok := m.Table("MEMBER").Find(c.group["id"], guest); ok && c.group["kind"] != "activity" {
-		if memberAs(row) == "excluded" || memberAs(row) == "cancelled" && row["guest_of"] != c.person {
+		if row["member"] == "excluded" || row["member"] == "cancelled" && row["guest_of"] != c.person {
 			serve.Error(w, r, access.Forbidden("the hosts kept this person off the guest list"))
 			return
 		}
-		if memberAs(row) == "cancelled" {
+		if row["member"] == "cancelled" {
 			join = guestMembership(c.group, c.person, Edit{Set: row["id"], Cells: map[string]any{"member": "yes"}})
 		}
 	}

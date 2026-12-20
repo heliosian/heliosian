@@ -184,7 +184,7 @@ func (m *Model) queueCounts() modelQueues {
 	searchTable, _ := Lookup("SEARCH")
 	for _, row := range m.generated(searchTable).rows {
 		table, _ := TableOf(row["target"])
-		byTable.add(&search, table, !strings.EqualFold(row["made"], "yes"))
+		byTable.add(&search, table, row["made"] != "Yes")
 	}
 	byTable.finish(&search, func(table string) string {
 		return `(from SEARCH @s (where (not made) (exists ` + table + ` (= id @s.target))))`
@@ -193,7 +193,7 @@ func (m *Model) queueCounts() modelQueues {
 	photos := queueCount{Name: "photos", About: "photos whose re-encode, crop and thumbnail are not made for the current original and box", Query: `(from PHOTO (where (not ready)))`}
 	for _, row := range m.Table("PHOTO").All() {
 		photos.Total++
-		if !strings.EqualFold(row["ready"], "yes") {
+		if row["ready"] != "Yes" {
 			photos.Pending++
 		}
 	}

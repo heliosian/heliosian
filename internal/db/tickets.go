@@ -95,7 +95,7 @@ func (m *Model) rsvpGuestEdits(event store.Row, by string, ask rsvpGuest, now ti
 	}
 	brought := 0
 	for _, row := range m.Table("MEMBER").Referencing("group", event["id"]) {
-		if row["guest_of"] != by || memberAs(row) != "yes" {
+		if row["guest_of"] != by || row["member"] != "yes" {
 			continue
 		}
 		if strings.EqualFold(m.nameOf(row["person"]), name) {
@@ -223,7 +223,7 @@ func (m *Model) placesTaken(ticket string) int {
 	g := store.Row{"id": ticket}
 	n := 0
 	for _, row := range m.Table("MEMBER").Referencing("group", ticket) {
-		if p, billed := m.paymentFor(g, row["person"]); memberAs(row) == "yes" && (!billed || !m.tentative(p)) {
+		if p, billed := m.paymentFor(g, row["person"]); row["member"] == "yes" && (!billed || !m.tentative(p)) {
 			n++
 		}
 	}
@@ -235,7 +235,7 @@ func (m *Model) declined(p store.Row) bool {
 	t, _ := m.Table("GROUP").Get(p["group"])
 	event, _ := m.Table("GROUP").Get(t["parent"])
 	no, ok := m.Table("MEMBER").Find(event["rsvp_no"], p["for"])
-	if event["rsvp_no"] == "" || !ok || memberAs(no) != "yes" {
+	if event["rsvp_no"] == "" || !ok || no["member"] != "yes" {
 		return false
 	}
 	at, err := cells.WhenIn(no["added"], School)
@@ -246,7 +246,7 @@ func (m *Model) declined(p store.Row) bool {
 func (m *Model) ticketsHeld(event, person string) int {
 	held := 0
 	for _, t := range m.Table("GROUP").Referencing("parent", event) {
-		if row, ok := m.Table("MEMBER").Find(t["id"], person); t["kind"] == "ticket" && ok && memberAs(row) == "yes" {
+		if row, ok := m.Table("MEMBER").Find(t["id"], person); t["kind"] == "ticket" && ok && row["member"] == "yes" {
 			held++
 		}
 	}
@@ -273,7 +273,7 @@ func (iv *Invitations) rsvpTicketNotice(m *Model, g store.Row, person string, l 
 		if ticket["kind"] != "ticket" {
 			continue
 		}
-		if row, ok := m.Table("MEMBER").Find(ticket["id"], person); ok && memberAs(row) == "yes" {
+		if row, ok := m.Table("MEMBER").Find(ticket["id"], person); ok && row["member"] == "yes" {
 			payment, billed := m.paymentFor(ticket, person)
 			if !billed || payment["status"] == "paid" {
 				return false
@@ -482,7 +482,7 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 
 func (m *Model) ownGuest(event, person, by string) bool {
 	row, ok := m.Table("MEMBER").Find(event, person)
-	return ok && memberAs(row) == "yes" && row["guest_of"] == by
+	return ok && row["member"] == "yes" && row["guest_of"] == by
 }
 
 func (m *Model) ticketRoom(t store.Row, taking, cents int, held map[string]int) error {
@@ -839,7 +839,7 @@ func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row,
 	unpaidTicket := false
 	for _, t := range m.sold(g["id"], "ticket") {
 		for _, mem := range m.Table("MEMBER").Referencing("group", t["id"]) {
-			if memberAs(mem) != "yes" || (mem["added_by"] != buyer && mem["person"] != buyer) {
+			if mem["member"] != "yes" || (mem["added_by"] != buyer && mem["person"] != buyer) {
 				continue
 			}
 			lines = append(lines, fmt.Sprintf("%s · %s", m.placeName(mem["person"]), t["name"]))

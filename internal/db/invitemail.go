@@ -114,8 +114,7 @@ func (iv *Invitations) autoInvite(ctx context.Context) {
 	m := iv.s.Model()
 	now := time.Now()
 	for _, g := range m.Table("GROUP").All() {
-		auto, _ := cells.YesNo(g["auto_invite"], false)
-		if !auto || !slices.Contains(guestListKinds, g["kind"]) || g["status"] != "open" || m.ended(g, now) {
+		if g["auto_invite"] != "Yes" || !slices.Contains(guestListKinds, g["kind"]) || g["status"] != "open" || m.ended(g, now) {
 			continue
 		}
 		pending := m.pendingOf(g["id"])
@@ -745,7 +744,7 @@ func (iv *Invitations) react(ctx context.Context, d delivery) {
 	m := iv.s.Model()
 	switch c.Table {
 	case "MEMBER":
-		if memberAs(c.New) != "yes" || (c.Old != nil && memberAs(c.Old) == "yes") {
+		if c.New["member"] != "yes" || (c.Old != nil && c.Old["member"] == "yes") {
 			return
 		}
 		person := c.New["person"]
@@ -797,7 +796,7 @@ func (m *Model) freeHolding(d delivery) (store.Row, bool) {
 	}
 	var group, person string
 	switch {
-	case c.Table == "MEMBER" && memberAs(c.New) == "yes" && (c.Old == nil || memberAs(c.Old) != "yes"):
+	case c.Table == "MEMBER" && c.New["member"] == "yes" && (c.Old == nil || c.Old["member"] != "yes"):
 		group, person = c.New["group"], c.New["person"]
 	case c.Table == "PAYMENT" && c.Old != nil && c.Old["status"] == "" && c.New["status"] == "cancelled":
 		group, person = c.New["group"], c.New["for"]
@@ -809,7 +808,7 @@ func (m *Model) freeHolding(d delivery) (store.Row, bool) {
 		return nil, false
 	}
 	row, held := m.Table("MEMBER").Find(group, person)
-	if _, billed := m.paymentFor(t, person); !held || billed || memberAs(row) != "yes" {
+	if _, billed := m.paymentFor(t, person); !held || billed || row["member"] != "yes" {
 		return nil, false
 	}
 	return row, true
@@ -961,7 +960,7 @@ func (iv *Invitations) tellHosts(ctx context.Context, m *Model, g store.Row, per
 	yes := 0
 	if g["rsvp_yes"] != "" {
 		for _, row := range m.Table("MEMBER").Referencing("group", g["rsvp_yes"]) {
-			if memberAs(row) == "yes" {
+			if row["member"] == "yes" {
 				yes++
 				if g["rsvp_style"] == "party" {
 					yes += reservedSeats(row) - 1

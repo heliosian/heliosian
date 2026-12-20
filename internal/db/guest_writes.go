@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"heliosian/internal/access"
-	"heliosian/internal/cells"
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
 )
@@ -61,7 +60,7 @@ func stageGuestRemoval(s *Store, tx *store.Tx[Model], env Env, g store.Row, pers
 	column := "member"
 	state := "excluded"
 	if g["kind"] == "activity" {
-		if memberAs(row) == "yes" {
+		if row["member"] == "yes" {
 			return nil, access.Refuse(http.StatusConflict, "cancel the sign-up in hca-team to leave the guest list")
 		}
 		column = "invited"
@@ -75,7 +74,7 @@ func stageGuestRemoval(s *Store, tx *store.Tx[Model], env Env, g store.Row, pers
 		if err != nil {
 			return nil, err
 		}
-		if !runs && memberAs(row) != "excluded" {
+		if !runs && row["member"] != "excluded" {
 			state = "cancelled"
 		}
 	}
@@ -134,7 +133,7 @@ func (iv *Invitations) changeGuestEmail(ctx context.Context, _ *Model, env Env, 
 		}
 		edit := Edit{Insert: "PERSON_EMAIL", Row: map[string]any{"person": ask.Person, "address": address, "primary": true, "source": "guest"}}
 		for _, row := range m.Table("PERSON_EMAIL").Referencing("person", ask.Person) {
-			if primary, _ := cells.YesNo(row["primary"], false); primary {
+			if row["primary"] == "Yes" {
 				edit = Edit{Set: row["id"], Cells: map[string]any{"address": address}}
 			}
 		}

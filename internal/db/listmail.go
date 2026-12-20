@@ -146,7 +146,7 @@ func (m *Model) visitorPersonAt(address string) string {
 
 func (m *Model) addressOf(person string) string {
 	for _, e := range m.Shown("PERSON_EMAIL").Referencing("person", person) {
-		if primary, _ := cells.YesNo(e["primary"], false); primary {
+		if e["primary"] == "Yes" {
 			return e["address"]
 		}
 	}
@@ -498,7 +498,7 @@ func (m *Model) unsubscribed(g store.Row, person string) bool {
 		return false
 	}
 	row, ok := m.Table("MEMBER").Find(g["unsubscribed"], person)
-	return ok && memberAs(row) == "yes"
+	return ok && row["member"] == "yes"
 }
 
 func (m *Model) unsubscribeEdits(g store.Row, person, note string) []Edit {

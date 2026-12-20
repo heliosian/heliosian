@@ -265,7 +265,7 @@ func (m *Model) checkSeatRSVPChange(c Change) error {
 			return nil
 		}
 		n, err := strconv.Atoi(row["seats"])
-		if err != nil || n < 1 || n > seatLimit || memberAs(row) != "yes" || len(m.Table("GROUP").Referencing("rsvp_yes", row["group"])) == 0 {
+		if err != nil || n < 1 || n > seatLimit || row["member"] != "yes" || len(m.Table("GROUP").Referencing("rsvp_yes", row["group"])) == 0 {
 			return access.Invalid("only a Going membership can reserve between 1 and %d seats", seatLimit)
 		}
 	case "GROUP":

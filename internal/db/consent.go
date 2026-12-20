@@ -182,7 +182,7 @@ func (m *Model) consentWrites(responses []map[string]string) ([]Edit, error) {
 		parents := 0
 		listed, shareAddress, sharePhone := true, true, true
 		for _, row := range m.Table("MEMBER").Referencing("group", g["id"]) {
-			if memberAs(row) != "yes" || students[row["person"]] {
+			if row["member"] != "yes" || students[row["person"]] {
 				continue
 			}
 			parents++
@@ -206,7 +206,7 @@ func (m *Model) consentWrites(responses []map[string]string) ([]Edit, error) {
 func appendChanges(writes []Edit, row store.Row, want map[string]string) []Edit {
 	cells := map[string]any{}
 	for _, column := range slices.Sorted(maps.Keys(want)) {
-		if !strings.EqualFold(row[column], want[column]) {
+		if row[column] != want[column] {
 			cells[column] = want[column]
 		}
 	}

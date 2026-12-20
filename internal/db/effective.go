@@ -8,7 +8,6 @@ import (
 	"strings"
 	"sync"
 
-	"heliosian/internal/cells"
 	"heliosian/internal/store"
 )
 
@@ -163,10 +162,6 @@ type generatedSet struct {
 	by      map[string]map[string][]store.Row
 }
 
-func memberAs(row store.Row) string {
-	return strings.ToLower(strings.TrimSpace(row["member"]))
-}
-
 func keptOffState(member, invited, kind string) bool {
 	return member == "excluded" || member == "cancelled" && (kind == "event" || kind == "party") || invited == "excluded" && member != "yes"
 }
@@ -174,7 +169,7 @@ func keptOffState(member, invited, kind string) bool {
 func (m *Model) directMemberCount(group string) int {
 	count := 0
 	for _, row := range m.Table("MEMBER").Referencing("group", group) {
-		if memberAs(row) == "yes" {
+		if row["member"] == "yes" {
 			count++
 		}
 	}
@@ -364,10 +359,10 @@ func (r *membershipResolver) resolve(group string) map[string][]string {
 		if activity {
 			invited = row["invited"]
 		}
-		if keptOffState(memberAs(row), invited, g["kind"]) {
+		if keptOffState(row["member"], invited, g["kind"]) {
 			excluded[row["person"]] = true
 		}
-		if memberAs(row) == "yes" {
+		if row["member"] == "yes" {
 			out[row["person"]] = append(out[row["person"]], "member")
 		}
 	}
@@ -376,7 +371,7 @@ func (r *membershipResolver) resolve(group string) map[string][]string {
 	for _, rule := range rules {
 		selected := r.selectRule(group, rule)
 		for person := range selected {
-			if exclude, _ := cells.YesNo(rule["exclude"], false); exclude {
+			if rule["exclude"] == "Yes" {
 				excluded[person] = true
 				continue
 			}
@@ -416,7 +411,7 @@ func (r *membershipResolver) selectRule(group string, rule store.Row) map[string
 				s[person] = true
 			}
 		}
-		if under, _ := cells.YesNo(rule["under"], false); under {
+		if rule["under"] == "Yes" {
 			r.reads[readKey{readGroup, target}] = true
 			for _, g := range m.Shown("GROUP").groupsUnder(target) {
 				r.reads[readKey{readGroup, g}] = true
@@ -473,7 +468,7 @@ func (r *membershipResolver) selectRule(group string, rule store.Row) map[string
 	if picked == nil {
 		return map[string]bool{}
 	}
-	if how := strings.ToLower(strings.TrimSpace(rule["replace_with"])); how != "" {
+	if how := rule["replace_with"]; how != "" {
 		r.reads[readKey{kind: readHouseholds}] = true
 		picked = m.replaceWith(picked, how)
 	}
@@ -532,7 +527,7 @@ func (m *Model) students() map[string]bool {
 		return out
 	}
 	for _, row := range m.Table("MEMBER").Referencing("group", g["id"]) {
-		if memberAs(row) == "yes" {
+		if row["member"] == "yes" {
 			out[row["person"]] = true
 		}
 	}
@@ -542,7 +537,7 @@ func (m *Model) students() map[string]bool {
 func (m *Model) familiesOf(person string) []string {
 	out := []string{}
 	for _, row := range m.Shown("MEMBER").Referencing("person", person) {
-		if memberAs(row) != "yes" {
+		if row["member"] != "yes" {
 			continue
 		}
 		if g, ok := m.Shown("GROUP").Get(row["group"]); ok && g["kind"] == "family" {
@@ -555,7 +550,7 @@ func (m *Model) familiesOf(person string) []string {
 func (m *Model) familyPeople(family string) []string {
 	out := []string{}
 	for _, row := range m.Shown("MEMBER").Referencing("group", family) {
-		if memberAs(row) == "yes" {
+		if row["member"] == "yes" {
 			out = append(out, row["person"])
 		}
 	}

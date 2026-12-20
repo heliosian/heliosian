@@ -628,7 +628,7 @@ func (m *Model) visitorReplyEdits(g store.Row, replies []extReply, people map[st
 
 func (m *Model) visitorListing(g store.Row, person, at string) []Edit {
 	row, member := m.Table("MEMBER").Find(g["id"], person)
-	if member && memberAs(row) == "cancelled" {
+	if member && row["member"] == "cancelled" {
 		return []Edit{{Set: row["id"], Cells: map[string]any{"member": "yes", "added": at}}}
 	}
 	if m.effectivelyIn(g["id"], person) {

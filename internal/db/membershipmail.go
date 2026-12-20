@@ -58,8 +58,8 @@ func placeChanges(c Change, env Env) []placeChange {
 		if row == nil {
 			row = c.Old
 		}
-		was := c.Old != nil && memberAs(c.Old) == "yes"
-		is := c.New != nil && memberAs(c.New) == "yes"
+		was := c.Old != nil && c.Old["member"] == "yes"
+		is := c.New != nil && c.New["member"] == "yes"
 		place := placeChange{group: row["group"], person: row["person"], actor: env.Viewer, note: row["note"]}
 		switch {
 		case is && !was:
@@ -175,7 +175,7 @@ func (m *Model) leadsOf(g store.Row, person string) bool {
 		return false
 	}
 	row, ok := m.Table("MEMBER").Find(g["leads"], person)
-	return ok && memberAs(row) == "yes"
+	return ok && row["member"] == "yes"
 }
 
 func (m *Model) nameOf(person string) string {

@@ -707,7 +707,7 @@ func TestNobodyPaysForAPickOfWhatIsOffSale(t *testing.T) {
 	if rec, _ := h.buy(rowan, map[string]any{"tickets": []map[string]any{{"type": ts.pwyw, "person": parent}}}); rec.Code != http.StatusOK {
 		t.Fatalf("replacing a pick of a ticket off sale answered %d %s", rec.Code, rec.Body)
 	}
-	if row, ok := h.s.Model().Table("MEMBER").Find(ts.adult, parent); ok && memberAs(row) == "yes" {
+	if row, ok := h.s.Model().Table("MEMBER").Find(ts.adult, parent); ok && row["member"] == "yes" {
 		t.Error("the pick of the ticket off sale is still held")
 	}
 	if p, _ := h.s.Model().Table("PAYMENT").Get(owed[0]["id"]); p["status"] != "cancelled" {

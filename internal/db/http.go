@@ -306,7 +306,7 @@ func (m *Model) activePerson(id string) store.Row {
 	if p["deactivated"] != "" {
 		return nil
 	}
-	if hidden, _ := cells.YesNo(p["hidden"], false); hidden {
+	if p["hidden"] == "Yes" {
 		return nil
 	}
 	return p

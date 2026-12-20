@@ -279,8 +279,7 @@ func itemCells(it CalendarItem) map[string]any {
 
 func sameCell(old string, want any) bool {
 	if b, ok := want.(bool); ok {
-		yes, err := cells.YesNo(old, false)
-		return err == nil && yes == b
+		return (old == "Yes") == b
 	}
 	return strings.TrimSpace(old) == strings.TrimSpace(fmt.Sprint(want))
 }

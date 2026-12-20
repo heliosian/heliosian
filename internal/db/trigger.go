@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"heliosian/internal/access"
-	"heliosian/internal/cells"
 	"heliosian/internal/store"
 )
 
@@ -202,7 +201,7 @@ func groupSlugMoved(m *Model, c Change) ([]Edit, error) {
 }
 
 func oneAnswer(m *Model, c Change) ([]Edit, error) {
-	if c.New == nil || memberAs(c.New) != "yes" || (c.Old != nil && memberAs(c.Old) == "yes") {
+	if c.New == nil || c.New["member"] != "yes" || (c.Old != nil && c.Old["member"] == "yes") {
 		return nil, nil
 	}
 	groups := m.Table("GROUP")
@@ -482,7 +481,7 @@ func (m *Model) familyName(group string) string {
 	order := []string{}
 	for _, first := range []bool{true, false} {
 		for _, row := range m.Table("MEMBER").Referencing("group", group) {
-			if memberAs(row) == "yes" && students[row["person"]] == first {
+			if row["member"] == "yes" && students[row["person"]] == first {
 				order = append(order, row["person"])
 			}
 		}
@@ -518,8 +517,7 @@ func (m *Model) familyName(group string) string {
 }
 
 func named(p store.Row) bool {
-	hidden, _ := cells.YesNo(p["hidden"], false)
-	return !hidden && p["deactivated"] == "" && (p["source"] == "guest" || strings.EqualFold(p["consent"], "listed"))
+	return p["hidden"] != "Yes" && p["deactivated"] == "" && (p["source"] == "guest" || p["consent"] == "listed")
 }
 
 func photoNotReady(_ *Model, c Change) ([]Edit, error) {
@@ -633,7 +631,7 @@ func schoolGroups(m *Model, c Change) ([]Edit, error) {
 			continue
 		}
 		delete(want, row["group"])
-		if memberAs(row) != "yes" {
+		if row["member"] != "yes" {
 			writes = append(writes, Edit{Set: row["id"], Cells: map[string]any{"member": "yes"}})
 		}
 	}

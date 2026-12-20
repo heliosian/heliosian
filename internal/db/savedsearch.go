@@ -87,7 +87,7 @@ func (m *Model) savedSearchICS(ctx context.Context, token, origin string, now ti
 	c := mail.Calendar{Product: "Helios When", Method: mail.MethodPublish, Name: row["name"], TimeZone: School.String(), Stamp: now}
 	for _, id := range result.IDs {
 		g := result.Resources["GROUP"][id]
-		allDay, _ := cells.YesNo(g["all_day"], false)
+		allDay := g["all_day"] == "Yes"
 		start, err := parseMoment(g["start"])
 		if err != nil {
 			return nil, true, err

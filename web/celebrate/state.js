@@ -1,4 +1,4 @@
-import {googleCalendarLink, parseWhen} from '/datecard.js';
+import {googleCalendarLink, parseWhen, sameDay} from '/datecard.js';
 import {api, visitor, pictureRoot} from '/api.js';
 import {queries, rowsOf} from '/rail.js';
 import {availabilityOf, offSaleWords} from '/calendar.js';
@@ -674,10 +674,6 @@ export function matches(p, query) {
 const dayFormat = new Intl.DateTimeFormat('en-US', {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
 const longDayFormat = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
 const timeFormat = new Intl.DateTimeFormat('en-US', {hour: 'numeric', minute: '2-digit'});
-
-function sameDay(a, b) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
 
 export function whenParts(p) {
   const start = parseWhen(p.start);

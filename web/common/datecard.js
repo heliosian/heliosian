@@ -38,8 +38,8 @@ export function timeRange(from, to) {
   return `${a} – ${b}`;
 }
 
-function sameDay(a, b) {
-  return a.date.toDateString() === b.date.toDateString();
+export function sameDay(a, b) {
+  return a.toDateString() === b.toDateString();
 }
 
 export function googleCalendarLink({title, start, end, allDay = false, location = '', details = ''}) {
@@ -73,7 +73,7 @@ export function dateCard({start, end, allDay = false, location = '', add = '', y
     return null;
   }
   const to = parseWhen(end) || from;
-  const span = !sameDay(from, to);
+  const span = !sameDay(from.date, to.date);
   const timed = !allDay && from.hasTime;
   const card = el('div', 'hero-date' + (span ? ' is-span' : ''));
   const tile = (when, cls) => {

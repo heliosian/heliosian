@@ -131,17 +131,17 @@ func (iv *Invitations) writeGuests(ctx context.Context, actor access.Actor, edit
 				if !ok || row["group"] != group {
 					continue
 				}
-				if memberAs(row) == "yes" && edit.Cells["member"] == "" {
+				if row["member"] == "yes" && edit.Cells["member"] == "" {
 					return access.Refuse(http.StatusConflict, "this guest signed up while being restored; try again")
 				}
-				if memberAs(row) != "excluded" && row["invited"] != "excluded" {
+				if row["member"] != "excluded" && row["invited"] != "excluded" {
 					continue
 				}
 				runs, err := m.passes(ctx, Env{Viewer: from, Now: env.Now}, "GROUP", group, "(runs_list @row)")
 				if err != nil {
 					return err
 				}
-				if !runs && (memberAs(row) == "excluded" || row["guest_of"] != from) {
+				if !runs && (row["member"] == "excluded" || row["guest_of"] != from) {
 					return access.Forbidden("the hosts kept this person off the guest list")
 				}
 			}
@@ -253,7 +253,7 @@ func (m *Model) answerOf(g store.Row, person string) string {
 		if g[a.column] == "" {
 			continue
 		}
-		if row, ok := m.Table("MEMBER").Find(g[a.column], person); ok && memberAs(row) == "yes" {
+		if row, ok := m.Table("MEMBER").Find(g[a.column], person); ok && row["member"] == "yes" {
 			return a.word
 		}
 	}
@@ -278,7 +278,7 @@ func (m *Model) hostsOf(g store.Row) []string {
 
 func (m *Model) keptOff(g store.Row, person string) bool {
 	row, ok := m.Table("MEMBER").Find(g["id"], person)
-	return ok && keptOffState(memberAs(row), row["invited"], g["kind"])
+	return ok && keptOffState(row["member"], row["invited"], g["kind"])
 }
 
 func (m *Model) onList(g store.Row, person string) bool {
@@ -721,10 +721,10 @@ func (iv *Invitations) addGuests(ctx context.Context, m *Model, env Env, actor a
 	for _, p := range people {
 		if !strings.HasPrefix(p, "@") {
 			if row, ok := m.Table("MEMBER").Find(g["id"], p); ok {
-				excluded := memberAs(row) == "excluded" || row["invited"] == "excluded"
-				restore := memberAs(row) == "excluded" && runs
-				ownGuest := memberAs(row) != "excluded" && row["guest_of"] == env.Viewer
-				if g["kind"] != "activity" && memberAs(row) == "cancelled" {
+				excluded := row["member"] == "excluded" || row["invited"] == "excluded"
+				restore := row["member"] == "excluded" && runs
+				ownGuest := row["member"] != "excluded" && row["guest_of"] == env.Viewer
+				if g["kind"] != "activity" && row["member"] == "cancelled" {
 					own, err := m.passes(ctx, env, "PERSON", p, "(self_or_household @row)")
 					if err != nil {
 						return sentAnswer{}, err
@@ -735,13 +735,13 @@ func (iv *Invitations) addGuests(ctx context.Context, m *Model, env Env, actor a
 					if !excluded && m.effectivelyIn(g["id"], p) {
 						continue
 					}
-					active := memberAs(row) == "yes" || row["invited"] == "yes" && memberAs(row) != "excluded"
+					active := row["member"] == "yes" || row["invited"] == "yes" && row["member"] != "excluded"
 					restore = (!excluded || runs || ownGuest) && !active
 				}
 				if restore {
 					joined := guestMembership(g, env.Viewer, Edit{Set: row["id"], Cells: map[string]any{"member": "yes", "added_by": env.Viewer, "added": at}, server: runs})
 					if g["kind"] == "activity" {
-						if memberAs(row) == "excluded" {
+						if row["member"] == "excluded" {
 							joined.Cells["member"] = ""
 						}
 						if !ownGuest {

@@ -378,7 +378,7 @@ func personGenerated(row store.Row, origin func(app string) string) {
 
 func groupGenerated(row store.Row, origin func(app string) string) {
 	groupLinks(row, origin)
-	if !strings.EqualFold(row["kind"], "family") {
+	if row["kind"] != "family" {
 		row["address"] = overrideOr(row, "address")
 		row["phone"] = overrideOr(row, "phone")
 		return
@@ -388,7 +388,7 @@ func groupGenerated(row store.Row, origin func(app string) string) {
 }
 
 func emailGenerated(row store.Row, _ func(app string) string) {
-	row["guest"] = cells.YesNoCell(strings.EqualFold(strings.TrimSpace(row["source"]), "guest"))
+	row["guest"] = cells.YesNoCell(row["source"] == "guest")
 }
 
 func photoGenerated(row store.Row, _ func(app string) string) {
@@ -399,7 +399,7 @@ func photoGenerated(row store.Row, _ func(app string) string) {
 }
 
 func consented(row map[string]string, name string) string {
-	if !strings.EqualFold(row[name+"_consent"], "shared") {
+	if row[name+"_consent"] != "shared" {
 		return ""
 	}
 	return overrideOr(row, name)
@@ -421,10 +421,7 @@ func checkEmails(people Sheet) error {
 		if strings.Contains(row["address"], ".noemail") {
 			return fmt.Errorf("PERSON_EMAIL: %q is a placeholder for no address", row["address"])
 		}
-		primary, err := cells.YesNo(row["primary"], false)
-		if err != nil {
-			return err
-		}
+		primary := row["primary"] == "Yes"
 		if _, seen := primaries[row["person"]]; !seen {
 			primaries[row["person"]] = 0
 		}
@@ -572,7 +569,7 @@ func checkGroupCycles(groups Sheet) error {
 		if r["within"] != "" {
 			edges[r["group"]] = append(edges[r["group"]], r["within"])
 		}
-		if under, _ := cells.YesNo(r["under"], false); under && r["target"] != "" {
+		if r["under"] == "Yes" && r["target"] != "" {
 			edges[r["group"]] = append(edges[r["group"]], view.groupsUnder(r["target"])...)
 		}
 	}

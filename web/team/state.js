@@ -1,4 +1,4 @@
-import {parseWhen} from '/datecard.js';
+import {parseWhen, sameDay} from '/datecard.js';
 import {api} from '/api.js';
 import {queries, rowsOf} from '/rail.js';
 import {directory, emailOf, photoOf} from '/directory.js';
@@ -351,10 +351,6 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numer
 const timeFormat = new Intl.DateTimeFormat('en-US', {hour: 'numeric', minute: '2-digit'});
 const longFormat = new Intl.DateTimeFormat('en-US', {month: 'long', day: 'numeric', year: 'numeric'});
 
-function sameDay(a, b) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
 export function whenParts(node) {
   if (node.timing) {
     return {words: node.timing};
@@ -371,19 +367,8 @@ export function whenParts(node) {
 }
 
 export function whenLabel(node) {
-  if (node.timing) {
-    return node.timing;
-  }
-  const start = parseWhen(node.start);
-  if (!start) {
-    return '';
-  }
-  const end = parseWhen(node.end);
-  if (end && !sameDay(start.date, end.date)) {
-    return `${dateFormat.format(start.date)} – ${dateFormat.format(end.date)}`;
-  }
-  const day = dayFormat.format(start.date);
-  return start.hasTime ? `${day} @ ${timeFormat.format(start.date)}` : day;
+  const w = whenParts(node);
+  return w.words || (w.time ? `${w.day} @ ${w.time}` : w.day || '');
 }
 
 export function formatWhen(date, withTime) {

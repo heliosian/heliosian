@@ -154,7 +154,7 @@ func (m *Model) visitorAnswer() visitorAnswer {
 		a.add("parties", "GROUP", g, visitorPartyColumns)
 		for _, group := range []string{g["id"], g["waitlist"]} {
 			for _, mem := range m.Table("MEMBER").Referencing("group", group) {
-				if group != "" && memberAs(mem) == "yes" {
+				if group != "" && mem["member"] == "yes" {
 					a.add("tickets", "MEMBER", store.Row{"id": mem["id"], "group": group, "member": "yes"}, []string{"id", "group", "member"})
 				}
 			}

@@ -166,7 +166,7 @@ func (r *run) covers(group string, people *valueSet) bool {
 func (r *run) relatives() relatives {
 	member, _ := Lookup("MEMBER")
 	members, groups := r.table("MEMBER"), r.table("GROUP")
-	in := func(row store.Row) bool { return memberAs(row) == "yes" && r.readable(member, row) }
+	in := func(row store.Row) bool { return row["member"] == "yes" && r.readable(member, row) }
 	groupsOf := func(person string, is func(g store.Row) bool) []string {
 		out := []string{}
 		for _, row := range members.Referencing("person", person) {

@@ -3,6 +3,7 @@ package db
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,7 +22,11 @@ func (c Column) Check(raw string) error {
 	if c.Generated {
 		return fmt.Errorf("%s is generated, never stored", c.Name)
 	}
-	if strings.TrimSpace(raw) == "" {
+	blank := strings.TrimSpace(raw) == ""
+	if c.Kind == Enum || c.Kind == Bool {
+		blank = raw == ""
+	}
+	if blank {
 		if c.Required {
 			return fmt.Errorf("%s is required", c.Name)
 		}
@@ -39,12 +44,10 @@ func (c Column) check(raw string) error {
 	case Text:
 		return nil
 	case Enum:
-		for _, value := range c.Values {
-			if strings.EqualFold(v, value.Name) {
-				return nil
-			}
+		if !slices.Contains(c.ValueNames(), raw) {
+			return fmt.Errorf("%q is not one of %s", raw, strings.Join(c.ValueNames(), ", "))
 		}
-		return fmt.Errorf("%q is not one of %s", raw, strings.Join(c.ValueNames(), ", "))
+		return nil
 	case ID:
 		prefix, ok := ParseID(raw)
 		if !ok || prefix != c.Prefix {
@@ -54,8 +57,10 @@ func (c Column) check(raw string) error {
 	case Ref:
 		return c.reference(raw)
 	case Bool:
-		_, err := cells.YesNo(v, false)
-		return err
+		if raw != "Yes" && raw != "No" {
+			return fmt.Errorf("%q is not Yes, No, or blank", raw)
+		}
+		return nil
 	case Int:
 		if !wholeNumber.MatchString(v) {
 			return fmt.Errorf("%q is not a whole number", raw)
