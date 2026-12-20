@@ -138,8 +138,8 @@ func (m *Model) visitorPersonAt(address string) string {
 	address = mail.Normalize(address)
 	if local, domain, ok := strings.Cut(address, "@"); ok && slices.Contains(schoolDomains, domain) {
 		if base, _, tagged := strings.Cut(local, "+"); tagged && base != "" {
-			if person := m.PersonOf(base + "@" + domain); person != "" {
-				return person
+			if row, ok := m.Shown("PERSON_EMAIL").Find(base+"@"+domain, "No"); ok {
+				return row["person"]
 			}
 		}
 	}

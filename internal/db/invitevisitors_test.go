@@ -334,6 +334,72 @@ func TestVisitorsWithSchoolAddressesAnswerAsDirectoryPeople(t *testing.T) {
 	}
 }
 
+func TestHiddenAndUnconsentedSchoolPlusTagsStayOutsideGuests(t *testing.T) {
+	const directory = "per00000000002"
+	for _, state := range []map[string]any{{"hidden": true}, {"consent": "withheld"}} {
+		h := newVisitorHarness(t)
+		off := []Edit{}
+		for _, group := range []string{gala, "grp00000009103", "grp00000009104"} {
+			if row, ok := h.s.Model().Table("MEMBER").Find(group, directory); ok {
+				off = append(off, Edit{Delete: row["id"]})
+			}
+		}
+		apply(t, h.s, off)
+		apply(t, h.s, []Edit{{Set: directory, Cells: state}})
+		people := h.s.Model().Table("PERSON").Len()
+		rec := h.post(map[string]any{"name": "Jordan", "email": "jordan.whitfield+gala@heliosschool.org", "answer": "yes"})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("plus-tag RSVP with directory state %v: %d %s", state, rec.Code, rec.Body)
+		}
+		m := h.s.Model()
+		g, _ := m.Table("GROUP").Get(gala)
+		if m.answerOf(g, directory) != "" {
+			t.Errorf("directory state %v answered as the hidden person", state)
+		}
+		if _, listed := m.Table("MEMBER").Find(gala, directory); listed {
+			t.Errorf("directory state %v listed the hidden person", state)
+		}
+		if m.Table("PERSON").Len() != people+1 {
+			t.Errorf("directory state %v should make one outside guest", state)
+		}
+		if _, ok := m.Table("PERSON_EMAIL").Find("jordan.whitfield+gala@heliosschool.org", "Yes"); !ok {
+			t.Errorf("directory state %v should keep the plus-tag as an outside guest address", state)
+		}
+	}
+}
+
+func TestSchoolPlusTagsDoNotAnswerAsOutsideGuestsOfTheBaseAddress(t *testing.T) {
+	h := newVisitorHarness(t)
+	people := h.s.Model().Table("PERSON").Len()
+	rec := h.post(map[string]any{"name": "Pat", "email": "pat.guest@heliosschool.org", "answer": "yes"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("base school guest RSVP: %d %s", rec.Code, rec.Body)
+	}
+	base := h.s.Model().personAt("pat.guest@heliosschool.org")
+	if base == "" {
+		t.Fatal("the base school address should identify the outside guest")
+	}
+	rec = h.post(map[string]any{"name": "Pat", "email": "pat.guest+gala@heliosschool.org", "answer": "no"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("tagged school guest RSVP: %d %s", rec.Code, rec.Body)
+	}
+	m := h.s.Model()
+	g, _ := m.Table("GROUP").Get(gala)
+	if m.answerOf(g, base) != "yes" {
+		t.Errorf("the tagged RSVP changed the base guest's answer to %q", m.answerOf(g, base))
+	}
+	tagged := m.personAt("pat.guest+gala@heliosschool.org")
+	if tagged == "" || tagged == base {
+		t.Errorf("the tagged address identified %q, want its own outside guest", tagged)
+	}
+	if m.answerOf(g, tagged) != "no" {
+		t.Errorf("the tagged guest answered %q", m.answerOf(g, tagged))
+	}
+	if m.Table("PERSON").Len() != people+2 {
+		t.Errorf("base and tagged school guests should be two people, got %d new", m.Table("PERSON").Len()-people)
+	}
+}
+
 func mailNormalizeForTest(address string) string {
 	return strings.ToLower(strings.TrimSpace(address))
 }
