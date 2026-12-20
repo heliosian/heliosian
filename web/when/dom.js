@@ -1,22 +1,5 @@
 import {el, svg} from '/elements.js';
 
-export function peopleLine(list, icon) {
-  const line = el('div', 'side-people');
-  line.append(svg(icon));
-  const names = el('span', 'side-people-names');
-  list.forEach((p, i) => {
-    if (i) {
-      names.append(el('span', 'side-people-sep', '\u2022'));
-    }
-    names.append(el('span', 'side-person', p.name));
-    if (p.note) {
-      names.append(el('span', 'side-person-note', `(${p.note})`));
-    }
-  });
-  line.append(names);
-  return line;
-}
-
 export function feedMark(f, symbol) {
   if (f.emoji) {
     return el('span', 'feed-mark', f.emoji);

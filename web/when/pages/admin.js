@@ -270,12 +270,11 @@ function eventsTool() {
   const paint = () => {
     list.replaceChildren();
     fillSelects();
-    const waiting = state.model.events.filter(e => e.pending || e.declined).sort((a, b) => (a.declined ? 1 : 0) - (b.declined ? 1 : 0) || a.start.localeCompare(b.start));
+    const waiting = state.model.events.filter(e => e.pending).sort((a, b) => a.start.localeCompare(b.start));
     if (waiting.length) {
-      const pending = waiting.filter(e => e.pending).length;
-      list.append(el('div', 'admin-pending-head', pending ? `Waiting for approval \u00b7 ${pending}` : 'Declined'));
+      list.append(el('div', 'admin-pending-head', `Waiting for approval \u00b7 ${waiting.length}`));
       for (const e of waiting) {
-        const row = el('div', 'admin-row admin-event' + (e.declined ? ' is-declined' : ' is-pending'));
+        const row = el('div', 'admin-row admin-event is-pending');
         const words = el('div', 'admin-row-words');
         const title = link(e.path, 'admin-row-name');
         title.textContent = e.title;
@@ -283,20 +282,16 @@ function eventsTool() {
         words.append(title, el('div', 'admin-row-note', [dayLabel(e.start.slice(0, 10)) + (e.allDay ? '' : ' ' + e.start.slice(11)), e.where, 'shared by ' + who].filter(Boolean).join(' \u00b7 ')));
         const actions = el('div', 'admin-pending-actions');
         actions.append(button('Approve', 'check', 'button button-small', () => decide(e, 'approve', 'On the calendar')));
-        if (e.declined) {
-          actions.append(el('span', 'admin-declined-note', 'Declined'));
-        } else {
-          actions.append(button('Decline', 'close', 'button button-secondary button-small', () => {
-            if (confirm(`Decline ${e.title}? It comes off the calendar; you can approve it later.`)) {
-              decide(e, 'decline', 'Declined');
-            }
-          }));
-        }
+        actions.append(button('Decline', 'close', 'button button-secondary button-small', () => {
+          if (confirm(`Decline ${e.title}? It comes off the calendar; you can approve it later.`)) {
+            decide(e, 'decline', 'Declined');
+          }
+        }));
         row.append(words, actions);
         list.append(row);
       }
     }
-    const all = state.model.events.filter(e => e.source === 'sheet' && !e.pending && !e.declined).sort((a, b) => a.start.localeCompare(b.start));
+    const all = state.model.events.filter(e => e.source === 'sheet' && !e.pending).sort((a, b) => a.start.localeCompare(b.start));
     if (!all.length) {
       list.append(el('div', 'admin-empty', waiting.length ? 'Nothing on the calendar by hand yet.' : 'No events added by hand yet - everything on the calendar came from the school or the other apps.'));
       count.textContent = '';

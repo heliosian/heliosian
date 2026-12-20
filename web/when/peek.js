@@ -1,5 +1,4 @@
 import {today, dayLabel, eventTint, timeLine, answerOf, answer} from './state.js';
-import {peopleLine} from './dom.js';
 import {el, link, svg, button} from '/elements.js';
 import {roomDots, planCards, partyActionWords} from './events.js';
 import {answerIcon} from '/inviteparts.js';
@@ -69,9 +68,6 @@ function fillEventPeek(node, date, e) {
   node.append(row);
   if (e.description) {
     node.append(el('div', 'day-peek-words', e.description.length > 160 ? e.description.slice(0, 160).replace(/\s+\S*$/, '') + '…' : e.description));
-  }
-  if (e.minePeople && e.minePeople.length) {
-    node.append(peopleLine(e.minePeople, e.source === 'celebrate' ? 'ticket' : 'people'));
   }
   const word = answerOf(e);
   const buttons = el('div', 'day-peek-answer');

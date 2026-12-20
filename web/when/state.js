@@ -3,7 +3,7 @@ import {gradebandsOf} from '/gradebands.js';
 import {queries, rowsOf} from '/rail.js';
 import {api} from '/api.js';
 import {render} from '/router.js';
-import {loadCalendar, buildCalendar, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, answerEvent} from '/calendar.js';
+import {loadCalendar, buildCalendar, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, answerEvent, roomsOn} from '/calendar.js';
 
 const remembered = readFilters();
 export const state = {model: null, filters: {classrooms: remembered.classrooms, tags: remembered.tags}, query: '', day: '', month: '', activeFeed: remembered.active, appliedCalendar: '', matching: new Set(), found: new Set()};
@@ -31,14 +31,11 @@ export async function loadModel() {
   const photo = rowsOf(raw.photo, 'PHOTO')[0];
   applyModel({
     user: {id: cal.me.id, email: cal.email, name: cal.me.name_show, initial: (cal.me.name_show || '?')[0].toUpperCase(), photoUrl: photo ? `/api/blob/${photo.id}/thumbnail` : '', classrooms: cal.mineRooms, saved: cal.home.id ? {classrooms: cal.home.classrooms, tags: cal.home.tags} : null, home: cal.home, staff: cal.staff},
-    settingsId: '',
     today: formatDate(new Date()),
     classrooms: cal.classrooms,
     colors: Object.fromEntries(cal.classroomRows.map(c => [c.name, c.color || ''])),
     tags: cal.tags,
     dayTypes: cal.dayTypes,
-    years: [],
-    days: cal.dayMap,
     events: cal.events,
     gradeColors: {},
     names: cal.adders,
@@ -115,10 +112,6 @@ function applyModel(model) {
 
 export function me() {
   return state.model.user;
-}
-
-export function settingsId() {
-  return state.model.settingsId;
 }
 
 export function event(id) {
@@ -521,41 +514,12 @@ export function timeColumn(e, date) {
   return timeRange(e.start.slice(11), e.end.slice(11));
 }
 
-export function dayType(id) {
-  return state.model.dayTypes.find(d => d.id === id) || null;
-}
-
-export function dayTypeName(id) {
-  const type = dayType(id);
-  return type ? type.name : '';
-}
-
 export function plan(date, classrooms) {
-  const byClassroom = state.model.days[date];
-  if (!byClassroom) {
-    return [];
-  }
-  const groups = [];
-  for (const c of classrooms || selectedClassrooms()) {
-    const id = byClassroom[c];
-    if (!id) {
-      continue;
-    }
-    let group = groups.find(g => g.id === id);
-    if (!group) {
-      const type = dayType(id);
-      group = {id, name: type.name, type, classrooms: []};
-      groups.push(group);
-    }
-    group.classrooms.push(c);
-  }
-  const order = state.model.dayTypes.map(d => d.id);
-  groups.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  return groups;
+  return roomsOn(state.model.calendar, date, classrooms || selectedClassrooms());
 }
 
 export function isSchoolDay(date) {
-  return Boolean(state.model.days[date]);
+  return Boolean(state.model.calendar.dayMap[date]);
 }
 
 export function groupWords(group) {
@@ -684,7 +648,7 @@ export function isParty(e) {
 export function myEvents() {
   const day = today();
   const upcoming = state.model.events.filter(e => eventDates(e)[eventDates(e).length - 1] >= day);
-  const pending = e => e.pending && !e.declined && e.addedBy === me().id;
+  const pending = e => e.pending && e.addedBy === me().id;
   return {
     hosted: upcoming.filter(e => e.hosted && !pending(e)),
     pending: upcoming.filter(pending),

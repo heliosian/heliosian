@@ -27,7 +27,7 @@ function upcomingRow(date, e, group) {
     const title = link('/day/' + date, 'wg-title', groupWords(group));
     return dayRow(dayTypeClass(group.name), {title, chips: [], time: ''}, () => title.click());
   }
-  const states = [[isMatch(e), 'is-match'], [e.pending, 'is-pending'], [e.declined, 'is-declined'], [e.sharing !== 'Public', 'is-invite']];
+  const states = [[isMatch(e), 'is-match'], [e.pending, 'is-pending'], [e.sharing !== 'Public', 'is-invite']];
   const card = {...e, answer: answerOf(e), linkApp: linkedApp(e)};
   const row = eventRow(card, {time: e.allDay ? 'All day' : startTime(e, date), className: states.filter(([on]) => on).map(([, name]) => name).join(' ')});
   row.style.setProperty('--ink-tint', eventTint(e));
@@ -124,7 +124,7 @@ function dayCell(date) {
   const room = 3;
   const pips = el('div', 'month-pips');
   for (const e of events) {
-    const pip = link(e.path, 'month-pip' + (isMatch(e) ? ' is-match' : '') + (isGray(e) ? ' is-hidden' : '') + (e.pending ? ' is-pending' : '') + (e.declined ? ' is-declined' : '') + (e.sharing !== 'Public' ? ' is-invite' : ''));
+    const pip = link(e.path, 'month-pip' + (isMatch(e) ? ' is-match' : '') + (isGray(e) ? ' is-hidden' : '') + (e.pending ? ' is-pending' : '') + (e.sharing !== 'Public' ? ' is-invite' : ''));
     pip.style.setProperty('--c', eventTint(e));
     pip.append(el('span', 'month-pip-title', e.title));
     if (!e.allDay) {

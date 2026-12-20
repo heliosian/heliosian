@@ -1,5 +1,4 @@
-import {state, me, sourceWords, dayType, dayTypeName, eventDates, isParty, eventImage, parseDate, monthLabel, monthOf, answerOf, answer} from '../state.js';
-import {dayTypeClass} from '/daytype.js';
+import {state, me, sourceWords, eventDates, isParty, eventImage, parseDate, monthLabel, monthOf, answerOf, answer} from '../state.js';
 import {render as markdown} from '/markdown.js';
 import {el, svg, button, toast, copyText} from '/elements.js';
 import {dateCard, googleCalendarLink} from '/datecard.js';
@@ -15,7 +14,7 @@ import {openEditor} from '../eventeditor.js';
 import {andList} from '/andlist.js';
 import {offSaleWords} from '/calendar.js';
 import {personTile} from '/people.js';
-import {audienceChips, blocks, partyActionWords} from '../events.js';
+import {audienceChips, partyActionWords} from '../events.js';
 import {missingAnswers} from '/questionfields.js';
 import {notesPanel} from '/hostnotes.js';
 import {fetchInvites, familyBand, familyAnswered, householdQuestions, comingCard, guestListSection, inviteHostCall, flyerCard, addFlyerLink, hostsRow, rsvpRow, inviteCall, openGuestSettings} from '/invites.js';
@@ -83,7 +82,7 @@ export function eventPage(e) {
     words.append(el('div', 'pending-title', 'Cancelled'), el('div', 'pending-lead', 'The hosts called this event off. It is no longer on anyone\u2019s calendar.'));
     band.append(svg('close'), words);
     page.append(band);
-  } else if (e.pending || e.declined) {
+  } else if (e.pending) {
     page.append(pendingBand(e));
   } else if (e.sharing !== 'Public') {
     page.append(inviteBand(e));
@@ -92,15 +91,11 @@ export function eventPage(e) {
   const cols = el('div', 'detail-cols');
   const main = el('div', 'detail-main');
   const marks = el('div', 'detail-marks');
-  if (e.dayType) {
-    const name = dayTypeName(e.dayType);
-    marks.append(el('span', 'chip chip-day ' + dayTypeClass(name), name));
-  }
   if (!((e.sharing !== 'Public' || e.cancelled) && !e.classrooms.length)) {
     marks.append(audienceChips(e));
   }
   if (e.source === 'sheet') {
-    const status = e.cancelled ? ['Cancelled', 'chip-status-declined'] : e.declined ? ['Declined', 'chip-status-declined'] : e.pending ? ['Pending approval', 'chip-status-pending'] : e.sharing === 'Link' ? ['Anyone with the link', 'chip-status-link'] : e.sharing === 'Invite Only' ? ['Invite only', 'chip-status-link'] : ['Public', 'chip-status-public'];
+    const status = e.cancelled ? ['Cancelled', 'chip-status-declined'] : e.pending ? ['Pending approval', 'chip-status-pending'] : e.sharing === 'Link' ? ['Anyone with the link', 'chip-status-link'] : e.sharing === 'Invite Only' ? ['Invite only', 'chip-status-link'] : ['Public', 'chip-status-public'];
     marks.append(el('span', 'chip chip-status ' + status[1], status[0]));
   }
   main.append(marks);
@@ -109,18 +104,6 @@ export function eventPage(e) {
     const text = el('div', 'markdown');
     text.append(markdown(e.description));
     main.append(text);
-  }
-  const type = e.dayType ? dayType(e.dayType) : null;
-  if (type && e.allDay) {
-    const card = el('div', 'plan-card ' + dayTypeClass(type.name));
-    const head = el('div', 'plan-head');
-    head.append(el('div', 'plan-type', type.name));
-    card.append(head);
-    if (type.blocks.length) {
-      card.append(blocks(type));
-    }
-    main.append(el('h2', 'section-title', 'The day for ' + (e.classrooms.length ? e.classrooms.join(', ') : 'everyone')));
-    main.append(card);
   }
   const ask = el('div', 'detail-ask');
   const mineCard = el('div', 'side-card rsvp-compact');
@@ -407,17 +390,13 @@ function inviteBand(e) {
 }
 
 function pendingBand(e) {
-  const band = el('div', 'pending-band' + (e.declined ? ' is-declined' : ''));
+  const band = el('div', 'pending-band');
   const words = el('div', 'pending-words');
   const who = state.model.names && state.model.names[e.addedBy] ? state.model.names[e.addedBy] : e.addedBy;
   const mine = e.addedBy === me().id;
   const decides = e.can.approve && !mine;
-  if (e.declined) {
-    words.append(el('div', 'pending-title', 'Declined'), el('div', 'pending-lead', mine ? 'An admin declined this event, so it is not on the calendar. You can still edit it; an admin can approve it later.' : decides ? `Shared by ${who} and declined. Approve it to put it on the calendar after all.` : `Shared by ${who}. An admin declined it, so it is not on the calendar.`));
-  } else {
-    words.append(el('div', 'pending-title', 'Waiting for approval'), el('div', 'pending-lead', mine ? 'You shared this event. An admin will approve it onto the calendar; until then it is shared by link, so anyone you send the link to can open it.' : decides ? `Shared by ${who}. Approve it onto the calendar, or decline it.` : `Shared by ${who}. It goes on the calendar once an admin approves it.`));
-  }
-  band.append(svg(e.declined ? 'close' : 'clock'), words);
+  words.append(el('div', 'pending-title', 'Waiting for approval'), el('div', 'pending-lead', mine ? 'You shared this event. An admin will approve it onto the calendar; until then it is shared by link, so anyone you send the link to can open it.' : decides ? `Shared by ${who}. Approve it onto the calendar, or decline it.` : `Shared by ${who}. It goes on the calendar once an admin approves it.`));
+  band.append(svg('clock'), words);
   if (e.can.approve) {
     const actions = el('div', 'pending-actions');
     const decide = async (action, done) => {
@@ -431,7 +410,7 @@ function pendingBand(e) {
       await load();
     };
     actions.append(button('Approve', 'check', 'button button-small', () => decide('approve', 'On the calendar')));
-    if (e.can.decline && !e.declined) {
+    if (e.can.decline) {
       actions.append(button('Decline', 'close', 'button button-secondary button-small', () => {
         if (confirm(`Decline ${e.title}? It comes off the calendar; you can approve it later.`)) {
           decide('decline', 'Declined');
@@ -483,15 +462,12 @@ function sourceCard(e) {
   const lines = [];
   switch (e.source) {
     case 'pdf':
-      lines.push(`Read from the school\u2019s ${e.year ? e.year.replace('-', '\u2013') + ' ' : ''}year calendar.`);
+      lines.push('Read from the school\u2019s year calendar.');
       if (e.sourceTitle && e.sourceTitle !== e.title) {
         lines.push(`Printed there as \u201c${e.sourceTitle}\u201d.`);
       }
       break;
     case 'google':
-      if (e.updated) {
-        lines.push(`Last changed by the school on ${stampWords(e.updated)}.`);
-      }
       if (e.sourceTitle && e.sourceTitle !== e.title) {
         lines.push(`Listed there as \u201c${e.sourceTitle}\u201d.`);
       }
@@ -502,25 +478,14 @@ function sourceCard(e) {
       if (who) {
         lines.push(`Added by ${who}${e.added ? ' on ' + stampWords(e.added) : ''}.`);
       }
-      if (e.sourceNote) {
-        lines.push(`Source: ${e.sourceNote}`);
-      }
       break;
     }
   }
   for (const words of lines.filter(Boolean)) {
     body.append(el('div', 'side-line', words));
   }
-  if (e.source === 'pdf') {
-    body.append(outLink(e.sourceUrl, 'Open the school\u2019s calendar page'));
-  } else if (e.source === 'google' && e.sourceUrl) {
-    body.append(outLink(e.sourceUrl, 'Open in Google Calendar'));
-  } else if (e.source === 'sheet' && e.sourceUrl) {
-    const host = new URL(e.sourceUrl).hostname.replace(/^www\./, '');
-    body.append(outLink(e.sourceUrl, host.includes('veracross') ? 'Open the source on Veracross' : `Open the source (${host})`));
-    if (host.includes('veracross')) {
-      body.append(el('div', 'side-line', 'Veracross asks for your parent portal login.'));
-    }
+  if (e.sourceUrl) {
+    body.append(outLink(e.sourceUrl, 'Open the school\u2019s year calendar'));
   }
   row.append(icon, body);
   card.append(row);
@@ -561,13 +526,6 @@ function linkedBadge(e) {
 }
 
 function linkedLineWords(e, kind) {
-  if (e.hostNames && e.hostNames.length) {
-    const names = e.hostNames;
-    return (kind === 'celebrate' ? 'Hosted by ' : 'Chaired by ') + andList(names);
-  }
-  if (e.minePeople && e.minePeople.length) {
-    return [...new Set(e.minePeople.map(p => p.name))].join(', ');
-  }
   if (e.mine) {
     return `${e.mineWords} · ${mineStanding[e.mine][kind]}`;
   }

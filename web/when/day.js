@@ -58,7 +58,7 @@ function miniMonth(date, paging) {
 }
 
 function timelineRow(e, date) {
-  const row = link(e.path, 'timeline-row' + (isMatch(e) ? ' is-match' : '') + (isGray(e) ? ' is-hidden' : '') + (e.pending ? ' is-pending' : '') + (e.declined ? ' is-declined' : '') + (e.sharing !== 'Public' ? ' is-invite' : ''));
+  const row = link(e.path, 'timeline-row' + (isMatch(e) ? ' is-match' : '') + (isGray(e) ? ' is-hidden' : '') + (e.pending ? ' is-pending' : '') + (e.sharing !== 'Public' ? ' is-invite' : ''));
   const dot = el('span', 'timeline-dot');
   dot.style.background = eventTint(e);
   const body = el('span', 'timeline-body');

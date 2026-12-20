@@ -157,7 +157,7 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
   place.classList.add('event-place');
   addressSuggest(place);
   eventPanel.append(field('Location', place));
-  const source = text(from ? from.sourceUrl || from.sourceNote || '' : '', 'https://…');
+  const source = text('', 'https://…');
   const sourceField = field('More Information or Source', source, admin ? 'Where this came from, or where to read more - a web address links from the event\u2019s page; any other words are shown as written.' : 'A web address with more about it, if there is one.');
   eventPanel.append(sourceField);
   const description = el('textarea');

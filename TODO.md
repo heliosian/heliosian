@@ -5,6 +5,10 @@ Last verified: bff8f634
 # Helios Staff Birthdays
 
 # Helios When
+- Restore the Google Calendar link on When events
+  When's event page used to link a Google-sourced event to its Google Calendar event. The link was lost in the data-model migration. The old model built it with `GoogleEventURL(key)`, which turned the event's UID (and, for a repeating event, its instance start) into a `calendar/event?eid=` address.
+  Rebuild it from `GROUP_SOURCE.calendar_event` in `buildCalendar` (`web/common/calendar.js`) as the event's `sourceUrl`, and show it in `sourceCard` (`web/when/pages/event.js`) for `source === 'google'`, beside the PDF link that already works.
+  Source: [Simplicity audit a96c8b0](byre-app://task/tsk1bTp8aoGjQp?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Fix the signed-out RSVP email test
@@ -14,6 +18,7 @@ Last verified: bff8f634
   Source: [Upgrade heliosian dependencies](byre-app://task/tskmOPoIsGvriZ?server=https://byre-iso.tailcecab.ts.net)
   Source: [Simplicity audit 7281477](byre-app://task/tsk05zdETAkwl6?server=https://byre-iso.tailcecab.ts.net)
   Source: [Simplicity audit 2398dc6](byre-app://task/tskMmwPuu4P58M?server=https://byre-iso.tailcecab.ts.net)
+  Source: [Simplicity audit a96c8b0](byre-app://task/tsk1bTp8aoGjQp?server=https://byre-iso.tailcecab.ts.net)
 - Try a real Google Photos pick on the live Gather
   After deploy, try one real Choose from Google Photos pick on the live Gather and confirm the copies land (the Google Cloud setup is already done).
 - Keep Preview and Edit under the theme editor

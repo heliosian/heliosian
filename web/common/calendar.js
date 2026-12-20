@@ -108,6 +108,7 @@ export const calendarQueries = {
   events: `(from GROUP @e (where ${eventKinds} (!= status "closed") (not (blank start))) (order start asc) (columns kind name slug start end all_day location place description parent status visible_to listed audience rsvp_yes rsvp_no rsvp_maybe maybe waitlist hidden_for capacity join added_by added path when_href celebrate_href team_href))`,
   audiences: `(from RULE (where (in group (select GROUP.audience ${eventKinds}))) (columns group target))`,
   sources: `(from GROUP_SOURCE (where (in group (select GROUP.id ${eventKinds}))) (columns group calendar_event document name))`,
+  documents: `(from DOCUMENT (where (in id (select GROUP_SOURCE.document (in group (select GROUP.id ${eventKinds}))))) (columns url))`,
   photos: `(from PHOTO (where (in group (select GROUP.id (in kind "event" "party" "activity" "category")))) (order order asc) (columns group ready))`,
   places: `(from MEMBER (where (= member "yes") (in group (select GROUP.id (in kind "party" "activity") (not (blank capacity))))) (columns group person))`,
   mine: '(from MEMBER (where (= member "yes") (or (= person @viewer) (in person (household @viewer)))) (columns group person))',
@@ -124,7 +125,7 @@ export function buildCalendar(a) {
   const household = rowsOf(a.household, 'PERSON');
   const nameOf = id => id === me.id ? 'You' : ((household.find(p => p.id === id) || {}).name_short || 'Someone');
   const classroomRows = rowsOf(a.classrooms, 'GROUP');
-  const classrooms = classroomRows.map(c => ({id: c.id, name: c.name, slug: c.slug, gradeband: c.parent ? a.classrooms.resources.GROUP[c.parent].name : '', grades: [], crews: []}));
+  const classrooms = classroomRows.map(c => ({id: c.id, name: c.name, slug: c.slug, gradeband: c.parent ? a.classrooms.resources.GROUP[c.parent].name : ''}));
   const classroomName = Object.fromEntries(classrooms.map(c => [c.id, c.name]));
   const photos = by(rowsOf(a.photos, 'PHOTO'), 'group');
   const imageOf = id => photos[id]?.[0].ready === 'Yes' ? `/api/blob/${photos[id][0].id}/image` : '';
@@ -166,6 +167,7 @@ export function buildCalendar(a) {
   }
   const audiences = by(rowsOf(a.audiences, 'RULE'), 'group');
   const sources = by(rowsOf(a.sources, 'GROUP_SOURCE'), 'group');
+  const pdfUrls = Object.fromEntries(rowsOf(a.documents, 'DOCUMENT').map(d => [d.id, d.url]));
   const places = by(rowsOf(a.places, 'MEMBER'), 'group');
   const mine = by(rowsOf(a.mine, 'MEMBER'), 'group');
   const myWaitlists = new Set(rowsOf(a.myWaitlists, 'MEMBER').map(m => m.group));
@@ -191,22 +193,23 @@ export function buildCalendar(a) {
     const taken = (places[g.id] || []).length;
     const full = Boolean(g.capacity) && taken >= Number(g.capacity);
     const availability = g.kind === 'party' ? (!full ? 'available' : g.waitlist ? 'waitlist' : 'sold-out') : g.kind === 'activity' ? (g.status === 'done' ? 'done' : g.join === 'none' || full ? 'full' : 'open') : '';
+    const pdf = source === 'pdf' && sources[g.id].find(s => s.document);
     const ticketStatus = g.kind === 'party' ? ticketAvailability(availabilityOf(g, taken, now), partySalesClosed(g, tree)) : '';
     const e = {
       id: g.id, address: g.slug || '', path: g.path, whenHref: g.when_href, title: g.name, start: g.start, end: g.end || g.start, allDay: g.all_day === 'Yes', dates: datesBetween(g.start, g.end),
-      location: g.location || '', place: g.place || '', where: [g.place, g.location].filter(Boolean).join(', '), description: g.description || '', source, sourceTitle: ((sources[g.id] || [])[0] || {}).name || '', sourceUrl: '',
+      location: g.location || '', place: g.place || '', where: [g.place, g.location].filter(Boolean).join(', '), description: g.description || '', source, sourceTitle: ((sources[g.id] || [])[0] || {}).name || '', sourceUrl: pdf ? pdfUrls[pdf.document] || '' : '',
       classrooms: rooms, tags: [top, ...(audiences[g.audience] || []).map(r => r.target).filter(t => classroomName[t])].filter(Boolean),
       sharing: g.visible_to === everyone ? (g.listed === 'Yes' || g.kind !== 'event' ? 'Public' : 'Link') : 'Invite Only',
-      status: g.status, pending: g.status === 'pending', cancelled: g.status === 'cancelled', declined: false,
+      status: g.status, pending: g.status === 'pending', cancelled: g.status === 'cancelled',
       link: g.celebrate_href || g.team_href,
-      linkedId: g.kind === 'event' ? '' : g.id, availability, ticketStatus, image: imageOf(g.id), hosts: [], hostNames: [], hosted: hosted.has(g.id),
-      mine: holders.length ? 'going' : waiting.length ? 'waitlisted' : '', mineWho: (holders.length ? holders : waiting).map(nameOf), minePeople: [],
+      linkedId: g.kind === 'event' ? '' : g.id, availability, ticketStatus, image: imageOf(g.id), hosted: hosted.has(g.id),
+      mine: holders.length ? 'going' : waiting.length ? 'waitlisted' : '', mineWho: (holders.length ? holders : waiting).map(nameOf),
       hasWaitlistRequest: myWaitlists.has(g.waitlist),
       going: going.length ? andList(going.map(nameOf)) + (going.length > 1 || going[0] === me.id ? ' are going' : ' is going') : '',
-      me: {answer}, invited: invitedTo.has(g.id), invitation: invitedTo.has(g.id), dayType: '', keywords: [], addedBy: g.added_by || '', added: g.added || '',
+      me: {answer}, invited: invitedTo.has(g.id), addedBy: g.added_by || '', added: g.added || '',
       passed, myRows, groups: {rsvp_yes: g.rsvp_yes || '', rsvp_no: g.rsvp_no || '', rsvp_maybe: g.maybe === 'Yes' ? g.rsvp_maybe || '' : '', hidden_for: g.hidden_for || '', audience: g.audience || ''},
       audienceRules: (audiences[g.audience] || []).map(r => r.id), photo: photos[g.id] ? photos[g.id][0].id : '', category: top,
-      can: {edit: hosted.has(g.id) || admin, correct: admin, image: hosted.has(g.id) || admin, approve: admin && g.status === 'pending', decline: admin && g.status === 'pending', keywords: false, opened: false},
+      can: {edit: hosted.has(g.id) || admin, correct: admin, image: hosted.has(g.id) || admin, approve: admin && g.status === 'pending', decline: admin && g.status === 'pending'},
     };
     if (e.mine || answer === 'yes') {
       e.tags.push('going');
@@ -277,7 +280,7 @@ export function matchingQuery(condition) {
 export function roomsOn(cal, date, classrooms) {
   const byClassroom = cal.dayMap[date];
   if (!byClassroom) {
-    return null;
+    return [];
   }
   const groups = [];
   for (const c of classrooms) {
