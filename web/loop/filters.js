@@ -75,8 +75,8 @@ function partOfOptions() {
 }
 
 const relationChips = [
-  ['manager', 'I\'m a manager'],
-  ['member', 'I\'m a member'],
+  ['manager', 'I’m a manager'],
+  ['member', 'I’m a member'],
 ];
 
 export function groupFilters(rerender) {

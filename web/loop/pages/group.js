@@ -20,7 +20,7 @@ import {keyBetween} from '/order.js';
 import {infoBanner} from '/infobanner.js';
 
 const visibilityNotes = {
-  hidden: 'Only the email list\'s managers and the super admins see it.',
+  hidden: 'Only the email list’s managers and the super admins see it.',
   members: 'The people on the email list see it and can unsubscribe from its mail or resubscribe; they stay members either way. Only managers can change it.',
   everyone: 'Anyone in Loop can see it, and only managers can change it.',
 };
@@ -30,14 +30,14 @@ const postingWords = {everyone: 'Everyone', members: 'Members', managers: 'Manag
 const postingNotes = {
   everyone: 'A new message from any address goes out to the email list.',
   members: 'A new message goes out only from the managers and the people on the email list; anyone else gets a note saying so.',
-  managers: 'A new message goes out only from the email list\'s managers; anyone else gets a note saying so.',
+  managers: 'A new message goes out only from the email list’s managers; anyone else gets a note saying so.',
   none: 'No new message goes out; whoever sends one gets a note saying so.',
 };
 
 const replyingNotes = {
   everyone: 'A reply to a message the email list sent goes out from any address.',
   members: 'A reply to a message the email list sent goes out only from the managers and the people on the email list; anyone else gets a note saying so.',
-  managers: 'A reply to a message the email list sent goes out only from the email list\'s managers; anyone else gets a note saying so.',
+  managers: 'A reply to a message the email list sent goes out only from the email list’s managers; anyone else gets a note saying so.',
   none: 'No reply goes out; whoever sends one gets a note saying so.',
 };
 
@@ -105,7 +105,7 @@ function detailsPanel(ed) {
     addressField(ed, alias),
     alias.field,
     descriptionField(ed),
-    el('small', 'subject-note', 'Every message goes out with the email list\'s name in brackets at the front of its subject.'),
+    el('small', 'subject-note', 'Every message goes out with the email list’s name in brackets at the front of its subject.'),
     visibilityField(draft),
     audienceField('Who can post', postingNotes, draft.posting, value => {
       draft.posting = value;
@@ -823,7 +823,7 @@ function editModal(g, startTab, isNew) {
   const form = editor(g, isNew, close, startTab);
   const header = el('div', 'modal-header');
   const heading = el('div', 'modal-heading');
-  heading.append(form.titleInput, el('small', 'modal-heading-hint', isNew ? 'Type the email list\'s name' : 'Click to edit'));
+  heading.append(form.titleInput, el('small', 'modal-heading-hint', isNew ? 'Type the email list’s name' : 'Click to edit'));
   header.append(heading);
   const x = el('button', 'modal-close', '×');
   x.type = 'button';

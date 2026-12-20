@@ -396,7 +396,7 @@ export function offerTeam() {
   }
   const blurb = el('div', 'join-blurb');
   blurb.append(
-    el('p', '', 'The birthday team celebrates every Helios staff member\'s birthday with a donation to a charity they choose, announced in the newsletter. Volunteers take a birthday each, reach out with a short email, and record the answer - a few minutes apiece.'),
+    el('p', '', 'The birthday team celebrates every Helios staff member’s birthday with a donation to a charity they choose, announced in the newsletter. Volunteers take a birthday each, reach out with a short email, and record the answer - a few minutes apiece.'),
     el('p', '', 'Would you like to be on the team? You can pick up birthdays from the Unassigned list whenever you have time.'),
   );
   openModal('Join the Birthday Team?', [blurb], {

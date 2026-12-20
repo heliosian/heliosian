@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"log"
 	"strings"
 
 	"google.golang.org/api/secretmanager/v1"
 
 	"heliosian/internal/env"
+	"heliosian/internal/logging"
 	"heliosian/internal/spreadsheets"
 	"heliosian/internal/spreadsheets/lookup"
 )
@@ -24,7 +24,7 @@ func main() {
 	exportSheets(ctx)
 	secrets, err := secretmanager.NewService(ctx)
 	if err != nil {
-		log.Fatalf("create secret manager client: %v", err)
+		logging.Fatal("create secret manager client", "error", err)
 	}
 	for _, s := range env.Secrets {
 		if s.Env == "SESSION_KEY" {
@@ -33,11 +33,11 @@ func main() {
 		}
 		version, err := secrets.Projects.Secrets.Versions.Access("projects/" + project + "/secrets/" + s.Name + "/versions/latest").Context(ctx).Do()
 		if err != nil {
-			log.Fatalf("read secret %s: %v", s.Name, err)
+			logging.Fatal("read secret", "secret", s.Name, "error", err)
 		}
 		value, err := base64.StdEncoding.DecodeString(version.Payload.Data)
 		if err != nil {
-			log.Fatalf("decode secret %s: %v", s.Name, err)
+			logging.Fatal("decode secret", "secret", s.Name, "error", err)
 		}
 		export(s.Env, string(value))
 	}

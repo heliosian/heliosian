@@ -3,12 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"slices"
 
 	"heliosian/internal/data"
 	"heliosian/internal/db"
 	"heliosian/internal/env"
+	"heliosian/internal/logging"
 	"heliosian/internal/spreadsheets"
 )
 
@@ -57,7 +58,7 @@ func applyLayout(source *data.Sheet, layout string) (tabs, columns int, err erro
 				if err := source.AddColumns(layout, t.title, missing); err != nil {
 					return 0, 0, err
 				}
-				log.Printf("added %d columns to %q: %v", len(missing), t.title, missing)
+				slog.Info("added columns", "tab", t.title, "columns", fmt.Sprintf("%q", missing))
 				columns += len(missing)
 			}
 			if !dataLayouts[layout] {
@@ -68,14 +69,14 @@ func applyLayout(source *data.Sheet, layout string) (tabs, columns int, err erro
 				return 0, 0, err
 			}
 			if moved > 0 {
-				log.Printf("moved %d columns of %q into the schema's order", moved, t.title)
+				slog.Info("moved columns into the schema's order", "tab", t.title, "moved", moved)
 			}
 			continue
 		}
 		if err := source.AddTab(layout, t.title, t.header); err != nil {
 			return 0, 0, err
 		}
-		log.Printf("created tab %q in %q with %d columns", t.title, layout, len(t.header))
+		slog.Info("created tab", "tab", t.title, "spreadsheet", layout, "columns", len(t.header))
 		tabs++
 	}
 	return tabs, columns, nil
@@ -113,16 +114,16 @@ func main() {
 	}
 	source, err := data.NewSheet(ids)
 	if err != nil {
-		log.Fatalf("sheet source: %v", err)
+		logging.Fatal("sheet source", "error", err)
 	}
 	tabs, columns := 0, 0
 	for _, s := range sheets {
 		created, added, err := applyLayout(source, s.Title)
 		if err != nil {
-			log.Fatalf("%s: %v", s.Env, err)
+			logging.Fatal("apply the layout", "spreadsheet", s.Env, "error", err)
 		}
 		tabs += created
 		columns += added
 	}
-	log.Printf("checked %d spreadsheets: %d tabs created, %d columns added", len(sheets), tabs, columns)
+	slog.Info("checked spreadsheets", "spreadsheets", len(sheets), "tabs_created", tabs, "columns_added", columns)
 }

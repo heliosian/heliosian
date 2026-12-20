@@ -5,7 +5,7 @@ import (
 	"encoding/csv"
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"slices"
 	"strings"
@@ -14,6 +14,7 @@ import (
 	"google.golang.org/api/option"
 
 	"heliosian/internal/data"
+	"heliosian/internal/logging"
 )
 
 type command struct {
@@ -71,7 +72,7 @@ func flags(name string, args []string, define func(fs *flag.FlagSet), required .
 		}
 	}
 	if len(missing) > 0 {
-		log.Fatalf("%s needs %s", name, strings.Join(missing, ", "))
+		logging.Fatal("missing required flags", "command", name, "flags", strings.Join(missing, ", "))
 	}
 	return *sheet
 }
@@ -79,7 +80,7 @@ func flags(name string, args []string, define func(fs *flag.FlagSet), required .
 func parse(name string, args []string, define func(fs *flag.FlagSet), required ...string) *data.Sheet {
 	source, err := data.NewSheet(map[string]string{"sheet": flags(name, args, define, required...)})
 	if err != nil {
-		log.Fatalf("sheet source: %v", err)
+		logging.Fatal("sheet source", "error", err)
 	}
 	return source
 }
@@ -87,7 +88,7 @@ func parse(name string, args []string, define func(fs *flag.FlagSet), required .
 func raw(source *data.Sheet, tab string) [][]string {
 	all, err := source.Raw("sheet", tab)
 	if err != nil {
-		log.Fatalf("read tab %s: %v", tab, err)
+		logging.Fatal("read tab", "tab", tab, "error", err)
 	}
 	return all
 }
@@ -95,17 +96,17 @@ func raw(source *data.Sheet, tab string) [][]string {
 func readCSV(path string) [][]string {
 	f, err := os.Open(path)
 	if err != nil {
-		log.Fatalf("open %s: %v", path, err)
+		logging.Fatal("open", "path", path, "error", err)
 	}
 	records, err := csv.NewReader(f).ReadAll()
 	if err != nil {
-		log.Fatalf("read %s: %v", path, err)
+		logging.Fatal("read", "path", path, "error", err)
 	}
 	if err := f.Close(); err != nil {
-		log.Fatalf("close %s: %v", path, err)
+		logging.Fatal("close", "path", path, "error", err)
 	}
 	if len(records) < 2 {
-		log.Fatalf("%s has no data rows", path)
+		logging.Fatal("the csv has no data rows", "path", path)
 	}
 	return records
 }
@@ -131,24 +132,24 @@ func create(args []string) {
 	}, "title")
 	svc, err := drive.NewService(context.Background(), option.WithScopes(drive.DriveScope))
 	if err != nil {
-		log.Fatalf("create drive client: %v", err)
+		logging.Fatal("create drive client", "error", err)
 	}
 	anchor, err := svc.Files.Get(anchorID).SupportsAllDrives(true).Fields("driveId, parents").Do()
 	if err != nil {
-		log.Fatalf("look up %s: %v", anchorID, err)
+		logging.Fatal("look up the spreadsheet", "sheet", anchorID, "error", err)
 	}
 	if anchor.DriveId == "" || len(anchor.Parents) == 0 {
-		log.Fatalf("%s is not in a shared drive", anchorID)
+		logging.Fatal("the spreadsheet is not in a shared drive", "sheet", anchorID)
 	}
 	existing, err := svc.Files.List().
 		Q(fmt.Sprintf("name = '%s' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false", *title)).
 		Corpora("drive").DriveId(anchor.DriveId).IncludeItemsFromAllDrives(true).SupportsAllDrives(true).
 		Fields("files(id, name)").Do()
 	if err != nil {
-		log.Fatalf("list spreadsheets: %v", err)
+		logging.Fatal("list spreadsheets", "error", err)
 	}
 	if len(existing.Files) > 0 {
-		log.Fatalf("a spreadsheet named %q already exists: %s", *title, existing.Files[0].Id)
+		logging.Fatal("a spreadsheet with that title already exists", "title", *title, "sheet", existing.Files[0].Id)
 	}
 	created, err := svc.Files.Create(&drive.File{
 		Name:     *title,
@@ -156,9 +157,9 @@ func create(args []string) {
 		Parents:  anchor.Parents,
 	}).SupportsAllDrives(true).Fields("id").Do()
 	if err != nil {
-		log.Fatalf("create spreadsheet: %v", err)
+		logging.Fatal("create spreadsheet", "error", err)
 	}
-	log.Printf("created %q beside %s", *title, anchorID)
+	slog.Info("created", "title", *title, "beside", anchorID)
 	fmt.Println(created.Id)
 }
 
@@ -166,7 +167,7 @@ func tabs(args []string) {
 	source := parse("tabs", args, func(fs *flag.FlagSet) {})
 	title, sizes, err := source.Layout("sheet")
 	if err != nil {
-		log.Fatalf("get spreadsheet: %v", err)
+		logging.Fatal("get spreadsheet", "error", err)
 	}
 	fmt.Println("title:", title)
 	names := []string{}
@@ -175,7 +176,7 @@ func tabs(args []string) {
 	}
 	headers, err := source.Tabs(context.Background(), "sheet", nil, names)
 	if err != nil {
-		log.Fatalf("read headers: %v", err)
+		logging.Fatal("read headers", "error", err)
 	}
 	for _, t := range sizes {
 		fmt.Printf("\ntab %q: %d rows x %d cols\n", t.Title, t.Rows, t.Columns)
@@ -221,16 +222,16 @@ func dump(args []string) {
 	all := raw(source, *tab)
 	f, err := os.Create(*out)
 	if err != nil {
-		log.Fatalf("create %s: %v", *out, err)
+		logging.Fatal("create", "path", *out, "error", err)
 	}
 	w := csv.NewWriter(f)
 	if err := w.WriteAll(all); err != nil {
-		log.Fatalf("write csv: %v", err)
+		logging.Fatal("write csv", "error", err)
 	}
 	if err := f.Close(); err != nil {
-		log.Fatalf("close %s: %v", *out, err)
+		logging.Fatal("close", "path", *out, "error", err)
 	}
-	log.Printf("wrote %d rows to %s", len(all), *out)
+	slog.Info("wrote rows", "rows", len(all), "path", *out)
 }
 
 func write(args []string) {
@@ -245,24 +246,24 @@ func write(args []string) {
 	recs := readCSV(*in)
 	existing := raw(source, *tab)
 	if len(existing) == 0 {
-		log.Fatalf("tab %s has no header row", *tab)
+		logging.Fatal("the tab has no header row", "tab", *tab)
 	}
 	if !*appendRows && len(existing) != 1 {
-		log.Fatalf("tab %s has %d rows; want exactly the header row", *tab, len(existing))
+		logging.Fatal("the tab holds more than its header row", "tab", *tab, "rows", len(existing))
 	}
 	if !slices.Equal(existing[0], recs[0]) {
-		log.Fatalf("header mismatch:\n tab: %q\n csv: %q", existing[0], recs[0])
+		logging.Fatal("header mismatch", "tab", fmt.Sprintf("%q", existing[0]), "csv", fmt.Sprintf("%q", recs[0]))
 	}
 	added := records(recs[0], recs[1:])
-	log.Printf("%d csv rows go below the %d rows in %s", len(added), len(existing), *tab)
+	slog.Info("csv rows go below the tab's rows", "csv_rows", len(added), "tab_rows", len(existing), "tab", *tab)
 	if !*apply {
-		log.Printf("reporting only, pass --apply to write")
+		slog.Info("reporting only, pass --apply to write")
 		return
 	}
 	if err := source.Insert("sheet", *tab, added); err != nil {
-		log.Fatalf("write rows: %v", err)
+		logging.Fatal("write rows", "error", err)
 	}
-	log.Printf("wrote %d rows to %s", len(added), *tab)
+	slog.Info("wrote rows", "rows", len(added), "tab", *tab)
 }
 
 func sync(args []string) {
@@ -278,39 +279,38 @@ func sync(args []string) {
 	header, wanted := recs[0], records(recs[0], recs[1:])
 	result, err := source.Sync("sheet", *tab, header, wanted, *keyCol, false)
 	if err != nil {
-		log.Fatalf("%v", err)
+		logging.Fatal("sync", "error", err)
 	}
 	for _, e := range result.Edits {
-		log.Printf("  %s %s: %q -> %q", e.Key, e.Column, e.From, e.To)
+		slog.Info("differs", "key", e.Key, "column", e.Column, "from", e.From, "to", e.To)
 	}
-	log.Printf("%d cells differ across %d csv rows", len(result.Edits), len(wanted))
+	slog.Info("cells differ", "cells", len(result.Edits), "csv_rows", len(wanted))
 	if len(result.Added) > 0 {
-		log.Fatalf("%d csv rows match no tab row, which this tool will not add: %v",
-			len(result.Added), result.Added)
+		logging.Fatal("csv rows match no tab row, which this tool will not add", "rows", len(result.Added), "keys", fmt.Sprintf("%q", result.Added))
 	}
 	if len(result.Detached) > 0 {
-		log.Printf("%d tab rows are absent from the csv and are left alone", len(result.Detached))
+		slog.Info("tab rows absent from the csv are left alone", "rows", len(result.Detached))
 	}
 	if !*apply {
-		log.Printf("reporting only, pass --apply to write")
+		slog.Info("reporting only, pass --apply to write")
 		return
 	}
 	if len(result.Edits) == 0 {
 		return
 	}
 	if _, err := source.Sync("sheet", *tab, header, wanted, *keyCol, true); err != nil {
-		log.Fatalf("%v", err)
+		logging.Fatal("sync", "error", err)
 	}
-	log.Printf("wrote %d cells to %s", len(result.Edits), *tab)
+	slog.Info("wrote cells", "cells", len(result.Edits), "tab", *tab)
 }
 
 func column(all [][]string, tab, name string) int {
 	if len(all) == 0 {
-		log.Fatalf("tab %q has no header row", tab)
+		logging.Fatal("the tab has no header row", "tab", tab)
 	}
 	i := slices.Index(all[0], name)
 	if i < 0 {
-		log.Fatalf("tab %q has no column %q", tab, name)
+		logging.Fatal("the tab has no such column", "tab", tab, "column", name)
 	}
 	return i
 }
@@ -352,22 +352,22 @@ func set(args []string) {
 			if colIndex < len(all[i]) {
 				from = all[i][colIndex]
 			}
-			log.Printf("  row %d %s: %q -> %q", i+1, *col, from, *value)
+			slog.Info("would set", "row", i+1, "column", *col, "from", from, "to", *value)
 		}
 		if len(found) == 0 {
-			log.Printf("no row has %s = %q, so a row is appended", *keyCol, key)
+			slog.Info("no row has the key, so a row is appended", "keycol", *keyCol, "key", key)
 			absent = append(absent, key)
 			continue
 		}
 		present[key] = map[string]string{*col: *value}
 	}
 	if !*apply {
-		log.Printf("reporting only, pass --apply to write")
+		slog.Info("reporting only, pass --apply to write")
 		return
 	}
 	if len(present) > 0 {
 		if err := source.SetMany("sheet", *tab, *keyCol, present); err != nil {
-			log.Fatalf("set %s.%s where %s in %q: %v", *tab, *col, *keyCol, keys, err)
+			logging.Fatal("set", "tab", *tab, "column", *col, "keycol", *keyCol, "keys", fmt.Sprintf("%q", keys), "error", err)
 		}
 	}
 	rows := []map[string]string{}
@@ -385,9 +385,9 @@ func set(args []string) {
 	}
 	added := rows[existing:]
 	if err := source.Insert("sheet", *tab, added); err != nil {
-		log.Fatalf("append %s rows for %s in %q: %v", *tab, *keyCol, absent, err)
+		logging.Fatal("append rows", "tab", *tab, "keycol", *keyCol, "keys", fmt.Sprintf("%q", absent), "error", err)
 	}
-	log.Printf("set %s.%s = %q where %s in %q", *tab, *col, *value, *keyCol, keys)
+	slog.Info("set", "tab", *tab, "column", *col, "value", *value, "keycol", *keyCol, "keys", fmt.Sprintf("%q", keys))
 }
 
 type keyList []string
@@ -417,21 +417,21 @@ func deleteRows(args []string) {
 	for _, key := range keys {
 		rows := matching(all, index, *keyCol, key)
 		if len(rows) == 0 {
-			log.Fatalf("tab %q has no row with %s = %q", *tab, *keyCol, key)
+			logging.Fatal("the tab has no row with the key", "tab", *tab, "keycol", *keyCol, "key", key)
 		}
 		for _, i := range rows {
-			log.Printf("  row %d: %q", i+1, all[i])
+			slog.Info("would delete", "row", i+1, "cells", fmt.Sprintf("%q", all[i]))
 		}
 		found += len(rows)
 	}
 	if !*apply {
-		log.Printf("reporting only, pass --apply to delete %d rows", found)
+		slog.Info("reporting only, pass --apply to delete", "rows", found)
 		return
 	}
 	if err := source.DeleteMany("sheet", *tab, *keyCol, keys); err != nil {
-		log.Fatalf("delete from %s where %s in %q: %v", *tab, *keyCol, keys, err)
+		logging.Fatal("delete", "tab", *tab, "keycol", *keyCol, "keys", fmt.Sprintf("%q", keys), "error", err)
 	}
-	log.Printf("deleted %d rows from %s where %s in %q", found, *tab, *keyCol, keys)
+	slog.Info("deleted rows", "rows", found, "tab", *tab, "keycol", *keyCol, "keys", fmt.Sprintf("%q", keys))
 }
 
 func rename(args []string) {
@@ -444,26 +444,26 @@ func rename(args []string) {
 	}, "from", "to")
 	_, sizes, err := source.Layout("sheet")
 	if err != nil {
-		log.Fatalf("get spreadsheet: %v", err)
+		logging.Fatal("get spreadsheet", "error", err)
 	}
 	titles := []string{}
 	for _, t := range sizes {
 		titles = append(titles, t.Title)
 	}
 	if !slices.Contains(titles, *from) {
-		log.Fatalf("spreadsheet has no tab %q", *from)
+		logging.Fatal("the spreadsheet has no such tab", "tab", *from)
 	}
 	if slices.Contains(titles, *to) {
-		log.Fatalf("spreadsheet already has a tab %q", *to)
+		logging.Fatal("the spreadsheet already has a tab with that title", "tab", *to)
 	}
 	if !*apply {
-		log.Printf("reporting only, pass --apply to rename %q to %q", *from, *to)
+		slog.Info("reporting only, pass --apply to rename", "from", *from, "to", *to)
 		return
 	}
 	if err := source.RenameTab("sheet", *from, *to); err != nil {
-		log.Fatalf("rename %q: %v", *from, err)
+		logging.Fatal("rename", "tab", *from, "error", err)
 	}
-	log.Printf("renamed %q to %q", *from, *to)
+	slog.Info("renamed", "from", *from, "to", *to)
 }
 
 func drop(args []string) {
@@ -476,14 +476,14 @@ func drop(args []string) {
 	}, "tab", "columns")
 	all := raw(source, *tab)
 	if len(all) == 0 {
-		log.Fatalf("tab %q has no header row", *tab)
+		logging.Fatal("the tab has no header row", "tab", *tab)
 	}
 	names := []string{}
 	for _, name := range strings.Split(*columns, ",") {
 		name = strings.TrimSpace(name)
 		i := slices.Index(all[0], name)
 		if i < 0 {
-			log.Fatalf("tab %q has no column %q", *tab, name)
+			logging.Fatal("the tab has no such column", "tab", *tab, "column", name)
 		}
 		filled := 0
 		for _, row := range all[1:] {
@@ -491,17 +491,17 @@ func drop(args []string) {
 				filled++
 			}
 		}
-		log.Printf("column %q (%d) holds %d filled cells in %d rows", name, i, filled, len(all)-1)
+		slog.Info("filled cells", "column", name, "index", i, "filled", filled, "rows", len(all)-1)
 		names = append(names, name)
 	}
 	if !*apply {
-		log.Printf("reporting only, pass --apply to delete %d columns from %q", len(names), *tab)
+		slog.Info("reporting only, pass --apply to delete", "columns", len(names), "tab", *tab)
 		return
 	}
 	if err := source.DropColumns("sheet", *tab, names); err != nil {
-		log.Fatalf("delete columns from %q: %v", *tab, err)
+		logging.Fatal("delete columns", "tab", *tab, "error", err)
 	}
-	log.Printf("deleted %d columns from %q: %s", len(names), *tab, *columns)
+	slog.Info("deleted columns", "tab", *tab, "columns", *columns)
 }
 
 func dropTab(args []string) {
@@ -513,14 +513,14 @@ func dropTab(args []string) {
 	}, "tab")
 	all := raw(source, *tab)
 	if len(all) > 1 {
-		log.Fatalf("tab %q holds %d rows beyond its header", *tab, len(all)-1)
+		logging.Fatal("the tab holds rows beyond its header", "tab", *tab, "rows", len(all)-1)
 	}
 	if !*apply {
-		log.Printf("reporting only, pass --apply to delete tab %q", *tab)
+		slog.Info("reporting only, pass --apply to delete the tab", "tab", *tab)
 		return
 	}
 	if err := source.DeleteTab("sheet", *tab); err != nil {
-		log.Fatalf("delete tab %q: %v", *tab, err)
+		logging.Fatal("delete tab", "tab", *tab, "error", err)
 	}
-	log.Printf("deleted tab %q", *tab)
+	slog.Info("deleted tab", "tab", *tab)
 }

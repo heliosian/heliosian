@@ -3,12 +3,12 @@ package main
 import (
 	"flag"
 	"fmt"
-	"log"
 
 	"heliosian/internal/app"
 	"heliosian/internal/data"
 	"heliosian/internal/db"
 	"heliosian/internal/hosts"
+	"heliosian/internal/logging"
 	"heliosian/internal/spreadsheets"
 )
 
@@ -21,13 +21,13 @@ func main() {
 	} else {
 		live, err := data.NewSheet(spreadsheets.IDs(spreadsheets.All))
 		if err != nil {
-			log.Fatalf("sheet source: %v", err)
+			logging.Fatal("sheet source", "error", err)
 		}
 		source = live
 	}
 	dataStore, err := db.NewStore(source, nil, db.NewSearchIndex(), hosts.Origin(app.Domain))
 	if err != nil {
-		log.Fatalf("load the data sheets: %v", err)
+		logging.Fatal("load the data sheets", "error", err)
 	}
 	fmt.Println("data sheets:")
 	for _, t := range db.Tables {

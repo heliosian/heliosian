@@ -2,7 +2,8 @@ package main
 
 import (
 	"context"
-	"log"
+	"fmt"
+	"log/slog"
 	"slices"
 
 	"heliosian/internal/app"
@@ -11,6 +12,7 @@ import (
 	"heliosian/internal/data"
 	"heliosian/internal/db"
 	"heliosian/internal/hosts"
+	"heliosian/internal/logging"
 	"heliosian/internal/parallel"
 	"heliosian/internal/spreadsheets"
 )
@@ -27,20 +29,20 @@ const (
 func main() {
 	sheet, err := data.NewSheet(spreadsheets.IDs(spreadsheets.All))
 	if err != nil {
-		log.Fatalf("sheet source: %v", err)
+		logging.Fatal("sheet source", "error", err)
 	}
 	s, err := db.NewStore(sheet, nil, db.NewSearchIndex(), hosts.Origin(app.Domain))
 	if err != nil {
-		log.Fatalf("load the data sheets: %v", err)
+		logging.Fatal("load the data sheets", "error", err)
 	}
 	bucket, err := blob.Open(blob.MediaBucket)
 	if err != nil {
-		log.Fatalf("media bucket: %v", err)
+		logging.Fatal("media bucket", "error", err)
 	}
 	m := s.Model()
 	texts, err := db.SearchTexts(context.Background(), m, bucket, map[string]string{})
 	if err != nil {
-		log.Fatalf("read the extracts: %v", err)
+		logging.Fatal("read the extracts", "error", err)
 	}
 	rows := m.SearchInputs(texts)
 	inputs := map[string]string{}
@@ -65,7 +67,7 @@ func main() {
 	for _, result := range held {
 		object := result.Input
 		if result.Err != nil {
-			log.Fatalf("look for %s: %v", object, result.Err)
+			logging.Fatal("look for an object", "object", object, "error", result.Err)
 		}
 		if result.Value {
 			continue
@@ -81,7 +83,7 @@ func main() {
 	in := missing*systemTokens + chars/charsPerToken
 	out := missing * outputTokens
 	dollars := float64(in)*inputDollars/1e6 + float64(out)*outputDollars/1e6
-	log.Printf("%d rows, %d distinct inputs, %d already in the bucket, %d to make: %v", len(rows), len(objects), len(objects)-missing, missing, byTable)
-	log.Printf("claude %s: about %d input and %d output tokens (assuming %d out per row, thinking included), about $%.2f", claude.SearchSummaryModel, in, out, outputTokens, dollars)
-	log.Printf("vertex: about %d tokens to embed", chars/charsPerToken)
+	slog.Info("search inputs", "rows", len(rows), "distinct", len(objects), "in_bucket", len(objects)-missing, "to_make", missing, "by_table", byTable)
+	slog.Info("claude estimate", "model", claude.SearchSummaryModel, "input_tokens", in, "output_tokens", out, "output_per_row_with_thinking", outputTokens, "dollars", fmt.Sprintf("%.2f", dollars))
+	slog.Info("vertex estimate", "tokens_to_embed", chars/charsPerToken)
 }

@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"os"
 	"os/exec"
 	"slices"
@@ -10,6 +10,7 @@ import (
 
 	"heliosian/internal/app"
 	"heliosian/internal/env"
+	"heliosian/internal/logging"
 	"heliosian/internal/spreadsheets"
 	"heliosian/internal/spreadsheets/lookup"
 )
@@ -42,7 +43,7 @@ func gcloud(args ...string) {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
-		log.Fatalf("gcloud %s: %v", args[0], err)
+		logging.Fatal("gcloud", "command", args[0], "error", err)
 	}
 }
 
@@ -51,7 +52,7 @@ func gcloudLines(args ...string) []string {
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {
-		log.Fatalf("gcloud %s: %v", args[0], err)
+		logging.Fatal("gcloud", "command", args[0], "error", err)
 	}
 	return strings.Fields(string(out))
 }
@@ -62,7 +63,7 @@ func mapDomains() {
 		if slices.Contains(have, host) {
 			continue
 		}
-		log.Printf("mapping %s to %s", host, service)
+		slog.Info("mapping", "domain", host, "service", service)
 		gcloud("beta", "run", "domain-mappings", "create", "--service", service, "--domain", host, "--region", region, "--quiet")
 	}
 }
@@ -70,7 +71,7 @@ func mapDomains() {
 func main() {
 	ids, _ := lookup.Find(context.Background())
 	envVars := sheetEnvVars(spreadsheets.All, ids)
-	log.Printf("deploying %s to %s in %s", image, service, region)
+	slog.Info("deploying", "image", image, "service", service, "region", region)
 	gcloud("run", "deploy", service,
 		"--image", image,
 		"--region", region,

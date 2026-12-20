@@ -49,7 +49,7 @@ export function myPage(email) {
     const empty = el('div', 'panel-empty');
     const hidden = !state.showPast && state.model.parties.some(p => !familyShown(p) && on(p));
     empty.append(hidden ? 'Nothing coming up. Turn on Show past parties for the ones that have been, or ' : 'No parties yet. ',
-      link(partiesPath(), '', hidden ? 'see what\'s available' : 'See what\'s available'), '.');
+      link(partiesPath(), '', hidden ? 'see what’s available' : 'See what’s available'), '.');
     panel.append(empty);
     body.append(panel);
   };

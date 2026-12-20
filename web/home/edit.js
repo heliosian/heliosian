@@ -95,7 +95,7 @@ function audienceCard(mount, thing, everyoneNote, people = () => []) {
     },
     count: rule => counts.get(rule),
     empty: 'No rules yet.',
-    hint: 'Each rule takes in a group\'s members, or their parents, children or households, and can keep to one role. A Leave out rule keeps whoever it picks off.',
+    hint: 'Each rule takes in a group’s members, or their parents, children or households, and can keep to one role. A Leave out rule keeps whoever it picks off.',
   });
   mount.append(note, card.card, preview);
   askPreview();
