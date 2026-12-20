@@ -366,3 +366,84 @@ func TestAnAliasOfAListWithNoAddressReachesNoList(t *testing.T) {
 		t.Errorf("the alias reached %s", g["id"])
 	}
 }
+
+func TestRewriteKeepsAnOrdinaryListAddress(t *testing.T) {
+	lines, _ := mail.SplitMessage([]byte("From: Rowan Ashdown <rowan.ashdown@example.org>\r\nSubject: Re: Field trip\r\n\r\nSee you at 9.\r\n"))
+	raw, err := rewrite(lines, store.Row{"name": "Hummingbirds Parents", "slug": "hummingbirds-parents"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := string(raw)
+	for _, want := range []string{
+		"Subject: Re: [Hummingbirds Parents] Field trip\r\n",
+		"From: \"Rowan Ashdown via Hummingbirds Parents\" <hummingbirds-parents@loop.heliosian.com>\r\n",
+		"List-Id: Hummingbirds Parents <hummingbirds-parents.loop.heliosian.com>\r\n",
+		"List-Post: <mailto:hummingbirds-parents@loop.heliosian.com>\r\n",
+		"X-Helios-Loop: hummingbirds-parents\r\n",
+	} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("no %q in:\n%s", want, msg)
+		}
+	}
+}
+
+func TestRewriteRefusesASlugWithALineBreak(t *testing.T) {
+	lines, _ := mail.SplitMessage([]byte("From: Rowan Ashdown <rowan.ashdown@example.org>\r\nSubject: Field trip\r\n\r\nSee you.\r\n"))
+	raw, err := rewrite(lines, store.Row{"name": "Hummingbirds Parents", "slug": "team\r\nBcc: attacker@example.net\r\nX-Ignore: "})
+	if err == nil || strings.Contains(string(raw), "Bcc:") {
+		t.Fatalf("rewrite wrote the broken slug: %v\n%s", err, raw)
+	}
+}
+
+func TestAListSlugWithALineBreakIsNotCopiedIntoMail(t *testing.T) {
+	const everyone = "grp00000000004"
+	h := newListMailHarness(t)
+	write := func(edits ...Edit) ([]string, error) {
+		return Write(context.Background(), h.s, access.Actor{Email: "rowan.ashdown@example.org"}, Env{Viewer: parent, Now: testNow}, Batch{Batch: edits})
+	}
+	ids, err := write(
+		Edit{Insert: "GROUP", As: "managers", Row: map[string]any{"kind": "group", "name": "night-parents Managers", "status": "open", "added_by": parent}},
+		Edit{Set: "@managers", Cells: map[string]any{"managed_by": "@managers"}},
+		Edit{Insert: "MEMBER", Row: map[string]any{"group": "@managers", "person": parent, "member": "yes"}},
+		Edit{Insert: "GROUP", As: "list", Row: map[string]any{"kind": "group", "name": "night-parents", "slug": "night-parents", "status": "open", "listed": true, "visible_to": everyone, "members_visible_to": everyone, "posting": "members", "replying": "members", "managed_by": "@managers", "added_by": parent}},
+		Edit{Insert: "MEMBER", Row: map[string]any{"group": "@list", "person": parent, "member": "yes"}},
+	)
+	if err != nil {
+		t.Fatalf("a parent can't make night-parents: %v", err)
+	}
+	list := ids[3]
+	if _, err := write(Edit{Set: list, Cells: map[string]any{"slug": "night-parents\r\n\r\n<html>injected</html>"}}); err != nil {
+		t.Fatalf("a list manager can't store a slug with a line break: %v", err)
+	}
+	raw := strings.ReplaceAll(loopPost("Rowan Ashdown <rowan.ashdown@example.org>", "slug-inject@example.org", "Field trip", ""), hummingbirdsTo, "night-parents@loop.heliosian.com")
+	if rec := h.inbound(loopNotice(raw, "night-parents@loop.heliosian.com")); rec.Code != http.StatusOK {
+		t.Fatalf("inbound answered %d: %s", rec.Code, rec.Body)
+	}
+	post := h.settled(list)
+	if post["state"] != postFailed {
+		t.Fatalf("the post reads %v, want failed", post)
+	}
+	for _, send := range h.sender.Raws() {
+		if strings.Contains(string(send.Message), "<html>injected</html>") || strings.Contains(string(send.Message), "Bcc:") {
+			t.Fatalf("a rewritten copy carried the broken slug:\n%s", send.Message)
+		}
+	}
+
+	if _, err := write(Edit{Set: list, Cells: map[string]any{"slug": "night-parents\r\nBcc: attacker@example.net"}}); err != nil {
+		t.Fatalf("a list manager can't store a bounce slug with a line break: %v", err)
+	}
+	before := len(h.sender.Raws())
+	stranger := strings.ReplaceAll(loopPost("Stranger <stranger@example.net>", "slug-bounce@example.org", "Buy now", ""), hummingbirdsTo, "night-parents@loop.heliosian.com")
+	if rec := h.inbound(loopNotice(stranger, "night-parents@loop.heliosian.com")); rec.Code != http.StatusOK {
+		t.Fatalf("bounce inbound answered %d: %s", rec.Code, rec.Body)
+	}
+	dropped := h.settled(list)
+	if dropped["state"] != postDropped {
+		t.Fatalf("the refused post reads %v", dropped)
+	}
+	for _, send := range h.sender.Raws()[before:] {
+		if strings.Contains(string(send.Message), "Bcc:") {
+			t.Fatalf("a bounce carried the broken slug:\n%s", send.Message)
+		}
+	}
+}

@@ -130,28 +130,54 @@ func rewrite(lines []mail.HeaderLine, g store.Row) ([]byte, error) {
 		replyTo = from
 	}
 	title, address := g["name"], listAddress(g)
-	newSubject := "Subject: " + mime.QEncoding.Encode("utf-8", prefixed(decodeHeader(subject), title))
+	subjectValue := mime.QEncoding.Encode("utf-8", prefixed(decodeHeader(subject), title))
 	var b bytes.Buffer
+	put := func(name, value string) error {
+		line, err := mail.Line(name, value)
+		if err != nil {
+			return err
+		}
+		b.WriteString(line)
+		return nil
+	}
 	for _, l := range lines {
 		switch {
 		case l.Name() == "from":
-			b.WriteString("From: " + (&netmail.Address{Name: senderName(from) + " via " + title, Address: address}).String() + "\r\n")
+			if err := put("From", (&netmail.Address{Name: senderName(from) + " via " + title, Address: address}).String()); err != nil {
+				return nil, err
+			}
 		case l.Name() == "subject":
-			b.WriteString(newSubject + "\r\n")
+			if err := put("Subject", subjectValue); err != nil {
+				return nil, err
+			}
 		case droppedHeaders[l.Name()]:
 		default:
 			b.WriteString(string(l) + "\r\n")
 		}
 	}
 	if !hasSubject {
-		b.WriteString(newSubject + "\r\n")
+		if err := put("Subject", subjectValue); err != nil {
+			return nil, err
+		}
 	}
-	b.WriteString("Reply-To: " + replyTo + "\r\n")
-	b.WriteString("X-Original-From: " + from + "\r\n")
-	b.WriteString("List-Id: " + mime.QEncoding.Encode("utf-8", title) + " <" + g["slug"] + "." + LoopDomain + ">\r\n")
-	b.WriteString("List-Post: <mailto:" + address + ">\r\n")
-	b.WriteString("Precedence: list\r\n")
-	b.WriteString(loopHeader + ": " + g["slug"] + "\r\n")
+	if err := put("Reply-To", replyTo); err != nil {
+		return nil, err
+	}
+	if err := put("X-Original-From", from); err != nil {
+		return nil, err
+	}
+	if err := put("List-Id", mime.QEncoding.Encode("utf-8", title)+" <"+g["slug"]+"."+LoopDomain+">"); err != nil {
+		return nil, err
+	}
+	if err := put("List-Post", "<mailto:"+address+">"); err != nil {
+		return nil, err
+	}
+	if err := put("Precedence", "list"); err != nil {
+		return nil, err
+	}
+	if err := put(loopHeader, g["slug"]); err != nil {
+		return nil, err
+	}
 	return b.Bytes(), nil
 }
 

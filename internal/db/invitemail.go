@@ -369,7 +369,11 @@ func (iv *Invitations) sendCopy(ctx context.Context, m *Model, g, msg, r store.R
 	}
 	mailer := iv.config.Sender
 	sender := mailer.From()
-	if err := mailer.SendCopy(ctx, sender, append([]string{address}, cc...), []byte(mail.Compose(sender, out)), r["id"]); err != nil {
+	raw, err := mail.Compose(sender, out)
+	if err != nil {
+		return nil, err
+	}
+	if err := mailer.SendCopy(ctx, sender, append([]string{address}, cc...), []byte(raw), r["id"]); err != nil {
 		return nil, err
 	}
 	slog.InfoContext(ctx, "invitations: mailed", "recipient", r["id"], "group", g["id"], "kind", msg["kind"])

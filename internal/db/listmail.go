@@ -411,7 +411,10 @@ func (l *ListMailer) bounce(ctx context.Context, g store.Row, lines []mail.Heade
 		headers["In-Reply-To"] = id
 		headers["References"] = id
 	}
-	raw := mail.Compose(bounceFrom, mail.Message{To: []string{to}, Subject: "Not delivered: " + subject, Text: text, HTML: "<p>" + html.EscapeString(text) + "</p>", Headers: headers})
+	raw, err := mail.Compose(bounceFrom, mail.Message{To: []string{to}, Subject: "Not delivered: " + subject, Text: text, HTML: "<p>" + html.EscapeString(text) + "</p>", Headers: headers})
+	if err != nil {
+		return err
+	}
 	return l.mail.Sender.SendRaw(ctx, bounceFrom, []string{to}, []byte(raw))
 }
 

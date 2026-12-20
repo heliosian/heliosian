@@ -59,7 +59,10 @@ func TestMailgunPostsTheMessage(t *testing.T) {
 }
 
 func TestComposeCarriesReplyTo(t *testing.T) {
-	out := Compose("HCA-Team <team@example.org>", Message{To: []string{"a@example.org"}, ReplyTo: []string{"b@example.org"}, Subject: "Hi", HTML: "<p>Hi</p>"})
+	out, err := Compose("HCA-Team <team@example.org>", Message{To: []string{"a@example.org"}, ReplyTo: []string{"b@example.org"}, Subject: "Hi", HTML: "<p>Hi</p>"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(out, "Reply-To: b@example.org\r\n") || !strings.Contains(out, "multipart/alternative") {
 		t.Fatalf("composed:\n%s", out)
 	}
@@ -74,9 +77,12 @@ func TestSenderNamesStayInsideTheFromAddress(t *testing.T) {
 		"Rowan\nBcc: attacker@example.net",
 	} {
 		t.Run(name, func(t *testing.T) {
-			raw := Compose("Helios When <when@reply.heliosian.com>", Message{
+			raw, err := Compose("Helios When <when@reply.heliosian.com>", Message{
 				FromName: name, To: []string{"guest@example.org"}, ReplyTo: []string{"host@example.org"}, Subject: "Invitation", Text: "Come along",
 			})
+			if err != nil {
+				t.Fatal(err)
+			}
 			msg, err := netmail.ReadMessage(strings.NewReader(raw))
 			if err != nil {
 				t.Fatal(err)
@@ -89,5 +95,31 @@ func TestSenderNamesStayInsideTheFromAddress(t *testing.T) {
 				t.Fatalf("sender = %v, %v; want the service address with display name %q", from, err, name)
 			}
 		})
+	}
+}
+
+func TestAHeaderWithALineBreakIsNotSent(t *testing.T) {
+	_, err := Compose("Helios When <when@reply.heliosian.com>", Message{
+		To: []string{"guest@example.org"}, Subject: "Invitation", Text: "Come along",
+		Headers: map[string]string{"X-Helios-Loop": "team\r\nBcc: attacker@example.net"},
+	})
+	if err == nil {
+		t.Fatal("composed a header value that breaks the line")
+	}
+}
+
+func TestASubjectLineBreakStaysInTheSubject(t *testing.T) {
+	raw, err := Compose("Helios When <when@reply.heliosian.com>", Message{
+		To: []string{"guest@example.org"}, Subject: "Hello\r\nBcc: attacker@example.net", Text: "Come along",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg, err := netmail.ReadMessage(strings.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if msg.Header.Get("Bcc") != "" || !strings.Contains(msg.Header.Get("Subject"), "Hello") {
+		t.Fatalf("subject broke the header: %v", msg.Header)
 	}
 }

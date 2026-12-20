@@ -36,24 +36,63 @@ type Attachment struct {
 	Content     []byte
 }
 
-func Compose(from string, m Message) string {
+func Line(name, value string) (string, error) {
+	if name == "" || strings.ContainsAny(name, ":\r\n") {
+		return "", fmt.Errorf("mail: header name %q", name)
+	}
+	if strings.ContainsAny(value, "\r\n") {
+		return "", fmt.Errorf("mail: header %s has a line break", name)
+	}
+	return name + ": " + value + "\r\n", nil
+}
+
+func Compose(from string, m Message) (string, error) {
 	boundary := fmt.Sprintf("hca-%d", time.Now().UnixNano())
 	outer := "mixed-" + boundary
 	var b strings.Builder
-	fmt.Fprintf(&b, "From: %s\r\n", FromLine(from, m))
-	fmt.Fprintf(&b, "To: %s\r\n", strings.Join(m.To, ", "))
+	write := func(name, value string) error {
+		line, err := Line(name, value)
+		if err != nil {
+			return err
+		}
+		b.WriteString(line)
+		return nil
+	}
+	if err := write("From", FromLine(from, m)); err != nil {
+		return "", err
+	}
+	if err := write("To", strings.Join(m.To, ", ")); err != nil {
+		return "", err
+	}
 	if len(m.CC) > 0 {
-		fmt.Fprintf(&b, "Cc: %s\r\n", strings.Join(m.CC, ", "))
+		if err := write("Cc", strings.Join(m.CC, ", ")); err != nil {
+			return "", err
+		}
 	}
 	if len(m.ReplyTo) > 0 {
-		fmt.Fprintf(&b, "Reply-To: %s\r\n", strings.Join(m.ReplyTo, ", "))
+		if err := write("Reply-To", strings.Join(m.ReplyTo, ", ")); err != nil {
+			return "", err
+		}
 	}
-	fmt.Fprintf(&b, "Subject: %s\r\n", mime.QEncoding.Encode("utf-8", m.Subject))
-	fmt.Fprintf(&b, "Date: %s\r\n", time.Now().Format(time.RFC1123Z))
+	if err := write("Subject", mime.QEncoding.Encode("utf-8", m.Subject)); err != nil {
+		return "", err
+	}
+	if err := write("Date", time.Now().Format(time.RFC1123Z)); err != nil {
+		return "", err
+	}
 	for _, k := range slices.Sorted(maps.Keys(m.Headers)) {
-		fmt.Fprintf(&b, "%s: %s\r\n", k, m.Headers[k])
+		if err := write(k, m.Headers[k]); err != nil {
+			return "", err
+		}
 	}
-	fmt.Fprintf(&b, "MIME-Version: 1.0\r\n")
+	if err := write("MIME-Version", "1.0"); err != nil {
+		return "", err
+	}
+	for _, a := range m.Attachments {
+		if strings.ContainsAny(a.Name, "\r\n") || strings.ContainsAny(a.ContentType, "\r\n") {
+			return "", fmt.Errorf("mail: attachment header has a line break")
+		}
+	}
 	if len(m.Attachments) > 0 {
 		fmt.Fprintf(&b, "Content-Type: multipart/mixed; boundary=%q\r\n\r\n", outer)
 		fmt.Fprintf(&b, "--%s\r\n", outer)
@@ -78,7 +117,7 @@ func Compose(from string, m Message) string {
 		}
 		fmt.Fprintf(&b, "--%s--\r\n", outer)
 	}
-	return b.String()
+	return b.String(), nil
 }
 
 func crlf(s string) string {
