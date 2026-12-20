@@ -57,7 +57,7 @@ func (m *Model) sendShared(ctx context.Context, s *Store, sender *mail.Mailgun, 
 	sent := []Edit{}
 	for _, c := range s.Model().Table("RECIPIENT").Referencing("message", ids[0]) {
 		id := c["id"]
-		if err := sender.SendCopy(ctx, sender.From(), []string{m.addressOf(c["person"])}, []byte(raw), id); err != nil {
+		if err := sender.SendCopy(ctx, sender.From(), []string{m.addressOf(c["person"])}, raw, id); err != nil {
 			slog.ErrorContext(ctx, "mail: copy not sent", "recipient", id, "error", err)
 			sent = append(sent, Edit{Set: id, Cells: map[string]any{"failed": stamp(time.Now()), "detail": err.Error()}})
 			continue

@@ -264,7 +264,7 @@ func (bm *BirthdayMailer) sendQueued(ctx context.Context) {
 				slog.ErrorContext(ctx, "birthday mail: not sent", "recipient", r["id"], "error", err)
 				continue
 			}
-			if err := bm.config.Sender.SendCopy(ctx, sender, []string{address}, []byte(raw), r["id"]); err != nil {
+			if err := bm.config.Sender.SendCopy(ctx, sender, []string{address}, raw, r["id"]); err != nil {
 				slog.ErrorContext(ctx, "birthday mail: not sent", "recipient", r["id"], "error", err)
 				continue
 			}

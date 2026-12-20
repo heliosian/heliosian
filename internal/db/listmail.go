@@ -379,9 +379,11 @@ func (l *ListMailer) forward(ctx context.Context, id string) {
 	for i, address := range addresses {
 		row := ids[i+1]
 		tok := unsubscribeToken(l.mail.Key, g["id"], address)
-		unsubscribe := "List-Unsubscribe: <mailto:" + unsubscribeLocal + "@" + LoopDomain + "?subject=" + tok + ">, <" + l.mail.Base + "/open/unsubscribe/" + tok + ">"
-		msg := render(head, []string{unsubscribe, "List-Unsubscribe-Post: List-Unsubscribe=One-Click"}, body)
-		if err := l.mail.Sender.SendCopy(ctx, listAddress(g), []string{address}, msg, row); err != nil {
+		msg, err := render(head, "<mailto:"+unsubscribeLocal+"@"+LoopDomain+"?subject="+tok+">, <"+l.mail.Base+"/open/unsubscribe/"+tok+">", body)
+		if err == nil {
+			err = l.mail.Sender.SendCopy(ctx, listAddress(g), []string{address}, msg, row)
+		}
+		if err != nil {
 			log.Error("list mail: send failed", "to", address, "error", err)
 			failures = append(failures, address+": "+err.Error())
 			copies = append(copies, Edit{Delete: row})
@@ -413,7 +415,7 @@ func (l *ListMailer) bounce(ctx context.Context, g store.Row, lines []mail.Heade
 	if err != nil {
 		return err
 	}
-	return l.mail.Sender.SendRaw(ctx, bounceFrom, []string{to}, []byte(raw))
+	return l.mail.Sender.SendRaw(ctx, bounceFrom, []string{to}, raw)
 }
 
 func listAddress(g store.Row) string {

@@ -1,7 +1,6 @@
 package db
 
 import (
-	"bytes"
 	"fmt"
 	"mime"
 	netmail "net/mail"
@@ -131,63 +130,36 @@ func rewrite(lines []mail.HeaderLine, g store.Row) ([]byte, error) {
 	}
 	title, address := g["name"], listAddress(g)
 	subjectValue := mime.QEncoding.Encode("utf-8", prefixed(decodeHeader(subject), title))
-	var b bytes.Buffer
-	put := func(name, value string) error {
-		line, err := mail.Line(name, value)
-		if err != nil {
-			return err
-		}
-		b.WriteString(line)
-		return nil
-	}
+	var w mail.Writer
 	for _, l := range lines {
 		switch {
 		case l.Name() == "from":
-			if err := put("From", (&netmail.Address{Name: senderName(from) + " via " + title, Address: address}).String()); err != nil {
-				return nil, err
-			}
+			w.Header("From", (&netmail.Address{Name: senderName(from) + " via " + title, Address: address}).String())
 		case l.Name() == "subject":
-			if err := put("Subject", subjectValue); err != nil {
-				return nil, err
-			}
+			w.Header("Subject", subjectValue)
 		case droppedHeaders[l.Name()]:
 		default:
-			b.WriteString(string(l) + "\r\n")
+			w.WriteString(string(l) + "\r\n")
 		}
 	}
 	if !hasSubject {
-		if err := put("Subject", subjectValue); err != nil {
-			return nil, err
-		}
+		w.Header("Subject", subjectValue)
 	}
-	if err := put("Reply-To", replyTo); err != nil {
-		return nil, err
-	}
-	if err := put("X-Original-From", from); err != nil {
-		return nil, err
-	}
-	if err := put("List-Id", mime.QEncoding.Encode("utf-8", title)+" <"+g["slug"]+"."+LoopDomain+">"); err != nil {
-		return nil, err
-	}
-	if err := put("List-Post", "<mailto:"+address+">"); err != nil {
-		return nil, err
-	}
-	if err := put("Precedence", "list"); err != nil {
-		return nil, err
-	}
-	if err := put(loopHeader, g["slug"]); err != nil {
-		return nil, err
-	}
-	return b.Bytes(), nil
+	w.Header("Reply-To", replyTo)
+	w.Header("X-Original-From", from)
+	w.Header("List-Id", mime.QEncoding.Encode("utf-8", title)+" <"+g["slug"]+"."+LoopDomain+">")
+	w.Header("List-Post", "<mailto:"+address+">")
+	w.Header("Precedence", "list")
+	w.Header(loopHeader, g["slug"])
+	return w.Result()
 }
 
-func render(head []byte, extra []string, body []byte) []byte {
-	var b bytes.Buffer
-	b.Write(head)
-	for _, line := range extra {
-		b.WriteString(line + "\r\n")
-	}
-	b.WriteString("\r\n")
-	b.Write(body)
-	return b.Bytes()
+func render(head []byte, unsubscribe string, body []byte) ([]byte, error) {
+	var w mail.Writer
+	w.Write(head)
+	w.Header("List-Unsubscribe", unsubscribe)
+	w.Header("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
+	w.WriteString("\r\n")
+	w.Write(body)
+	return w.Result()
 }

@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net/http"
@@ -63,7 +64,7 @@ func TestComposeCarriesReplyTo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "Reply-To: b@example.org\r\n") || !strings.Contains(out, "multipart/alternative") {
+	if !bytes.Contains(out, []byte("Reply-To: b@example.org\r\n")) || !bytes.Contains(out, []byte("multipart/alternative")) {
 		t.Fatalf("composed:\n%s", out)
 	}
 }
@@ -83,7 +84,7 @@ func TestSenderNamesStayInsideTheFromAddress(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			msg, err := netmail.ReadMessage(strings.NewReader(raw))
+			msg, err := netmail.ReadMessage(bytes.NewReader(raw))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -115,7 +116,7 @@ func TestASubjectLineBreakStaysInTheSubject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	msg, err := netmail.ReadMessage(strings.NewReader(raw))
+	msg, err := netmail.ReadMessage(bytes.NewReader(raw))
 	if err != nil {
 		t.Fatal(err)
 	}

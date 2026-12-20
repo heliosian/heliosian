@@ -13,6 +13,7 @@ Last verified: bff8f634
   Decide whether a visitor's RSVP confirmation for a Gather invitation linked to a Celebrate celebration should link to Gather or Celebrate, then fix either `guestLink` or `TestAVisitorIsMailedTheirRSVPWithTheirOwnPage`.
   Source: [Upgrade heliosian dependencies](byre-app://task/tskmOPoIsGvriZ?server=https://byre-iso.tailcecab.ts.net)
   Source: [Simplicity audit 7281477](byre-app://task/tsk05zdETAkwl6?server=https://byre-iso.tailcecab.ts.net)
+  Source: [Simplicity audit 2398dc6](byre-app://task/tskMmwPuu4P58M?server=https://byre-iso.tailcecab.ts.net)
 - Try a real Google Photos pick on the live Gather
   After deploy, try one real Choose from Google Photos pick on the live Gather and confirm the copies land (the Google Cloud setup is already done).
 - Keep Preview and Edit under the theme editor
