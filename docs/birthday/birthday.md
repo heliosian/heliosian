@@ -21,7 +21,7 @@ A birthday year turns over on the day the `Year Start` setting names, and is wri
 `BIRTHDAY` carries them (`birthdayRows` in `internal/db/birthdays.go`):
 
 - **Newsletter date** — the last issue before the birthday within the year, so the announcement goes out ahead of the day and never on it: each issue carries the birthdays between it and the next. A birthday before the year's first issue lands in that first issue, late rather than lost, and a summer birthday in the last issue of the year. A year with no issue has no `BIRTHDAY` rows, and its staff wait.
-- **Request by** — the `Request Lead Days` setting before the newsletter date, when outreach is due.
+- **Ask by** — the `Request Lead Days` setting before the newsletter date, when outreach is due.
 - **Due by** — the `Due By Lead Days` setting before the newsletter date, when the charity must be in; a birthday without one then is late.
 
 ## Stages

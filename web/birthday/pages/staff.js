@@ -51,7 +51,7 @@ function fact(icon, label, value) {
 function facts(sv) {
   const row = el('div', 'facts');
   row.append(fact('cake', 'Birthday', longDate(sv.birthdayThisYear)));
-  row.append(fact('doc', 'Request By', sv.requestBy ? mediumDate(sv.requestBy) : 'No newsletter date'));
+  row.append(fact('doc', 'Ask By', sv.requestBy ? mediumDate(sv.requestBy) : 'No newsletter date'));
   row.append(fact('send', 'Newsletter Date', sv.newsletterDate ? longDate(sv.newsletterDate) : 'None this year'));
   return row;
 }
@@ -111,7 +111,7 @@ function steps(sv) {
   const inner = el('div', 'workflow-steps');
   const assignActions = [sv.assignedTo ? outlined('Change', 'user', () => openAssign(sv)) : filled('Assign', 'user', () => openAssign(sv))];
   inner.append(step(1, 'Assignment', sv.assigned ? `Assigned to ${sv.assignedToName}${sv.assignedTo ? ` (${sv.assignedTo})` : ''}` : 'Unassigned', assignActions, stepStatus(sv, 1)));
-  inner.append(step(2, 'Wait', sv.requestBy ? `Wait until ${mediumDate(sv.requestBy)} to request` : 'No newsletter falls in this birthday year yet',
+  inner.append(step(2, 'Wait', sv.requestBy ? `Wait until ${mediumDate(sv.requestBy)} to ask` : 'No newsletter falls in this birthday year yet',
     [outlined('Change', null, () => openBirthday(sv))], stepStatus(sv, 2), sv.requestBy ? `(for the ${longDate(sv.newsletterDate)} newsletter)` : ''));
   const mail = el('a', 'button button-secondary');
   mail.href = emailLink(sv);

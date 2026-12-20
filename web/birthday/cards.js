@@ -88,5 +88,5 @@ export function emptyPanel(text) {
 }
 
 export function dateSummary(sv) {
-  return `Request on ${mediumDate(sv.requestBy)} · Newsletter ${mediumDate(sv.newsletterDate)}`;
+  return `Ask by ${mediumDate(sv.requestBy)} · Newsletter ${mediumDate(sv.newsletterDate)}`;
 }

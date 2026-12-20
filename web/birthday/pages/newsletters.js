@@ -238,7 +238,7 @@ export function newsletterPage(date) {
   markAll.disabled = !unused.length;
   markAll.title = unused.length ? '' : recorded.length ? 'Every recorded donation is marked used' : 'No donations recorded yet';
   page.append(pageHead(longDate(date), [markAll, copyAll, issueMenu(date)].filter(Boolean)));
-  page.append(el('div', 'section-note', `${people.length} staff ${people.length === 1 ? 'birthday is' : 'birthdays are'} announced in this issue. Requests go out by ${mediumDate(dateCell(requestBy))}.`));
+  page.append(el('div', 'section-note', `${people.length} staff ${people.length === 1 ? 'birthday is' : 'birthdays are'} announced in this issue. The day to ask is ${mediumDate(dateCell(requestBy))}.`));
   if (!people.length) {
     page.append(emptyPanel('No birthdays land in this issue.'));
     return page;
