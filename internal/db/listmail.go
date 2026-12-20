@@ -70,10 +70,6 @@ func (l *ListMailer) Start() {
 	slog.Info("list mail: resumed posts not yet sent on", "posts", resumed)
 }
 
-func (l *ListMailer) ready() bool {
-	return l.mail.SigningKey != ""
-}
-
 func (l *ListMailer) write(ctx context.Context, edits ...Edit) ([]string, error) {
 	return Write(ctx, l.s, access.System(mailerSystem), Env{System: mailerSystem, Now: time.Now()}, Batch{Batch: edits})
 }
@@ -187,10 +183,6 @@ func (m *Model) postOf(group, content string) bool {
 }
 
 func (l *ListMailer) inbound(w http.ResponseWriter, r *http.Request) {
-	if !l.ready() {
-		http.Error(w, "mail is not set up", http.StatusNotFound)
-		return
-	}
 	fields, err := mail.Notification(w, r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -306,10 +298,6 @@ func (l *ListMailer) forward(ctx context.Context, id string) {
 	g, ok := m.Table("GROUP").Get(post["group"])
 	if !ok || !groupOpen(g) {
 		fail("list", errors.New("the list is gone"))
-		return
-	}
-	if !l.ready() {
-		fail("mail", errors.New("mail is not set up"))
 		return
 	}
 	content, ok := m.Table("CONTENT").Get(post["content"])

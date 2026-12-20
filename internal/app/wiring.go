@@ -23,7 +23,6 @@ import (
 	"heliosian/internal/db"
 	"heliosian/internal/describe"
 	"heliosian/internal/env"
-	"heliosian/internal/feedback"
 	"heliosian/internal/geocode"
 	"heliosian/internal/googlephotos"
 	"heliosian/internal/hosts"
@@ -61,14 +60,12 @@ type Config struct {
 	Mail          *mail.Mailgun
 	CelebrateMail *mail.Mailgun
 	CalendarMail  CalendarMail
+	MailHookKey   string
 	BirthdayMail  *mail.Mailgun
-	FeedbackFiler *feedback.GitHubApp
 	FeedbackBase  string
 	Describer     *describe.Describer
-	ListMail      db.ListMailConfig
 	Asker         *ask.Claude
 	Embedder      *artifacts.Vertex
-	ArtifactsMail artifacts.Inbox
 	Composer      *db.Composer
 	Ops           ops.Deps
 	Hooks         ops.Hooks
@@ -172,12 +169,12 @@ func NewCore(cfg Config) *Core {
 	checkout.RegisterPay(celebrateMux)
 	checkout.RegisterHook(celebrateMux)
 	askMux := http.NewServeMux()
-	db.RegisterMailHook(askMux, dataStore, pictures, cfg.ArtifactsMail.SigningKey)
+	db.RegisterMailHook(askMux, dataStore, pictures, cfg.MailHookKey)
 	loopMux := http.NewServeMux()
 	loopMux.Handle("GET /open/share/about.png", loopAbout)
 	serve.Pages(loopMux, "web/loop/index.html", "/{$}", "/new", "/g/{key}")
-	listMail := db.RegisterListMail(loopMux, dataStore, pictures, cfg.ListMail)
-	deliveries := db.NewDeliveries(dataStore, cfg.ListMail.SigningKey)
+	listMail := db.RegisterListMail(loopMux, dataStore, pictures, db.ListMailConfig{Sender: cfg.Mail, SigningKey: cfg.MailHookKey, Key: cfg.SessionKey, Base: hosts.Origin(cfg.Domain)("loop")})
+	deliveries := db.NewDeliveries(dataStore, cfg.MailHookKey)
 	deliveries.Register(loopMux)
 	deliveries.Register(calendarMux)
 	askAbout := ask.About(appName("ask"), taglineOf("ask"))
@@ -207,7 +204,7 @@ func NewCore(cfg Config) *Core {
 	checkout.RegisterPay(gatherMux)
 	invitationArt.RegisterThemes(celebrateMux)
 	invitations := db.RegisterInvitations(calendarMux, api, dataStore, pictures, tokens, db.InvitationConfig{
-		Sender: cfg.CalendarMail.Sender, ReplyTo: cfg.CalendarMail.ReplyTo, SigningKey: cfg.CalendarMail.SigningKey, Origin: hosts.Origin(cfg.Domain), PayKey: payKey, Checkout: checkout,
+		Sender: cfg.CalendarMail.Sender, ReplyTo: cfg.CalendarMail.ReplyTo, SigningKey: cfg.MailHookKey, Origin: hosts.Origin(cfg.Domain), PayKey: payKey, Checkout: checkout,
 	})
 	invitations.RegisterGuestPages(gatherMux)
 	invitations.RegisterGuestPages(celebrateMux)
@@ -234,7 +231,7 @@ func NewCore(cfg Config) *Core {
 		{Key: "gather", Title: "Helios Gather: Invitations in an envelope", Mux: gatherMux, Preview: whenPages.PreviewHead, Visitors: whenPages.GatherVisitors(), Wrap: whenPages.SeatInvitations},
 	}
 	ask.Register(askMux, api, ask.Sources{Data: dataStore, Tools: shared, Now: schoolNow}, cfg.Asker, spend, cfg.ChatKey, askAbout)
-	feedback := db.NewFeedback(dataStore, cfg.Bucket, tokens, db.FeedbackConfig{Sender: cfg.Mail, Base: cfg.FeedbackBase, Filer: cfg.FeedbackFiler})
+	feedback := db.NewFeedback(dataStore, cfg.Bucket, tokens, db.FeedbackConfig{Sender: cfg.Mail, Base: cfg.FeedbackBase, Filer: cfg.Ops.GitHub})
 	feedback.RegisterTriage(api, appNameOf)
 	feedback.Register(api, cfg.Domain, appNameOf)
 	db.Register(api, dataStore, pictures, tokens)
@@ -346,14 +343,12 @@ func Production(domain, site string) (*http.Server, *db.Store) {
 		Mail:          newMailer(mailFrom),
 		CelebrateMail: newMailer(celebrateMailFrom),
 		CalendarMail:  calendarMail(),
+		MailHookKey:   mailgunSigningKey(),
 		BirthdayMail:  newMailer(birthdayMailFrom),
-		FeedbackFiler: github,
 		FeedbackBase:  feedbackBase,
-		ListMail:      listMail(sessionKey),
 		Asker:         ask.NewClaude(anthropicKey),
 		Composer:      db.NewComposer(anthropicKey, spend),
 		Embedder:      embedder,
-		ArtifactsMail: artifactsMail(),
 		Ops:           OpsDeps(github, env.Required("ANTHROPIC_ADMIN_KEY")),
 		Hooks:         ops.Hooks{GitHubSecret: []byte(env.Required("GITHUB_WEBHOOK_SECRET")), Audience: "https://admin." + site + ops.BuildHookPath, PushAccount: runtimeAccount},
 		Stripe:        payments,

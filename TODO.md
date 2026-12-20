@@ -40,5 +40,8 @@ Last verified: bff8f634
   Source: [Upgrade heliosian dependencies](byre-app://task/tskmOPoIsGvriZ?server=https://byre-iso.tailcecab.ts.net)
 
 # Data model
+- Fix the flaky activity-guest restore test
+  Fix the flaky `TestActivityBringersRestoreTheirOwnSentGuests` in `internal/db/activityguests_test.go`: run together with the other activity-guest tests, it fails about one batch in three on main, with "restoring a guest changed their commitment or invitation".
+  Source: [Simplicity audit cc7d774](byre-app://task/tskeApYP0a6csd?server=https://byre-iso.tailcecab.ts.net)
 
 # Issues

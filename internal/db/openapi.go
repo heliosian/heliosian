@@ -1008,11 +1008,10 @@ func spec() schema {
 				"description": "For super admins alone. Writes nothing.",
 				"requestBody": jsonBody([]string{"report"}, schema{"report": schema{"type": "string", "pattern": idPattern(prefixOf("REPORT"))}}),
 				"responses": refusals(schema{
-					"200": object("The draft issue.", []string{"title", "body", "type", "labels", "repo", "filer"}, schema{
+					"200": object("The draft issue.", []string{"title", "body", "type", "labels", "repo"}, schema{
 						"title": schema{"type": "string"}, "body": schema{"type": "string"}, "type": schema{"type": "string"},
 						"labels": schema{"type": "array", "items": schema{"type": "string"}},
 						"repo":   schema{"type": "string"},
-						"filer":  schema{"type": "boolean", "description": "Whether this server can file on GitHub."},
 					}),
 					"400": failure("A body that is not JSON."),
 					"404": failure("No such report."),
@@ -1035,7 +1034,6 @@ func spec() schema {
 					"404": failure("No such report."),
 					"409": failure("The report is filed already."),
 					"502": failure("GitHub would not take the issue."),
-					"503": failure("Filing on GitHub is not set up on this server."),
 				}),
 			},
 		},

@@ -71,10 +71,6 @@ func (m *Model) sendShared(ctx context.Context, s *Store, sender *mail.Mailgun, 
 }
 
 func (d *Deliveries) events(w http.ResponseWriter, r *http.Request) {
-	if d.signingKey == "" {
-		http.Error(w, "mail is not set up", http.StatusNotFound)
-		return
-	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxEventBody))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)

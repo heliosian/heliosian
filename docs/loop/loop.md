@@ -40,7 +40,7 @@ Mail to an email list's address is received by Mailgun and sent on by the server
 
 ## Sample data
 
-`sampledata/datagroups/` holds one email list, `hummingbirds-parents`, visible to everyone, open to its members' posts, its one rule the Hummingbirds classroom's parents, with an alias. In sample mode nothing receives mail: the routes say they are not set up, and a copy, were one sent, would land as `.eml` files beside the other sample mail.
+`sampledata/datagroups/` holds one email list, `hummingbirds-parents`, visible to everyone, open to its members' posts, its one rule the Hummingbirds classroom's parents, with an alias. In sample mode nothing receives mail, since Mailgun's routes never point at a laptop, and a copy, were one sent, would land as `.eml` files beside the other sample mail.
 
 ## Brand
 

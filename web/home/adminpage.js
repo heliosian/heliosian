@@ -103,9 +103,7 @@ async function fillReport(card, id, redraw) {
     card.append(el('div', 'hint', `Couldn’t draft the issue: ${err.message}`));
     return;
   }
-  const hint = draft.filer
-    ? `This is what ${draft.repo} will get, with the reporter’s address already taken out. Edit it into an issue worth keeping, then file it.`
-    : 'Filing on GitHub is not set up on this server, so this report can only be dismissed.';
+  const hint = `This is what ${draft.repo} will get, with the reporter’s address already taken out. Edit it into an issue worth keeping, then file it.`;
   const title = field('input', 'Title', draft.title, {type: 'text', maxLength: 200});
   const body = field('textarea', 'Body', draft.body);
   const issueType = field('input', 'Type', draft.type, {type: 'text'});
@@ -127,7 +125,6 @@ async function fillReport(card, id, redraw) {
   };
   const fileButton = el('button', 'button', 'File on GitHub');
   fileButton.type = 'button';
-  fileButton.disabled = !draft.filer;
   fileButton.addEventListener('click', async () => {
     fileButton.disabled = true;
     const done = await run('Filing…', () => api('POST', '/api/do/file-report', {

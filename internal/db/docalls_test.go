@@ -102,14 +102,11 @@ func TestReportTriageIsForSuperAdmins(t *testing.T) {
 	}
 	rec := doCall(t, mux, superAdmin, "/api/do/report-draft", ask)
 	var draft issueDraft
-	if err := json.Unmarshal(rec.Body.Bytes(), &draft); rec.Code != http.StatusOK || err != nil || draft.Title != "[Helios Who?] Broken" || draft.Filer {
+	if err := json.Unmarshal(rec.Body.Bytes(), &draft); rec.Code != http.StatusOK || err != nil || draft.Title != "[Helios Who?] Broken" {
 		t.Fatalf("a super admin's draft answered %d %s", rec.Code, rec.Body)
 	}
 	if rec := doCall(t, mux, superAdmin, "/api/do/report-draft", `{"report": "rep00000000000"}`); rec.Code != http.StatusNotFound {
 		t.Errorf("drafting from no report answered %d", rec.Code)
-	}
-	if rec := doCall(t, mux, superAdmin, "/api/do/file-report", ask); rec.Code != http.StatusServiceUnavailable {
-		t.Errorf("filing with no GitHub set up answered %d %s", rec.Code, rec.Body)
 	}
 	apply(t, s, []Edit{{Set: report, Cells: map[string]any{"status": "filed"}}})
 	if rec := doCall(t, mux, superAdmin, "/api/do/file-report", ask); rec.Code != http.StatusConflict {

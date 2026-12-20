@@ -295,7 +295,6 @@ type issueDraft struct {
 	Type   string   `json:"type"`
 	Labels []string `json:"labels"`
 	Repo   string   `json:"repo"`
-	Filer  bool     `json:"filer"`
 }
 
 func reportDraft(r store.Row, appName string) issueDraft {
@@ -391,9 +390,7 @@ func (f *Feedback) RegisterTriage(mux *http.ServeMux, appName func(key string) s
 		if !ok {
 			return
 		}
-		draft := reportDraft(report, appName(report["app"]))
-		draft.Filer = f.config.Filer != nil
-		serve.Write(w, r, http.StatusOK, draft)
+		serve.Write(w, r, http.StatusOK, reportDraft(report, appName(report["app"])))
 	})
 	mux.HandleFunc("POST /api/do/file-report", func(w http.ResponseWriter, r *http.Request) {
 		report, in, actor, env, ok := read(w, r)
@@ -418,9 +415,6 @@ func (f *Feedback) RegisterTriage(mux *http.ServeMux, appName func(key string) s
 func (f *Feedback) fileIssue(ctx context.Context, report store.Row, in reportRequest) (string, error) {
 	if report["status"] == "filed" {
 		return "", access.Refuse(http.StatusConflict, "that report is already filed")
-	}
-	if f.config.Filer == nil {
-		return "", access.Refuse(http.StatusServiceUnavailable, "filing on GitHub is not set up on this server")
 	}
 	title, body, issueType := strings.TrimSpace(in.Title), strings.TrimSpace(in.Body), strings.TrimSpace(in.Type)
 	if title == "" {

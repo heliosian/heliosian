@@ -514,10 +514,6 @@ func (m *Model) replyRecipient(tag string) (store.Row, bool) {
 }
 
 func (iv *Invitations) replies(w http.ResponseWriter, r *http.Request) {
-	if iv.config.SigningKey == "" {
-		http.Error(w, "replies are not set up", http.StatusNotFound)
-		return
-	}
 	fields, err := mail.Notification(w, r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)

@@ -7,8 +7,6 @@ import (
 	cloudbuild "google.golang.org/api/cloudbuild/v1"
 	run "google.golang.org/api/run/v2"
 
-	"heliosian/internal/artifacts"
-	"heliosian/internal/db"
 	"heliosian/internal/env"
 	"heliosian/internal/feedback"
 	"heliosian/internal/imagesearch"
@@ -49,13 +47,12 @@ func OpsDeps(github *feedback.GitHubApp, adminKey string) ops.Deps {
 }
 
 type CalendarMail struct {
-	Sender     *mail.Mailgun
-	ReplyTo    string
-	SigningKey string
+	Sender  *mail.Mailgun
+	ReplyTo string
 }
 
 func calendarMail() CalendarMail {
-	return CalendarMail{Sender: newMailer(calendarMailFrom), ReplyTo: calendarReplyTo, SigningKey: mailgunSigningKey()}
+	return CalendarMail{Sender: newMailer(calendarMailFrom), ReplyTo: calendarReplyTo}
 }
 
 func mailgunKey() string {
@@ -63,19 +60,11 @@ func mailgunKey() string {
 }
 
 func mailgunSigningKey() string {
-	return os.Getenv("MAILGUN_WEBHOOK_KEY")
+	return env.Required("MAILGUN_WEBHOOK_KEY")
 }
 
 func newMailer(from string) *mail.Mailgun {
 	return mail.NewMailgun(mailgunKey(), from)
-}
-
-func listMail(sessionKey string) db.ListMailConfig {
-	return db.ListMailConfig{Sender: mail.NewMailgun(mailgunKey(), ""), SigningKey: mailgunSigningKey(), Key: []byte(sessionKey), Base: "https://loop.heliosian.com"}
-}
-
-func artifactsMail() artifacts.Inbox {
-	return artifacts.Inbox{SigningKey: mailgunSigningKey()}
 }
 
 func ImageSearchKeys() imagesearch.Search {

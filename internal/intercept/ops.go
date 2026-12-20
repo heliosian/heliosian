@@ -45,6 +45,10 @@ func GitHub() http.Handler {
 				out = append(out, map[string]any{"sha": c.sha, "html_url": "https://github.com/heliosian/heliosian/commit/" + c.sha, "commit": map[string]any{"message": c.message, "author": map[string]any{"name": "Sample Author", "date": now.Add(-c.ago).Format(time.RFC3339)}}})
 			}
 			writeJSON(w, out)
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/issues"):
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusCreated)
+			fmt.Fprint(w, `{"html_url":"https://github.com/heliosian/heliosian/issues/3"}`)
 		case r.Method == http.MethodGet && r.URL.Path == "/search/issues":
 			writeJSON(w, map[string]any{"total_count": 2, "items": []any{
 				map[string]any{"number": 2, "title": "Sample open issue", "html_url": "https://github.com/heliosian/heliosian/issues/2", "created_at": now.Add(-time.Hour).Format(time.RFC3339), "labels": []any{map[string]any{"name": "app:admin"}}},

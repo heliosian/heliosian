@@ -22,7 +22,7 @@ Every saved report is mailed to the super admins - the effective members of the 
 
 Heliosian's admin page (`/admin` on the front page's host, `web/home/adminpage.js`) has a Feedback panel: every report newest first, filtered to New, Filed, Dismissed or all, with a count of what is waiting beside the tab. The reports carry who reported them and what page they were on, so the panel is the super admins' alone - an app admin does not see the tab at all. The page reads them from `/api/q` (`REPORT`, with the people who sent and handled them) and shows the tab by `(super_admin)`.
 
-Opening one shows what the person wrote and everything the row holds, including who sent it and their screenshot, and below it the issue as it would be filed, ready to edit: a title, a body, the type and the labels. That draft is `POST /api/do/report-draft` with the report's ID (`reportDraft` in `internal/db/feedback.go`), on the shared API router for super admins alone. It answers the `title`, `body`, `type`, `labels`, the `repo` it goes to and `filer`, whether this server can file on GitHub; it is where the personal detail is taken out:
+Opening one shows what the person wrote and everything the row holds, including who sent it and their screenshot, and below it the issue as it would be filed, ready to edit: a title, a body, the type and the labels. That draft is `POST /api/do/report-draft` with the report's ID (`reportDraft` in `internal/db/feedback.go`), on the shared API router for super admins alone. It answers the `title`, `body`, `type`, `labels`, and the `repo` it goes to; it is where the personal detail is taken out:
 
 - Nothing names who reported it.
 - Every email address anywhere in the summary, the details or the errors becomes `[email removed]`, including one the reporter typed themselves.
@@ -31,7 +31,7 @@ Opening one shows what the person wrote and everything the row holds, including 
 
 What stays is the reporter's own words and the context that makes a bug reproducible: the app, the page title, the path, the browser, the viewport and screen, the language and time zone, when it was reported, and the errors. Those are the substance of a bug report rather than a name, and an admin who wants any of them gone edits them out - whatever is in the boxes when they press the button is exactly what GitHub gets. As a last guard the server refuses a title or body that still has an address in it and says which one.
 
-Filing is `POST /api/do/file-report` with the report's ID and the draft as edited, for super admins alone: it opens the issue, then sets the row's `status` to `filed`, its `issue`, `handled` and `handled_by`; a report already filed cannot be filed twice, and on a server with no GitHub App it is refused, the page offering only Dismiss. Dismissing is a `POST /api/q` set of the row's `status` to `dismissed`, `handled` and `handled_by`, with no issue. Neither deletes anything: the row, with everything it arrived with, stays.
+Filing is `POST /api/do/file-report` with the report's ID and the draft as edited, for super admins alone: it opens the issue, then sets the row's `status` to `filed`, its `issue`, `handled` and `handled_by`; a report already filed cannot be filed twice. Dismissing is a `POST /api/q` set of the row's `status` to `dismissed`, `handled` and `handled_by`, with no issue. Neither deletes anything: the row, with everything it arrived with, stays.
 
 ## The issue
 

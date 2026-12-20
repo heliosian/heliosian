@@ -333,13 +333,6 @@ func TestMailForNoListAndUnsignedCallsAreRefused(t *testing.T) {
 	if len(h.s.Model().Table("MESSAGE").Referencing("group", parentsList)) != 0 {
 		t.Fatal("a post was recorded")
 	}
-	bare := http.NewServeMux()
-	RegisterListMail(bare, h.s, h.mailer.pics, ListMailConfig{})
-	rec := httptest.NewRecorder()
-	bare.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/hooks/mail/mime", strings.NewReader("{}")))
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("an unconfigured hook answered %d", rec.Code)
-	}
 }
 
 func TestAnAliasWithAnUppercaseLetterReachesNoList(t *testing.T) {
