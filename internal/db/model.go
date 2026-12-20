@@ -204,38 +204,56 @@ func uniqueOf(t *Table, row store.Row) string {
 func buildRows(ctx context.Context, t *Table, raw []store.Row, prior *Rows, origin func(app string) string) (*Rows, error) {
 	table := trace.From(ctx).Tally(t.Name)
 	start := time.Now()
-	rows := []store.Row{}
+	out := &Rows{table: t, stored: raw, rows: make([]store.Row, len(raw))}
+	changed := []int{}
 	for i, row := range raw {
-		unchanged := prior.storedAt(i, row)
-		if unchanged && t.Generate == nil {
-			rows = append(rows, prior.rows[i])
+		if prior.storedAt(i, row) {
+			out.rows[i] = prior.rows[i]
 			continue
 		}
-		if !unchanged {
-			if err := t.Check(row); err != nil {
-				return nil, err
-			}
+		if err := t.Check(row); err != nil {
+			return nil, err
 		}
-		if t.Generate != nil || t.GenerateRow != nil {
-			row = maps.Clone(row)
-		}
-		if t.GenerateRow != nil {
-			t.GenerateRow(row, origin)
-		}
-		rows = append(rows, row)
+		out.rows[i] = row
+		changed = append(changed, i)
 	}
-	if t.Generate != nil {
-		t.Generate(rows, origin)
-	}
-	table.Tally("check").Add(time.Since(start))
+	checking := time.Since(start)
 	start = time.Now()
-	out, err := indexRows(t, rows)
-	table.Tally("index").Add(time.Since(start))
-	table.Set("rows", len(rows))
-	if err != nil {
+	var base *Rows
+	if prior.keepsPositionsIn(raw) {
+		base = prior
+	}
+	if err := out.indexIDs(base, changed); err != nil {
 		return nil, err
 	}
-	out.stored = raw
+	indexing := time.Since(start)
+	start = time.Now()
+	redo := changed
+	switch {
+	case base != nil:
+		redo = out.dependents(base, changed)
+	case len(t.GeneratedFrom) > 0:
+		redo = everyPosition(len(raw))
+	}
+	if t.Generate != nil {
+		lookup := func(id string) store.Row {
+			row, _ := out.Get(id)
+			return row
+		}
+		for _, i := range redo {
+			row := maps.Clone(raw[i])
+			t.Generate(row, lookup, origin)
+			out.rows[i] = row
+		}
+	}
+	table.Tally("check").Add(checking + time.Since(start))
+	start = time.Now()
+	if err := out.indexKeys(base, redo); err != nil {
+		return nil, err
+	}
+	out.indexReferences(base, redo)
+	table.Tally("index").Add(indexing + time.Since(start))
+	table.Set("rows", len(raw))
 	return out, nil
 }
 
@@ -251,46 +269,178 @@ func (r *Rows) builtFrom(raw []store.Row) bool {
 	return r != nil && len(r.stored) == len(raw) && (len(raw) == 0 || &r.stored[0] == &raw[0])
 }
 
-func indexRows(t *Table, rows []store.Row) (*Rows, error) {
-	out := &Rows{table: t, byID: map[string]int{}, byUnique: map[string]int{}, byDistinct: map[string]map[string]int{}, by: map[string]map[string][]int{}}
-	for _, k := range t.Distinct {
-		out.byDistinct[k] = map[string]int{}
+func (r *Rows) keepsPositionsIn(raw []store.Row) bool {
+	if r == nil || len(raw) < len(r.stored) {
+		return false
 	}
-	for _, row := range rows {
-		if _, dup := out.byID[row["id"]]; dup {
-			return nil, fmt.Errorf("%s: two rows have the id %s", t.Name, row["id"])
+	for i, row := range r.stored {
+		if !sameRow(row, raw[i]) && row["id"] != raw[i]["id"] {
+			return false
 		}
-		out.byID[row["id"]] = len(out.rows)
-		if len(t.Unique) > 0 {
-			unique := uniqueOf(t, row)
-			if _, dup := out.byUnique[unique]; dup {
-				return nil, fmt.Errorf("%s: two rows have the same %s", t.Name, describeUnique(t, row))
+	}
+	return true
+}
+
+func everyPosition(n int) []int {
+	out := make([]int, n)
+	for i := range out {
+		out[i] = i
+	}
+	return out
+}
+
+func (r *Rows) dependents(base *Rows, changed []int) []int {
+	redo := map[int]bool{}
+	for _, i := range changed {
+		redo[i] = true
+	}
+	for queue := slices.Clone(changed); len(queue) > 0; queue = queue[1:] {
+		id := r.rows[queue[0]]["id"]
+		for _, column := range r.table.GeneratedFrom {
+			for _, j := range base.by[column][id] {
+				if !redo[j] {
+					redo[j] = true
+					queue = append(queue, j)
+				}
 			}
-			out.byUnique[unique] = len(out.rows)
 		}
-		for _, k := range t.Distinct {
-			value := strings.ToLower(row[k])
-			if value == "" {
-				continue
-			}
-			if _, dup := out.byDistinct[k][value]; dup {
-				return nil, fmt.Errorf("%s: two rows have the %s %q", t.Name, k, row[k])
-			}
-			out.byDistinct[k][value] = len(out.rows)
+	}
+	return slices.Sorted(maps.Keys(redo))
+}
+
+func (r *Rows) indexIDs(base *Rows, at []int) error {
+	prior, old := map[string]int(nil), []store.Row{}
+	if base == nil {
+		at = everyPosition(len(r.rows))
+	} else {
+		prior, old = base.byID, base.rows
+	}
+	var err error
+	r.byID, err = keyed(prior, old, r.rows, at, func(row store.Row) (string, bool) { return row["id"], true }, func(row store.Row) error {
+		return fmt.Errorf("%s: two rows have the id %s", r.table.Name, row["id"])
+	})
+	return err
+}
+
+func (r *Rows) indexKeys(base *Rows, at []int) error {
+	t := r.table
+	prior, old := &Rows{byDistinct: map[string]map[string]int{}}, []store.Row{}
+	if base == nil {
+		at = everyPosition(len(r.rows))
+	} else {
+		prior, old = base, base.rows
+	}
+	var err error
+	r.byUnique, err = keyed(prior.byUnique, old, r.rows, at, func(row store.Row) (string, bool) {
+		if len(t.Unique) == 0 {
+			return "", false
 		}
-		for _, c := range t.Columns {
-			if (c.Kind != Ref && c.Kind != Enum) || row[c.Name] == "" {
-				continue
-			}
-			if out.by[c.Name] == nil {
-				out.by[c.Name] = map[string][]int{}
-			}
-			key := indexKey(c, row[c.Name])
-			out.by[c.Name][key] = append(out.by[c.Name][key], len(out.rows))
+		return uniqueOf(t, row), true
+	}, func(row store.Row) error {
+		return fmt.Errorf("%s: two rows have the same %s", t.Name, describeUnique(t, row))
+	})
+	if err != nil {
+		return err
+	}
+	r.byDistinct = map[string]map[string]int{}
+	for _, k := range t.Distinct {
+		value := func(row store.Row) (string, bool) {
+			v := strings.ToLower(row[k])
+			return v, v != ""
 		}
-		out.rows = append(out.rows, row)
+		r.byDistinct[k], err = keyed(prior.byDistinct[k], old, r.rows, at, value, func(row store.Row) error {
+			return fmt.Errorf("%s: two rows have the %s %q", t.Name, k, row[k])
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func keyed(base map[string]int, old, rows []store.Row, at []int, key func(store.Row) (string, bool), clash func(store.Row) error) (map[string]int, error) {
+	out := map[string]int{}
+	if base != nil {
+		out = maps.Clone(base)
+	}
+	for _, i := range at {
+		if i >= len(old) {
+			continue
+		}
+		if k, ok := key(old[i]); ok {
+			delete(out, k)
+		}
+	}
+	for _, i := range at {
+		k, ok := key(rows[i])
+		if !ok {
+			continue
+		}
+		if _, dup := out[k]; dup {
+			return nil, clash(rows[i])
+		}
+		out[k] = i
 	}
 	return out, nil
+}
+
+func (r *Rows) indexReferences(base *Rows, at []int) {
+	if base == nil {
+		at = everyPosition(len(r.rows))
+	}
+	added := map[string]map[string][]int{}
+	for _, i := range at {
+		r.table.eachIndexed(r.rows[i], func(column, key string) {
+			if added[column] == nil {
+				added[column] = map[string][]int{}
+			}
+			added[column][key] = append(added[column][key], i)
+		})
+	}
+	if base == nil {
+		r.by = added
+		return
+	}
+	gone, dirty := map[int]bool{}, map[[2]string]bool{}
+	for _, i := range at {
+		if i < len(base.rows) {
+			gone[i] = true
+			r.table.eachIndexed(base.rows[i], func(column, key string) { dirty[[2]string{column, key}] = true })
+		}
+	}
+	for column, keys := range added {
+		for key := range keys {
+			dirty[[2]string{column, key}] = true
+		}
+	}
+	r.by = map[string]map[string][]int{}
+	for column, keys := range base.by {
+		r.by[column] = maps.Clone(keys)
+	}
+	for d := range dirty {
+		column, key := d[0], d[1]
+		merged := append(slices.DeleteFunc(slices.Clone(base.by[column][key]), func(i int) bool { return gone[i] }), added[column][key]...)
+		slices.Sort(merged)
+		if r.by[column] == nil {
+			r.by[column] = map[string][]int{}
+		}
+		r.by[column][key] = merged
+		if len(merged) == 0 {
+			delete(r.by[column], key)
+		}
+		if len(r.by[column]) == 0 {
+			delete(r.by, column)
+		}
+	}
+}
+
+func (t *Table) eachIndexed(row store.Row, f func(column, key string)) {
+	for _, c := range t.Columns {
+		if (c.Kind != Ref && c.Kind != Enum) || row[c.Name] == "" {
+			continue
+		}
+		f(c.Name, indexKey(c, row[c.Name]))
+	}
 }
 
 func references(c Column, cell string) []string {
@@ -315,52 +465,34 @@ func describeUnique(t *Table, row store.Row) string {
 	return strings.Join(parts, "; ")
 }
 
-func documentGenerated(rows []store.Row, origin func(app string) string) {
-	byID := map[string]store.Row{}
-	for _, row := range rows {
-		byID[row["id"]] = row
-	}
-	docs := func(id string) store.Row { return byID[id] }
-	for _, row := range rows {
-		documentLinks(row, docs, origin)
-	}
-	kinded := map[string]string{}
-	var nearest func(id string, depth int) string
-	nearest = func(id string, depth int) string {
-		if found, ok := kinded[id]; ok {
-			return found
-		}
-		row, ok := byID[id]
-		if !ok || depth > len(rows) {
-			return ""
-		}
-		found := id
-		if row["kind"] == "" {
-			found = nearest(row["parent"], depth+1)
-		}
-		kinded[id] = found
-		return found
-	}
-	for _, row := range rows {
-		if row["kind"] == "" {
-			row["terminal"] = nearest(row["parent"], 0)
-		}
-		if row["relation"] != "extract" && row["relation"] != "pages" && row["relation"] != "page" {
-			continue
-		}
-		source := row["parent"]
-		for steps := 0; steps < len(rows); steps++ {
-			parent, ok := byID[source]
-			if !ok || parent["relation"] != "pages" {
+func documentGenerated(row store.Row, docs func(id string) store.Row, origin func(app string) string) {
+	documentLinks(row, docs, origin)
+	if row["kind"] == "" {
+		row["terminal"] = ""
+		for at, walked := row["parent"], []string{}; !slices.Contains(walked, at); at = docs(at)["parent"] {
+			walked = append(walked, at)
+			if above := docs(at); above == nil || above["kind"] != "" {
+				row["terminal"] = above["id"]
 				break
 			}
-			source = parent["parent"]
 		}
-		row["source"] = source
 	}
+	if row["relation"] != "extract" && row["relation"] != "pages" && row["relation"] != "page" {
+		return
+	}
+	source := row["parent"]
+	for walked := []string{}; !slices.Contains(walked, source); {
+		walked = append(walked, source)
+		parent := docs(source)
+		if parent == nil || parent["relation"] != "pages" {
+			break
+		}
+		source = parent["parent"]
+	}
+	row["source"] = source
 }
 
-func personGenerated(row store.Row, origin func(app string) string) {
+func personGenerated(row store.Row, _ func(id string) store.Row, origin func(app string) string) {
 	for _, name := range []string{"name_long", "name_short", "name_sort", "grade", "classroom", "crew", "department", "job_title"} {
 		row[name] = overrideOr(row, name)
 	}
@@ -376,7 +508,7 @@ func personGenerated(row store.Row, origin func(app string) string) {
 	personLinks(row, origin)
 }
 
-func groupGenerated(row store.Row, origin func(app string) string) {
+func groupGenerated(row store.Row, _ func(id string) store.Row, origin func(app string) string) {
 	groupLinks(row, origin)
 	if row["kind"] != "family" {
 		row["address"] = overrideOr(row, "address")
@@ -387,11 +519,11 @@ func groupGenerated(row store.Row, origin func(app string) string) {
 	row["phone"] = consented(row, "phone")
 }
 
-func emailGenerated(row store.Row, _ func(app string) string) {
+func emailGenerated(row store.Row, _ func(id string) store.Row, _ func(app string) string) {
 	row["guest"] = cells.YesNoCell(row["source"] == "guest")
 }
 
-func photoGenerated(row store.Row, _ func(app string) string) {
+func photoGenerated(row store.Row, _ func(id string) store.Row, _ func(app string) string) {
 	row["image"] = row["crop"]
 	if row["image"] == "" {
 		row["image"] = row["reencode"]

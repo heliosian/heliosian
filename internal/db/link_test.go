@@ -38,7 +38,7 @@ func TestHrefPointsAtEachAppsPage(t *testing.T) {
 		{"id": "doc00000000201", "kind": "wiki", "name": "Clubs & Cafés", "parent": "doc00000000202"},
 		{"id": "doc00000000202", "kind": "wiki", "name": "Activities"},
 	}
-	documentGenerated(rows, testOrigin)
+	generateDocuments(rows)
 	for i, want := range []string{"https://docs.google.com/x", "https://wiki.test/p/Activities/Clubs-Caf%C3%A9s", "https://wiki.test/p/Activities"} {
 		if rows[i]["href"] != want {
 			t.Errorf("%s links to %q, want %q", rows[i]["id"], rows[i]["href"], want)

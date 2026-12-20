@@ -357,11 +357,11 @@ func TestDocumentSupersessionCyclesAreRefusedOnLoad(t *testing.T) {
 			rows = append(rows, store.Row{"id": id, "kind": "file", "superseded_by": replacement})
 		}
 		table, _ := Lookup("DOCUMENT")
-		built, err := indexRows(table, rows)
-		if err != nil {
+		built := &Rows{table: table, rows: rows}
+		if err := built.indexIDs(nil, nil); err != nil {
 			t.Fatal(err)
 		}
-		err = checkDocuments(Sheet{"DOCUMENT": built})
+		err := checkDocuments(Sheet{"DOCUMENT": built})
 		if err == nil || !strings.Contains(err.Error(), "replacements lead back") {
 			t.Fatalf("cycle %v: %v", replacements, err)
 		}

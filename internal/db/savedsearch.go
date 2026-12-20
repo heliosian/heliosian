@@ -139,7 +139,7 @@ func searchCondition(lists [][]string) string {
 	return "(and " + strings.Join(append(clauses, "(not (hidden_by_viewer @e))"), " ") + ")"
 }
 
-func savedSearchGenerated(row map[string]string, _ func(app string) string) {
+func savedSearchGenerated(row map[string]string, _ func(id string) map[string]string, _ func(app string) string) {
 	lists, err := searchWords(row["search"])
 	if err != nil {
 		panic("db: a saved search the load let through: " + err.Error())

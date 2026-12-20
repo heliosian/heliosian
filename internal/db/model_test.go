@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -117,6 +118,16 @@ func TestGeneratedSchoolFieldsTakeTheOverride(t *testing.T) {
 	}
 }
 
+func generateDocuments(rows []store.Row) {
+	byID := map[string]store.Row{}
+	for _, row := range rows {
+		byID[row["id"]] = row
+	}
+	for _, row := range rows {
+		documentGenerated(row, func(id string) store.Row { return byID[id] }, testOrigin)
+	}
+}
+
 func TestDocumentsKnowTheirSourceAndTerminal(t *testing.T) {
 	rows := []store.Row{
 		{"id": "mail", "kind": "mail"},
@@ -131,7 +142,7 @@ func TestDocumentsKnowTheirSourceAndTerminal(t *testing.T) {
 		{"id": "filePages", "parent": "file", "relation": "pages"},
 		{"id": "filePagesText", "parent": "filePages", "relation": "extract"},
 	}
-	documentGenerated(rows, testOrigin)
+	generateDocuments(rows)
 	for _, want := range []struct{ id, source, terminal string }{
 		{"mail", "", ""},
 		{"body", "", "mail"},
@@ -272,5 +283,37 @@ func TestCommitAcrossSheets(t *testing.T) {
 	})[0]
 	if n := len(s.Model().Table("MEMBER").Referencing("person", sam)); n != 1 {
 		t.Fatalf("Sam has %d member rows", n)
+	}
+}
+
+func TestARebuildMatchesABuildFromScratch(t *testing.T) {
+	s := sample(t)
+	for _, step := range []struct {
+		name  string
+		edits []Edit
+	}{
+		{"rename a wiki page with sub-pages", []Edit{{Set: "doc00000000105", Cells: map[string]any{"name": "Clubs and Activities", "slug": "activities"}}}},
+		{"add a sub-page", []Edit{{Insert: "DOCUMENT", Row: map[string]any{"kind": "wiki", "name": "Chess", "parent": "doc00000000107", "order": "c"}}}},
+		{"move a page with a sub-page", []Edit{{Set: "doc00000000107", Cells: map[string]any{"parent": "doc00000000102"}}}},
+		{"rename a page with a side card", []Edit{{Set: "doc00000000106", Cells: map[string]any{"name": "Camping"}}}},
+		{"delete a page", []Edit{{Delete: "doc00000000104"}}},
+		{"add an address", []Edit{{Insert: "PERSON_EMAIL", Row: map[string]any{"person": "per00000000002", "address": "rowan.new@example.org", "primary": "No", "source": "manual"}}}},
+	} {
+		apply(t, s, step.edits)
+		m := s.Model()
+		for i := range Tables {
+			table := &Tables[i]
+			if table.Generated {
+				continue
+			}
+			got := m.Table(table.Name)
+			want, err := buildRows(context.Background(), table, got.stored, nil, testOrigin)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got.rows, want.rows) || !reflect.DeepEqual(got.byID, want.byID) || !reflect.DeepEqual(got.byUnique, want.byUnique) || !reflect.DeepEqual(got.byDistinct, want.byDistinct) || !reflect.DeepEqual(got.by, want.by) {
+				t.Errorf("after %s, %s built on the model before differs from %s built from scratch", step.name, table.Name, table.Name)
+			}
+		}
 	}
 }

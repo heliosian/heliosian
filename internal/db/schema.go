@@ -47,16 +47,16 @@ type Column struct {
 }
 
 type Table struct {
-	Name        string
-	Sheet       string
-	Unique      []string
-	Distinct    []string
-	Columns     []Column
-	AppendOnly  bool
-	Generated   bool
-	Generate    func(rows []store.Row, origin func(app string) string)
-	GenerateRow func(row store.Row, origin func(app string) string)
-	Description string
+	Name          string
+	Sheet         string
+	Unique        []string
+	Distinct      []string
+	Columns       []Column
+	AppendOnly    bool
+	Generated     bool
+	Generate      func(row store.Row, rows func(id string) store.Row, origin func(app string) string)
+	GeneratedFrom []string
+	Description   string
 }
 
 const (
@@ -187,7 +187,7 @@ var Tables = []Table{
 		Name:        "PERSON",
 		Sheet:       PeopleSheet,
 		Distinct:    []string{"google_subject"},
-		GenerateRow: personGenerated,
+		Generate:    personGenerated,
 		Description: "Anyone the community touches: a student, parent or staff member, or a guest. Whether someone is a student, parent or staff member is their membership of the role groups. Never deleted: deactivated instead, so what names them keeps its record.",
 		Columns: []Column{
 			ident(PersonPrefix),
@@ -260,7 +260,7 @@ var Tables = []Table{
 		Name:        "PERSON_EMAIL",
 		Sheet:       PeopleSheet,
 		Unique:      []string{"address", "guest"},
-		GenerateRow: emailGenerated,
+		Generate:    emailGenerated,
 		Description: "An email address a person uses. Sign-in, replies and inbound mail find the person through it; outbound mail goes to the primary. One person holds an address among students, adults and staff, and one among guests.",
 		Columns: []Column{
 			ident(PersonEmailPrefix),
@@ -275,7 +275,7 @@ var Tables = []Table{
 		Name:        "PHOTO",
 		Sheet:       PeopleSheet,
 		Unique:      []string{"person", "group", "document", "highlight", "original"},
-		GenerateRow: photoGenerated,
+		Generate:    photoGenerated,
 		Description: "A picture of a person, a group or a wiki page, or one of an event's highlights, exactly one: a portrait, a family photo, a classroom or grade tile, a category's or activity's picture, a picture a wiki page shows, a highlight on an event's Photos page. The first of a person's or group's in order is the one shown. Added through /api/do/photo, or a highlight copied from Google Photos through /api/do/highlights-pick; the server makes the re-encode, crop and thumbnail after the commit.",
 		Columns: []Column{
 			ident(PhotoPrefix),
@@ -350,7 +350,7 @@ var Tables = []Table{
 		Name:        "SAVED_SEARCH",
 		Sheet:       PeopleSheet,
 		Unique:      []string{"token"},
-		GenerateRow: savedSearchGenerated,
+		Generate:    savedSearchGenerated,
 		Description: "A search a person keeps: a calendar they saved in When. Its words say what it holds, and each is also a personal feed address.",
 		Columns: []Column{
 			ident(SavedSearchPrefix),
@@ -368,7 +368,7 @@ var Tables = []Table{
 		Name:        "GROUP",
 		Sheet:       GroupsSheet,
 		Distinct:    []string{"slug"},
-		GenerateRow: groupGenerated,
+		Generate:    groupGenerated,
 		Description: "Any set of people, anything things are filed under, and anything on the calendar. A group sits under its parent; a thing's category is its parent. Its managers are the effective members of its managed_by group and of every group above it.",
 		Columns: []Column{
 			ident(GroupPrefix),
@@ -743,7 +743,8 @@ var Tables = []Table{
 			{Name: "terminal", Kind: Ref, Target: "DOCUMENT", Generated: true, Description: "The nearest document above it with a kind - the email, shared file, year calendar or wiki page it is part of. Blank on a document with a kind."},
 			generated("path").about("A wiki page's address within Helios Wiki, /p/ and its parents' parts and its own; blank on anything else."),
 			generated("href").about("The address to open it at: a wiki page's on Helios Wiki, anything else's url.")},
-		Generate: documentGenerated,
+		Generate:      documentGenerated,
+		GeneratedFrom: []string{"parent", "superseded_by"},
 	},
 	{
 		Name:        "CONTENT",
