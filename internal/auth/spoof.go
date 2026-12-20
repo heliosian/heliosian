@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -108,21 +107,12 @@ func (a *Auth) resolve(r *http.Request, real string) identity {
 }
 
 func SpoofToken(key []byte, real, target string, expiry time.Time) string {
-	payload := fmt.Sprintf("%s|%s|%d", real, target, expiry.Unix())
-	return base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + sign(key, payload)
+	return Sign(key, fmt.Sprintf("%s|%s|%d", real, target, expiry.Unix()))
 }
 
 func (a *Auth) spoofFields(value string) (real, target string, ok bool) {
-	parts := strings.SplitN(value, ".", 2)
-	if len(parts) != 2 {
-		return "", "", false
-	}
-	decoded, err := base64.RawURLEncoding.DecodeString(parts[0])
-	if err != nil {
-		return "", "", false
-	}
-	payload := string(decoded)
-	if !verify(a.key, payload, parts[1]) {
+	payload, ok := Signed(a.key, value)
+	if !ok {
 		return "", "", false
 	}
 	fields := strings.Split(payload, "|")

@@ -17,7 +17,6 @@ A tab is a header row and records keyed by column name; a cell's position in the
 - **Read** a spreadsheet's tabs in one batched request (`Tabs`), header-only for the tabs nothing reads rows of.
 - **Insert** rows, each cell under the column of its name, at an explicit address after the last used row - never the Sheets append call, whose table detection starts a row in the wrong column past a blank row.
 - **Update** the named cells of every row matching the given columns; no row matching is an error. **SetMany** updates many rows keyed by one column in one write, with the same error for a key no row holds.
-- **Upsert** is Update, inserting one row when none matches; only `tools/sheets set` uses it.
 - **Delete** every row matching the given columns; no row matching is an error.
 - **Sync** a tab to a list of rows, cell by cell: `tools/sheets sync`.
 

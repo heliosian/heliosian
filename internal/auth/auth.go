@@ -165,6 +165,28 @@ func verify(key []byte, payload, signature string) bool {
 	return hmac.Equal([]byte(sign(key, payload)), []byte(signature))
 }
 
+func Derive(key []byte, purpose string) []byte {
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(purpose))
+	return mac.Sum(nil)
+}
+
+func Sign(key []byte, payload string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + sign(key, payload)
+}
+
+func Signed(key []byte, token string) (string, bool) {
+	encoded, signature, found := strings.Cut(token, ".")
+	if !found {
+		return "", false
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(encoded)
+	if err != nil || !verify(key, string(raw), signature) {
+		return "", false
+	}
+	return string(raw), true
+}
+
 func (a *Auth) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /auth/client", serve.JSON(a.client))
 	mux.HandleFunc("POST /auth/login", a.login)

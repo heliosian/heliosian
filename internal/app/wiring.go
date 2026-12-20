@@ -2,8 +2,6 @@ package app
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
 	"encoding/hex"
 	"image/color"
 	"log/slog"
@@ -119,10 +117,9 @@ func NewCore(cfg Config) *Core {
 	}, nil, sessions)
 	invitationAuth.Spoof = spoof
 	pictures := db.NewPictures(dataStore, cfg.Bucket)
-	payKey := hmac.New(sha256.New, cfg.AccessKey)
-	payKey.Write([]byte("payment links"))
-	checkout := db.NewCheckout(dataStore, db.CheckoutConfig{Stripe: cfg.Stripe, Key: payKey.Sum(nil), Origin: hosts.Origin(cfg.Domain)})
-	db.NewMembershipMailer(dataStore, db.MembershipMailConfig{Sender: cfg.Mail, Celebrate: cfg.CelebrateMail, Origin: hosts.Origin(cfg.Domain), PayKey: payKey.Sum(nil)})
+	payKey := auth.Derive(cfg.AccessKey, "payment links")
+	checkout := db.NewCheckout(dataStore, db.CheckoutConfig{Stripe: cfg.Stripe, Key: payKey, Origin: hosts.Origin(cfg.Domain)})
+	db.NewMembershipMailer(dataStore, db.MembershipMailConfig{Sender: cfg.Mail, Celebrate: cfg.CelebrateMail, Origin: hosts.Origin(cfg.Domain), PayKey: payKey})
 	search := db.NewSearcher(dataStore, cfg.Bucket, cfg.Embedder)
 	taglineOf := func(key string) func() string {
 		return func() string {
@@ -182,7 +179,7 @@ func NewCore(cfg Config) *Core {
 	celebrateSearch.Register(api, "/api/celebrate")
 	invitationArt := db.NewInvitationArt(pictures)
 	whenPages := db.NewWhenPages(dataStore, cfg.Bucket, calendarStyle, invitationArt)
-	partyPages := db.NewPartyPages(dataStore, cfg.Bucket, celebrateStyle, invitationArt, payKey.Sum(nil))
+	partyPages := db.NewPartyPages(dataStore, cfg.Bucket, celebrateStyle, invitationArt, payKey)
 	partyPages.Register(celebrateMux)
 	checkout.RegisterPay(celebrateMux)
 	checkout.RegisterHook(celebrateMux)
@@ -223,7 +220,7 @@ func NewCore(cfg Config) *Core {
 	checkout.RegisterPay(gatherMux)
 	invitationArt.RegisterThemes(celebrateMux)
 	invitations := db.RegisterInvitations(calendarMux, api, dataStore, pictures, tokens, db.InvitationConfig{
-		Sender: cfg.CalendarMail.Sender, ReplyTo: cfg.CalendarMail.ReplyTo, SigningKey: cfg.CalendarMail.SigningKey, Origin: hosts.Origin(cfg.Domain), PayKey: payKey.Sum(nil), Checkout: checkout,
+		Sender: cfg.CalendarMail.Sender, ReplyTo: cfg.CalendarMail.ReplyTo, SigningKey: cfg.CalendarMail.SigningKey, Origin: hosts.Origin(cfg.Domain), PayKey: payKey, Checkout: checkout,
 	})
 	invitations.RegisterGuestPages(gatherMux)
 	invitations.RegisterGuestPages(celebrateMux)
@@ -343,8 +340,6 @@ func Production(domain, site string) (*http.Server, *db.Store) {
 	if err != nil {
 		logging.Fatal("vertex embedder", "error", err)
 	}
-	chatKey := hmac.New(sha256.New, []byte(sessionKey))
-	chatKey.Write([]byte("ask chats"))
 	anthropicKey := env.Required("ANTHROPIC_API_KEY")
 	geocoder := geocode.New(env.Required("GOOGLE_MAPS_SERVER_KEY"))
 	github := githubApp()
@@ -354,7 +349,7 @@ func Production(domain, site string) (*http.Server, *db.Store) {
 		Writer:        sheet,
 		Geocoder:      geocoder,
 		Bucket:        bucket,
-		ChatKey:       chatKey.Sum(nil),
+		ChatKey:       auth.Derive([]byte(sessionKey), "ask chats"),
 		AccessKey:     auth.AccessKey([]byte(sessionKey)),
 		SessionKey:    []byte(sessionKey),
 		LoginClientID: client,
@@ -451,7 +446,5 @@ func calendarWatcher(core *Core, sessionKey, anthropicKey string) *db.CalendarWa
 	if err != nil {
 		logging.Fatal("calendar client", "error", err)
 	}
-	mac := hmac.New(sha256.New, []byte(sessionKey))
-	mac.Write([]byte("calendar watch"))
-	return db.NewCalendarWatcher(core.Data, cal, anthropicKey, hex.EncodeToString(mac.Sum(nil)))
+	return db.NewCalendarWatcher(core.Data, cal, anthropicKey, hex.EncodeToString(auth.Derive([]byte(sessionKey), "calendar watch")))
 }

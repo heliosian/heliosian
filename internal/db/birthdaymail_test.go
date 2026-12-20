@@ -29,10 +29,6 @@ func (s *sharedRows) Insert(app, table string, rows []map[string]string) error {
 	return nil
 }
 
-func (s *sharedRows) Upsert(string, string, map[string]string, map[string]string) error {
-	panic("not the weekly copy's write")
-}
-
 func (s *sharedRows) Update(string, string, map[string]string, map[string]string) error {
 	panic("not the weekly copy's write")
 }

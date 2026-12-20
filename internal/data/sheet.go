@@ -179,15 +179,7 @@ func rawRows(values [][]any) [][]string {
 	return rows
 }
 
-func (s *Sheet) Upsert(app, table string, match, cells map[string]string) error {
-	return s.set(app, table, match, cells, true)
-}
-
 func (s *Sheet) Update(app, table string, match, cells map[string]string) error {
-	return s.set(app, table, match, cells, false)
-}
-
-func (s *Sheet) set(app, table string, match, cells map[string]string, upsert bool) error {
 	g, err := s.read(app, table)
 	if err != nil {
 		return err
@@ -213,18 +205,8 @@ func (s *Sheet) set(app, table string, match, cells map[string]string, upsert bo
 			})
 		}
 	}
-	if !matched && !upsert {
-		return fmt.Errorf("table %s has no row matching %v", table, match)
-	}
 	if !matched {
-		row := g.blankRow()
-		for column, value := range match {
-			row[g.index[column]] = value
-		}
-		for column, value := range cells {
-			row[g.index[column]] = value
-		}
-		return s.writeRows(g.id, table, len(g.values), [][]any{row})
+		return fmt.Errorf("table %s has no row matching %v", table, match)
 	}
 	if len(ranges) == 0 {
 		return nil

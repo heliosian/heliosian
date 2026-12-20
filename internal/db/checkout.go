@@ -3,8 +3,6 @@ package db
 import (
 	"cmp"
 	"context"
-	"crypto/hmac"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -50,19 +48,15 @@ func NewCheckout(s *Store, config CheckoutConfig) *Checkout {
 
 func PayPath(key []byte, payments []string) string {
 	payload := payPrefix + strings.Join(payments, ",")
-	return "/open/pay/" + base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + signature(key, payload)
+	return "/open/pay/" + auth.Sign(key, payload)
 }
 
 func payToken(key []byte, token string) ([]string, bool) {
-	encoded, sig, found := strings.Cut(token, ".")
-	if !found {
+	payload, ok := auth.Signed(key, token)
+	if !ok {
 		return nil, false
 	}
-	raw, err := base64.RawURLEncoding.DecodeString(encoded)
-	if err != nil || !hmac.Equal([]byte(signature(key, string(raw))), []byte(sig)) {
-		return nil, false
-	}
-	ids, ok := strings.CutPrefix(string(raw), payPrefix)
+	ids, ok := strings.CutPrefix(payload, payPrefix)
 	if !ok || ids == "" {
 		return nil, false
 	}

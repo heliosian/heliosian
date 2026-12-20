@@ -58,9 +58,7 @@ func Unseal(key []byte, purpose, sealed string, v any) bool {
 }
 
 func AccessKey(sessionKey []byte) []byte {
-	h := hmac.New(sha256.New, sessionKey)
-	h.Write([]byte("mcp tokens"))
-	return h.Sum(nil)
+	return Derive(sessionKey, "mcp tokens")
 }
 
 type Tokens struct {

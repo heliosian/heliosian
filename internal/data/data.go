@@ -38,7 +38,6 @@ type Source interface {
 
 type Writer interface {
 	Insert(app, table string, rows []map[string]string) error
-	Upsert(app, table string, match, cells map[string]string) error
 	Update(app, table string, match, cells map[string]string) error
 	SetMany(app, table, keyColumn string, cells map[string]map[string]string) error
 	Delete(app, table string, match map[string]string) error
@@ -143,26 +142,6 @@ func (t *table) has(name string, columns ...map[string]string) error {
 			}
 		}
 	}
-	return nil
-}
-
-func (d *Dir) Upsert(app, name string, match, cells map[string]string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	t, err := d.load(app, name)
-	if err != nil {
-		return err
-	}
-	if err := t.has(name, match, cells); err != nil {
-		return err
-	}
-	if t.update(match, cells) {
-		return nil
-	}
-	row := map[string]string{}
-	Fill(row, match)
-	Fill(row, cells)
-	t.rows = append(t.rows, row)
 	return nil
 }
 

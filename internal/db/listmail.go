@@ -2,9 +2,6 @@ package db
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"html"
@@ -16,6 +13,7 @@ import (
 	"time"
 
 	"heliosian/internal/access"
+	"heliosian/internal/auth"
 	"heliosian/internal/cells"
 	"heliosian/internal/mail"
 	"heliosian/internal/serve"
@@ -423,30 +421,15 @@ func listAddress(g store.Row) string {
 }
 
 func unsubscribeToken(key []byte, list, email string) string {
-	payload := list + "|" + email
-	return base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + signature(key, payload)
-}
-
-func signature(key []byte, payload string) string {
-	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(payload))
-	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	return auth.Sign(key, list+"|"+email)
 }
 
 func parseToken(key []byte, t string) (list, email string, ok bool) {
-	encoded, sig, found := strings.Cut(t, ".")
-	if !found {
+	payload, ok := auth.Signed(key, t)
+	if !ok {
 		return "", "", false
 	}
-	raw, err := base64.RawURLEncoding.DecodeString(encoded)
-	if err != nil {
-		return "", "", false
-	}
-	payload := string(raw)
-	if !hmac.Equal([]byte(signature(key, payload)), []byte(sig)) {
-		return "", "", false
-	}
-	list, email, found = strings.Cut(payload, "|")
+	list, email, found := strings.Cut(payload, "|")
 	if !found || list == "" || email == "" {
 		return "", "", false
 	}

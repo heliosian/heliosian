@@ -1,8 +1,6 @@
 package auth
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -20,9 +18,7 @@ type InvitationIdentity struct {
 }
 
 func (a *Auth) invitationKey() []byte {
-	mac := hmac.New(sha256.New, a.key)
-	mac.Write([]byte("invitation sessions"))
-	return mac.Sum(nil)
+	return Derive(a.key, "invitation sessions")
 }
 
 func (a *Auth) InvitationClient() string {

@@ -370,10 +370,22 @@ func set(args []string) {
 			log.Fatalf("set %s.%s where %s in %q: %v", *tab, *col, *keyCol, keys, err)
 		}
 	}
+	rows := []map[string]string{}
+	for key := range present {
+		rows = append(rows, map[string]string{*keyCol: key, *col: *value})
+	}
+	existing := len(rows)
 	for _, key := range absent {
-		if err := source.Upsert("sheet", *tab, map[string]string{*keyCol: key}, map[string]string{*col: *value}); err != nil {
-			log.Fatalf("set %s[%s=%s].%s: %v", *tab, *keyCol, key, *col, err)
+		i := slices.IndexFunc(rows, func(row map[string]string) bool { return data.Key(row[*keyCol]) == data.Key(key) })
+		if i < 0 {
+			rows = append(rows, map[string]string{*keyCol: key})
+			i = len(rows) - 1
 		}
+		rows[i][*col] = *value
+	}
+	added := rows[existing:]
+	if err := source.Insert("sheet", *tab, added); err != nil {
+		log.Fatalf("append %s rows for %s in %q: %v", *tab, *keyCol, absent, err)
 	}
 	log.Printf("set %s.%s = %q where %s in %q", *tab, *col, *value, *keyCol, keys)
 }
