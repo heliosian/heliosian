@@ -58,19 +58,21 @@ type Pictures struct {
 	mu      sync.Mutex
 	pending []string
 	waiting map[string]bool
+	urgent  map[string]bool
 	changed chan struct{}
 	failed  map[string]error
 	wake    wake
+	rush    wake
 }
 
 func NewPictures(s *Store, bucket *blob.Bucket) *Pictures {
-	p := &Pictures{s: s, bucket: bucket, waiting: map[string]bool{}, changed: make(chan struct{}), failed: map[string]error{}, wake: newWake()}
+	p := &Pictures{s: s, bucket: bucket, waiting: map[string]bool{}, urgent: map[string]bool{}, changed: make(chan struct{}), failed: map[string]error{}, wake: newWake(), rush: newWake()}
 	in := s.Model().services.inbox(picturesInbox)
 	go func() {
 		for range in.wake {
 			for _, d := range in.take() {
 				if remake(d.change) || remade(d.change) {
-					p.enqueue(d.change.New["id"])
+					p.enqueue(d.change.New["id"], d.env.System == "" && d.env.Mode != "import")
 				}
 			}
 			p.mu.Lock()
@@ -90,7 +92,7 @@ func (p *Pictures) Start() {
 func (p *Pictures) queueStartup() (queued, made int) {
 	for _, row := range p.s.Model().Table("PHOTO").All() {
 		if row["ready"] == "" {
-			p.enqueue(row["id"])
+			p.enqueue(row["id"], false)
 			queued++
 		}
 	}
@@ -100,7 +102,7 @@ func (p *Pictures) queueStartup() (queued, made int) {
 				continue
 			}
 			if row[m.made] == "" || madeGIFLarger(p.s.Model(), m, row) {
-				p.enqueue(row["id"])
+				p.enqueue(row["id"], false)
 				made++
 			}
 		}
@@ -138,14 +140,20 @@ func remade(c Change) bool {
 	})
 }
 
-func (p *Pictures) enqueue(id string) {
+func (p *Pictures) enqueue(id string, urgent bool) {
 	p.mu.Lock()
 	delete(p.failed, id)
+	p.urgent[id] = p.urgent[id] || urgent
 	if !p.waiting[id] {
 		p.waiting[id] = true
 		p.pending = append(p.pending, id)
 	}
+	urgent = p.urgent[id]
 	p.mu.Unlock()
+	if urgent {
+		p.rush.poke()
+		return
+	}
 	p.wake.poke()
 }
 
@@ -203,23 +211,30 @@ func (p *Pictures) waitMade(ctx context.Context, made madeColumn, id string) (st
 	}
 }
 
-func (p *Pictures) next() (string, bool) {
+func (p *Pictures) next(urgent bool) (string, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if len(p.pending) == 0 {
+	at := slices.IndexFunc(p.pending, func(id string) bool { return p.urgent[id] == urgent })
+	if at < 0 {
 		return "", false
 	}
-	id := p.pending[0]
-	p.pending = p.pending[1:]
+	id := p.pending[at]
+	p.pending = slices.Delete(p.pending, at, at+1)
 	delete(p.waiting, id)
+	delete(p.urgent, id)
 	return id, true
 }
 
 func (p *Pictures) run() {
-	for range p.wake {
-		for id, ok := p.next(); ok; id, ok = p.next() {
+	go p.work(p.rush, true)
+	p.work(p.wake, false)
+}
+
+func (p *Pictures) work(w wake, urgent bool) {
+	for range w {
+		for id, ok := p.next(urgent); ok; id, ok = p.next(urgent) {
 			start := time.Now()
-			err := p.make(id)
+			err := p.make(workload.WithInteractive(context.Background(), urgent), id)
 			p.mu.Lock()
 			if err != nil && !p.waiting[id] {
 				p.failed[id] = err
@@ -313,10 +328,10 @@ func (m *Model) contentBytes(ctx context.Context, bucket *blob.Bucket, id string
 	return data, row["mime"], err
 }
 
-func (p *Pictures) make(id string) error {
+func (p *Pictures) make(ctx context.Context, id string) error {
 	m := p.s.Model()
 	if row, ok := m.Table("PHOTO").Get(id); ok {
-		return p.makePhoto(id, row)
+		return p.makePhoto(ctx, id, row)
 	}
 	for _, made := range madeColumns {
 		row, ok := m.Table(made.table).Get(id)
@@ -325,21 +340,20 @@ func (p *Pictures) make(id string) error {
 		}
 		if row[made.made] != "" {
 			if madeGIFLarger(m, made, row) {
-				if err := p.shrinkMade(made, id, row); err != nil {
+				if err := p.shrinkMade(ctx, made, id, row); err != nil {
 					return err
 				}
 			}
 			continue
 		}
-		if err := p.makeMade(made, id, row); err != nil {
+		if err := p.makeMade(ctx, made, id, row); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (p *Pictures) shrinkMade(made madeColumn, id string, row store.Row) error {
-	ctx := context.Background()
+func (p *Pictures) shrinkMade(ctx context.Context, made madeColumn, id string, row store.Row) error {
 	src, _, err := p.s.Model().contentBytes(ctx, p.bucket, row[made.original])
 	if err != nil {
 		return err
@@ -359,11 +373,10 @@ func (p *Pictures) shrinkMade(made madeColumn, id string, row store.Row) error {
 	if err != nil || len(out) >= madeSize {
 		return nil
 	}
-	return p.storeMade(made, id, row, "image/gif", out)
+	return p.storeMade(ctx, made, id, row, "image/gif", out)
 }
 
-func (p *Pictures) makeMade(made madeColumn, id string, row store.Row) error {
-	ctx := context.Background()
+func (p *Pictures) makeMade(ctx context.Context, made madeColumn, id string, row store.Row) error {
 	src, declared, err := p.s.Model().contentBytes(ctx, p.bucket, row[made.original])
 	if err != nil {
 		return err
@@ -390,11 +403,10 @@ func (p *Pictures) makeMade(made madeColumn, id string, row store.Row) error {
 	if err != nil {
 		return err
 	}
-	return p.storeMade(made, id, row, mimeType, out)
+	return p.storeMade(ctx, made, id, row, mimeType, out)
 }
 
-func (p *Pictures) storeMade(made madeColumn, id string, row store.Row, mimeType string, out []byte) error {
-	ctx := context.Background()
+func (p *Pictures) storeMade(ctx context.Context, made madeColumn, id string, row store.Row, mimeType string, out []byte) error {
 	kept, err := keepBytes(ctx, p.s.Model(), p.bucket, mimeType, out)
 	if err != nil {
 		return err
@@ -420,8 +432,7 @@ func (p *Pictures) storeMade(made madeColumn, id string, row store.Row, mimeType
 	return err
 }
 
-func (p *Pictures) makePhoto(id string, row store.Row) error {
-	ctx := context.Background()
+func (p *Pictures) makePhoto(ctx context.Context, id string, row store.Row) error {
 	m := p.s.Model()
 	src, _, err := m.contentBytes(ctx, p.bucket, row["original"])
 	if err != nil {

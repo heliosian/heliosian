@@ -61,7 +61,7 @@ func TestAnAnimatedCardPictureKeepsMoving(t *testing.T) {
 		if rec := postDesignPicture(t, s, pics, c.picture); rec.Code != http.StatusOK {
 			t.Fatalf("%s: %d %s", c.name, rec.Code, rec.Body)
 		}
-		if err := pics.make(theoParty); err != nil {
+		if err := pics.make(t.Context(), theoParty); err != nil {
 			t.Fatalf("making %s: %v", c.name, err)
 		}
 		g, _ := s.Model().Table("GROUP").Get(theoParty)
@@ -83,7 +83,7 @@ func TestAThemesAnimatedPictureKeepsMoving(t *testing.T) {
 	if len(pictures) != 1 {
 		t.Fatalf("the theme's pictures are %v", pictures)
 	}
-	if err := pics.make(pictures[0]["id"]); err != nil {
+	if err := pics.make(t.Context(), pictures[0]["id"]); err != nil {
 		t.Fatal(err)
 	}
 	picture, _ := s.Model().Table("THEME_PICTURE").Get(pictures[0]["id"])
@@ -104,7 +104,7 @@ func TestAFittingGIFThemePictureChangesItsCacheAddress(t *testing.T) {
 	if len(pictures) != 1 {
 		t.Fatalf("the theme's pictures are %v", pictures)
 	}
-	if err := pics.make(pictures[0]["id"]); err != nil {
+	if err := pics.make(t.Context(), pictures[0]["id"]); err != nil {
 		t.Fatal(err)
 	}
 	picture, _ := s.Model().Table("THEME_PICTURE").Get(pictures[0]["id"])
@@ -154,7 +154,7 @@ func TestASanitizedGIFThemePictureChangesItsCacheAddress(t *testing.T) {
 		t.Fatalf("the theme's pictures are %v", pictures)
 	}
 	id := pictures[0]["id"]
-	if err := pics.make(id); err != nil {
+	if err := pics.make(t.Context(), id); err != nil {
 		t.Fatal(err)
 	}
 	picture, _ := s.Model().Table("THEME_PICTURE").Get(id)
@@ -171,7 +171,7 @@ func TestASanitizedGIFThemePictureChangesItsCacheAddress(t *testing.T) {
 	if !strings.Contains(before, "?c="+picture["original"]+"\"") {
 		t.Fatalf("before the replacement the backdrop is %s", before)
 	}
-	if err := pics.make(id); err != nil {
+	if err := pics.make(t.Context(), id); err != nil {
 		t.Fatal(err)
 	}
 	picture, _ = s.Model().Table("THEME_PICTURE").Get(id)
@@ -216,7 +216,7 @@ func themeBackdrop(t *testing.T, pics *Pictures, theme string) string {
 }
 
 func quietPictures(s *Store) *Pictures {
-	return &Pictures{s: s, bucket: blob.NewMemoryBucket(), waiting: map[string]bool{}, changed: make(chan struct{}), failed: map[string]error{}, wake: newWake()}
+	return &Pictures{s: s, bucket: blob.NewMemoryBucket(), waiting: map[string]bool{}, urgent: map[string]bool{}, changed: make(chan struct{}), failed: map[string]error{}, wake: newWake(), rush: newWake()}
 }
 
 func wideGIF(t *testing.T, w, h int) []byte {
@@ -247,7 +247,7 @@ func TestAnAlreadyMadeGIFShrinksWhenTheOriginalFits(t *testing.T) {
 	if rec := postDesignPicture(t, s, pics, animatedGIF(t, 3)); rec.Code != http.StatusOK {
 		t.Fatalf("upload: %d %s", rec.Code, rec.Body)
 	}
-	if err := pics.make(theoParty); err != nil {
+	if err := pics.make(t.Context(), theoParty); err != nil {
 		t.Fatal(err)
 	}
 	g, _ := s.Model().Table("GROUP").Get(theoParty)
@@ -265,7 +265,7 @@ func TestAnAlreadyMadeGIFShrinksWhenTheOriginalFits(t *testing.T) {
 	if !queued {
 		t.Fatal("startup left the larger GIF")
 	}
-	if err := pics.make(theoParty); err != nil {
+	if err := pics.make(t.Context(), theoParty); err != nil {
 		t.Fatal(err)
 	}
 	g, _ = s.Model().Table("GROUP").Get(theoParty)
@@ -288,11 +288,11 @@ func TestAnOversizeGIFIsNotRedrawnAgain(t *testing.T) {
 	if rec := postDesignPicture(t, s, pics, wideGIF(t, 1300, 2)); rec.Code != http.StatusOK {
 		t.Fatalf("upload: %d %s", rec.Code, rec.Body)
 	}
-	if err := pics.make(theoParty); err != nil {
+	if err := pics.make(t.Context(), theoParty); err != nil {
 		t.Fatal(err)
 	}
 	bloated := plantLargerGIF(t, s, theoParty, "card_picture")
-	if err := pics.make(theoParty); err != nil {
+	if err := pics.make(t.Context(), theoParty); err != nil {
 		t.Fatal(err)
 	}
 	g, _ := s.Model().Table("GROUP").Get(theoParty)

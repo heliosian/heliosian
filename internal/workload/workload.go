@@ -26,6 +26,10 @@ func Interactive(ctx context.Context) bool {
 	return interactive
 }
 
+func WithInteractive(ctx context.Context, interactive bool) context.Context {
+	return context.WithValue(ctx, interactiveKey{}, interactive)
+}
+
 func New() *Scheduler { return &Scheduler{changed: make(chan struct{})} }
 
 func (s *Scheduler) signal() { close(s.changed); s.changed = make(chan struct{}) }
@@ -56,7 +60,7 @@ func maxTime(a, b time.Time) time.Time {
 }
 
 func (s *Scheduler) Do(ctx context.Context, run func() error) error {
-	release, err := s.acquire(ctx, true, false)
+	release, err := s.acquire(ctx, !Interactive(ctx), false)
 	if err != nil {
 		return err
 	}
@@ -142,7 +146,7 @@ func (s *Scheduler) acquire(ctx context.Context, background, commit bool) (func(
 func (s *Scheduler) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		interactive := r.Header.Get("Helios-Mode") != "import"
-		ctx := context.WithValue(r.Context(), interactiveKey{}, interactive)
+		ctx := WithInteractive(r.Context(), interactive)
 		if interactive && r.URL.Path == "/api/q" && r.Method == "QUERY" {
 			release := s.Foreground()
 			defer release()

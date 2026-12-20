@@ -71,7 +71,7 @@ func TestAnInvitationsOwnPictureIsItsLinkPreview(t *testing.T) {
 	if rec := postFile(t, s, pics, s.Model().addressOf(staff), "share-picture", map[string]string{"group": gala}, "picture", pngOf(t, 40)); rec.Code != http.StatusOK {
 		t.Fatalf("an invitation's host can't set its link preview picture: %d %s", rec.Code, rec.Body)
 	}
-	if err := pics.make(gala); err != nil {
+	if err := pics.make(t.Context(), gala); err != nil {
 		t.Fatal(err)
 	}
 	party := partyPagesOf(s, bucket)
@@ -130,7 +130,7 @@ func TestACelebrationWithoutAnInvitationPreviewsItsOwnPicture(t *testing.T) {
 	if rec := postFile(t, s, pics, s.Model().addressOf(staff), "share-picture", map[string]string{"group": celebration}, "picture", pngOf(t, 40)); rec.Code != http.StatusOK {
 		t.Fatalf("a Celebrate admin can't set a celebration's link preview picture: %d %s", rec.Code, rec.Body)
 	}
-	if err := pics.make(celebration); err != nil {
+	if err := pics.make(t.Context(), celebration); err != nil {
 		t.Fatal(err)
 	}
 	pages := partyPagesOf(s, bucket)

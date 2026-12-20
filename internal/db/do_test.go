@@ -232,7 +232,7 @@ func TestAStaleMakesBytesAreSweptOnceOld(t *testing.T) {
 	}
 	stale := maps.Clone(row)
 	stale["crop_left"], stale["crop_top"], stale["crop_width"], stale["crop_height"] = "1", "1", "3", "3"
-	if err := pics.makePhoto(row["id"], stale); err != nil {
+	if err := pics.makePhoto(t.Context(), row["id"], stale); err != nil {
 		t.Fatal(err)
 	}
 	x := &sweeper{s: s, bucket: pics.bucket}

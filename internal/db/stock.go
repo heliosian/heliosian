@@ -9,6 +9,7 @@ import (
 	"heliosian/internal/access"
 	"heliosian/internal/blob"
 	"heliosian/internal/store"
+	"heliosian/internal/workload"
 )
 
 const (
@@ -72,7 +73,7 @@ func (st *Stock) Remember(hits []StockHit) []string {
 		st.s.Hold()
 		go func() {
 			defer st.s.Release()
-			err := st.remember(context.Background(), writes)
+			err := st.remember(workload.WithInteractive(context.Background(), true), writes)
 			if err != nil {
 				slog.Error("remember stock hits", "error", err)
 				st.finish(writes, err)
