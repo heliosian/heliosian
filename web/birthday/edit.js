@@ -127,11 +127,11 @@ export function openDonation(sv) {
   };
   pick.addEventListener('change', showBlurb);
   showBlurb();
-  openModal(existing ? `Edit ${sv.name}'s donation` : `Record ${sv.name}'s donation`, [field('Charity', pick), add, blurb, field('Their note', note, 'Why they chose it, in their words, for the newsletter')], {
+  openModal(existing ? `Edit ${sv.name}’s donation` : `Record ${sv.name}’s donation`, [field('Charity', pick), add, blurb, field('Their note', note, 'Why they chose it, in their words, for the newsletter')], {
     submit: () => donate(sv, pick.value, note.value),
     onDelete: existing && !existing.usedOn ? () => write([{set: sv.record, cells: {charity: '', note: '', recorded: '', recorded_by: ''}}]) : null,
     deleteLabel: 'Remove',
-    confirmDelete: existing ? `Remove ${sv.name}'s donation this year?` : '',
+    confirmDelete: existing ? `Remove ${sv.name}’s donation this year?` : '',
   });
 }
 
@@ -162,14 +162,14 @@ export function openBirthday(sv) {
     fields.push(field('Email', email));
   }
   fields.push(field('Birthday', birthday));
-  openModal(sv.birthday ? `Edit ${sv.name}'s birthday` : `Add ${sv.name ? `${sv.name}'s` : 'a'} birthday`, fields, {
+  openModal(sv.birthday ? `Edit ${sv.name}’s birthday` : `Add ${sv.name ? `${sv.name}’s` : 'a'} birthday`, fields, {
     submit: () => {
       const born = (sv.birthdayCell || '2000').slice(0, 4);
       return write([{set: personOf(sv, email), cells: {birthday: `${born}-${month.value}-${day.value}`}}]);
     },
     onDelete: sv.birthday ? () => write([{set: sv.id, cells: {birthday: ''}}]) : null,
     deleteLabel: 'Remove birthday',
-    confirmDelete: `Remove ${sv.name}'s birthday?`,
+    confirmDelete: `Remove ${sv.name}’s birthday?`,
     afterDelete: () => navigate('/skipped'),
   });
 }
@@ -185,11 +185,11 @@ export function openParticipation(sv) {
     fields.push(field('Email', email));
   }
   fields.push(field('Preference', level));
-  openModal(sv.level ? `Edit ${sv.name}'s preference` : `Set ${sv.name ? `${sv.name}'s` : 'a'} preference`, fields, {
+  openModal(sv.level ? `Edit ${sv.name}’s preference` : `Set ${sv.name ? `${sv.name}’s` : 'a'} preference`, fields, {
     submit: () => write([{set: personOf(sv, email), cells: {birthday_participation: levelValues[level.value]}}]),
     onDelete: sv.level ? () => write([{set: sv.id, cells: {birthday_participation: ''}}]) : null,
     deleteLabel: 'Clear preference',
-    confirmDelete: `Clear ${sv.name}'s preference and treat them like everyone else?`,
+    confirmDelete: `Clear ${sv.name}’s preference and treat them like everyone else?`,
   });
 }
 
@@ -221,12 +221,12 @@ export function openCharity(c, options) {
       return;
     }
     const box = el('div', 'compare');
-    box.append(el('div', 'compare-title', `${label}: yours, or Claude's?`));
+    box.append(el('div', 'compare-title', `${label}: yours, or Claude’s?`));
     const pair = el('div', 'compare-pair');
-    for (const [heading, value] of [['Yours', have], ["Claude's", found]]) {
+    for (const [heading, value] of [['Yours', have], ["Claude’s", found]]) {
       const side = el('div', 'compare-side');
       side.append(el('div', 'compare-heading', heading), el('div', 'compare-text', value));
-      const use = el('button', 'button button-secondary button-small', `Use ${heading === 'Yours' ? 'mine' : "Claude's"}`);
+      const use = el('button', 'button button-secondary button-small', `Use ${heading === 'Yours' ? 'mine' : "Claude’s"}`);
       use.type = 'button';
       use.addEventListener('click', () => {
         input.value = value;

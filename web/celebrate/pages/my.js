@@ -10,7 +10,7 @@ let query = '';
 export function myPage(email) {
   const only = email ? household().find(p => p.email === email) : null;
   const self = only && only.email === me().email;
-  const title = self ? 'My Parties' : only ? `${only.name}'s Parties` : "My Family's Parties";
+  const title = self ? 'My Parties' : only ? `${only.name}’s Parties` : "My Family’s Parties";
   setTitle(title);
   const page = themedPage();
   const head = el('div', 'page-head');
@@ -19,7 +19,7 @@ export function myPage(email) {
     ? 'The parties you hold a ticket to or wait for.'
     : only
       ? `The parties ${only.name} holds a ticket to or waits for.`
-      : "The parties your family holds tickets to. Don't see one? Make sure you're signed in with the address the directory has for you."));
+      : "The parties your family holds tickets to. Don’t see one? Make sure you’re signed in with the address the directory has for you."));
   head.append(main);
   const past = checkbox('Show past parties', state.showPast);
   past.wrap.classList.add('page-head-switch');

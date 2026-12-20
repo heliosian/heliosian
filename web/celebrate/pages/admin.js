@@ -32,7 +32,7 @@ function celebrationPicker(shown, onPick) {
 function celebrationsCard() {
   const card = el('div', 'card');
   card.append(el('h2', '', 'Celebrations'));
-  card.append(el('div', 'hint', "Each year's Spring Celebration. Parties are filed under one, and the site opens on the latest. One that takes parties lets anyone host a party under it, waiting for approval, until its date has passed."));
+  card.append(el('div', 'hint', "Each year’s Spring Celebration. Parties are filed under one, and the site opens on the latest. One that takes parties lets anyone host a party under it, waiting for approval, until its date has passed."));
   for (const c of ranCelebrations()) {
     const row = el('div', 'admin-row');
     const body = el('div', 'grow');

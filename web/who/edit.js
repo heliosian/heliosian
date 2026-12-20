@@ -57,7 +57,7 @@ export function fieldEditor(anchor, pencil, opts) {
     box.append(presets);
   }
   box.append(input);
-  const note = el('div', 'field-note', "This doesn't affect the values shown in Veracross.");
+  const note = el('div', 'field-note', "This doesn’t affect the values shown in Veracross.");
   const buttons = el('div', 'about-buttons');
   const status = el('div', 'media-status about-status');
   const save = el('button', 'media-button primary', 'Save');

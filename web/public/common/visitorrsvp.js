@@ -107,7 +107,7 @@ export function visitorRsvp(view, base, look) {
   const thanks = () => {
     const word = answers.find(a => a[0] === state.answer)[1];
     panel.append(el('h2', 'visitor-title', 'Thanks for your RSVP'),
-      el('p', 'visitor-note', `${state.name.trim()}, you answered ${word}${sending().length ? ` for you and ${sending().length === 1 ? 'your guest' : `your ${sending().length} guests`}` : ''}. We've emailed ${state.email.trim()} a confirmation with a link to change it.${state.bought ? ' Your tickets are in a second email.' : ''}`));
+      el('p', 'visitor-note', `${state.name.trim()}, you answered ${word}${sending().length ? ` for you and ${sending().length === 1 ? 'your guest' : `your ${sending().length} guests`}` : ''}. We’ve emailed ${state.email.trim()} a confirmation with a link to change it.${state.bought ? ' Your tickets are in a second email.' : ''}`));
     panel.append(...state.notes.map(note => el('p', 'visitor-note visitor-warning', note)));
     if (state.pay) {
       const pay = el('a', 'button visitor-send', 'Pay Now');

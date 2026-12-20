@@ -224,7 +224,7 @@ export function comingCard(e, view, refresh, kicker = '') {
       const sub = el('div', 'rsvps-pending-sub');
       sub.append(el('span', '', `${unsent.length} ${unsent.length === 1 ? 'invitation' : 'invitations'} not sent yet`), button('More info', 'info', 'link-button rsvps-pending-info', () => openPending(e, view, refresh)));
       words.append(el('div', 'rsvps-pending-title', 'Pending'), sub);
-      const send = button('Send Now', 'mail', 'button rsvps-pending-send', () => sendInvites(e, unsent.length, `Send the invitation to ${unsent.length} ${unsent.length === 1 ? 'person' : 'people'} who have not had it yet? Each gets an email with the calendar invite; a student's goes to them and their parents.`, refresh));
+      const send = button('Send Now', 'mail', 'button rsvps-pending-send', () => sendInvites(e, unsent.length, `Send the invitation to ${unsent.length} ${unsent.length === 1 ? 'person' : 'people'} who have not had it yet? Each gets an email with the calendar invite; a student’s goes to them and their parents.`, refresh));
       pending.append(mark, words, send);
       card.append(pending);
     }
@@ -366,7 +366,7 @@ export function hostsRow(e, view, refresh) {
         ev.stopPropagation();
         const alone = view.hosts.length === 1;
         const ask = own
-          ? `Step down as host of ${e.title}? You won't be able to edit it or run its guest list any more${alone ? ', and it will have no host - an admin can still change it' : ''}.`
+          ? `Step down as host of ${e.title}? You won’t be able to edit it or run its guest list any more${alone ? ', and it will have no host - an admin can still change it' : ''}.`
           : `Take ${h.name} off as a host of ${e.title}?`;
         if (!confirm(ask)) {
           return;
@@ -573,7 +573,7 @@ function unsentBanner(e, view, refresh) {
     ? `${people} added since the invites went out ${unsent.length === 1 ? 'hasn’t' : 'haven’t'} been sent the invitation.`
     : `Nobody has been sent this invitation. ${people} on the list will get it when you send it.`));
   words.append(el('div', 'rsvps-pending-title', view.sent ? `${unsent.length} not sent yet` : 'Invitations not sent yet'), sub);
-  const send = button(view.sent ? 'Send to them' : 'Send invitations', 'mail', 'button rsvps-pending-send', () => sendInvites(e, unsent.length, `Send the invitation to ${people} who ${unsent.length === 1 ? 'has' : 'have'} not had it yet? Each gets an email with the calendar invite; a student's goes to them and their parents.`, refresh));
+  const send = button(view.sent ? 'Send to them' : 'Send invitations', 'mail', 'button rsvps-pending-send', () => sendInvites(e, unsent.length, `Send the invitation to ${people} who ${unsent.length === 1 ? 'has' : 'have'} not had it yet? Each gets an email with the calendar invite; a student’s goes to them and their parents.`, refresh));
   banner.append(mark, words, send);
   return banner;
 }

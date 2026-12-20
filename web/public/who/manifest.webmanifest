@@ -1,7 +1,7 @@
 {
   "name": "Helios Who?",
-  "short_name": "Helios Who?",
-  "description": "Please sign in with your @heliosschool.org email address",
+  "short_name": "Who?",
+  "description": "A visual directory of the Helios community",
   "display": "standalone",
   "id": "/",
   "scope": "/",

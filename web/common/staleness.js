@@ -38,7 +38,7 @@ export async function viewerAlerts() {
       if (!roles.students.has(p.id)) {
         continue;
       }
-      const whose = p.id === me.id ? 'Your' : `${firstName(p.name_short || p.name_show)}'s`;
+      const whose = p.id === me.id ? 'Your' : `${firstName(p.name_short || p.name_show)}’s`;
       if (!photographed.has(p.id) || agedPast(p.photo_updated, years['Photo Stale Years'])) {
         stale.push(`${whose} photo`);
       }

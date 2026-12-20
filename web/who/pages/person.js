@@ -133,11 +133,11 @@ export function personPage(key) {
   left.append(wrap);
   if (showPhotoEdit) {
     if (nagPhoto) {
-      status.textContent = `Add ${self ? 'your' : `${firstName(p.name_show)}'s`} photo for the new year`;
+      status.textContent = `Add ${self ? 'your' : `${firstName(p.name_show)}’s`} photo for the new year`;
     }
     wrap.append(uploadIcon('camera', 'Upload photo', 'image/*', file => uploadPhoto({person: p.id}, file, status)));
   } else if (nagPhoto) {
-    left.append(el('div', 'media-status', `Update ${self ? 'your' : `${firstName(p.name_show)}'s`} photo for the new year`));
+    left.append(el('div', 'media-status', `Update ${self ? 'your' : `${firstName(p.name_show)}’s`} photo for the new year`));
   }
   if (photos.length) {
     left.append(photoGrid(p, photos, editable, editing, wrap.querySelector('.detail-photo'), status, onHeroPreview));
@@ -264,7 +264,7 @@ export function personPage(key) {
     const header = el('h2', 'about-header', 'About Me');
     aboutCard.append(header);
     const needsFacts = factsNeedUpdate(p);
-    const placeholder = needsFacts ? `Add ${self ? 'your' : `${firstName(p.name_show)}'s`} facts for the new year — click the pencil to get started.` : '';
+    const placeholder = needsFacts ? `Add ${self ? 'your' : `${firstName(p.name_show)}’s`} facts for the new year — click the pencil to get started.` : '';
     const textClass = 'about-text' + (editable && needsFacts ? ' needs-update' : '') + (!p.facts && placeholder ? ' placeholder-text' : '');
     const text = p.facts ? aboutMeText(textClass, p.facts) : el('div', textClass, placeholder);
     const status = el('div', 'media-status about-status');

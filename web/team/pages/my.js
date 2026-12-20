@@ -15,7 +15,7 @@ function list(rows, who) {
   const events = sortByStart([...new Set(shown.map(r => rootOf(r.act)))]);
   if (!events.length) {
     const panel = el('div', 'panel');
-    const nobody = who ? `${who.name} isn't signed up for anything this year.` : "You haven't signed up for anything this year. Head to Opportunities!";
+    const nobody = who ? `${who.name} isn’t signed up for anything this year.` : "You haven’t signed up for anything this year. Head to Opportunities!";
     panel.append(el('div', 'panel-empty', query ? 'Nothing matches.' : nobody));
     return panel;
   }
@@ -30,7 +30,7 @@ function list(rows, who) {
 
 export function myPage(email) {
   const who = email ? family().find(c => c.email === email) : null;
-  const heading = who ? `${who.name}'s Activities` : 'My Activities';
+  const heading = who ? `${who.name}’s Activities` : 'My Activities';
   setTitle(heading);
   const rows = myRows(who ? who.email : me().email);
   const present = new Set(rows.map(r => r.act.year));
@@ -56,7 +56,7 @@ export function myPage(email) {
     render();
   }));
   render();
-  setSearch(who ? `Search ${who.name}'s sign ups` : 'Search my sign ups', q => {
+  setSearch(who ? `Search ${who.name}’s sign ups` : 'Search my sign ups', q => {
     query = q;
     render();
   });

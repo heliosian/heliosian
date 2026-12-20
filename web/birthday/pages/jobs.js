@@ -11,7 +11,7 @@ let query = '';
 const items = [
   {key: 'tasks', label: 'Do Now', stages: ['Awaiting Outreach', 'Awaiting Response'], empty: 'Nothing to do right now. Staff land here when they need outreach.'},
   {key: 'wait', label: 'Wait', stages: ['Wait'], empty: 'This is a waiting area. These staff do not yet need outreach.'},
-  {key: 'done', label: 'All Done', stages: ['Awaiting Newsletter', 'Complete'], empty: "Thank you so much! You're all done!"},
+  {key: 'done', label: 'All Done', stages: ['Awaiting Newsletter', 'Complete'], empty: "Thank you so much! You’re all done!"},
 ];
 
 function inTab(sv, item) {

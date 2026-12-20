@@ -267,7 +267,7 @@ function activityCardBody(act, opts) {
       if (mine) {
         const pencil = button('', 'edit', 'edit-icon card-under-edit', () => openSignUp(node, mine));
         pencil.title = 'Edit or remove this sign-up';
-        pencil.setAttribute('aria-label', `Edit ${mine.name}'s sign-up for ${node.title}`);
+        pencil.setAttribute('aria-label', `Edit ${mine.name}’s sign-up for ${node.title}`);
         item.append(pencil);
       }
       under.append(item);

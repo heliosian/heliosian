@@ -139,7 +139,7 @@ function askBand(sv) {
   band.append(el('div', 'ask-icon', '🎁'));
   const body = el('div', 'row-body');
   body.append(el('div', 'row-title', 'Select Donation'));
-  const whose = sv.lastDonation && sv.lastDonation.charity === sv.fallback.charity ? "last year's donation" : 'the default';
+  const whose = sv.lastDonation && sv.lastDonation.charity === sv.fallback.charity ? "last year’s donation" : 'the default';
   body.append(el('div', 'row-text', `If no donation is specified, we will use ${charityName(sv.fallback.charity)}, ${whose}.`));
   band.append(body);
   const actions = el('div', 'row-actions');

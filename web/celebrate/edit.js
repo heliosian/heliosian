@@ -233,7 +233,7 @@ export function openBuy(p) {
   const who = el('div', 'chip-pick');
   const whoWrap = el('div');
   whoWrap.append(who);
-  const whoField = field(waiting ? 'Who wants a ticket?' : "Who's coming?", whoWrap, `This party is for ${audienceWords(p)}.`, true);
+  const whoField = field(waiting ? 'Who wants a ticket?' : "Who’s coming?", whoWrap, `This party is for ${audienceWords(p)}.`, true);
   const whyNot = person => {
     const have = ticketFor(p, person.email);
     if (have && have.status === 'Ticket') {
@@ -291,7 +291,7 @@ export function openBuy(p) {
         return;
       }
       chosen.add(family.email);
-      toast(`${family.name} is in your family, so they're picked above`);
+      toast(`${family.name} is in your family, so they’re picked above`);
       paintWho();
       paintTotal();
       return;
@@ -581,7 +581,7 @@ function openAddSomeone(p, editor, onAdd, opts = {}) {
 
 export function openReassign(p, a) {
   const fields = [];
-  fields.push(el('p', 'form-lead', `${a.name}'s ticket to ${p.title} goes to whoever you pick; ${a.name} comes off the list.`));
+  fields.push(el('p', 'form-lead', `${a.name}’s ticket to ${p.title} goes to whoever you pick; ${a.name} comes off the list.`));
   let mode = 'directory';
   let picked = null;
   const kinds = [];
@@ -605,7 +605,7 @@ export function openReassign(p, a) {
   });
   fields.push(which.wrap, directoryPanel, guestPanel);
   fields.push(el('p', 'buy-note', `The ticket stays billed to ${a.purchaserName || a.purchaser || 'the family that took it'}; if it was resold, that is settled between the two families.`));
-  openModal(`Reassign ${a.name}'s ticket`, fields, {
+  openModal(`Reassign ${a.name}’s ticket`, fields, {
     replace: true,
     saveLabel: 'Reassign',
     submit: async () => {
@@ -634,7 +634,7 @@ function removeEdits(a) {
 }
 
 export async function removeTicket(p, a) {
-  const what = a.status === 'Ticket' ? `Remove ${a.name}'s ticket to ${p.title}?` : `Take ${a.name} off the waitlist for ${p.title}?`;
+  const what = a.status === 'Ticket' ? `Remove ${a.name}’s ticket to ${p.title}?` : `Take ${a.name} off the waitlist for ${p.title}?`;
   if (!confirm(what)) {
     return;
   }
@@ -724,7 +724,7 @@ export function openAddTicket(p) {
       }
     }
     await saved(edits, paid ? (billed ? `${person.name} has a ticket, invoiced to ${billed.name_show}` : `${person.name} has a ticket`)
-      : host ? `${person.name} has a free ticket as ${host.name_show}'s guest` : `${person.name} has a free ticket`);
+      : host ? `${person.name} has a free ticket as ${host.name_show}’s guest` : `${person.name} has a free ticket`);
   }, {title: 'Add a ticket', foot: box, beside: raise && raise.wrap, hold: 'Add Ticket', onChoose: billTo, guestExtra: guestOfField});
 }
 
@@ -1353,7 +1353,7 @@ export async function openContacts(p) {
   const tools = el('div', 'contact-tools');
   tools.append(count, familyDropdown(['Parents', 'Children', 'Siblings'], relations, paint));
   paint();
-  openModal(`Who's coming to ${p.title}`, [tools, holder], {wide: 'table'});
+  openModal(`Who’s coming to ${p.title}`, [tools, holder], {wide: 'table'});
 }
 
 async function invitationAt(address) {

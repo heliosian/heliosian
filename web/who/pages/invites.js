@@ -705,7 +705,7 @@ function greetingCard(dialog, g) {
 
 async function deleteGreeting(dialog, g, deleteBtn) {
   const {error} = dialog;
-  if (!confirm(`Delete "${g.format}"? This can't be undone.`)) {
+  if (!confirm(`Delete "${g.format}"? This can’t be undone.`)) {
     return;
   }
   error.hidden = true;

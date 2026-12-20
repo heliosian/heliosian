@@ -136,7 +136,7 @@ function yearContent(year, thisYear) {
   head.append(toggle('Show Completed Events', state.showPrevious, on => {
     state.showPrevious = on;
     paint();
-  }, "Show events that have passed or aren't taking more volunteers."));
+  }, "Show events that have passed or aren’t taking more volunteers."));
 
   paintChips();
   paint();

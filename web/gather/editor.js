@@ -127,7 +127,7 @@ function removeButton(t, onRemove) {
 }
 
 export function deleteThemeWords(t) {
-  return `Delete ${t.name}? No one will be able to pick it any more. Invitations already using it keep their look: whoever made each one gets a private copy of ${t.name}, as if they'd designed it themselves.`;
+  return `Delete ${t.name}? No one will be able to pick it any more. Invitations already using it keep their look: whoever made each one gets a private copy of ${t.name}, as if they’d designed it themselves.`;
 }
 
 function previewButton(t, onPreview) {

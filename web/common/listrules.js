@@ -45,7 +45,7 @@ export function ruleWords(r) {
   } else if (r.person) {
     words = names.person(r.person);
   } else if (r.search) {
-    words = `whoever's name or address holds “${r.search}”`;
+    words = `whoever’s name or address holds “${r.search}”`;
   }
   if (r.within) {
     words += `, only ${groupName(r.within).toLowerCase()}`;

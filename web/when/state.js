@@ -630,9 +630,9 @@ export function sourceWords(e) {
     case 'counseling':
       return 'From the High School Counseling Google Calendar';
     case 'google':
-      return "From the school's Google Calendar";
+      return "From the school’s Google Calendar";
     case 'pdf':
-      return "From the school's year calendar (PDF)";
+      return "From the school’s year calendar (PDF)";
     case 'celebrate':
       return 'A Helios Celebrate party';
     case 'team':

@@ -287,7 +287,7 @@ export function openActivity(act, options) {
     }
     if (under) {
       if (own.length) {
-        fields.push(field('Category', eventCategory, `One of ${root.title}'s own categories`));
+        fields.push(field('Category', eventCategory, `One of ${root.title}’s own categories`));
       }
     } else {
       fields.push(field('Category', category));
@@ -336,7 +336,7 @@ export function openActivity(act, options) {
     if (under) {
       basics.push(settingRow('Parent Event', 'What this is part of.', parentSelect));
       if (own.length) {
-        basics.push(settingRow('Category', `One of ${root.title}'s own categories.`, eventCategory));
+        basics.push(settingRow('Category', `One of ${root.title}’s own categories.`, eventCategory));
       }
     } else {
       const where = el('div', 'setting-stack');
@@ -1141,7 +1141,7 @@ export function categoryList(root, after) {
     wrap.append(el('div', 'panel-empty', root ? `${root.title} has no categories of its own yet.` : 'No categories yet.'));
   }
   if (!root) {
-    wrap.append(el('div', 'hint', `The headings of ${selectedYear()}. Uncategorized collects that year's events filed under no heading.`));
+    wrap.append(el('div', 'hint', `The headings of ${selectedYear()}. Uncategorized collects that year’s events filed under no heading.`));
   }
   const add = el('div', 'add-row');
   add.append(button('Add Category', 'plus', 'button', () => openCategory(null, eventId, after)));

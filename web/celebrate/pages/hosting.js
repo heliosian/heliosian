@@ -87,7 +87,7 @@ export function hostingPage() {
     list = list.filter(p => !query || p.title.toLowerCase().includes(query));
     const panel = el('div', 'panel');
     if (!list.length) {
-      panel.append(el('div', 'panel-empty', state.hostingTab === 'approvals' ? 'Nothing waiting for approval.' : state.hostingTab === 'mine' ? (canHost() ? "You aren't hosting a party yet - Donate a Party to post one." : "You aren't hosting a party. Hosting is closed for now.") : 'Nothing matches.'));
+      panel.append(el('div', 'panel-empty', state.hostingTab === 'approvals' ? 'Nothing waiting for approval.' : state.hostingTab === 'mine' ? (canHost() ? "You aren’t hosting a party yet - Donate a Party to post one." : "You aren’t hosting a party. Hosting is closed for now.") : 'Nothing matches.'));
     }
     for (const p of list) {
       panel.append(hostRow(p));

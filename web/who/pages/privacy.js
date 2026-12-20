@@ -97,7 +97,7 @@ export function privacyPage() {
 
   const intro = el('div', 'privacy-intro');
   intro.append(el('p', '',
-    "Helios Who?'s data comes from Veracross, but you can further restrict what's shown here. This means:"));
+    "Helios Who?’s data comes from Veracross, but you can further restrict what’s shown here. This means:"));
   const list = el('ul', '');
   list.append(el('li', '', 'Hiding your phone or address here does not hide it on Veracross.'));
   list.append(el('li', '',

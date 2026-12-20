@@ -44,7 +44,7 @@ function ticketWords(p, mine) {
         return 'Sold Out - Your Family Has Tickets';
       }
       if (mine.length) {
-        return "Sold Out - You're on the Waitlist";
+        return "Sold Out - You’re on the Waitlist";
       }
       return 'Sold Out - Join the Waitlist';
     case 'sold-out':
@@ -124,7 +124,7 @@ function swooshHeading(text) {
 function attendeeCard(p, a) {
   return personCard(a, {
     onClick: p.can.edit ? () => openTicket(p, a) : () => openPerson(a),
-    title: p.can.edit ? `Open ${a.name}'s ticket` : a.name,
+    title: p.can.edit ? `Open ${a.name}’s ticket` : a.name,
     line: a.line,
     mine: a.mine,
     rsvp: p.can.edit ? a.rsvp : '',
@@ -148,7 +148,7 @@ function attendeesSection(p) {
   const section = el('section', 'attendees');
   const head = el('div', 'section-head');
   const n = p.attendees.length;
-  head.append(swooshHeading(`Who's Coming (${n})`));
+  head.append(swooshHeading(`Who’s Coming (${n})`));
   if (p.can.edit) {
     const tools = el('div', 'section-tools');
     tools.append(button('Attendee contact info', 'mail', 'button button-secondary button-small', () => openContacts(p)));
@@ -441,7 +441,7 @@ export function partyPage(p) {
   }
   if (visitor) {
     const coming = el('section', 'attendees');
-    coming.append(swooshHeading(`Who's Coming (${p.attendees.length})`), el('p', 'section-note', 'Sign in with your Helios account to see who’s coming.'));
+    coming.append(swooshHeading(`Who’s Coming (${p.attendees.length})`), el('p', 'section-note', 'Sign in with your Helios account to see who’s coming.'));
     main.append(coming);
   } else if (p.can.edit || !p.pastCelebration) {
     main.append(attendeesSection(p));

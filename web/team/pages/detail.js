@@ -241,7 +241,7 @@ function familyBox(node) {
     return null;
   }
   const box = el('div', 'fam-box');
-  box.append(el('h2', 'section section-swoosh', "My Family's Roles"));
+  box.append(el('h2', 'section section-swoosh', "My Family’s Roles"));
   const list = el('div', 'fam-list');
   for (const {n, v} of rows) {
     const where = n === node ? n.title : chainBelow(node, n);
@@ -312,7 +312,7 @@ function volunteersTitle(view) {
   const title = el('div', 'vol-title');
   const count = view.chairs.length + view.people.length;
   if (!view.quiet) {
-    title.append(el('h2', 'section section-swoosh', count ? `Who's Involved (${count})` : "Who's Involved"));
+    title.append(el('h2', 'section section-swoosh', count ? `Who’s Involved (${count})` : "Who’s Involved"));
   } else if (view.somethingBelow) {
     title.append(el('div', 'vol-quiet', 'Sign up for something below.'));
   }

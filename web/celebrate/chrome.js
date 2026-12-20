@@ -11,7 +11,7 @@ import {themed, sealMark} from '/themes.js';
 
 const primary = [
   {href: '/', icon: 'app', label: 'Parties', shown: () => parties().length || !shownInvitation()},
-  {href: '/my', icon: 'home', label: "My Family's Parties", count: () => familyParties().length, quiet: true},
+  {href: '/my', icon: 'home', label: "My Family’s Parties", count: () => familyParties().length, quiet: true},
   {href: '/hosting', icon: 'star', label: 'Hosting', count: () => hostedParties().length, kept: seesAllHosting},
   {href: '/approvals', icon: 'hourglass', label: 'Approval Needed', admin: true, count: () => pendingParties().length},
 ];

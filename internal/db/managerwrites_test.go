@@ -391,11 +391,11 @@ func TestASoleChairMovesToAChild(t *testing.T) {
 		_, err := Write(t.Context(), s, access.Actor{Email: rowan}, Env{Viewer: parent, Now: testNow}, Batch{Batch: edits})
 		return err
 	}
-	if err := write(append(append([]Edit{}, remove...), grant...)); err == nil {
+	err := write(append(append([]Edit{}, remove...), grant...))
+	if err == nil {
 		t.Fatal("granting the child role after losing source authority succeeded")
-	} else {
-		t.Logf("removing source authority first is refused: %v", err)
 	}
+	t.Logf("removing source authority first is refused: %v", err)
 	if err := write(append(grant, remove...)); err != nil {
 		t.Fatalf("moving the sole co-chair to a child: %v", err)
 	}

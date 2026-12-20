@@ -33,8 +33,8 @@ export function staleItems() {
   const family = familyOf(me);
   const items = [];
   for (const p of familyNavPeople()) {
-    const whose = p.id === me.id ? 'your' : `${p.name_show}'s`;
-    const shortWhose = p.id === me.id ? 'your' : `${firstName(p.name_show)}'s`;
+    const whose = p.id === me.id ? 'your' : `${p.name_show}’s`;
+    const shortWhose = p.id === me.id ? 'your' : `${firstName(p.name_show)}’s`;
     if (photoNeedsUpdate(p)) {
       items.push({type: 'photo', target: {person: p.id}, text: `Update ${whose} photo for new year`, label: `${shortWhose} photo`, person: p});
     }

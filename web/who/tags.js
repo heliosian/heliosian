@@ -304,7 +304,7 @@ export function manageControl(key, onManagersChange) {
   if (sharedTag(key)) {
     item('close', 'Leave', 'Stop managing this tag - the others keep it', async () => {
       open(null);
-      if (!confirm(`Leave "${name}"? You'll no longer see or manage it unless someone shares it with you again.`)) {
+      if (!confirm(`Leave "${name}"? You’ll no longer see or manage it unless someone shares it with you again.`)) {
         return;
       }
       if (await leaveTag(key)) {

@@ -102,7 +102,7 @@ function categoriesTool() {
 
   const builtIn = state.model.tags.filter(t => t.builtIn);
   if (builtIn.length) {
-    wrap.append(el('p', 'admin-note', `${builtIn.map(t => t.name).join(' and ')} are built in: each person's own, from their household's answers, tickets and sign-ups.`));
+    wrap.append(el('p', 'admin-note', `${builtIn.map(t => t.name).join(' and ')} are built in: each person’s own, from their household’s answers, tickets and sign-ups.`));
   }
 
   const add = el('form', 'feed-form admin-add');
