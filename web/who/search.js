@@ -1,10 +1,10 @@
 import {model, emailOf, isStudent, isStaff, familyOf, kidsOf, gradeName} from './state.js';
-import {firstName} from './dom.js';
 import {el, link} from '/elements.js';
 import {navigate} from '/router.js';
 import {photoOrInitials, personPhotoUrl, roleLabel, gradeChain} from './people.js';
 import {gradeImage, classroomImage} from './pages/classrooms.js';
 import {searchInput} from '/shell.js';
+import {firstName} from '/directory.js';
 
 function personSearchSubtitle(p) {
   if (isStudent(p)) {

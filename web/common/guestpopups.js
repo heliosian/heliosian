@@ -3,7 +3,8 @@ import {popup, closeModal, closeLayers} from '/modal.js';
 import {field, text as textInput} from '/form.js';
 import {openPersonCard, doneButton} from '/personcard.js';
 import {createPersonPicker} from '/picker.js';
-import {answerWords, firstName, answerButtons, ticketWords, ticketDetail, answeredWords, pickerPeople} from '/inviteparts.js';
+import {answerWords, answerButtons, ticketWords, ticketDetail, answeredWords, pickerPeople} from '/inviteparts.js';
+import {firstName} from '/directory.js';
 import {bringGuest, asksChild, sendTo, sendAgain, sendPending, takeOff, changeGuestEmail, deleteEvent, cancelEvent} from '/guestlist.js';
 import {host} from '/guesthost.js';
 import {writeGuestWords} from '/aiwrite.js';
@@ -139,7 +140,7 @@ export function openGuestCard(e, p, view, refresh) {
   const ask = el('div', 'guest-card-ask');
   ask.append(el('div', 'rsvps-head', 'Their answer'));
   ask.append(answerButtons(p, e, () => {
-    toast(p.answer ? `${firstName(p)}: ${answerWords(e)[p.answer]}` : `${firstName(p)}’s answer cleared`);
+    toast(p.answer ? `${firstName(p.name || p.email)}: ${answerWords(e)[p.answer]}` : `${firstName(p.name || p.email)}’s answer cleared`);
     refresh();
   }, {small: false}));
   if (p.answer) {

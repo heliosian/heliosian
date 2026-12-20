@@ -1,6 +1,6 @@
 import {render, notFound} from '/router.js';
 import {state, viewerId, emailOf, isStudent, isStaff, familiesOf, photosOf, photoUrl, fullOf, pronunciationUrl, classroomOf, groupById, canEdit, today} from '../state.js';
-import {firstName, copyButton, pronouncePill, contactRow, aboutMeText, paletteColor} from '../dom.js';
+import {copyButton, pronouncePill, contactRow, aboutMeText, paletteColor} from '../dom.js';
 import {el, svg, link, iconLink, editToggle} from '/elements.js';
 import {personByKey, baseRole, gradeChain, photoOrInitials, formatPronouns, familyPhoto} from '../people.js';
 import {photoNeedsUpdate, factsNeedUpdate, staleItems, todoChecklist, monthYear} from '../stale.js';
@@ -9,6 +9,7 @@ import {cropBadge, cropped, photoMenu, togglePhotoMenu, photoGrid} from '../phot
 import {openPhotoLightbox} from '/crop.js';
 import {fromCrumbs, breadcrumbs} from '../crumbs.js';
 import {familyCard} from './family.js';
+import {firstName} from '/directory.js';
 
 function tintChip(chip, color) {
   if (color) {

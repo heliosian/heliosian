@@ -1,9 +1,9 @@
 import {staleYears, viewer, isStudent, isStaff, isParent, familyOf, adultsOf, kidsOf, photosOf, canEditFamily} from './state.js';
-import {firstName} from './dom.js';
 import {infoBanner} from '/infobanner.js';
 import {el, svg, link} from '/elements.js';
 import {uploadPhoto} from './edit.js';
 import {agedPast} from '/staleness.js';
+import {firstName} from '/directory.js';
 
 export function monthYear(dateStr) {
   const when = Date.parse(dateStr);

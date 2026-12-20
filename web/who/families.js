@@ -1,6 +1,6 @@
 import {model, viewer, familyOf, membersOf, kidsOf, gradeName, familyShortName, thumbOf} from './state.js';
-import {firstName} from './dom.js';
 import {familyPhoto} from './people.js';
+import {firstName} from '/directory.js';
 
 export function myFamily() {
   return familyOf(viewer());

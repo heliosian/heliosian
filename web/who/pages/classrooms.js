@@ -1,11 +1,12 @@
 import {state, model, isStudent, isStaff, familiesOf, familyOf, kidsOf, adultsOf, membersOf, photosOf, photoUrl, thumbOf, gradeOf, classroomOf, groupById, roomParentsOf, gradeByKey, classroomByKey} from '../state.js';
-import {ordinal, firstName, listSub, paletteColor} from '../dom.js';
+import {ordinal, listSub, paletteColor} from '../dom.js';
 import {el, svg, link} from '/elements.js';
 import {searchBox} from '/searchbox.js';
 import {tabStrip, tabHref} from '/tabs.js';
 import {photoWithTag, applyRingColor, photoOrInitials, personPhotoUrl, sortPeople} from '../people.js';
 import {fromURL, breadcrumbs} from '../crumbs.js';
 import {render, notFound} from '/router.js';
+import {firstName} from '/directory.js';
 
 function gradesOf(gradeband) {
   return model.grades.filter(g => g.parent === gradeband.id);

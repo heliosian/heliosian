@@ -8,7 +8,7 @@ import {familyDropdown} from '/rules.js';
 import {el, svg, toast, button, imageThumb} from '/elements.js';
 import {imageTools, setPicture} from '/images.js';
 import {createPersonPicker} from '/picker.js';
-import {listed, known, emailOf, gradeOf, isStudent, isParent, isStaff, relativesOf} from '/directory.js';
+import {listed, known, emailOf, roleTitle, withFamily, familyRelations} from '/directory.js';
 import {openPersonCard} from '/personcard.js';
 import {api} from '/api.js';
 import {openModal, closeModal} from '/modal.js';
@@ -957,35 +957,11 @@ export async function openVolunteerGrid(root, nodes, pathOf) {
       signUps.push({node, v});
     }
   }
-  const firstName = v => (v.name || v.email).split(' ')[0];
-  const follows = {Parents: ['parents', 'Parent'], Children: ['children', 'Child'], Siblings: ['siblings', 'Sibling']};
-  const familyOf = r => {
-    const info = known(r.v.email);
-    if (!info) {
-      return [];
-    }
-    const out = [];
-    for (const [relation, [path, as]] of Object.entries(follows)) {
-      if (!relations.has(relation)) {
-        continue;
-      }
-      for (const p of relativesOf(info, path).filter(emailOf)) {
-        out.push({node: r.node, v: {email: emailOf(p), name: p.name_show, position: `${as} of ${firstName(r.v)}`}});
-      }
-    }
-    return out;
-  };
   const relations = new Set();
   let ids = new Set(nodes.map(n => n.id));
   const titleOf = r => {
     const info = known(r.v.email);
-    if (!info) {
-      return '';
-    }
-    if (isStudent(info)) {
-      return gradeOf(info) || 'Student';
-    }
-    return [isParent(info) ? 'Parent' : '', isStaff(info) ? 'Staff' : ''].filter(Boolean).join(', ');
+    return info ? roleTitle(info) : '';
   };
   const columns = [
     {label: 'Volunteer', get: r => r.v.name || r.v.email},
@@ -998,16 +974,7 @@ export async function openVolunteerGrid(root, nodes, pathOf) {
   const holder = el('div');
   const count = el('span', 'roster-count');
   const paint = () => {
-    const seen = new Set(signUps.map(r => r.v.email));
-    const rows = [...signUps];
-    for (const r of signUps) {
-      for (const k of familyOf(r)) {
-        if (!seen.has(k.v.email)) {
-          seen.add(k.v.email);
-          rows.push(k);
-        }
-      }
-    }
+    const rows = withFamily(signUps, r => r.v, relations, (r, p, position) => ({node: r.node, v: {email: emailOf(p), name: p.name_show, position}}));
     const grid = dataGrid({columns, rows});
     grid.show(r => ids.has(r.node.id));
     holder.replaceChildren(rows.length ? grid.wrap : el('div', 'panel-empty', 'Nobody has signed up yet.'));
@@ -1017,7 +984,7 @@ export async function openVolunteerGrid(root, nodes, pathOf) {
   const tools = el('div', 'roster-tools');
   tools.append(count);
   const buttons = el('div', 'roster-buttons');
-  buttons.append(familyDropdown(['Parents', 'Children', 'Siblings'], relations, paint));
+  buttons.append(familyDropdown(familyRelations, relations, paint));
   if (nodes.length > 1) {
     const filter = treeFilter(root, nodes.slice(1), sources => {
       ids = new Set(sources.map(n => n.id));

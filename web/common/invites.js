@@ -4,8 +4,8 @@ import {appOrigin} from '/origins.js';
 import {popup} from '/modal.js';
 import {checkbox, field, select, segmented} from '/form.js';
 import {createPersonPicker} from '/picker.js';
-import {known} from '/directory.js';
-import {answerChoices, answerLabel, answerIcon, answerFor, firstName, ticketWords, stamp, pickerPeople, answerWords} from '/inviteparts.js';
+import {known, firstName} from '/directory.js';
+import {answerChoices, answerLabel, answerIcon, answerFor, ticketWords, stamp, pickerPeople, answerWords} from '/inviteparts.js';
 import {openGuestForm, openGuestCard, openPending, sendInvites, openCancel} from '/guestpopups.js';
 import {listFilters, openTable, openMessage} from '/guesttable.js';
 import {openPicker, guestAdders} from '/addpeople.js';
@@ -122,7 +122,7 @@ function memberRow(e, view, r, refresh) {
 }
 
 export function householdQuestions(e, view) {
-  const people = view.mine.filter(r => !r.guestOf).map(r => ({id: r.id, short: r.key === me().id ? 'you' : firstName(r), going: r.answer === 'yes'}));
+  const people = view.mine.filter(r => !r.guestOf).map(r => ({id: r.id, short: r.key === me().id ? 'you' : firstName(r.name || r.email), going: r.answer === 'yes'}));
   return loadQuestions(e.id, people);
 }
 
@@ -187,7 +187,7 @@ export function rsvpRow(e, view, refresh) {
     const said = el(r.mine ? 'button' : 'span', 'invite-said rsvp-row-said is-' + (r.answer || 'none'));
     const mark = el('span', 'invite-said-mark');
     mark.append(svg(answerIcon(r.answer)));
-    said.append(mark, el('strong', '', r.key === me().id ? 'You' : firstName(r)), el('span', 'rsvp-row-word', answerLabel(r, view)));
+    said.append(mark, el('strong', '', r.key === me().id ? 'You' : firstName(r.name || r.email)), el('span', 'rsvp-row-word', answerLabel(r, view)));
     if (r.mine) {
       said.type = 'button';
       said.title = 'Change the answer';
@@ -326,7 +326,7 @@ function guestFamilyRow(e, view, family, refresh) {
     return {
       person: r,
       kind: r.guestOf ? 'guest' : r.isStudent ? 'kid' : r.isParent ? 'parent' : '',
-      name: r.key === me().id ? 'You' : firstName(r),
+      name: r.key === me().id ? 'You' : firstName(r.name || r.email),
       role: r.guestOf ? 'Guest' : r.isStudent ? r.grade || 'Student' : r.isParent ? 'Parent' : r.isStaff ? 'Staff' : '',
       onClick: () => openGuestCard(e, r, view, refresh),
       corner: ticketMark(view, r),

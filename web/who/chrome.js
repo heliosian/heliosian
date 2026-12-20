@@ -1,5 +1,5 @@
 import {model, viewer, familyOf, resetPageState, groupAt, kindAt} from './state.js';
-import {segments, hue, firstName} from './dom.js';
+import {segments, hue} from './dom.js';
 import {initRail, navSections, sectionHeading, listName, railRow, fillNav as drawRail, listPageRows, listsOpen, setListsOpen, groupActive} from '/rail.js';
 import {el, svg, link} from '/elements.js';
 import {loadNavScroll, saveNavScroll} from './storage.js';
@@ -10,6 +10,7 @@ import {staleItems, familyInfoBanner, familyNavPeople, personTodoCount} from './
 import {searchResults} from './search.js';
 import {privacyMismatchCardDismissed, myPrivacyWarnings, privacyMismatchCard} from './pages/privacy.js';
 import {initShell, renderAccount, searchInput, syncViewportHeight, onSlash, isEditableTarget} from '/shell.js';
+import {firstName} from '/directory.js';
 
 const mobileNavSections = [
   {path: 'people', label: 'Directory'},

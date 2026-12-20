@@ -21,17 +21,8 @@ async function load() {
     roles: '(from EFFECTIVE_MEMBER (where (in group (slug "students" "parents" "staff"))) (include group) (columns person group))',
     groups: '(from GROUP (where (in kind "grade" "classroom" "department")) (columns kind name slug))',
   });
-  const out = {
-    people: rowsOf(people, 'PERSON'),
-    byId: {},
-    byEmail: {},
-    email: {},
-    photo: {},
-    families: {},
-    members: {},
-    roles: {students: new Set(), parents: new Set(), staff: new Set()},
-    groups: {},
-  };
+  const out = emptyIndex();
+  out.people = rowsOf(people, 'PERSON');
   for (const p of out.people) {
     out.byId[p.id] = p;
   }
@@ -59,7 +50,6 @@ async function load() {
   for (const g of rowsOf(groups, 'GROUP')) {
     out.groups[g.id] = g;
   }
-  out.grades = {};
   for (const g of Object.values(out.groups)) {
     if (g.kind === 'grade') {
       out.grades[g.slug] = g.name;
@@ -166,8 +156,46 @@ export function relativesOf(p, relation) {
   return [];
 }
 
-function firstName(name) {
+export function firstName(name) {
   return (name || '').trim().split(/\s+/)[0];
+}
+
+export function roleTitle(p) {
+  if (isStudent(p)) {
+    return gradeOf(p) || 'Student';
+  }
+  return [isParent(p) ? 'Parent' : '', isStaff(p) ? 'Staff' : ''].filter(Boolean).join(', ');
+}
+
+const relationWords = {Parents: 'Parent', Children: 'Child', Siblings: 'Sibling'};
+
+export const familyRelations = Object.keys(relationWords);
+
+export function relationOf(relation, name) {
+  return `${relationWords[relation]} of ${firstName(name)}`;
+}
+
+export function chosenRelatives(p, chosen) {
+  return familyRelations.filter(r => chosen.has(r)).flatMap(r => relativesOf(p, r.toLowerCase()).filter(emailOf).map(person => ({person, relation: r})));
+}
+
+export function withFamily(rows, personOf, chosen, relativeRow) {
+  const seen = new Set(rows.map(r => personOf(r).email).filter(Boolean));
+  const out = [...rows];
+  for (const r of rows) {
+    const who = personOf(r);
+    const info = known(who.email);
+    if (!info) {
+      continue;
+    }
+    for (const {person, relation} of chosenRelatives(info, chosen)) {
+      if (!seen.has(emailOf(person))) {
+        seen.add(emailOf(person));
+        out.push(relativeRow(r, person, relationOf(relation, who.name || who.email)));
+      }
+    }
+  }
+  return out;
 }
 
 export function contactLine(p) {

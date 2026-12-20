@@ -1,5 +1,5 @@
 import {state, isStudent, isStaff, kidsOf, adultsOf, gradeOf, classroomOf, photosOf, photoUrl, thumbOf, pronunciationUrl, familyName, familyShortName, canEditFamily, groupAt, kindAt} from '../state.js';
-import {firstName, copyButton, pronouncePill, contactRow} from '../dom.js';
+import {copyButton, pronouncePill, contactRow} from '../dom.js';
 import {el, svg, link, iconButton, iconLink, editToggle} from '/elements.js';
 import {myFamily} from '../families.js';
 import {personByKey, photoOrInitials, personPhotoUrl, roleWithPronouns, gradeChain} from '../people.js';
@@ -9,6 +9,7 @@ import {cropBadge, cropped, familyPhotoMenu, togglePhotoMenu} from '../photos.js
 import {openPhotoLightbox} from '/crop.js';
 import {fromURL, peopleCrumbs, listedFrom, breadcrumbs} from '../crumbs.js';
 import {render, notFound, trail} from '/router.js';
+import {firstName} from '/directory.js';
 
 export function familyDetailChip(text, color, href) {
   const chip = href ? link(href, 'role-label', text) : el('div', 'role-label', text);

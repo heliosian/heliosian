@@ -1,14 +1,11 @@
 import {queries, rowsOf} from '/rail.js';
+import {firstName} from '/directory.js';
 
 const personColumns = 'name_show name_short photo_updated facts facts_updated';
 
 export function agedPast(updated, years) {
   const when = Date.parse(updated);
   return Number.isNaN(when) || Date.now() - when > years * 365.25 * 24 * 60 * 60 * 1000;
-}
-
-function firstName(name) {
-  return (name || '').trim().split(/\s+/)[0];
 }
 
 export async function viewerAlerts() {

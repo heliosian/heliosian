@@ -1,5 +1,4 @@
 import {state, model, familiesOf, familyOf, isStudent, thumbOf, photosOf, gradeNameColor} from '../state.js';
-import {firstName} from '../dom.js';
 import {el, svg, link} from '/elements.js';
 import {searchBox} from '/searchbox.js';
 import {tabStrip, tabHref} from '/tabs.js';
@@ -10,6 +9,7 @@ import {facetDropdown} from '/rules.js';
 import {render} from '/router.js';
 import {renderStaff} from './staff.js';
 import {familyDetailChip} from './family.js';
+import {firstName} from '/directory.js';
 
 const peopleTabs = [
   {key: 'everyone', label: 'Everyone'},

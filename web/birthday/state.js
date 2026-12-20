@@ -1,5 +1,5 @@
 import {queries, rowsOf} from '/rail.js';
-import {directory, emailOf, photoOf} from '/directory.js';
+import {directory, emailOf, photoOf, firstName} from '/directory.js';
 import {birthdayTeam, birthdaySchoolYear, stageOf, urgencyOf, levels, staffPathOf} from '/birthdays.js';
 
 export const state = {model: null};
@@ -297,10 +297,6 @@ export function matches(sv, query) {
   return `${sv.name} ${sv.jobTitle || ''} ${sv.department || ''} ${sv.email}`.toLowerCase().includes(query);
 }
 
-export function firstName(sv) {
-  return sv.name.split(' ')[0];
-}
-
 function lastYearLines(sv) {
   const d = sv.lastDonation;
   if (!d) {
@@ -315,7 +311,7 @@ function tidy(text) {
 
 export function fill(template, sv) {
   return template
-    .replaceAll('{first name}', firstName(sv))
+    .replaceAll('{first name}', firstName(sv.name))
     .replaceAll('{name}', sv.name)
     .replaceAll('{newsletter date}', mediumDate(sv.newsletterDate))
     .replaceAll('{birthday}', monthDay(sv.birthdayThisYear))

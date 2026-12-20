@@ -1,6 +1,6 @@
 import {state, model, emailOf, isStudent, familyOf, kidsOf, adultsOf, viewerId} from '../state.js';
 import {queries, rowsOf, write} from '/rail.js';
-import {firstName, lastName, hue} from '../dom.js';
+import {lastName, hue} from '../dom.js';
 import {dataGrid, csvField} from '/datagrid.js';
 import {el, svg, link} from '/elements.js';
 import {searchBox} from '/searchbox.js';
@@ -11,6 +11,7 @@ import {anyFiltersActive, matchesFilters, familyMatchesFilters, roleChips, grade
 import {facetDropdown, clampFilterPanel} from '/rules.js';
 import {render} from '/router.js';
 import {openLayer} from '/modal.js';
+import {firstName} from '/directory.js';
 
 function joinFamilyNames(people) {
   if (!people.length) {

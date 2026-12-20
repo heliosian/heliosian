@@ -18,10 +18,6 @@ export function paletteColor(text) {
   return brandPalette[hue(text) % brandPalette.length];
 }
 
-export function firstName(fullName) {
-  return fullName.trim().split(/\s+/)[0];
-}
-
 export function lastName(fullName) {
   const parts = (fullName || '').trim().split(/\s+/);
   return parts[parts.length - 1] || '';

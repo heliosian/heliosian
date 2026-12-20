@@ -18,10 +18,6 @@ export function answerLabel(row, view) {
   return row.answer ? words[row.answer] : view.host || row.mine ? words.none : 'Invited';
 }
 
-export function firstName(p) {
-  return (p.name || p.email || '').split(' ')[0];
-}
-
 export function answerIcon(word) {
   return word === 'yes' ? 'check' : word === 'no' ? 'close' : word === 'maybe' ? 'clock' : 'info';
 }

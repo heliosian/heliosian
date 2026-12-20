@@ -4,7 +4,7 @@ import {sheetStamp} from '/stamp.js';
 import {addressSuggest} from '/address.js';
 import {heliosPlace, heliosAddressLine} from '/heliosaddress.js';
 import {createPersonPicker} from '/picker.js';
-import {listed, known, personByEmail, emailOf, photoOf, wordsOf, gradeOf, isStudent, isParent, isStaff, relativesOf} from '/directory.js';
+import {listed, known, personByEmail, emailOf, photoOf, wordsOf, isStudent, relativesOf, roleTitle, withFamily, familyRelations} from '/directory.js';
 import {openPersonCard} from '/personcard.js';
 import {api, visitor} from '/api.js';
 import {keyBetween} from '/order.js';
@@ -1281,33 +1281,12 @@ export async function openContacts(p) {
   await listed();
   const signUps = [...p.attendees, ...p.waitlisted].map(a => ({a, relation: ''}));
   const relations = new Set();
-  const firstName = a => (a.name || a.email).split(' ')[0];
-  const follows = {Parents: ['parents', 'Parent'], Children: ['children', 'Child'], Siblings: ['siblings', 'Sibling']};
-  const familyOf = r => {
-    const info = known(r.a.email);
-    if (!info) {
-      return [];
-    }
-    const out = [];
-    for (const [relation, [path, as]] of Object.entries(follows)) {
-      if (!relations.has(relation)) {
-        continue;
-      }
-      for (const q of relativesOf(info, path).filter(emailOf)) {
-        out.push({a: {email: emailOf(q), name: q.name_show}, relation: `${as} of ${firstName(r.a)}`});
-      }
-    }
-    return out;
-  };
   const titleOf = r => {
     const info = known(r.a.email);
     if (!info) {
       return r.relation ? '' : 'Guest';
     }
-    if (isStudent(info)) {
-      return gradeOf(info) || 'Student';
-    }
-    return [isParent(info) ? 'Parent' : '', isStaff(info) ? 'Staff' : ''].filter(Boolean).join(', ');
+    return roleTitle(info);
   };
   const mailLink = e => {
     const link = el('a', 'contact-email', e);
@@ -1337,21 +1316,12 @@ export async function openContacts(p) {
   const holder = el('div');
   const count = el('span', 'contact-count');
   const paint = () => {
-    const seen = new Set(signUps.map(r => r.a.email).filter(Boolean));
-    const rows = [...signUps];
-    for (const r of signUps) {
-      for (const k of familyOf(r)) {
-        if (!seen.has(k.a.email)) {
-          seen.add(k.a.email);
-          rows.push(k);
-        }
-      }
-    }
+    const rows = withFamily(signUps, r => r.a, relations, (r, q, relation) => ({a: {email: emailOf(q), name: q.name_show}, relation}));
     holder.replaceChildren(rows.length ? dataGrid({columns, rows}).wrap : el('div', 'panel-empty', 'Nobody is coming yet.'));
     count.textContent = `${rows.length} ${rows.length === 1 ? 'person' : 'people'}`;
   };
   const tools = el('div', 'contact-tools');
-  tools.append(count, familyDropdown(['Parents', 'Children', 'Siblings'], relations, paint));
+  tools.append(count, familyDropdown(familyRelations, relations, paint));
   paint();
   openModal(`Who’s coming to ${p.title}`, [tools, holder], {wide: 'table'});
 }

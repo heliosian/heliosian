@@ -1,11 +1,9 @@
 import {el, svg, button, iconButton} from '/elements.js';
 import {text as textInput} from '/form.js';
-import {listed, contactLine, emailOf, photoOf, gradeOf, isStudent, isParent, isStaff, relativesOf} from '/directory.js';
+import {listed, contactLine, emailOf, photoOf, gradeOf, isStudent, isParent, isStaff, firstName, familyRelations, relationOf, chosenRelatives} from '/directory.js';
 import {chipToggle, familyDropdown} from '/rules.js';
 import {personRow} from '/personrow.js';
 import {popup} from '/modal.js';
-
-const throughWords = {Parents: 'Parent', Children: 'Child', Siblings: 'Sibling'};
 
 export function keptOff(row, kind) {
   return Boolean(row && (row.member === 'excluded' || row.member === 'cancelled' && (kind === 'event' || kind === 'party') || row.invited === 'excluded' && row.member !== 'yes'));
@@ -31,7 +29,7 @@ export function reasonWords(member, rules, phrase) {
     }
     const words = phrase(rule);
     if (reason.through) {
-      return `${throughWords[reason.through]} of ${(reason.viaName || '').split(' ')[0]}, ${words}`;
+      return `${relationOf(reason.through, reason.viaName)}, ${words}`;
     }
     return words.charAt(0).toUpperCase() + words.slice(1);
   }).filter(Boolean).join(' · ');
@@ -162,10 +160,6 @@ export function memberAdders(person, outside, imported) {
 
 const roleTests = {student: isStudent, parent: isParent, staff: isStaff};
 
-const relations = ['Parents', 'Children', 'Siblings'];
-
-const firstName = p => p.name_show.split(' ')[0];
-
 export function personAdder({isOn, onAdd, gradeColors}) {
   const wrap = el('div', 'person-adder');
   const pick = {
@@ -182,20 +176,7 @@ export function personAdder({isOn, onAdd, gradeColors}) {
   pick.search.placeholder = 'Search by name or email';
   pick.add.type = 'button';
   const status = el('span', 'save-status');
-  const familyOf = p => {
-    const out = [];
-    for (const relation of relations) {
-      if (!pick.family.has(relation)) {
-        continue;
-      }
-      for (const r of relativesOf(p, relation.toLowerCase())) {
-        if (emailOf(r) && !isOn(emailOf(r)) && !out.includes(r)) {
-          out.push(r);
-        }
-      }
-    }
-    return out;
-  };
+  const familyOf = p => chosenRelatives(p, pick.family).map(r => r.person).filter(r => !isOn(emailOf(r)));
   const everyone = () => {
     const out = new Map();
     for (const p of pick.picked.values()) {
@@ -218,7 +199,7 @@ export function personAdder({isOn, onAdd, gradeColors}) {
     const on = isOn(email);
     const mark = el('span', 'picker-check');
     mark.append(svg('check'));
-    const along = familyOf(p).map(firstName);
+    const along = familyOf(p).map(r => firstName(r.name_show));
     const line = [on ? 'On the list' : contactLine(p), along.length ? 'with ' + along.join(', ') : ''].filter(Boolean).join(' · ');
     const row = personRow({name: p.name_show, email, photoUrl: photoOf(p), grade: gradeOf(p)}, {
       button: true,
@@ -271,7 +252,7 @@ export function personAdder({isOn, onAdd, gradeColors}) {
       paintList();
     }, role));
   }
-  bar.append(chips, familyDropdown(relations, pick.family, () => {
+  bar.append(chips, familyDropdown(familyRelations, pick.family, () => {
     paintList();
     paintButton();
   }));
