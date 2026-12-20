@@ -689,7 +689,7 @@ func (iv *Invitations) addGuests(ctx context.Context, m *Model, env Env, actor a
 		}
 		address := mail.Normalize(guest.Email)
 		name := strings.Join(strings.Fields(guest.Name), " ")
-		if address != "" && (mail.AddressOf(address) != address || !strings.Contains(address, "@")) {
+		if address != "" && !mail.IsAddress(address) {
 			return sentAnswer{}, access.Invalid("%q is not an address", guest.Email)
 		}
 		if address == "" && name == "" {
@@ -701,17 +701,7 @@ func (iv *Invitations) addGuests(ctx context.Context, m *Model, env Env, actor a
 			continue
 		}
 		as := fmt.Sprintf("guest%d", i)
-		row := map[string]any{"source": "guest"}
-		if name != "" {
-			row["name_long_override"] = name
-		}
-		if guest.Child {
-			row["child"] = true
-		}
-		edits = append(edits, Edit{Insert: "PERSON", As: as, Row: row})
-		if address != "" {
-			edits = append(edits, Edit{Insert: "PERSON_EMAIL", Row: map[string]any{"person": "@" + as, "address": address, "primary": true, "source": "guest"}})
-		}
+		edits = append(edits, guestPersonEdits(as, name, address, guest.Child)...)
 		people = append(people, "@"+as)
 		outside = append(outside, "@"+as)
 		addressed["@"+as] = address != ""

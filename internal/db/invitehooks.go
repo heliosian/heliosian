@@ -400,7 +400,7 @@ func (iv *Invitations) extGuest(w http.ResponseWriter, r *http.Request) {
 		serve.Error(w, r, access.Invalid("a guest needs a name"))
 		return
 	}
-	if address != "" && (mail.AddressOf(address) != address || !strings.Contains(address, "@")) {
+	if address != "" && !mail.IsAddress(address) {
 		serve.Error(w, r, access.Invalid("%q is not an address", body.Email))
 		return
 	}
@@ -413,14 +413,7 @@ func (iv *Invitations) extGuest(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if guest == "" {
-		row := map[string]any{"source": "guest", "name_long_override": name}
-		if body.Child {
-			row["child"] = true
-		}
-		edits = append(edits, Edit{Insert: "PERSON", As: "guest", Row: row})
-		if address != "" {
-			edits = append(edits, Edit{Insert: "PERSON_EMAIL", Row: map[string]any{"person": "@guest", "address": address, "primary": true, "source": "guest"}})
-		}
+		edits = guestPersonEdits("guest", name, address, body.Child)
 		guest = "@guest"
 	} else if m.onList(c.group, guest) {
 		w.WriteHeader(http.StatusNoContent)

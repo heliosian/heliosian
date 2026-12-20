@@ -55,7 +55,7 @@ func (m *Model) visitorView() visitorView {
 	}
 	for _, c := range v.celebrations {
 		inv, ok := m.Table("GROUP").Get(c["invitation"])
-		if ok && inv["kind"] == "event" && inv["theme"] != "" && inv["status"] != "closed" && inv["visible_to"] == everyone {
+		if ok && m.openToEveryone(inv) {
 			v.invitations[inv["id"]] = inv
 		}
 	}
@@ -310,7 +310,7 @@ func (o *visitorOrder) checked() (string, error) {
 	if o.Name == "" {
 		return "", access.Invalid("give your name")
 	}
-	if mail.AddressOf(address) != address || !strings.Contains(address, "@") {
+	if !mail.IsAddress(address) {
 		return "", access.Invalid("%q is not an email address", o.Email)
 	}
 	people := []string{}
@@ -372,21 +372,11 @@ func (p *PartyPages) takeTickets(r *http.Request, order visitorOrder, address st
 		if last := cmp.Or(g["end"], g["start"]); last != "" && last[:min(len(last), len(DateLayout))] < now.In(School).Format(DateLayout) {
 			return access.Forbidden("this party has happened")
 		}
-		buyer := ""
-		if row, ok := m.Table("PERSON_EMAIL").Find(address, "Yes"); ok {
-			buyer = row["person"]
+		buyer, err := stageGuestBuyer(p.s, tx, Env{System: visitorSystem, Now: now}, address, order.Name, "visitor")
+		if err != nil {
+			return err
 		}
-		if buyer == "" {
-			ids, err := stageEdits(p.s, tx, Env{System: visitorSystem, Now: now}, []Edit{
-				{Insert: "PERSON", As: "buyer", Row: map[string]any{"source": "guest", "name_long_override": order.Name}},
-				{Insert: "PERSON_EMAIL", Row: map[string]any{"person": "@buyer", "address": address, "primary": true, "source": "guest"}},
-			}, "visitor", true)
-			if err != nil {
-				return err
-			}
-			buyer = ids[0]
-			m = p.s.In(tx)
-		}
+		m = p.s.In(tx)
 		capacity, _ := strconv.Atoi(g["capacity"])
 		sold := m.directMemberCount(g["id"])
 		at := stamp(now)
@@ -396,7 +386,7 @@ func (p *PartyPages) takeTickets(r *http.Request, order visitorOrder, address st
 			holder := buyer
 			if i > 0 || !strings.EqualFold(name, order.Name) {
 				as := "g" + strconv.Itoa(i)
-				edits = append(edits, Edit{Insert: "PERSON", As: as, Row: map[string]any{"source": "guest", "name_long_override": name}})
+				edits = append(edits, guestPersonEdits(as, name, "", false)...)
 				holder = "@" + as
 			}
 			row := map[string]any{"person": holder, "member": "yes", "added_by": buyer, "added": at}

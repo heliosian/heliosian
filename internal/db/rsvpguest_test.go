@@ -38,7 +38,7 @@ func TestGuestsJoinAnRSVPWhileTicketSalesAreClosed(t *testing.T) {
 	if !m.effectivelyIn(h.group()["rsvp_yes"], guest) {
 		t.Error("the guest isn't answered yes")
 	}
-	if m.ticketHolder(h.event, guest) || len(h.owed(ts.childcare)) != 0 {
+	if m.ticketsHeld(h.event, guest) > 0 || len(h.owed(ts.childcare)) != 0 {
 		t.Error("the guest got a ticket or a charge")
 	}
 	if len(h.sender.Messages()) != sent {

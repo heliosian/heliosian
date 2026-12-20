@@ -121,7 +121,7 @@ func TestCheckoutHoldLookupsAreScopedToTheInvitation(t *testing.T) {
 		m := h.s.Model()
 		email, _ := m.Table("PERSON_EMAIL").Find(order.Email, "Yes")
 		event, _ := m.Table("GROUP").Get(gala)
-		if m.answerOf(event, email["person"]) != "yes" || m.ticketHolder(gala, email["person"]) {
+		if m.answerOf(event, email["person"]) != "yes" || m.ticketsHeld(gala, email["person"]) > 0 {
 			t.Fatalf("closed sales on %s must save the answer without a ticket", group)
 		}
 		if group == gala {

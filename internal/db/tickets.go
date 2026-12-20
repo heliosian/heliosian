@@ -59,15 +59,8 @@ func (m *Model) guestAnswerEdits(event store.Row, guest, buyer, at string, child
 }
 
 func (m *Model) newGuestEdits(event store.Row, as, name, buyer, at string, child bool, answers []guestAnswer) ([]Edit, error) {
-	person := map[string]any{"source": "guest", "name_long_override": name}
-	if child {
-		person["child"] = true
-	}
 	guest := "@" + as
-	edits := []Edit{
-		{Insert: "PERSON", As: as, Row: person},
-		{Insert: "MEMBER", Row: map[string]any{"group": event["id"], "person": guest, "member": "yes", "guest_of": buyer, "added_by": buyer, "added": at}},
-	}
+	edits := append(guestPersonEdits(as, name, "", child), Edit{Insert: "MEMBER", Row: map[string]any{"group": event["id"], "person": guest, "member": "yes", "guest_of": buyer, "added_by": buyer, "added": at}})
 	if event["rsvp_yes"] != "" {
 		edits = append(edits, Edit{Insert: "MEMBER", Row: map[string]any{"group": event["rsvp_yes"], "person": guest, "member": "yes", "added_by": buyer, "added": at}})
 	}
@@ -213,12 +206,7 @@ func (m *Model) salesStopped(p store.Row) bool {
 
 func (m *Model) stoppedPicks(event, person string, household []string) ([]store.Row, bool) {
 	picks := m.tentativePicks(event, person)
-	held := 0
-	for _, t := range m.Table("GROUP").Referencing("parent", event) {
-		if row, ok := m.Table("MEMBER").Find(t["id"], person); t["kind"] == "ticket" && ok && memberAs(row) == "yes" {
-			held++
-		}
-	}
+	held := m.ticketsHeld(event, person)
 	other := slices.ContainsFunc(picks, func(p store.Row) bool { return !m.salesStopped(p) || !slices.Contains(household, p["person"]) })
 	return picks, held > 0 && held == len(picks) && !other
 }
@@ -255,16 +243,22 @@ func (m *Model) declined(p store.Row) bool {
 	return err == nil && boughtErr == nil && !at.Before(bought) && !passed(event, at)
 }
 
-func (m *Model) ticketHolder(event, person string) bool {
+func (m *Model) ticketsHeld(event, person string) int {
+	held := 0
 	for _, t := range m.Table("GROUP").Referencing("parent", event) {
-		if t["kind"] != "ticket" {
-			continue
-		}
-		if row, ok := m.Table("MEMBER").Find(t["id"], person); ok && memberAs(row) == "yes" {
-			return true
+		if row, ok := m.Table("MEMBER").Find(t["id"], person); t["kind"] == "ticket" && ok && memberAs(row) == "yes" {
+			held++
 		}
 	}
-	return false
+	return held
+}
+
+func ticketMember(ticket, holder, buyer, at string, household []string) Edit {
+	row := map[string]any{"group": ticket, "person": holder, "member": "yes", "added_by": buyer, "added": at}
+	if !slices.Contains(household, holder) {
+		row["guest_of"] = buyer
+	}
+	return Edit{Insert: "MEMBER", Row: row}
 }
 
 func (iv *Invitations) rsvpTicketNotice(m *Model, g store.Row, person string, l *mail.Letter) bool {
@@ -407,7 +401,7 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 				return nil, nil, access.Forbidden("take tickets for your household or your guests, or name a new guest")
 			}
 			stopped, replaced := m.stoppedPicks(event["id"], holder, household)
-			if slices.Contains(holders, holder) || (m.ticketHolder(event["id"], holder) && !replaced) {
+			if slices.Contains(holders, holder) || (m.ticketsHeld(event["id"], holder) > 0 && !replaced) {
 				return nil, nil, access.Invalid("%s already has a ticket", m.nameOf(holder))
 			}
 			if replaced {
@@ -444,11 +438,7 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 			paid = append(paid, len(edits))
 			edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": holder, "group": t["id"], "amount": dollarsOf(cents), "added": at}})
 		}
-		row := map[string]any{"group": t["id"], "person": holder, "member": "yes", "added_by": buyer, "added": at}
-		if !slices.Contains(household, holder) {
-			row["guest_of"] = buyer
-		}
-		edits = append(edits, Edit{Insert: "MEMBER", Row: row})
+		edits = append(edits, ticketMember(t["id"], holder, buyer, at, household))
 	}
 	taking := map[string]int{}
 	for _, pick := range order.Items {
@@ -656,11 +646,7 @@ func (m *Model) changeEdits(ask ticketChange, buyer string, picks []store.Row, h
 		edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": ask.Person, "group": t["id"], "amount": dollarsOf(cents), "added": at}})
 	}
 	if _, kept := m.Table("MEMBER").Find(t["id"], ask.Person); !kept {
-		row := map[string]any{"group": t["id"], "person": ask.Person, "member": "yes", "added_by": buyer, "added": at}
-		if !slices.Contains(m.householdOf(buyer), ask.Person) {
-			row["guest_of"] = buyer
-		}
-		edits = append(edits, Edit{Insert: "MEMBER", Row: row})
+		edits = append(edits, ticketMember(t["id"], ask.Person, buyer, at, m.householdOf(buyer)))
 	}
 	return edits, nil
 }

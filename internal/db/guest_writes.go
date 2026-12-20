@@ -3,13 +3,38 @@ package db
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	"heliosian/internal/access"
 	"heliosian/internal/cells"
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
 )
+
+func guestPersonEdits(as, name, address string, child bool) []Edit {
+	row := map[string]any{"source": "guest"}
+	if name != "" {
+		row["name_long_override"] = name
+	}
+	if child {
+		row["child"] = true
+	}
+	edits := []Edit{{Insert: "PERSON", As: as, Row: row}}
+	if address != "" {
+		edits = append(edits, Edit{Insert: "PERSON_EMAIL", Row: map[string]any{"person": "@" + as, "address": address, "primary": true, "source": "guest"}})
+	}
+	return edits
+}
+
+func stageGuestBuyer(s *Store, tx *store.Tx[Model], env Env, address, name, label string) (string, error) {
+	if row, ok := s.In(tx).Table("PERSON_EMAIL").Find(address, "Yes"); ok {
+		return row["person"], nil
+	}
+	ids, err := stageEdits(s, tx, env, guestPersonEdits("buyer", name, address, false), label, true)
+	if err != nil {
+		return "", err
+	}
+	return ids[0], nil
+}
 
 type removeGuestAsk struct {
 	Group  string `json:"group"`
@@ -83,7 +108,7 @@ type guestEmailAsk struct {
 
 func (iv *Invitations) changeGuestEmail(ctx context.Context, _ *Model, env Env, actor access.Actor, ask guestEmailAsk) (sentAnswer, error) {
 	address := mail.Normalize(ask.Email)
-	if address == "" || mail.AddressOf(address) != address || !strings.Contains(address, "@") {
+	if !mail.IsAddress(address) {
 		return sentAnswer{}, access.Invalid("%q is not an address", ask.Email)
 	}
 	var written []string

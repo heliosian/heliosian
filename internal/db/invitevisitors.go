@@ -22,10 +22,14 @@ const visitorReplies = "visitor replies"
 
 func (m *Model) publicInvitation(key string) (store.Row, bool) {
 	g := m.sharedGroup(key)
-	if g == nil || g["kind"] != "event" || g["theme"] == "" || g["status"] == "closed" || g["visible_to"] != m.slugGroup("everyone") {
+	if g == nil || !m.openToEveryone(g) {
 		return nil, false
 	}
 	return g, true
+}
+
+func (m *Model) openToEveryone(g store.Row) bool {
+	return g["kind"] == "event" && g["theme"] != "" && g["status"] != "closed" && g["visible_to"] == m.slugGroup("everyone")
 }
 
 func (m *Model) visitorRSVPEvent(key string, now time.Time) (store.Row, error) {
@@ -116,21 +120,12 @@ func (iv *Invitations) give(ctx context.Context, key, address, name string, pick
 		if err := takingOrders(g, now); err != nil {
 			return err
 		}
-		event, buyer = g["id"], ""
-		if row, ok := m.Table("PERSON_EMAIL").Find(address, "Yes"); ok {
-			buyer = row["person"]
+		event = g["id"]
+		buyer, err = stageGuestBuyer(iv.s, tx, Env{System: visitorReplies, Now: now}, address, name, "visitor support")
+		if err != nil {
+			return err
 		}
-		if buyer == "" {
-			ids, err := stageEdits(iv.s, tx, Env{System: visitorReplies, Now: now}, []Edit{
-				{Insert: "PERSON", As: "buyer", Row: map[string]any{"source": "guest", "name_long_override": name}},
-				{Insert: "PERSON_EMAIL", Row: map[string]any{"person": "@buyer", "address": address, "primary": true, "source": "guest"}},
-			}, "visitor support", true)
-			if err != nil {
-				return err
-			}
-			buyer = ids[0]
-			m = iv.s.In(tx)
-		}
+		m = iv.s.In(tx)
 		edits, paid, err := m.ticketEdits(g, buyer, ticketOrder{Event: g["id"], Items: picks}, stamp(now), nil)
 		if err != nil {
 			return err
@@ -377,10 +372,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 		family := ""
 		if person == "" {
 			person = "@visitor"
-			edits = append(edits,
-				Edit{Insert: "PERSON", As: "visitor", Row: map[string]any{"source": "guest", "name_long_override": names[0]}},
-				Edit{Insert: "PERSON_EMAIL", Row: map[string]any{"person": "@visitor", "address": address, "primary": true, "source": "guest"}},
-			)
+			edits = append(edits, guestPersonEdits("visitor", names[0], address, false)...)
 		} else if !strings.HasPrefix(person, "@") {
 			if f, ok := m.familyOf(person); ok {
 				family = f["id"]
@@ -432,7 +424,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 				kept[again] = old
 				continue
 			}
-			if m.ticketHolder(g["id"], old) {
+			if m.ticketsHeld(g["id"], old) > 0 {
 				continue
 			}
 			edits = append(edits, m.clearAnswerEdits(g, old)...)
@@ -446,16 +438,10 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 			who, ok := kept[i]
 			if !ok {
 				as := "guest" + strconv.Itoa(i)
-				row := map[string]any{"source": "guest", "name_long_override": names[i+1]}
-				if guest.Child {
-					row["child"] = true
-				}
 				guestAt[i] = len(edits)
 				who = "@" + as
-				edits = append(edits,
-					Edit{Insert: "PERSON", As: as, Row: row},
-					Edit{Insert: "MEMBER", Row: map[string]any{"group": g["id"], "person": who, "member": "yes", "guest_of": person, "added_by": person, "added": at}},
-				)
+				edits = append(edits, guestPersonEdits(as, names[i+1], "", guest.Child)...)
+				edits = append(edits, Edit{Insert: "MEMBER", Row: map[string]any{"group": g["id"], "person": who, "member": "yes", "guest_of": person, "added_by": person, "added": at}})
 			}
 			edits = append(edits, m.answerEdits(g, who, ask.Answer, person, now)...)
 			people["guest"+strconv.Itoa(i)] = who
@@ -543,7 +529,7 @@ func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer strin
 		}
 		holder := ids[t.Person]
 		skippable := t.Person == "" || m.bringsGuests(g)
-		if _, replaced := m.stoppedPicks(event, holder, []string{buyer}); !replaced && m.ticketHolder(event, holder) {
+		if _, replaced := m.stoppedPicks(event, holder, []string{buyer}); !replaced && m.ticketsHeld(event, holder) > 0 {
 			picks := m.tentativePicks(event, holder)
 			if len(picks) != 1 || picks[0]["group"] != t.Type || picks[0]["person"] != buyer {
 				notes = append(notes, fmt.Sprintf("%s already has a ticket, so we didn’t add another.", typed[t.Person]))

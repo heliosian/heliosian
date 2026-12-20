@@ -61,6 +61,10 @@ func AddressOf(from string) string {
 	return strings.Trim(strings.TrimSpace(from), "<>")
 }
 
+func IsAddress(address string) bool {
+	return AddressOf(address) == address && strings.Contains(address, "@")
+}
+
 func Normalize(address string) string {
 	return strings.ToLower(strings.TrimSpace(address))
 }
