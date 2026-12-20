@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"heliosian/internal/access"
@@ -429,21 +428,16 @@ func (p *PartyPages) takeTickets(r *http.Request, order visitorOrder, address st
 }
 
 type visitorLimits struct {
-	mu                 *sync.Mutex
 	byAddress, byGroup *ratelimit.Limiter
 }
 
 func newVisitorLimits() visitorLimits {
-	return visitorLimits{mu: &sync.Mutex{}, byAddress: ratelimit.New(visitorPerAddress, visitorSpan), byGroup: ratelimit.New(visitorPerGroup, visitorSpan)}
+	return visitorLimits{byAddress: ratelimit.New(visitorPerAddress, visitorSpan), byGroup: ratelimit.New(visitorPerGroup, visitorSpan)}
 }
 
 func (l visitorLimits) check(address string, group store.Row, now time.Time) error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if !l.byAddress.Open(address, now) || !l.byGroup.Open(group["id"], now) {
+	if !ratelimit.AllowBoth(l.byAddress, address, l.byGroup, group["id"], now) {
 		return access.Refuse(http.StatusTooManyRequests, "that's a lot of requests in an hour; please try again later")
 	}
-	l.byAddress.Allow(address, now)
-	l.byGroup.Allow(group["id"], now)
 	return nil
 }

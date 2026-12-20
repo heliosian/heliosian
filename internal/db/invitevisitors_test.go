@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -409,7 +408,7 @@ func mailNormalizeForTest(address string) string {
 
 func TestVisitorLimitsCountAnInvitationWhateverItsSpelling(t *testing.T) {
 	h := newVisitorHarness(t)
-	h.iv.limits = visitorLimits{mu: &sync.Mutex{}, byAddress: ratelimit.New(5, time.Hour), byGroup: ratelimit.New(1, time.Hour)}
+	h.iv.limits = visitorLimits{byAddress: ratelimit.New(5, time.Hour), byGroup: ratelimit.New(1, time.Hour)}
 	answer := func(key, email string) int {
 		raw, _ := json.Marshal(map[string]any{"name": "Sam Rivera", "email": email, "answer": "no"})
 		rec := httptest.NewRecorder()
@@ -427,7 +426,7 @@ func TestVisitorLimitsCountAnInvitationWhateverItsSpelling(t *testing.T) {
 }
 
 func TestVisitorLimitsChargeNothingWhenOneRefuses(t *testing.T) {
-	limits := visitorLimits{mu: &sync.Mutex{}, byAddress: ratelimit.New(1, time.Hour), byGroup: ratelimit.New(1, time.Hour)}
+	limits := visitorLimits{byAddress: ratelimit.New(1, time.Hour), byGroup: ratelimit.New(1, time.Hour)}
 	now := time.Now()
 	full, other := store.Row{"id": "grp1"}, store.Row{"id": "grp2"}
 	if err := limits.check("a@example.com", full, now); err != nil {

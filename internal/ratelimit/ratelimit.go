@@ -21,20 +21,34 @@ func (l *Limiter) Allow(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.sweep(now)
-	kept := l.within(key, now)
-	if len(kept) >= l.per {
-		l.recent[key] = kept
+	if !l.room(key, now) {
 		return false
 	}
-	l.recent[key] = append(kept, now)
+	l.record(key, now)
 	return true
 }
 
-// Open says whether Allow would take a call now, and keeps nothing for the key.
-func (l *Limiter) Open(key string, now time.Time) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+func AllowBoth(a *Limiter, aKey string, b *Limiter, bKey string, now time.Time) bool {
+	a.mu.Lock()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	defer a.mu.Unlock()
+	a.sweep(now)
+	b.sweep(now)
+	if !a.room(aKey, now) || !b.room(bKey, now) {
+		return false
+	}
+	a.record(aKey, now)
+	b.record(bKey, now)
+	return true
+}
+
+func (l *Limiter) room(key string, now time.Time) bool {
 	return len(l.within(key, now)) < l.per
+}
+
+func (l *Limiter) record(key string, now time.Time) {
+	l.recent[key] = append(l.within(key, now), now)
 }
 
 func (l *Limiter) within(key string, now time.Time) []time.Time {
