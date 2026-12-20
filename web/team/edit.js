@@ -300,7 +300,7 @@ export function openActivity(act, options) {
     fields.push(slot, underField);
   }
   const describeStatus = el('small', 'describe-status');
-  const generate = button('Generate with AI', 'sparkle', 'button button-small button-secondary', async () => {
+  const generate = button('Write with AI', 'sparkle', 'button button-small button-secondary', async () => {
     generate.disabled = true;
     describeStatus.classList.remove('error');
     describeStatus.textContent = 'Writing…';

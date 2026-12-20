@@ -246,7 +246,7 @@ function descriptionField(ed) {
     draft.description = desc.value;
   });
   const status = el('small', 'save-status');
-  const generate = button('Generate with AI', 'sparkle', 'button button-small button-secondary', () => describeGroup(ed, desc, status, generate));
+  const generate = button('Write with AI', 'sparkle', 'button button-small button-secondary', () => describeGroup(ed, desc, status, generate));
   const head = el('span', 'field-head');
   head.append(el('span', '', 'Description'), generate);
   const wrap = el('div', 'field');
