@@ -33,7 +33,7 @@ type cardPage struct {
 }
 
 func pageText(markdown string) []sharecard.Passage {
-	text := blurbImage.ReplaceAllString(withoutMarkers(buttonLine.ReplaceAllString(markdown, "")), "")
+	text := markdownImage.ReplaceAllString(withoutMarkers(buttonLine.ReplaceAllString(markdown, "")), "")
 	rows := strings.Split(text, "\n")
 	out := []sharecard.Passage{}
 	for i, row := range rows {
@@ -56,7 +56,7 @@ func pageText(markdown string) []sharecard.Passage {
 			}
 			continue
 		}
-		words := plainWords(blurbLead.ReplaceAllString(row, ""))
+		words := plainWords(markdownLead.ReplaceAllString(row, ""))
 		switch {
 		case words == "":
 		case bulletLead.MatchString(row):
@@ -71,7 +71,7 @@ func pageText(markdown string) []sharecard.Passage {
 }
 
 func plainWords(s string) string {
-	return strings.Join(strings.Fields(blurbMarks.Replace(blurbLink.ReplaceAllString(s, "$1"))), " ")
+	return strings.Join(strings.Fields(markdownMarks.Replace(markdownLink.ReplaceAllString(s, "$1"))), " ")
 }
 
 func pageBlurb(lines []sharecard.Passage) string {

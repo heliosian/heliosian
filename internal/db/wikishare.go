@@ -27,8 +27,9 @@ var wikiBackgroundNames = []string{"backpacking", "building", "camping", "librar
 var (
 	markdownImage    = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`)
 	markdownLink     = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
-	markdownLead     = regexp.MustCompile(`^\s*(#{1,6}\s|>\s?|[-*]\s+|\d+[.)]\s+)`)
-	markdownMarks    = strings.NewReplacer("**", "", "*", "", "`", "")
+	markdownLead     = regexp.MustCompile(`(?m)^\s*(#{1,6}\s|>\s?|[-*+]\s+)`)
+	orderedLead      = regexp.MustCompile(`^\d+[.)]\s+`)
+	markdownMarks    = strings.NewReplacer("**", "", "__", "", "*", "", "`", "")
 	sentenceEnd      = regexp.MustCompile(`[.!?](\s|$)`)
 	markdownHeadLine = regexp.MustCompile(`^\s*#{1,6}\s`)
 	markdownQuotes   = regexp.MustCompile(`^\s*(>\s?)+`)
@@ -240,7 +241,7 @@ func markdownLines(markdown string) []markdownLine {
 		line = strings.TrimSpace(markdownQuotes.ReplaceAllString(line, ""))
 		read := markdownLine{heading: markdownHeadLine.MatchString(line), question: questionMark.MatchString(line)}
 		text := markdownImage.ReplaceAllString(calloutMark.ReplaceAllString(line, ""), "")
-		text = markdownLink.ReplaceAllString(markdownLead.ReplaceAllString(text, ""), "$1")
+		text = markdownLink.ReplaceAllString(markdownLead.ReplaceAllString(orderedLead.ReplaceAllString(text, ""), ""), "$1")
 		if read.text = strings.TrimSpace(markdownMarks.Replace(text)); read.text != "" {
 			out = append(out, read)
 		}

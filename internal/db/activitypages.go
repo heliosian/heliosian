@@ -23,10 +23,6 @@ const (
 )
 
 var (
-	blurbImage = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`)
-	blurbLink  = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
-	blurbLead  = regexp.MustCompile(`(?m)^\s*(#{1,6}\s|>\s?|[-*+]\s+)`)
-	blurbMarks = strings.NewReplacer("**", "", "__", "", "*", "", "`", "")
 	chipLine   = regexp.MustCompile(`(?m)^>[ \t]?\[!chip\][^\n]*(\n|$)`)
 	calloutTag = regexp.MustCompile(`(?m)^(>[ \t]?)\[![A-Za-z]+\][ \t]*`)
 )
@@ -189,9 +185,9 @@ func (t activityTree) needNote(g store.Row) string {
 }
 
 func blurb(markdown string) string {
-	text := blurbImage.ReplaceAllString(withoutMarkers(markdown), "")
-	text = blurbLink.ReplaceAllString(blurbLead.ReplaceAllString(text, ""), "$1")
-	text = strings.Join(strings.Fields(blurbMarks.Replace(text)), " ")
+	text := markdownImage.ReplaceAllString(withoutMarkers(markdown), "")
+	text = markdownLink.ReplaceAllString(markdownLead.ReplaceAllString(text, ""), "$1")
+	text = strings.Join(strings.Fields(markdownMarks.Replace(text)), " ")
 	if len(text) > 200 {
 		cut := strings.LastIndex(text[:200], " ")
 		if cut < 120 {

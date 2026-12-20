@@ -323,15 +323,21 @@ func (s *Sheet) writeRows(id, table string, used int, rows [][]any) error {
 	return err
 }
 
-func (s *Sheet) Delete(app, table string, match map[string]string) error {
+func deleteRetried(table string, once func(retry bool) error) error {
 	for attempt := 0; ; attempt++ {
-		err := s.deleteOnce(app, table, match, attempt > 0)
+		err := once(attempt > 0)
 		if err == nil || !unavailable(err) || attempt >= len(retryWaits) {
 			return err
 		}
 		slog.Warn("sheets failed a delete; reading the tab again before retrying", "table", table, "error", err, "wait", retryWaits[attempt])
 		time.Sleep(retryWaits[attempt])
 	}
+}
+
+func (s *Sheet) Delete(app, table string, match map[string]string) error {
+	return deleteRetried(table, func(retry bool) error {
+		return s.deleteOnce(app, table, match, retry)
+	})
 }
 
 func (s *Sheet) deleteOnce(app, table string, match map[string]string, retry bool) error {
@@ -374,14 +380,9 @@ func (s *Sheet) deleteOnce(app, table string, match map[string]string, retry boo
 }
 
 func (s *Sheet) DeleteMany(app, table, keyColumn string, keys []string) error {
-	for attempt := 0; ; attempt++ {
-		err := s.deleteManyOnce(app, table, keyColumn, keys, attempt > 0)
-		if err == nil || !unavailable(err) || attempt >= len(retryWaits) {
-			return err
-		}
-		slog.Warn("sheets failed a delete; reading the tab again before retrying", "table", table, "error", err, "wait", retryWaits[attempt])
-		time.Sleep(retryWaits[attempt])
-	}
+	return deleteRetried(table, func(retry bool) error {
+		return s.deleteManyOnce(app, table, keyColumn, keys, retry)
+	})
 }
 
 func (s *Sheet) deleteManyOnce(app, table, keyColumn string, keys []string, retry bool) error {

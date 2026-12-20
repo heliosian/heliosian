@@ -67,7 +67,7 @@ func readReply(ics []byte) (Reply, error) {
 			if reply.Email != "" {
 				continue
 			}
-			reply.Email = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(value)), "mailto:")
+			reply.Email = strings.TrimPrefix(Normalize(value), "mailto:")
 			for _, p := range strings.Split(params, ";") {
 				if k, v, ok := strings.Cut(p, "="); ok && strings.EqualFold(k, "PARTSTAT") {
 					reply.Standing = strings.ToUpper(strings.Trim(v, `"`))

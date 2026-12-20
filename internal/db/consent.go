@@ -11,6 +11,7 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/data"
+	"heliosian/internal/mail"
 	"heliosian/internal/store"
 )
 
@@ -41,7 +42,7 @@ type response struct {
 }
 
 func parseResponse(row map[string]string) (string, response, error) {
-	email := strings.ToLower(strings.TrimSpace(row[consentEmail]))
+	email := mail.Normalize(row[consentEmail])
 	if !address.MatchString(email) {
 		return "", response{}, fmt.Errorf("a response has the email %q", row[consentEmail])
 	}
