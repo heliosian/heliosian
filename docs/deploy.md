@@ -161,14 +161,14 @@ Whether the world validates the zone is the `ad` flag on `dig +dnssec heliosian.
 
 ## Logs
 
-The server writes one JSON object per line to stdout (`internal/logging`), and Cloud Run's agent turns each into a structured entry: `severity` and `message` are promoted, `httpRequest` is rendered like the request log's own summary, and every other field lands in `jsonPayload`, where it can be filtered on. Every record written while handling a request carries `app` (the app's hostname label), `user` (the signed-in address), and Cloud Run's trace, so the Logs Explorer nests it under the Cloud Run request entry with the same trace. Each request past sign-in also gets one record of its own, `message="request"`, holding method, matched route, status, latency, and user agent. The matched route keeps bearer tokens and query values out of the server's own request record. Writes log what changed as fields, and carry `actor` where the acting identity can differ from `user`: the directory and the volunteer portal resolve aliases. While a super admin is in Spoof Mode (`docs/toolbar.md`) every record of theirs carries `as`, the person they are viewing as, beside their own `user`.
+The server writes one JSON object per line to stdout (`internal/logging`), and Cloud Run's agent turns each into a structured entry: `severity` and `message` are promoted, `httpRequest` is rendered like the request log's own summary, and every other field lands in `jsonPayload`, where it can be filtered on. Every record written while handling a request carries `app` (the app's hostname label), `user` (the signed-in address), and Cloud Run's trace, so the Logs Explorer nests it under the Cloud Run request entry with the same trace. Each request past sign-in also gets one record of its own, `message="request"`, holding method, matched route, status, latency, and user agent. The matched route keeps bearer tokens and query values out of the server's own request record. Each batch posted to `POST /api/q` gets one record, `message="write"`, once it parses and before it runs, holding the `viewer` it runs as, the `system` reader it runs as when one does, and how many edits it holds (`writes`), so a batch the policies then refuse is logged too; a batch through Helios MCP logs `mcp: write` after it runs, with its `error` when it failed. What committed edits changed is in the sheet's `CHANGES` tab (`docs/storage.md`, Change log). While a super admin is in Spoof Mode (`docs/toolbar.md`) every record of theirs carries `as`, the person they are viewing as, beside their own `user`.
 
 Queries that answer the usual questions, in Logs Explorer with the service selected or with `gcloud logging read`:
 
     jsonPayload.user="someone@heliosschool.org"
     severity>=ERROR
-    jsonPayload.app="team" AND jsonPayload.message:"events:"
-    jsonPayload.httpRequest.status>=500
+    jsonPayload.app="team" AND jsonPayload.message="write"
+    httpRequest.status>=500
     trace="projects/heliosian/traces/<trace id>"
     jsonPayload.message="csp violation"
 

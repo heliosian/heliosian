@@ -244,7 +244,7 @@ function feedRow(f, rail) {
     row.append(lock);
     return row;
   }
-  row.append(feedTool('close', 'nav-sub-tool nav-sub-remove', 'Remove ' + f.name, () => removeFeed(f)));
+  row.append(feedTool('close', 'nav-sub-tool nav-sub-remove', 'Delete ' + f.name, () => deleteFeed(f)));
   return row;
 }
 
@@ -318,8 +318,8 @@ function feedTool(icon, className, title, onClick) {
   return tool;
 }
 
-async function removeFeed(f) {
-  if (!confirm(`Remove ${f.name}? A calendar app subscribed to its feed stops updating.`)) {
+async function deleteFeed(f) {
+  if (!confirm(`Delete ${f.name}? A calendar app subscribed to its feed stops updating.`)) {
     return;
   }
   try {
@@ -328,7 +328,7 @@ async function removeFeed(f) {
     toast(err.message);
     return;
   }
-  toast(`${f.name} removed`);
+  toast(`${f.name} deleted`);
   await load();
 }
 

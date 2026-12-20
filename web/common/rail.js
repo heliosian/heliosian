@@ -54,7 +54,7 @@ export const listIncludes = '(include parent parent.parent parent.parent.parent)
 export const listKinds = {party: 'party', activity: 'activity', event: 'event', admins: 'admins'};
 
 const groupSources = {
-  party: {app: 'celebrate', name: 'Celebrate', thing: 'party'},
+  party: {app: 'celebrate', name: 'Helios Celebrate', thing: 'party'},
   activity: {app: 'team', name: 'HCA-Team', thing: 'activity'},
   event: {app: 'when', name: 'Helios When', thing: 'event'},
   group: {app: 'loop', name: 'Helios Loop', thing: 'email list'},
