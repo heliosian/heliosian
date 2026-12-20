@@ -642,7 +642,7 @@ var Tables = []Table{
 		Columns: []Column{
 			ident(InvitePagePrefix),
 			ref("group", "GROUP").required().about("The event it belongs to."),
-			col("order", Text).required().about("Its place among the event's pages, as order keys sort."),
+			col("order", Order).required().about("Its place among the event's pages."),
 			col("title", Text).required().about("Its name in the invitation's sidebar and at its head."),
 			col("body", Text).about("What it says, in markdown."),
 			col("background", Text).about("The page's own background color, as #rrggbb; blank for the card's."),

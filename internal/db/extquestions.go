@@ -45,7 +45,7 @@ func (m *Model) isKid(person string) bool {
 
 func (m *Model) questionsOf(g store.Row) []store.Row {
 	rows := slices.Clone(m.Table("QUESTION").Referencing("group", g["id"]))
-	slices.SortFunc(rows, func(a, b store.Row) int { return strings.Compare(a["order"], b["order"]) })
+	slices.SortFunc(rows, store.ByOrder)
 	return rows
 }
 

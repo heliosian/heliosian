@@ -372,7 +372,7 @@ func (r *membershipResolver) resolve(group string) map[string][]string {
 		}
 	}
 	rules := m.Shown("RULE").Referencing("group", group)
-	slices.SortStableFunc(rules, func(a, b store.Row) int { return store.CompareKeys(a["order"], b["order"]) })
+	slices.SortStableFunc(rules, store.ByOrder)
 	for _, rule := range rules {
 		selected := r.selectRule(group, rule)
 		for person := range selected {

@@ -59,7 +59,7 @@ func (m *Model) sharedApps() []store.Row {
 			out = append(out, a)
 		}
 	}
-	slices.SortFunc(out, func(a, b store.Row) int { return store.CompareKeys(a["order"], b["order"]) })
+	slices.SortFunc(out, store.ByOrder)
 	return out
 }
 

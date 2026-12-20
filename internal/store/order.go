@@ -31,6 +31,20 @@ func CompareKeys(a, b string) int {
 	return strings.Compare(a, b)
 }
 
+func ByOrder(a, b Row) int {
+	return CompareKeys(a["order"], b["order"])
+}
+
+func After(last string, n int) []string {
+	out := make([]string, n)
+	spread(out, last, "")
+	return out
+}
+
+func Before(first string) string {
+	return between("", first)
+}
+
 func Order(current []string) []string {
 	length := make([]int, len(current))
 	prev := make([]int, len(current))

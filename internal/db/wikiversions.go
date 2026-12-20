@@ -53,7 +53,7 @@ func (m *Model) wikiSides(id string) []store.Row {
 			out = append(out, row)
 		}
 	}
-	slices.SortFunc(out, func(a, b store.Row) int { return store.CompareKeys(a["order"], b["order"]) })
+	slices.SortFunc(out, store.ByOrder)
 	return out
 }
 
@@ -64,7 +64,7 @@ func (m *Model) wikiVersions(id string) []store.Row {
 			out = append(out, row)
 		}
 	}
-	slices.SortFunc(out, func(a, b store.Row) int { return store.CompareKeys(a["order"], b["order"]) })
+	slices.SortFunc(out, store.ByOrder)
 	return out
 }
 
@@ -101,17 +101,16 @@ func keepWikiVersions(s *Store, tx *store.Tx[Model], env Env) error {
 		}
 		now := m.wikiVersionOf(row)
 		versions := m.wikiVersions(id)
-		keys := []string{}
+		key := ""
 		var latest *wikiVersion
 		if len(versions) > 0 {
 			last := versions[len(versions)-1]
 			v := m.wikiVersionOf(last)
 			latest = &v
-			keys = append(keys, last["order"])
+			key = last["order"]
 		}
 		keep := func(v wikiVersion, author, published string) {
-			key := store.Order(append(keys, ""))[len(keys)]
-			keys = []string{key}
+			key = store.After(key, 1)[0]
 			copied := w.server(Edit{Insert: "DOCUMENT", Row: map[string]any{"kind": "wiki", "superseded_by": id, "name": v.name, "content": v.content, "url": v.url, "author": author, "published": published, "order": key}})
 			orders := store.Order(make([]string, len(v.sides)))
 			for i, side := range v.sides {

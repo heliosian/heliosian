@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -294,13 +295,7 @@ func (m *Model) wikiChildren(parent string) []store.Row {
 		}
 	}
 	slices.SortFunc(children, func(a, b store.Row) int {
-		if a["order"] != b["order"] {
-			if a["order"] == "" || b["order"] == "" {
-				return strings.Compare(b["order"], a["order"])
-			}
-			return store.CompareKeys(a["order"], b["order"])
-		}
-		return strings.Compare(a["name"], b["name"])
+		return cmp.Or(store.ByOrder(a, b), strings.Compare(a["name"], b["name"]))
 	})
 	return children
 }
@@ -351,11 +346,9 @@ func (m *Model) wikiPageAt(key string) string {
 }
 
 func (m *Model) lastWikiOrder(parent string) string {
-	keys := []string{}
+	last := ""
 	for _, row := range m.wikiChildren(parent) {
-		if row["order"] != "" {
-			keys = append(keys, row["order"])
-		}
+		last = max(last, row["order"])
 	}
-	return store.Order(append(keys, ""))[len(keys)]
+	return store.After(last, 1)[0]
 }

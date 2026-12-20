@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -217,7 +218,7 @@ type extPage struct {
 
 func (m *Model) invitePages(g store.Row) []store.Row {
 	rows := slices.Clone(m.Table("INVITE_PAGE").Referencing("group", g["id"]))
-	slices.SortFunc(rows, func(a, b store.Row) int { return store.CompareKeys(a["order"], b["order"]) })
+	slices.SortFunc(rows, func(a, b store.Row) int { return cmp.Or(store.ByOrder(a, b), strings.Compare(a["id"], b["id"])) })
 	return rows
 }
 

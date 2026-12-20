@@ -172,7 +172,7 @@ func (m *Model) sold(event, kind string) []store.Row {
 		}
 	}
 	slices.SortFunc(out, func(x, y store.Row) int {
-		return cmp.Or(strings.Compare(x["order"], y["order"]), strings.Compare(x["id"], y["id"]))
+		return cmp.Or(store.ByOrder(x, y), strings.Compare(x["id"], y["id"]))
 	})
 	return out
 }

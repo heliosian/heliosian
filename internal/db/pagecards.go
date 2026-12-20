@@ -88,7 +88,7 @@ func pageBlurb(lines []sharecard.Passage) string {
 
 func (v visitorView) upcomingPartyNames(c store.Row, today string) ([]string, int) {
 	parties := []store.Row{}
-	for _, g := range sortedBy(v.parties, "start", false) {
+	for _, g := range byStart(v.parties, false) {
 		if v.celebrationOf(g)["id"] == c["id"] && g["start"] != "" && g["start"][:min(len(g["start"]), len(DateLayout))] >= today {
 			parties = append(parties, g)
 		}
@@ -108,7 +108,7 @@ func moreParties(n int) string {
 }
 
 func (v visitorView) latest() store.Row {
-	if all := sortedBy(v.celebrations, "start", true); len(all) > 0 {
+	if all := byStart(v.celebrations, true); len(all) > 0 {
 		return all[0]
 	}
 	return nil
@@ -143,7 +143,7 @@ func (v visitorView) invitePageCard(id string) *cardPage {
 	if _, shown := v.invitations[page["group"]]; !shown {
 		return nil
 	}
-	for _, c := range sortedBy(v.celebrations, "start", true) {
+	for _, c := range byStart(v.celebrations, true) {
 		if c["invitation"] == page["group"] {
 			return &cardPage{key: page["id"], celebration: c["id"], title: page["title"], lines: pageText(page["body"]), background: page["background"], picture: page["picture"]}
 		}
@@ -194,7 +194,7 @@ func (m *Model) sharedPage(r *http.Request) *cardPage {
 	case len(parts) == 1 && (parts[0] == "host" || parts[0] == "parties"):
 		return v.sectionCard(v.latest(), parts[0])
 	case len(parts) == 1 && parts[0] != "":
-		for _, c := range sortedBy(v.celebrations, "start", true) {
+		for _, c := range byStart(v.celebrations, true) {
 			if v.m.celebrationPageOwned(c, parts[0]) {
 				return v.celebrationPageCard(c, parts[0])
 			}

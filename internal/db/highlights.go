@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"slices"
 	"sync"
 	"time"
 
@@ -47,17 +46,12 @@ func NewHighlights(s *Store, pics *Pictures, config HighlightsConfig) *Highlight
 	return &Highlights{s: s, pics: pics, config: config, picks: map[string]*highlightPick{}}
 }
 
-func (m *Model) highlightOrders(event string, n int) []string {
-	keys := []string{}
+func (m *Model) nextHighlightOrder(event string) string {
+	last := ""
 	for _, row := range m.Table("PHOTO").Referencing("highlight", event) {
-		if row["order"] != "" {
-			keys = append(keys, row["order"])
-		}
+		last = max(last, row["order"])
 	}
-	slices.SortFunc(keys, store.CompareKeys)
-	have := len(keys)
-	keys = append(keys, slices.Repeat([]string{""}, n)...)
-	return store.Order(keys)[have:]
+	return store.After(last, 1)[0]
 }
 
 func (h *Highlights) allowed(m *Model, env Env, event string) error {
@@ -235,7 +229,7 @@ func (h *Highlights) copy(ctx context.Context, env Env, actor access.Actor, even
 			return nil
 		}
 	}
-	order := m.highlightOrders(event, 1)[0]
+	order := m.nextHighlightOrder(event)
 	_, _, err = writeUpload(ctx, h.s, h.pics, actor, env, upload{content: content, mimeType: mimeType}, func(c string) Edit {
 		return Edit{Insert: "PHOTO", Row: map[string]any{"highlight": event, "order": order, "original": c}}
 	})

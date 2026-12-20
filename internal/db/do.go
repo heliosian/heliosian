@@ -87,7 +87,7 @@ func registerDo(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens
 		}
 		switch {
 		case of["highlight"] != "":
-			cells["order"] = m.highlightOrders(of["highlight"], 1)[0]
+			cells["order"] = m.nextHighlightOrder(of["highlight"])
 		case of["document"] == "":
 			cells["order"] = m.firstOrder(of["person"], of["group"])
 		}
@@ -680,16 +680,15 @@ func formBox(r *http.Request) (store.Row, error) {
 }
 
 func (m *Model) firstOrder(person, group string) string {
-	keys := []string{""}
 	of, id := "person", person
 	if group != "" {
 		of, id = "group", group
 	}
+	first := ""
 	for _, row := range m.Table("PHOTO").Referencing(of, id) {
-		if row["order"] != "" {
-			keys = append(keys, row["order"])
+		if o := row["order"]; o != "" && (first == "" || o < first) {
+			first = o
 		}
 	}
-	slices.SortFunc(keys[1:], store.CompareKeys)
-	return store.Order(keys)[0]
+	return store.Before(first)
 }

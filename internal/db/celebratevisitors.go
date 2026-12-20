@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"slices"
@@ -131,7 +132,7 @@ func (m *Model) visitorAnswer() visitorAnswer {
 	for _, name := range []string{"celebrations", "categories", "parties", "tickets", "photos", "settings", "linked", "linkedPages", "celebrationPages", "lockedPages", "students", "adults", "top"} {
 		a.Results[name] = []string{}
 	}
-	for _, g := range sortedBy(v.celebrations, "start", true) {
+	for _, g := range byStart(v.celebrations, true) {
 		a.add("celebrations", "GROUP", g, visitorCelebrationColumns)
 	}
 	for _, page := range m.Table("CELEBRATION_PAGE").All() {
@@ -144,10 +145,12 @@ func (m *Model) visitorAnswer() visitorAnswer {
 		}
 		a.add("lockedPages", "CELEBRATION_PAGE", page, []string{"id", "group", "slug"})
 	}
-	for _, g := range sortedBy(v.categories, "order", false) {
+	categories := slices.Collect(maps.Values(v.categories))
+	slices.SortFunc(categories, func(x, y store.Row) int { return cmp.Or(store.ByOrder(x, y), strings.Compare(x["id"], y["id"])) })
+	for _, g := range categories {
 		a.add("categories", "GROUP", g, visitorCategoryColumns)
 	}
-	for _, g := range sortedBy(v.parties, "start", false) {
+	for _, g := range byStart(v.parties, false) {
 		a.add("parties", "GROUP", g, visitorPartyColumns)
 		for _, group := range []string{g["id"], g["waitlist"]} {
 			for _, mem := range m.Table("MEMBER").Referencing("group", group) {
@@ -169,7 +172,7 @@ func (m *Model) visitorAnswer() visitorAnswer {
 	}
 	for _, inv := range v.invitations {
 		a.add("linked", "GROUP", inv, visitorInvitationColumns)
-		for _, page := range sortedBy(rowsByID(m.Table("INVITE_PAGE").Referencing("group", inv["id"])), "order", false) {
+		for _, page := range m.invitePages(inv) {
 			a.add("linkedPages", "INVITE_PAGE", page, visitorPageColumns)
 		}
 		a.Counts[inv["id"]] = map[string]int{
@@ -198,24 +201,13 @@ func answered(m *Model, group string) int {
 	return m.directMemberCount(group)
 }
 
-func rowsByID(rows []store.Row) map[string]store.Row {
-	out := map[string]store.Row{}
-	for _, r := range rows {
-		out[r["id"]] = r
-	}
-	return out
-}
-
-func sortedBy(rows map[string]store.Row, column string, desc bool) []store.Row {
-	out := []store.Row{}
-	for _, r := range rows {
-		out = append(out, r)
-	}
+func byStart(rows map[string]store.Row, desc bool) []store.Row {
+	out := slices.Collect(maps.Values(rows))
 	slices.SortFunc(out, func(x, y store.Row) int {
 		if desc {
 			x, y = y, x
 		}
-		return cmp.Or(strings.Compare(x[column], y[column]), strings.Compare(x["id"], y["id"]))
+		return cmp.Or(strings.Compare(x["start"], y["start"]), strings.Compare(x["id"], y["id"]))
 	})
 	return out
 }

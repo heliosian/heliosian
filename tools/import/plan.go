@@ -549,10 +549,9 @@ func (p *planner) gradebandRules() {
 				missing = append(missing, g)
 			}
 		}
-		slices.Sort(orders)
-		filled := store.Order(append(orders, make([]string, len(missing))...))
+		filled := store.After(slices.Max(append(orders, "")), len(missing))
 		for i, g := range missing {
-			p.groupWrites = append(p.groupWrites, write{Insert: "RULE", Row: row{"group": gradeband, "order": filled[len(orders)+i], "target": g}})
+			p.groupWrites = append(p.groupWrites, write{Insert: "RULE", Row: row{"group": gradeband, "order": filled[i], "target": g}})
 			p.counts["gradeband rules added"]++
 		}
 	}

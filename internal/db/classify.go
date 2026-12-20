@@ -125,7 +125,7 @@ func (m *Model) bodyMarkdown(root store.Row) (string, bool) {
 	}
 	docs, contents := m.Table("DOCUMENT"), m.Table("CONTENT")
 	parts := docs.Referencing("parent", root["id"])
-	slices.SortFunc(parts, func(a, b store.Row) int { return store.CompareKeys(a["order"], b["order"]) })
+	slices.SortFunc(parts, store.ByOrder)
 	bodies := map[string]string{}
 	for _, part := range parts {
 		content, _ := contents.Get(part["content"])
