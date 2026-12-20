@@ -5,8 +5,11 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -20,7 +23,9 @@ import (
 	"google.golang.org/api/googleapi"
 
 	"heliosian/internal/access"
+	"heliosian/internal/blob"
 	"heliosian/internal/cells"
+	"heliosian/internal/claude"
 )
 
 const (
@@ -29,6 +34,7 @@ const (
 	sweepInterval    = time.Hour
 	renewWithin      = 2 * time.Hour
 	channelLife      = 7 * 24 * time.Hour
+	excludedObject   = "calendar/excluded.json"
 	feedFields       = googleapi.Field("nextPageToken,items(iCalUID,recurringEventId,originalStartTime,start,end,summary,location,description,status)")
 )
 
@@ -197,6 +203,7 @@ func flatten(text string) (string, error) {
 
 type CalendarWatcher struct {
 	s        *Store
+	bucket   *blob.Bucket
 	calendar *gcal.Service
 	client   anthropic.Client
 	token    string
@@ -204,10 +211,52 @@ type CalendarWatcher struct {
 	mu       sync.Mutex
 	channels map[string]*gcal.Channel
 	excluded map[string]string
+	kept     map[string]string
+	keptAt   int64
 }
 
-func NewCalendarWatcher(s *Store, calendar *gcal.Service, anthropicKey, token string) *CalendarWatcher {
-	return &CalendarWatcher{s: s, calendar: calendar, client: anthropic.NewClient(option.WithAPIKey(anthropicKey)), token: token, channels: map[string]*gcal.Channel{}, excluded: map[string]string{}, kick: newWake()}
+func NewCalendarWatcher(s *Store, bucket *blob.Bucket, calendar *gcal.Service, anthropicKey, token string) *CalendarWatcher {
+	return &CalendarWatcher{s: s, bucket: bucket, calendar: calendar, client: anthropic.NewClient(option.WithAPIKey(anthropicKey)), token: token, channels: map[string]*gcal.Channel{}, kick: newWake()}
+}
+
+func excludedUnder(v *Vocabulary, it CalendarItem) string {
+	return digest(v.InputHash(it), claude.CalendarModel, string(claude.CalendarEffort))
+}
+
+func (w *CalendarWatcher) loadExcluded(ctx context.Context) error {
+	if w.excluded != nil {
+		return nil
+	}
+	raw, generation, err := w.bucket.GetVersion(ctx, excludedObject)
+	if errors.Is(err, blob.ErrNotFound) {
+		w.excluded, w.kept = map[string]string{}, map[string]string{}
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read the excluded events: %w", err)
+	}
+	kept := map[string]string{}
+	if err := json.Unmarshal(raw, &kept); err != nil {
+		return fmt.Errorf("read the excluded events: %w", err)
+	}
+	w.excluded, w.kept, w.keptAt = maps.Clone(kept), kept, generation
+	return nil
+}
+
+func (w *CalendarWatcher) keepExcluded(ctx context.Context) error {
+	if maps.Equal(w.excluded, w.kept) {
+		return nil
+	}
+	raw, err := json.Marshal(w.excluded)
+	if err != nil {
+		return err
+	}
+	generation, err := w.bucket.Put(ctx, excludedObject, "application/json", raw, w.keptAt)
+	if err != nil {
+		return fmt.Errorf("keep the excluded events: %w", err)
+	}
+	w.kept, w.keptAt = maps.Clone(w.excluded), generation
+	return nil
 }
 
 func (w *CalendarWatcher) Start() {
@@ -250,6 +299,9 @@ func (w *CalendarWatcher) sync(ctx context.Context) error {
 	if err := w.ensureCounselingCategory(ctx); err != nil {
 		return err
 	}
+	if err := w.loadExcluded(ctx); err != nil {
+		return err
+	}
 	rows := w.s.Model().calendarRows()
 	v, err := NewVocabulary(rows)
 	if err != nil {
@@ -259,7 +311,7 @@ func (w *CalendarWatcher) sync(ctx context.Context) error {
 	awaiting := map[string]bool{}
 	classified := map[string]Classification{}
 	for _, it := range GoogleToClassify(rows, v, feed) {
-		if w.excluded[it.Key] == v.InputHash(it) {
+		if w.excluded[it.Key] == excludedUnder(v, it) {
 			classified[it.Key] = Classification{Exclude: true}
 			continue
 		}
@@ -274,7 +326,7 @@ func (w *CalendarWatcher) sync(ctx context.Context) error {
 	for _, e := range feed {
 		c, answered := classified[e.Key]
 		if c.Exclude {
-			w.excluded[e.Key] = v.InputHash(e.CalendarItem)
+			w.excluded[e.Key] = excludedUnder(v, e.CalendarItem)
 			continue
 		}
 		if e.Calendar == CounselingCategory && awaiting[e.Key] && !answered {
@@ -291,6 +343,9 @@ func (w *CalendarWatcher) sync(ctx context.Context) error {
 		if !seen[key] {
 			delete(w.excluded, key)
 		}
+	}
+	if err := w.keepExcluded(ctx); err != nil {
+		return err
 	}
 	feed = included
 	rows = w.s.Model().calendarRows()

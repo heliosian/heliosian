@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
+	"heliosian/internal/blob"
 	"heliosian/internal/testkit"
 	"io"
 	"net/http"
@@ -165,7 +166,7 @@ func TestCalendarWatchesBothFeeds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := NewCalendarWatcher(nil, svc, "unused", "token")
+	w := NewCalendarWatcher(nil, nil, svc, "unused", "token")
 	w.renew()
 	w.renew()
 	if len(watches) != 2 || len(w.channels) != 2 {
@@ -189,7 +190,7 @@ func TestCalendarWatchesBothFeeds(t *testing.T) {
 
 func TestCounselingCategory(t *testing.T) {
 	s, _, _ := calendarSample(t)
-	w := NewCalendarWatcher(s, nil, "unused", "token")
+	w := NewCalendarWatcher(s, nil, nil, "unused", "token")
 	for range 2 {
 		if err := w.ensureCounselingCategory(context.Background()); err != nil {
 			t.Fatal(err)
@@ -255,8 +256,13 @@ func TestCounselingSync(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := NewCalendarWatcher(s, svc, "unused", "token")
-	w.client = anthropic.NewClient(option.WithAPIKey("unused"), option.WithBaseURL(server.URL))
+	bucket := blob.NewMemoryBucket()
+	watcher := func() *CalendarWatcher {
+		w := NewCalendarWatcher(s, bucket, svc, "unused", "token")
+		w.client = anthropic.NewClient(option.WithAPIKey("unused"), option.WithBaseURL(server.URL))
+		return w
+	}
+	w := watcher()
 	if err := w.sync(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -275,6 +281,12 @@ func TestCounselingSync(t *testing.T) {
 	}
 	if calls != firstCalls {
 		t.Fatal("unchanged appointment was classified again")
+	}
+	if err := watcher().sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if calls != firstCalls {
+		t.Fatal("a restarted watcher classified the unchanged appointment again")
 	}
 	category := g["parent"]
 	categoryTitle = "High School Planning"

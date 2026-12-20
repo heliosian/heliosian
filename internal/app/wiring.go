@@ -375,7 +375,7 @@ func Production(domain, site string) (*http.Server, *db.Store) {
 	db.StartWarmer(core.Data)
 	if cloud {
 		debug.SetMemoryLimit(memoryLimit)
-		watcher := calendarWatcher(core, sessionKey, anthropicKey)
+		watcher := calendarWatcher(core, bucket, sessionKey, anthropicKey)
 		muxes["when"].Handle("POST "+db.CalendarHookPath, watcher)
 		server.RegisterOnShutdown(func() { core.Data.Add(watcher.Stop) })
 		go func() {
@@ -428,10 +428,10 @@ func Production(domain, site string) (*http.Server, *db.Store) {
 
 const memoryLimit = 3 << 30
 
-func calendarWatcher(core *Core, sessionKey, anthropicKey string) *db.CalendarWatcher {
+func calendarWatcher(core *Core, bucket *blob.Bucket, sessionKey, anthropicKey string) *db.CalendarWatcher {
 	cal, err := gcal.NewService(context.Background(), option.WithScopes(gcal.CalendarReadonlyScope))
 	if err != nil {
 		logging.Fatal("calendar client", "error", err)
 	}
-	return db.NewCalendarWatcher(core.Data, cal, anthropicKey, hex.EncodeToString(auth.Derive([]byte(sessionKey), "calendar watch")))
+	return db.NewCalendarWatcher(core.Data, bucket, cal, anthropicKey, hex.EncodeToString(auth.Derive([]byte(sessionKey), "calendar watch")))
 }
