@@ -1085,7 +1085,7 @@ export function openParty(p) {
       }
     },
     onDelete: p && curates ? () => write(deleteEdits(p)) : null,
-    confirmDelete: p ? `Delete ${p.title}? This cannot be undone.` : '',
+    confirmDelete: p ? `Delete ${p.title}? This can’t be undone.` : '',
     afterDelete: () => navigate(partiesPath()),
   });
 }

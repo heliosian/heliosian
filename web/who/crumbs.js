@@ -93,7 +93,7 @@ export function breadcrumbs(parts, tagPerson, action) {
       tagList.replaceChildren();
       for (const key of tagsOf(tagPerson)) {
         const chip = link(tagHref(key), 'tag-chip', tagLabel(key));
-        chip.title = `See everyone tagged "${tagLabel(key)}"`;
+        chip.title = `See everyone tagged “${tagLabel(key)}”`;
         tagList.append(chip);
       }
     };

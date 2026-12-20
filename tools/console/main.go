@@ -12,6 +12,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"heliosian/internal/capture"
+	"heliosian/internal/logging"
 )
 
 func main() {
@@ -68,8 +69,7 @@ func main() {
 		}
 	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "listen:", err)
-		os.Exit(1)
+		logging.Fatal("listen", "error", err)
 	}
 	actions := []chromedp.Action[chromedp.Void]{chromedp.EmulateViewport(1280, int64(*height)), chromedp.Navigate(*url), chromedp.Sleep(*wait / 2)}
 	actions = append(actions, capture.Clicks(*click)...)
@@ -97,13 +97,11 @@ func main() {
 		actions = append(actions, capture.Into(chromedp.CaptureScreenshot(), &png))
 	}
 	if err := chromedp.Do(ctx, actions...); err != nil {
-		fmt.Fprintln(os.Stderr, "load:", err)
-		os.Exit(1)
+		logging.Fatal("load", "url", *url, "error", err)
 	}
 	if *out != "" {
 		if err := os.WriteFile(*out, png, 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, "write:", err)
-			os.Exit(1)
+			logging.Fatal("write screenshot", "path", *out, "error", err)
 		}
 	}
 	if n == 0 {

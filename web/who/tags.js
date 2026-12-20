@@ -304,7 +304,7 @@ export function manageControl(key, onManagersChange) {
   if (sharedTag(key)) {
     item('close', 'Leave', 'Stop managing this tag - the others keep it', async () => {
       open(null);
-      if (!confirm(`Leave "${name}"? You’ll no longer see or manage it unless someone shares it with you again.`)) {
+      if (!confirm(`Leave “${name}”? You’ll no longer see or manage it unless someone shares it with you again.`)) {
         return;
       }
       if (await leaveTag(key)) {
@@ -316,7 +316,7 @@ export function manageControl(key, onManagersChange) {
     open(null);
     const count = members(key).length;
     const who = count === 1 ? 'the one person' : `all ${count} people`;
-    if (!confirm(`Delete the tag "${name}"? It comes off ${who} in it, for everyone who manages it.`)) {
+    if (!confirm(`Delete the tag “${name}”? It comes off ${who} in it, for everyone who manages it.`)) {
       return;
     }
     if (await deleteTag(key)) {
