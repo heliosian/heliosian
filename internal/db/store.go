@@ -59,7 +59,7 @@ func parts(index *SearchIndex, sv *services, origin func(app string) string, ref
 
 var sheetChecks = []struct {
 	tables []string
-	check  func(Sheet) error
+	check  func(prior, built Sheet) error
 }{
 	{[]string{"PERSON_EMAIL"}, checkEmails},
 	{[]string{"PHOTO"}, checkPhotos},
@@ -96,7 +96,7 @@ func build(sheet string, index *SearchIndex, sv *services, origin func(app strin
 			if !slices.ContainsFunc(c.tables, func(t string) bool { return rebuilt[t] }) {
 				continue
 			}
-			if err := c.check(built); err != nil {
+			if err := c.check(prior, built); err != nil {
 				return err
 			}
 		}

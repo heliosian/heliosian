@@ -281,6 +281,19 @@ func (r *Rows) keepsPositionsIn(raw []store.Row) bool {
 	return true
 }
 
+func (r *Rows) changedSince(base *Rows) []int {
+	if !base.keepsPositionsIn(r.stored) {
+		return everyPosition(len(r.rows))
+	}
+	out := []int{}
+	for i, row := range r.stored {
+		if !base.storedAt(i, row) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
 func everyPosition(n int) []int {
 	out := make([]int, n)
 	for i := range out {
@@ -544,7 +557,7 @@ func overrideOr(row map[string]string, name string) string {
 	return row["vc_"+name]
 }
 
-func checkEmails(people Sheet) error {
+func checkEmails(_, people Sheet) error {
 	primaries := map[string]int{}
 	for _, row := range people["PERSON_EMAIL"].rows {
 		if row["address"] != strings.ToLower(strings.TrimSpace(row["address"])) {
@@ -569,7 +582,7 @@ func checkEmails(people Sheet) error {
 	return nil
 }
 
-func checkPhotos(people Sheet) error {
+func checkPhotos(_, people Sheet) error {
 	for _, row := range people["PHOTO"].rows {
 		of := 0
 		for _, col := range []string{"person", "group", "document", "highlight"} {
@@ -584,7 +597,7 @@ func checkPhotos(people Sheet) error {
 	return nil
 }
 
-func checkDocuments(documents Sheet) error {
+func checkDocuments(prior, documents Sheet) error {
 	docs := documents["DOCUMENT"]
 	kindOf := func(id string) string {
 		row, _ := docs.Get(id)
@@ -608,20 +621,23 @@ func checkDocuments(documents Sheet) error {
 		}
 		return ""
 	}
+	checked := make([]bool, len(docs.rows))
+	for _, i := range docs.changedSince(prior["DOCUMENT"]) {
+		checked[i] = true
+		for _, child := range docs.by["parent"][docs.rows[i]["id"]] {
+			checked[child] = true
+		}
+	}
 	replacements, parents := make([]uint8, len(docs.rows)), make([]uint8, len(docs.rows))
-	slugs := map[[2]string]string{}
 	for i, row := range docs.rows {
+		if !checked[i] {
+			continue
+		}
 		if row["relation"] == "side" && kindOf(row["parent"]) != "wiki" {
 			return fmt.Errorf("DOCUMENT %s: a side card sits under a wiki page", row["id"])
 		}
 		if err := checkWikiSlug(row["slug"], row["kind"]); err != nil {
 			return fmt.Errorf("DOCUMENT %s: %v", row["id"], err)
-		}
-		if row["slug"] != "" {
-			if other, taken := slugs[[2]string{row["parent"], row["slug"]}]; taken {
-				return fmt.Errorf("DOCUMENT %s: %s, under the same page, already has the slug %q", row["id"], other, row["slug"])
-			}
-			slugs[[2]string{row["parent"], row["slug"]}] = row["id"]
 		}
 		if row["hidden"] == "Yes" && row["kind"] != "wiki" {
 			return fmt.Errorf("DOCUMENT %s: only a wiki page is hidden", row["id"])
@@ -639,10 +655,21 @@ func checkDocuments(documents Sheet) error {
 			return fmt.Errorf("DOCUMENT %s: its parents lead back round to %s", row["id"], at)
 		}
 	}
+	slugs := map[[2]string]string{}
+	for _, i := range slices.Sorted(slices.Values(docs.by["kind"]["wiki"])) {
+		row := docs.rows[i]
+		if row["slug"] == "" {
+			continue
+		}
+		if other, taken := slugs[[2]string{row["parent"], row["slug"]}]; taken {
+			return fmt.Errorf("DOCUMENT %s: %s, under the same page, already has the slug %q", row["id"], other, row["slug"])
+		}
+		slugs[[2]string{row["parent"], row["slug"]}] = row["id"]
+	}
 	return nil
 }
 
-func checkRuleProperties(groups Sheet) error {
+func checkRuleProperties(_, groups Sheet) error {
 	person, _ := Lookup("PERSON")
 	for _, row := range groups["RULE"].rows {
 		if property := row["property"]; property != "" {
@@ -660,7 +687,7 @@ func checkRuleProperties(groups Sheet) error {
 	return nil
 }
 
-func checkGroupCycles(groups Sheet) error {
+func checkGroupCycles(_, groups Sheet) error {
 	rows := groups["GROUP"]
 	named := func(id string) string {
 		if i, ok := rows.byID[id]; ok && rows.rows[i]["name"] != "" {
@@ -784,6 +811,9 @@ func (m *Model) checkReferences(base *Model) error {
 		if len(columns) > 0 {
 			for i, row := range rows.rows {
 				if i < len(rows.stored) && old.storedAt(i, rows.stored[i]) {
+					if sameRow(row, old.rows[i]) {
+						continue
+					}
 					if err := m.rowReferences(t, generated, row, old.rows[i]); err != nil {
 						return err
 					}

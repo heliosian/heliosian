@@ -350,6 +350,28 @@ func TestDocumentSupersessionStaysOneHop(t *testing.T) {
 	}
 }
 
+func TestAWriteIsRefusedWhenItBreaksAnUnchangedDocument(t *testing.T) {
+	s := sample(t)
+	ids := apply(t, s, []Edit{
+		{Insert: "DOCUMENT", As: "page", Row: map[string]any{"kind": "wiki", "name": "Pickup"}},
+		{Insert: "DOCUMENT", Row: map[string]any{"parent": "@page", "relation": "side", "name": "Gate"}},
+		{Insert: "DOCUMENT", Row: map[string]any{"parent": "@page", "kind": "wiki", "name": "Mornings", "slug": "mornings"}},
+		{Insert: "DOCUMENT", Row: map[string]any{"parent": "@page", "kind": "wiki", "name": "Afternoons"}},
+	})
+	for _, refused := range []struct {
+		edit Edit
+		says string
+	}{
+		{Edit{Set: ids[0], Cells: map[string]any{"kind": "file"}}, "side card sits under a wiki page"},
+		{Edit{Set: ids[3], Cells: map[string]any{"slug": "mornings"}}, "already has the slug"},
+		{Edit{Set: ids[0], Cells: map[string]any{"parent": ids[3]}}, "parents lead back"},
+	} {
+		if _, err := applyErr(s, []Edit{refused.edit}); err == nil || !strings.Contains(err.Error(), refused.says) {
+			t.Errorf("%v: %v, not refused with %q", refused.edit, err, refused.says)
+		}
+	}
+}
+
 func TestDocumentSupersessionCyclesAreRefusedOnLoad(t *testing.T) {
 	for _, replacements := range []map[string]string{{"a": "a"}, {"a": "b", "b": "c", "c": "a"}} {
 		rows := []store.Row{}
@@ -361,7 +383,7 @@ func TestDocumentSupersessionCyclesAreRefusedOnLoad(t *testing.T) {
 		if err := built.indexIDs(nil, nil); err != nil {
 			t.Fatal(err)
 		}
-		err := checkDocuments(Sheet{"DOCUMENT": built})
+		err := checkDocuments(nil, Sheet{"DOCUMENT": built})
 		if err == nil || !strings.Contains(err.Error(), "replacements lead back") {
 			t.Fatalf("cycle %v: %v", replacements, err)
 		}
