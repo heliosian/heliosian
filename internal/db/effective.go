@@ -145,7 +145,7 @@ func viewChanges(a, b *View, each func(old, new store.Row)) {
 			each(nil, row)
 			continue
 		}
-		if (a.shown[j] == nil) != (b.shown[i] == nil) || !maps.Equal(a.rows.rows[j], row) {
+		if (a.shown[j] == nil) != (b.shown[i] == nil) || !sameRow(a.rows.rows[j], row) && !maps.Equal(a.rows.rows[j], row) {
 			each(a.rows.rows[j], row)
 		}
 	}

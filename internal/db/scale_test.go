@@ -214,6 +214,25 @@ func TestAnIncrementalRefreshMatchesAFullLoad(t *testing.T) {
 	if after.Groups["GROUP"] == before.Groups["GROUP"] {
 		t.Error("the refresh kept the Groups sheet a hand edit changed")
 	}
+	matchesAFullLoad(t, after, dir)
+}
+
+func TestAWriteBuildsWhatAFullLoadBuilds(t *testing.T) {
+	s, dir := scaleStoreIn(t)
+	apply(t, s, []Edit{
+		{Set: "grp00000005000", Cells: map[string]any{"name": "Renamed in a write", "slug": "renamed-in-a-write"}},
+		{Set: "per00000000150", Cells: map[string]any{"facts": "written", "vc_name_long": "Renamed Person"}},
+		{Set: "doc00000100001", Cells: map[string]any{"name": "Renamed mail"}},
+		{Set: "mem00000003301", Cells: map[string]any{"member": "cancelled"}},
+		{Insert: "MEMBER", Row: map[string]any{"group": "grp00000005002", "person": "per00000000150", "member": "yes"}},
+		{Delete: "mem00000000101"},
+	})
+	s.Flush()
+	matchesAFullLoad(t, s.Model(), dir)
+}
+
+func matchesAFullLoad(t *testing.T, got *Model, dir *data.Dir) {
+	t.Helper()
 	fresh, err := NewStore(dir, dir, NewSearchIndex(), testOrigin)
 	if err != nil {
 		t.Fatal(err)
@@ -230,11 +249,11 @@ func TestAnIncrementalRefreshMatchesAFullLoad(t *testing.T) {
 		if table.Generated {
 			continue
 		}
-		same(table.Name, after.Table(table.Name).All(), want.Table(table.Name).All())
-		same(table.Name+" shown", after.Shown(table.Name).All(), want.Shown(table.Name).All())
+		same(table.Name, got.Table(table.Name).All(), want.Table(table.Name).All())
+		same(table.Name+" shown", got.Shown(table.Name).All(), want.Shown(table.Name).All())
 	}
 	effective, _ := Lookup("EFFECTIVE_MEMBER")
-	same("EFFECTIVE_MEMBER", after.generated(effective).rows, want.generated(effective).rows)
+	same("EFFECTIVE_MEMBER", got.generated(effective).rows, want.generated(effective).rows)
 }
 
 func benchWrite(b *testing.B, edits func(i int) []Edit) {

@@ -55,6 +55,7 @@ type Table struct {
 	AppendOnly  bool
 	Generated   bool
 	Generate    func(rows []store.Row, origin func(app string) string)
+	GenerateRow func(row store.Row, origin func(app string) string)
 	Description string
 }
 
@@ -186,7 +187,7 @@ var Tables = []Table{
 		Name:        "PERSON",
 		Sheet:       PeopleSheet,
 		Distinct:    []string{"google_subject"},
-		Generate:    personGenerated,
+		GenerateRow: personGenerated,
 		Description: "Anyone the community touches: a student, parent or staff member, or a guest. Whether someone is a student, parent or staff member is their membership of the role groups. Never deleted: deactivated instead, so what names them keeps its record.",
 		Columns: []Column{
 			ident(PersonPrefix),
@@ -259,7 +260,7 @@ var Tables = []Table{
 		Name:        "PERSON_EMAIL",
 		Sheet:       PeopleSheet,
 		Unique:      []string{"address", "guest"},
-		Generate:    eachRow(emailGenerated),
+		GenerateRow: emailGenerated,
 		Description: "An email address a person uses. Sign-in, replies and inbound mail find the person through it; outbound mail goes to the primary. One person holds an address among students, adults and staff, and one among guests.",
 		Columns: []Column{
 			ident(PersonEmailPrefix),
@@ -274,7 +275,7 @@ var Tables = []Table{
 		Name:        "PHOTO",
 		Sheet:       PeopleSheet,
 		Unique:      []string{"person", "group", "document", "highlight", "original"},
-		Generate:    eachRow(photoGenerated),
+		GenerateRow: photoGenerated,
 		Description: "A picture of a person, a group or a wiki page, or one of an event's highlights, exactly one: a portrait, a family photo, a classroom or grade tile, a category's or activity's picture, a picture a wiki page shows, a highlight on an event's Photos page. The first of a person's or group's in order is the one shown. Added through /api/do/photo, or a highlight copied from Google Photos through /api/do/highlights-pick; the server makes the re-encode, crop and thumbnail after the commit.",
 		Columns: []Column{
 			ident(PhotoPrefix),
@@ -349,7 +350,7 @@ var Tables = []Table{
 		Name:        "SAVED_SEARCH",
 		Sheet:       PeopleSheet,
 		Unique:      []string{"token"},
-		Generate:    eachRow(savedSearchGenerated),
+		GenerateRow: savedSearchGenerated,
 		Description: "A search a person keeps: a calendar they saved in When. Its words say what it holds, and each is also a personal feed address.",
 		Columns: []Column{
 			ident(SavedSearchPrefix),
@@ -367,7 +368,7 @@ var Tables = []Table{
 		Name:        "GROUP",
 		Sheet:       GroupsSheet,
 		Distinct:    []string{"slug"},
-		Generate:    groupGenerated,
+		GenerateRow: groupGenerated,
 		Description: "Any set of people, anything things are filed under, and anything on the calendar. A group sits under its parent; a thing's category is its parent. Its managers are the effective members of its managed_by group and of every group above it.",
 		Columns: []Column{
 			ident(GroupPrefix),

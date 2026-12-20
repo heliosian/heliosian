@@ -85,7 +85,7 @@ func build(sheet string, index *SearchIndex, sv *services, origin func(app strin
 				built[t.Name] = prior[t.Name]
 				continue
 			}
-			rows, err := buildRows(ctx, t, tables[t.Name], origin)
+			rows, err := buildRows(ctx, t, tables[t.Name], prior[t.Name], origin)
 			if err != nil {
 				return err
 			}

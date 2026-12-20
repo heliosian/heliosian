@@ -69,7 +69,8 @@ func consentStep(ctx context.Context, m *Model) error {
 			continue
 		}
 		rows := m.Table(t.Name)
-		if was := m.consented[t.Name]; was != nil && was.rows == rows && !flipped[t.Name] {
+		was := m.consented[t.Name]
+		if was != nil && was.rows == rows && !flipped[t.Name] {
 			consented[t.Name] = was
 			continue
 		}
@@ -78,7 +79,11 @@ func consentStep(ctx context.Context, m *Model) error {
 			if hidden[row["id"]] {
 				continue
 			}
-			v.shown[i] = consentedRow(&t, row, hidden)
+			if was != nil && !flipped[t.Name] && i < len(was.rows.rows) && sameRow(was.rows.rows[i], row) {
+				v.shown[i] = was.shown[i]
+			} else {
+				v.shown[i] = consentedRow(&t, row, hidden)
+			}
 			v.all = append(v.all, v.shown[i])
 		}
 		consented[t.Name] = v

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -200,16 +201,26 @@ func uniqueOf(t *Table, row store.Row) string {
 	return strings.Join(parts, "\x00")
 }
 
-func buildRows(ctx context.Context, t *Table, raw []store.Row, origin func(app string) string) (*Rows, error) {
+func buildRows(ctx context.Context, t *Table, raw []store.Row, prior *Rows, origin func(app string) string) (*Rows, error) {
 	table := trace.From(ctx).Tally(t.Name)
 	start := time.Now()
 	rows := []store.Row{}
-	for _, row := range raw {
-		if err := t.Check(row); err != nil {
-			return nil, err
+	for i, row := range raw {
+		unchanged := prior.storedAt(i, row)
+		if unchanged && t.Generate == nil {
+			rows = append(rows, prior.rows[i])
+			continue
 		}
-		if t.Generate != nil {
+		if !unchanged {
+			if err := t.Check(row); err != nil {
+				return nil, err
+			}
+		}
+		if t.Generate != nil || t.GenerateRow != nil {
 			row = maps.Clone(row)
+		}
+		if t.GenerateRow != nil {
+			t.GenerateRow(row, origin)
 		}
 		rows = append(rows, row)
 	}
@@ -226,6 +237,14 @@ func buildRows(ctx context.Context, t *Table, raw []store.Row, origin func(app s
 	}
 	out.stored = raw
 	return out, nil
+}
+
+func (r *Rows) storedAt(i int, row store.Row) bool {
+	return r != nil && i < len(r.stored) && sameRow(r.stored[i], row)
+}
+
+func sameRow(a, b store.Row) bool {
+	return reflect.ValueOf(a).UnsafePointer() == reflect.ValueOf(b).UnsafePointer()
 }
 
 func (r *Rows) builtFrom(raw []store.Row) bool {
@@ -296,14 +315,6 @@ func describeUnique(t *Table, row store.Row) string {
 	return strings.Join(parts, "; ")
 }
 
-func eachRow(f func(row map[string]string)) func(rows []store.Row, origin func(app string) string) {
-	return func(rows []store.Row, _ func(app string) string) {
-		for _, row := range rows {
-			f(row)
-		}
-	}
-}
-
 func documentGenerated(rows []store.Row, origin func(app string) string) {
 	byID := map[string]store.Row{}
 	for _, row := range rows {
@@ -349,42 +360,38 @@ func documentGenerated(rows []store.Row, origin func(app string) string) {
 	}
 }
 
-func personGenerated(rows []store.Row, origin func(app string) string) {
-	for _, row := range rows {
-		for _, name := range []string{"name_long", "name_short", "name_sort", "grade", "classroom", "crew", "department", "job_title"} {
-			row[name] = overrideOr(row, name)
-		}
-		row["phone"] = consented(row, "phone")
-		switch {
-		case row["name_long"] != "":
-			row["name_show"] = row["name_long"]
-		case row["source"] == "guest":
-			row["name_show"] = "Guest"
-		default:
-			row["name_show"] = "[Missing Name]"
-		}
-		personLinks(row, origin)
+func personGenerated(row store.Row, origin func(app string) string) {
+	for _, name := range []string{"name_long", "name_short", "name_sort", "grade", "classroom", "crew", "department", "job_title"} {
+		row[name] = overrideOr(row, name)
 	}
+	row["phone"] = consented(row, "phone")
+	switch {
+	case row["name_long"] != "":
+		row["name_show"] = row["name_long"]
+	case row["source"] == "guest":
+		row["name_show"] = "Guest"
+	default:
+		row["name_show"] = "[Missing Name]"
+	}
+	personLinks(row, origin)
 }
 
-func groupGenerated(rows []store.Row, origin func(app string) string) {
-	for _, row := range rows {
-		groupLinks(row, origin)
-		if !strings.EqualFold(row["kind"], "family") {
-			row["address"] = overrideOr(row, "address")
-			row["phone"] = overrideOr(row, "phone")
-			continue
-		}
-		row["address"] = consented(row, "address")
-		row["phone"] = consented(row, "phone")
+func groupGenerated(row store.Row, origin func(app string) string) {
+	groupLinks(row, origin)
+	if !strings.EqualFold(row["kind"], "family") {
+		row["address"] = overrideOr(row, "address")
+		row["phone"] = overrideOr(row, "phone")
+		return
 	}
+	row["address"] = consented(row, "address")
+	row["phone"] = consented(row, "phone")
 }
 
-func emailGenerated(row map[string]string) {
+func emailGenerated(row store.Row, _ func(app string) string) {
 	row["guest"] = cells.YesNoCell(strings.EqualFold(strings.TrimSpace(row["source"]), "guest"))
 }
 
-func photoGenerated(row map[string]string) {
+func photoGenerated(row store.Row, _ func(app string) string) {
 	row["image"] = row["crop"]
 	if row["image"] == "" {
 		row["image"] = row["reencode"]
@@ -636,14 +643,23 @@ func (m *Model) checkReferences(base *Model) error {
 				continue
 			}
 		}
-		columns := []Column{}
+		columns, generated := []Column{}, []Column{}
 		for _, c := range t.Columns {
 			if c.Kind == Ref {
 				columns = append(columns, c)
+				if c.Generated {
+					generated = append(generated, c)
+				}
 			}
 		}
 		if len(columns) > 0 {
-			for _, row := range rows.rows {
+			for i, row := range rows.rows {
+				if i < len(rows.stored) && old.storedAt(i, rows.stored[i]) {
+					if err := m.rowReferences(t, generated, row, old.rows[i]); err != nil {
+						return err
+					}
+					continue
+				}
 				var prior store.Row
 				if old != nil {
 					prior, _ = old.Get(row["id"])
@@ -656,7 +672,10 @@ func (m *Model) checkReferences(base *Model) error {
 		if old == nil {
 			continue
 		}
-		for _, row := range old.rows {
+		for i, row := range old.rows {
+			if i < len(old.stored) && rows.storedAt(i, old.stored[i]) {
+				continue
+			}
 			if _, ok := rows.byID[row["id"]]; ok {
 				continue
 			}
