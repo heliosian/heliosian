@@ -433,7 +433,7 @@ export function openSettings() {
   openModal('Settings', [
     field('Default charity', defaultCharity, 'Where a donation goes when nobody answers'),
     field('Year start', yearStart, 'Month and day the birthday year turns over, like 08-14'),
-    field('Ask-by lead', lead, 'Days before the newsletter that the request is due'),
+    field('Ask-by lead', lead, 'Days before the newsletter to ask'),
     field('Birthday due by', dueBy, 'Days before the newsletter that the charity must be in; after that the birthday is late'),
     field('Email subject', subject),
     field('Email body', body, 'Placeholders: {first name}, {name}, {birthday} (September 26), {newsletter date}, {default charity}, {sender}, {last year} (a heading, the charity and their note), {no newsletter note}'),

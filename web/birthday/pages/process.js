@@ -153,7 +153,7 @@ function filterBar(rerender) {
   }
   bar.append(selectOf([{label: 'Assigned to', value: ''}, ...[...assignees].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({label, value}))], filters.assignedTo, set('assignedTo')));
   const sort = el('div', 'filter-sort');
-  sort.append(svg('sort'), selectOf([{label: 'Sort by Contact Date', value: 'contact'}, {label: 'Sort by Birthday', value: 'birthday'}, {label: 'Sort by Name', value: 'name'}], filters.sort, set('sort')));
+  sort.append(svg('sort'), selectOf([{label: 'Sort by Ask By', value: 'contact'}, {label: 'Sort by Birthday', value: 'birthday'}, {label: 'Sort by Name', value: 'name'}], filters.sort, set('sort')));
   bar.append(sort);
   return bar;
 }
@@ -192,7 +192,7 @@ function row(sv) {
 function table(rows, rerender) {
   const wrap = el('div', 'staff-table');
   const head = el('div', 'trow thead');
-  for (const label of ['Staff Member', 'Role', 'Birthday', 'Contact Date', 'Assigned To', 'Status/Actions']) {
+  for (const label of ['Staff Member', 'Role', 'Birthday', 'Ask By', 'Assigned To', 'Status/Actions']) {
     head.append(el('div', '', label));
   }
   wrap.append(head);

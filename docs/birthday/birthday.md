@@ -1,6 +1,6 @@
 # Birthday team
 
-Helios Staff Birthdays is where the Helios Community Association's birthday team celebrates every staff member's birthday with a donation to a charity of their choice, announced in the school newsletter. It walks each birthday through a short pipeline: assign a volunteer, wait until the request is due, ask the staff member which charity they want, record the answer, and mark it once the newsletter has carried it. It serves at birthday.heliosian.com. It is an app over the data model (`docs/datamodel.md`, Staff Birthdays, for the tables and who may write what): the pages read and write through `/api/q`, the mail and the weekly copy are `internal/db/birthdaymail.go`, and `POST /api/do/describe-charity` is its one route of its own.
+Helios Staff Birthdays is where the Helios Community Association's birthday team celebrates every staff member's birthday with a donation to a charity of their choice, announced in the school newsletter. It walks each birthday through a short pipeline: assign a volunteer, wait until the day to ask, ask the staff member which charity they want, record the answer, and mark it once the newsletter has carried it. It serves at birthday.heliosian.com. It is an app over the data model (`docs/datamodel.md`, Staff Birthdays, for the tables and who may write what): the pages read and write through `/api/q`, the mail and the weekly copy are `internal/db/birthdaymail.go`, and `POST /api/do/describe-charity` is its one route of its own.
 
 ## Data
 
@@ -26,7 +26,7 @@ A birthday year turns over on the day the `Year Start` setting names, and is wri
 
 ## Stages
 
-A birthday's stage this year follows from its record, in order: `Complete` once the newsletter has used it (or once a charity is recorded at all, for someone who asked to stay out of the newsletter); `Awaiting Newsletter` once a charity is recorded; `Awaiting Response` once contacted; `Awaiting Outreach` once the request-by day has arrived; `Wait` before then. Assignment is not a stage: an unassigned birthday sits in whatever stage its progress says, and the Process page groups the unassigned ones separately so they get picked up. The stages, the urgency chips, the next step and the late steps are worked out in the browser, the same for the app, Heliosian's widget and the toolbar (`web/common/birthdays.js`).
+A birthday's stage this year follows from its record, in order: `Complete` once the newsletter has used it (or once a charity is recorded at all, for someone who asked to stay out of the newsletter); `Awaiting Newsletter` once a charity is recorded; `Awaiting Response` once contacted; `Awaiting Outreach` once the ask-by day has arrived; `Wait` before then. Assignment is not a stage: an unassigned birthday sits in whatever stage its progress says, and the Process page groups the unassigned ones separately so they get picked up. The stages, the urgency chips, the next step and the late steps are worked out in the browser, the same for the app, Heliosian's widget and the toolbar (`web/common/birthdays.js`).
 
 ## Opting out
 
