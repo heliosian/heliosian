@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 )
@@ -40,5 +41,28 @@ func TestFetch(t *testing.T) {
 	t.Cleanup(gone.Close)
 	if _, err := fetch(gone.URL); err == nil || calls404 != 1 {
 		t.Fatalf("not found: %v, %d calls", err, calls404)
+	}
+}
+
+func TestMonthCropsOnTheYearPDF(t *testing.T) {
+	pdf, err := os.ReadFile("testdata/calendar-2027-2028.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rendered, err := renderPage(pdf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rects, err := monthCrops(enhance(rendered))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rects) != 12 {
+		t.Fatalf("%d month grids, want 12", len(rects))
+	}
+	for i, rect := range rects {
+		if rect.Dy() < 430 || rect.Dy() > 450 {
+			t.Errorf("grid %d is %d pixels tall, want about 440: %v", i+1, rect.Dy(), rect)
+		}
 	}
 }

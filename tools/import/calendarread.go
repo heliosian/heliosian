@@ -481,7 +481,7 @@ func titleBlue(c color.Color) bool {
 
 func titleBars(page *image.RGBA) []image.Rectangle {
 	bounds := page.Bounds()
-	minRun := bounds.Dx() / 10
+	minRun := bounds.Dx() / 20
 	bars := []image.Rectangle{}
 	place := func(run image.Rectangle) {
 		for i, bar := range bars {
