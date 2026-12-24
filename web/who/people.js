@@ -1,6 +1,6 @@
 import {byId, bySlug, photosOf, thumbOf, emailOf, isStudent, isStaff, familyOf, kidsOf, gradeOf, gradeName, classroomName, crewName, staffColor} from './state.js';
 import {hue} from './dom.js';
-import {el, link} from '/elements.js';
+import {el, link, lazyImage} from '/elements.js';
 import {tagControl} from './tags.js';
 
 export function personByKey(key) {
@@ -31,11 +31,7 @@ export function personPhotoUrl(p) {
 
 export function photoOrInitials(url, name, className) {
   if (url) {
-    const img = el('img', className);
-    img.src = url;
-    img.loading = 'lazy';
-    img.alt = '';
-    return img;
+    return lazyImage(className, url);
   }
   const div = el('div', className, name.trim().split(/\s+/).filter(w => /\p{L}/u.test(w[0])).map(w => w[0]).slice(0, 2).join(''));
   const h = hue(name);

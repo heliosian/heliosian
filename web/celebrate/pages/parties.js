@@ -1,5 +1,5 @@
 import {state, parties, whenParts, highlightYears, currentCelebration, celebrationCalendarLink, celebrationUpcoming, categoriesOf, partiesPath, invitationPath, invitationPageId, shownInvitation, celebrationLabel, celebration, shownCelebration} from '../state.js';
-import {el, svg, button, toast} from '/elements.js';
+import {el, svg, button, toast, lazyImage} from '/elements.js';
 import {visitorRsvp} from '/visitorrsvp.js';
 import {appOrigin} from '/origins.js';
 import {dropMenu} from '/invites.js';
@@ -147,11 +147,7 @@ function polaroid({photo, label}, i) {
   b.type = 'button';
   b.style.setProperty('--tilt-share', String([-1, 0.6, -0.4, 1, -0.8, 0.4, -0.6, 0.8][i % 8]));
   b.setAttribute('aria-label', 'Open full size');
-  const img = el('img');
-  img.src = photo.thumb;
-  img.alt = '';
-  img.loading = 'lazy';
-  b.append(img, el('span', 'polaroid-caption', label));
+  b.append(lazyImage('', photo.thumb), el('span', 'polaroid-caption', label));
   b.addEventListener('click', () => openPhotoLightbox(photo.image));
   return b;
 }

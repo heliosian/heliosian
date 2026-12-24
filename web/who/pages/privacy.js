@@ -1,6 +1,6 @@
 import {privacyLinks, viewer, familyOf, adultsOf} from '../state.js';
 import {infoBanner} from '/infobanner.js';
-import {el, svg} from '/elements.js';
+import {el, svg, lazyImage} from '/elements.js';
 
 const veracrossAddressLabels = {full: 'Full Address', partial: 'Partial (City Only)', hidden: 'Hidden'};
 const veracrossPhoneLabels = {visible: 'Visible', mixed: 'Mixed', hidden: 'Hidden'};
@@ -57,14 +57,6 @@ function privacyWarningBanner(label) {
     "Hiding it in the Helios Who? app does not hide it on Veracross - anyone with Veracross access can still see it there. " +
       "To match what Veracross already shows, sync your Helios Who? opt-in.",
     'Sync Now', privacyLinks().heliosWhoOptIn, true);
-}
-
-function privacyOptinImage(src, alt) {
-  const img = el('img', 'privacy-optin-image');
-  img.src = src;
-  img.alt = alt;
-  img.loading = 'lazy';
-  return img;
 }
 
 function privacyActionButton(iconName, label, href) {
@@ -144,8 +136,8 @@ export function privacyPage() {
 
     const optinImages = el('div', 'privacy-optin-images');
     optinImages.append(
-      privacyOptinImage('/help/optin-status.png', 'Communication Opt-In Status: choose "I agree to have family names and emails in the Helios Community Apps".'),
-      privacyOptinImage('/help/optin-checkboxes.png', 'Opt-In Information: check both Home Address and Adult Phone Number.'));
+      lazyImage('privacy-optin-image', '/help/optin-status.png', 'Communication Opt-In Status: choose "I agree to have family names and emails in the Helios Community Apps".'),
+      lazyImage('privacy-optin-image', '/help/optin-checkboxes.png', 'Opt-In Information: check both Home Address and Adult Phone Number.'));
     howTo.append(optinImages);
     const resolveActions = el('div', 'privacy-actions');
     resolveActions.append(privacyActionButton('sync', 'Resolve Now', links.heliosWhoOptIn));

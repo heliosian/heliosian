@@ -2,7 +2,7 @@ import {openImageCrop} from '/crop.js';
 import {popup} from '/modal.js';
 import {api} from '/api.js';
 import {write} from '/rail.js';
-import {el, svg, toast} from '/elements.js';
+import {el, svg, toast, lazyImage} from '/elements.js';
 
 const held = new Map();
 
@@ -143,10 +143,7 @@ export function imageTools() {
         for (const hit of hits) {
           const tile = el('button', 'image-search-hit');
           tile.type = 'button';
-          const img = el('img');
-          img.src = hit.thumb;
-          img.alt = hit.title;
-          img.loading = 'lazy';
+          const img = lazyImage('', hit.thumb, hit.title);
           img.addEventListener('load', () => img.classList.add('is-loaded'));
           tile.append(img);
           tile.title = `${hit.title} - ${hit.width}×${hit.height}`;

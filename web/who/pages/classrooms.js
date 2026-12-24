@@ -1,6 +1,6 @@
 import {state, model, isStudent, isStaff, familiesOf, familyOf, kidsOf, adultsOf, membersOf, photosOf, photoUrl, thumbOf, gradeOf, classroomOf, groupById, roomParentsOf, gradeByKey, classroomByKey} from '../state.js';
 import {ordinal, listSub, paletteColor} from '../dom.js';
-import {el, svg, link} from '/elements.js';
+import {el, svg, link, lazyImage} from '/elements.js';
 import {searchBox} from '/searchbox.js';
 import {tabStrip, tabHref} from '/tabs.js';
 import {photoWithTag, applyRingColor, photoOrInitials, personPhotoUrl, sortPeople} from '../people.js';
@@ -46,11 +46,7 @@ function studentsOf(filter) {
 function listRow(image, label, title, sub, href) {
   const row = link(href, 'list-row');
   if (image) {
-    const img = el('img', 'list-tile');
-    img.src = image;
-    img.loading = 'lazy';
-    img.alt = '';
-    row.append(img);
+    row.append(lazyImage('list-tile', image));
   } else {
     row.append(el('div', 'list-tile'));
   }
@@ -68,12 +64,7 @@ function listRow(image, label, title, sub, href) {
 
 function badgeCard(imageUrl, label, name, href, color) {
   const card = link(href, 'person-card');
-  const photo = imageUrl ? el('img', 'person-photo') : el('div', 'person-photo');
-  if (imageUrl) {
-    photo.src = imageUrl;
-    photo.loading = 'lazy';
-    photo.alt = '';
-  }
+  const photo = imageUrl ? lazyImage('person-photo', imageUrl) : el('div', 'person-photo');
   const wrap = el('div', 'photo-wrap photo-wrap-peek');
   if (color) {
     photo.style.setProperty('--ring-color', color);

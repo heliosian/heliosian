@@ -1,4 +1,4 @@
-import {el, svg, button, toast} from '/elements.js';
+import {el, svg, button, toast, lazyImage} from '/elements.js';
 import {api} from '/api.js';
 import {pictureMade} from '/images.js';
 import {openPhotoLightbox} from '/crop.js';
@@ -57,11 +57,7 @@ function polaroid(inv, photo, i) {
   b.type = 'button';
   b.style.setProperty('--tilt-share', String(tiltShares[i % tiltShares.length]));
   b.setAttribute('aria-label', 'Open full size');
-  const img = el('img');
-  img.src = photo.thumb;
-  img.alt = '';
-  img.loading = 'lazy';
-  b.append(img, el('span', 'polaroid-caption', inv.name));
+  b.append(lazyImage('', photo.thumb), el('span', 'polaroid-caption', inv.name));
   b.addEventListener('click', () => openPhotoLightbox(photo.image));
   return b;
 }
@@ -71,10 +67,7 @@ function editableGrid(inv, redraw) {
   highlightsOf(inv).forEach(photo => {
     const tile = el('div', 'highlight-tile' + (photo.ready ? '' : ' is-making'));
     if (photo.ready) {
-      const img = el('img');
-      img.src = photo.thumb;
-      img.alt = '';
-      img.loading = 'lazy';
+      const img = lazyImage('', photo.thumb);
       img.draggable = false;
       tile.append(img);
     } else {

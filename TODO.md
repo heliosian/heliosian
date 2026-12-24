@@ -2,6 +2,10 @@
 
 Last verified: bff8f634
 
+- Fit Heliosian's front page to a phone's width
+  With the sample data at 390 pixels wide, the "Helios Community Apps" heading runs past its card and makes the whole page 452 pixels wide. Seen in a Chrome capture, not checked on a phone or against production.
+  Source: [Audit of 5a55358: Performance Audit](byre-app://task/tskaEGkoPGcHpk?server=https://byre-iso.tailcecab.ts.net)
+
 # Helios Staff Birthdays
 
 # Helios When

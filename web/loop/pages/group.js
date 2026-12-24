@@ -3,7 +3,7 @@ import {queries, sourceLine, write, rowsOf, listDomain} from '/rail.js';
 import {csvField} from '/datagrid.js';
 import {rulesCard, ruleWords, ruleSaysSomething, newRule, ruleOf, ruleRow} from '/listrules.js';
 import {visibilityWords} from './groups.js';
-import {el, svg, button, iconButton, copyText, toast} from '/elements.js';
+import {el, svg, button, iconButton, copyText, toast, lazyImage} from '/elements.js';
 import {plain} from '/markdown.js';
 import {setTitle, pageHead} from '/shell.js';
 import {api} from '/api.js';
@@ -1050,11 +1050,7 @@ function managersCard(g, canEdit) {
     tile.addEventListener('click', () => openPersonCard(m));
     const face = el('div', 'avatar manager-face');
     if (m.photoUrl) {
-      const img = el('img');
-      img.src = m.photoUrl;
-      img.alt = '';
-      img.loading = 'lazy';
-      face.append(img);
+      face.append(lazyImage('', m.photoUrl));
     } else {
       face.textContent = (m.name || m.email || '?').slice(0, 1).toUpperCase();
     }

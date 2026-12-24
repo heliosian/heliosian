@@ -201,6 +201,19 @@ export function iconLink(icon, label, href) {
   return node;
 }
 
+const loadedImages = new Set();
+
+// Safari starts the download when src is set, so loading is set first. It also leaves a lazy
+// image blank for a frame when it already has the file, so one loaded before is not lazy.
+export function lazyImage(className, src, alt = '') {
+  const img = el('img', className);
+  img.loading = loadedImages.has(src) ? 'eager' : 'lazy';
+  img.addEventListener('load', () => loadedImages.add(src), {once: true});
+  img.src = src;
+  img.alt = alt;
+  return img;
+}
+
 function initial(words) {
   return (words || '?').slice(0, 1).toUpperCase();
 }
@@ -211,11 +224,7 @@ export function thumb(person, className) {
 
 export function imageThumb(url, title, className) {
   if (url) {
-    const img = el('img', 'thumb ' + (className || ''));
-    img.src = url;
-    img.alt = '';
-    img.loading = 'lazy';
-    return img;
+    return lazyImage('thumb ' + (className || ''), url);
   }
   return el('div', 'thumb initial ' + (className || ''), initial(title));
 }
@@ -223,11 +232,7 @@ export function imageThumb(url, title, className) {
 export function avatar(person, className) {
   const node = el('div', 'avatar ' + (className || ''));
   if (person.photoUrl) {
-    const img = el('img');
-    img.src = person.photoUrl;
-    img.alt = '';
-    img.loading = 'lazy';
-    node.append(img);
+    node.append(lazyImage('', person.photoUrl));
     return node;
   }
   node.textContent = initial(person.name || person.email);

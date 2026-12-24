@@ -1,4 +1,4 @@
-import {el} from '/elements.js';
+import {el, lazyImage} from '/elements.js';
 import {tables, labelOf} from '/chrome.js';
 
 const blank = '\u0000blank';
@@ -33,11 +33,7 @@ function blobCell(td, id, column, value, mime, large) {
   a.target = '_blank';
   td.title = value;
   if (mime.startsWith('image/') && (large || column.name === 'thumbnail')) {
-    const img = el('img', large ? 'blob-preview' : 'blob-thumb');
-    img.src = url;
-    img.loading = 'lazy';
-    img.alt = value;
-    a.append(img);
+    a.append(lazyImage(large ? 'blob-preview' : 'blob-thumb', url, value));
     td.append(a);
     return td;
   }

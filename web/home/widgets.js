@@ -1,7 +1,7 @@
 import {state, isAdmin, feed, readUpcoming, readToDos, holdsApps, inGrid, widgetGrid, categoryOf, fraction, clock, parseDate, tint} from './state.js';
 import {appOrigin} from '/origins.js';
 import {searchInput} from '/shell.js';
-import {el, svg, toast} from '/elements.js';
+import {el, svg, toast, lazyImage} from '/elements.js';
 import {markToDo} from './writes.js';
 import {calendarMark, calendarMenu, categoryItems, dropdown, opensOutside, shownTo} from './cards.js';
 import {categoryMarkOf} from './dom.js';
@@ -266,11 +266,7 @@ function partyPill(p) {
 function picture(className, image, letter, tone = '') {
   const pic = el('span', className);
   if (image) {
-    const img = el('img');
-    img.src = image;
-    img.alt = '';
-    img.loading = 'lazy';
-    pic.append(img);
+    pic.append(lazyImage('', image));
     return pic;
   }
   pic.classList.add('is-letter', ...tone.split(' ').filter(Boolean));

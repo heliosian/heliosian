@@ -1,5 +1,5 @@
 import {state, model, familiesOf, familyOf, isStudent, thumbOf, photosOf, gradeNameColor} from '../state.js';
-import {el, svg, link} from '/elements.js';
+import {el, svg, link, lazyImage} from '/elements.js';
 import {searchBox} from '/searchbox.js';
 import {tabStrip, tabHref} from '/tabs.js';
 import {personCard, photoOrInitials, cardMore, gradeChain, guestCard, familyPhoto} from '../people.js';
@@ -45,11 +45,7 @@ function renderStudents(grid) {
     const head = el('div', 'student-head');
     const family = familyPhoto(familyOf(p));
     if (family) {
-      const bg = el('img', 'student-family-photo');
-      bg.src = thumbOf(family);
-      bg.loading = 'lazy';
-      bg.alt = '';
-      head.append(bg);
+      head.append(lazyImage('student-family-photo', thumbOf(family)));
     }
     head.append(photoOrInitials(thumbOf(photosOf(p.id)[0]), p.name_show, 'student-photo'));
     head.append(cardMore(p.id));

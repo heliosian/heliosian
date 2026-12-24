@@ -1,5 +1,5 @@
 import {myEvents, eventImage, eventDates, parseDate, timeLine, answerOf} from '../state.js';
-import {el, link, svg} from '/elements.js';
+import {el, link, svg, lazyImage} from '/elements.js';
 import {setTitle} from '/shell.js';
 
 export function minePage(which) {
@@ -50,11 +50,7 @@ function eventCard(e, key) {
   const slot = el('div', 'mine-slot');
   const card = el('div', 'mine-card');
   const media = link(e.path, 'mine-card-media');
-  const img = el('img', 'mine-card-image');
-  img.src = eventImage(e);
-  img.alt = '';
-  img.loading = 'lazy';
-  media.append(img);
+  media.append(lazyImage('mine-card-image', eventImage(e)));
   const first = parseDate(eventDates(e)[0]);
   const stamp = el('div', 'mine-stamp');
   stamp.append(el('div', 'mine-stamp-month', monthFormat.format(first).toUpperCase()), el('div', 'mine-stamp-day', String(first.getDate())), el('div', 'mine-stamp-dow', first.toLocaleDateString('en-US', {weekday: 'short'}).toUpperCase()));

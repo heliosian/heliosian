@@ -1,5 +1,5 @@
 import {appOrigin} from '/origins.js';
-import {el, svg} from '/elements.js';
+import {el, svg, lazyImage} from '/elements.js';
 
 const appHosts = /^https?:\/\/(who|team|hca|celebrate|birthday|calendar|cal|when|loop|ask|wiki|home|www)\.heliosian\.com(\/.*)?$/;
 const apex = /^https?:\/\/heliosian\.com(\/.*)?$/;
@@ -56,11 +56,7 @@ function inline(node, text, cards) {
       const src = token.slice(close + 2, -1);
       const alt = token.slice(2, close);
       if (picturePath.test(src)) {
-        const img = el('img', 'md-image');
-        img.src = src;
-        img.alt = alt;
-        img.loading = 'lazy';
-        node.append(img);
+        node.append(lazyImage('md-image', src, alt));
       } else {
         node.append(alt);
       }
