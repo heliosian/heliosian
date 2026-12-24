@@ -187,7 +187,9 @@ func main() {
 		}
 		stop := ""
 		switch {
-		case err != nil || status != http.StatusOK || host(final) == googleSignIn:
+		case host(final) == googleSignIn:
+			logging.Fatal("sign in to google in the capture browser, then run this again", "documents", ids, "url", address)
+		case err != nil || status != http.StatusOK:
 			slog.Warn("gone", "documents", ids, "url", address, "status", status, "page", final, "error", err)
 			stop = "gone"
 		case len(body) > bodyLimit:
