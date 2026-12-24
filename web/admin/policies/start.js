@@ -43,7 +43,7 @@ function card(c, index, defined) {
   head.append(el('span', 'kind', c.kind === 'read columns' ? 'read' : c.kind));
   if (c.kind === 'define') {
     head.append(highlight(`(${[c.name, ...(c.params ?? [])].join(' ')})`));
-  } else if (onColumns(c)) {
+  } else if (onColumns(c) || c.columns) {
     const columns = el('span', 'columns');
     for (const name of c.columns ?? [c.column]) {
       columns.append(el('span', 'column', name));

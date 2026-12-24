@@ -773,6 +773,9 @@ func (iv *Invitations) addGuests(ctx context.Context, m *Model, env Env, actor a
 	}
 	if ask.Answer != "" {
 		for _, p := range people {
+			if !runs && !slices.Contains(added, p) && !slices.Contains(m.householdOf(env.Viewer), p) && !m.ownGuest(g["id"], p, env.Viewer) {
+				return sentAnswer{}, access.Forbidden("%s is already on the guest list, and answers for themselves", m.nameOf(p))
+			}
 			edits = append(edits, m.answerEdits(g, p, ask.Answer, env.Viewer, env.Now)...)
 		}
 	}

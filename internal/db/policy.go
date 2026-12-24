@@ -1586,8 +1586,8 @@ const PolicySource = `
 (set MEMBER.member (and (runs_list @old.group) (!= @old.group.kind "admins") (in @new.member "yes" "excluded")))
 ; a mail list's managers take away a hand addition or a keeping off
 (delete MEMBER (and (runs_list @old.group) (!= @old.group.kind "admins")))
-; whoever runs a group adds someone outside the directory, to put on one by hand, as does anyone but a student who sees a party they could buy a place at or wait for, to bring as their guest
-(insert PERSON
+; whoever runs a group adds someone outside the directory, by name alone, to put on one by hand, as does anyone but a student who sees a party they could buy a place at or wait for, to bring as their guest
+(insert PERSON (source name_long_override child)
   (and (= @new.source "guest") (!= @viewer.source "guest") (brings_guests)))
 ; and gives them their address
 (insert PERSON_EMAIL
@@ -1715,6 +1715,7 @@ const PolicySource = `
 
 type grant struct {
 	cond    cond
+	columns []string
 	comment string
 	gated   bool
 	every   bool
@@ -1782,8 +1783,9 @@ func (cx *compiler) parts(d *Clause, c *sexp, sc *scope) error {
 }
 
 var (
-	policies    *policySet
-	definitions map[string]*define
+	policies     *policySet
+	definitions  map[string]*define
+	membersKnown cond
 )
 
 func init() {
@@ -1792,6 +1794,14 @@ func init() {
 		panic("db: policies: " + err.Error())
 	}
 	policies, definitions = p, d
+	tree, err := readSexp("(or (sees_members @row) (runs_list @row))")
+	if err != nil {
+		panic("db: policies: " + err.Error())
+	}
+	group, _ := Lookup("GROUP")
+	if membersKnown, err = newCompiler(true).cond(tree, &scope{table: group, name: "row"}); err != nil {
+		panic("db: policies: " + err.Error())
+	}
 }
 
 func compilePolicies(src string) (*policySet, map[string]*define, error) {
@@ -1851,6 +1861,13 @@ func compilePolicies(src string) (*policySet, map[string]*define, error) {
 			out.clauses = append(out.clauses, described)
 			continue
 		}
+		var inserted []string
+		if head == "insert" && len(form.list) == 4 {
+			if inserted, err = insertColumns(form); err != nil {
+				return nil, nil, err
+			}
+			form = &sexp{pos: form.pos, list: []*sexp{form.list[0], form.list[1], form.list[3]}}
+		}
 		if len(form.list) != 3 || form.list[1].isList() || form.list[1].kind != atomName {
 			return nil, nil, form.errorf("a policy is (%s TABLE[.column] condition)", head)
 		}
@@ -1891,7 +1908,8 @@ func compilePolicies(src string) (*policySet, map[string]*define, error) {
 		}
 		actor, _ := splitActor(form.list[2])
 		free := !form.list[2].isList() && form.list[2].kind == atomName && form.list[2].text == "true"
-		into[form.list[1].text] = append(into[form.list[1].text], grant{cond: c, comment: parsed.comment, gated: head == "read" && actor != nil, free: free})
+		into[form.list[1].text] = append(into[form.list[1].text], grant{cond: c, columns: inserted, comment: parsed.comment, gated: head == "read" && actor != nil, free: free})
+		described.Columns = inserted
 		described.Table, described.Column, described.Condition, described.cond = tableName, column, form.list[2].render(0), c
 		if err := cx.parts(&described, form.list[2], sc); err != nil {
 			return nil, nil, err
@@ -1991,6 +2009,33 @@ func (cx *compiler) wildcard(form *sexp, d *Clause, out *policySet) error {
 		d.Column = "*"
 	}
 	return cx.parts(d, form.list[2], nil)
+}
+
+func insertColumns(form *sexp) ([]string, error) {
+	if form.list[1].isList() || form.list[1].text == "*" || !form.list[2].isList() || len(form.list[2].list) == 0 {
+		return nil, form.errorf("an insert naming its columns is (insert TABLE (column…) condition)")
+	}
+	t, err := tableNamed(form.list[1])
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	for _, item := range form.list[2].list {
+		if _, err := columnNamed(t, item.text, item); err != nil {
+			return nil, err
+		}
+		out = append(out, item.text)
+	}
+	return out, nil
+}
+
+func (g grant) fills(t *Table, row store.Row) bool {
+	if g.columns == nil {
+		return true
+	}
+	return !slices.ContainsFunc(t.Columns, func(c Column) bool {
+		return c.Kind != ID && !c.Generated && strings.TrimSpace(row[c.Name]) != "" && row[c.Name] != c.Default && !slices.Contains(g.columns, c.Name)
+	})
 }
 
 func (cx *compiler) columnGrant(form *sexp, comment string, out *policySet) (cond, error) {
@@ -2275,8 +2320,17 @@ func (m *Model) Authorize(env Env, c Change) error {
 	changed := &frame{table: t, row: c.New, name: "new", outer: old, run: r}
 	switch {
 	case c.Old == nil:
-		if !holds(policies.insert[t.Name], changed, nil) {
+		grants := slices.DeleteFunc(slices.Clone(policies.insert[t.Name]), func(g grant) bool { return !g.fills(t, c.New) })
+		if !holds(grants, changed, nil) {
 			return access.Forbidden("you may not add to %s", t.Name)
+		}
+		if c.Table == "GROUP" && !m.superAdmin(env.Viewer) {
+			for _, column := range []string{"eligible", "notify", "guests_invited_by"} {
+				named, ok := m.Table("GROUP").Get(c.New[column])
+				if ok && !membersKnown.eval(&frame{table: t, row: named, name: "row", run: r}) {
+					return access.Forbidden("you may name only a group whose members you see as GROUP.%s", column)
+				}
+			}
 		}
 		if c.Table == "GROUP" && c.New["invitation"] != "" && !holds(policies.set["GROUP.invitation"], changed, nil) {
 			return access.Forbidden("you may not assign a celebration's invitation")

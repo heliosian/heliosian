@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"heliosian/internal/access"
 	"heliosian/internal/mail"
@@ -110,6 +111,24 @@ func stageGuestRemoval(s *Store, tx *store.Tx[Model], env Env, g store.Row, pers
 	return stageEdits(s, tx, env, edits, "remove guest", m.whole(env))
 }
 
+func (m *Model) onOthersLists(ctx context.Context, env Env, person string) (bool, error) {
+	lists := []string{}
+	for _, row := range m.Table("MEMBER").Referencing("person", person) {
+		g, _ := m.Table("GROUP").Get(row["group"])
+		if answered, ok := m.answeredFor(g["id"]); ok {
+			g = answered
+		}
+		if g["kind"] == "ticket" {
+			g, _ = m.Table("GROUP").Get(g["parent"])
+		}
+		if g["kind"] != "family" && groupOpen(g) && !slices.Contains(lists, g["id"]) {
+			lists = append(lists, g["id"])
+		}
+	}
+	run, err := m.visibleIDs(ctx, Env{Viewer: env.Viewer, Now: env.Now}, "GROUP", " (runs_list @r)", lists)
+	return len(run) < len(lists), err
+}
+
 type guestEmailAsk struct {
 	Group  string `json:"group"`
 	Person string `json:"person"`
@@ -138,6 +157,11 @@ func (iv *Invitations) changeGuestEmail(ctx context.Context, _ *Model, env Env, 
 		person, ok := m.Table("PERSON").Get(ask.Person)
 		if _, listed := m.Table("MEMBER").Find(g["id"], ask.Person); !ok || !listed || person["source"] != "guest" {
 			return access.Missing("no guest %s on this list", ask.Person)
+		}
+		if shared, err := m.onOthersLists(ctx, env, ask.Person); err != nil {
+			return err
+		} else if shared {
+			return access.Forbidden("%s is on other hosts' lists too, so their address can't change here; take them off this list and add them again with the new address", m.nameOf(ask.Person))
 		}
 		if other := m.personAt(address); other != "" && other != ask.Person {
 			return access.Refuse(http.StatusConflict, "%s already has the address %s", m.nameOf(other), address)

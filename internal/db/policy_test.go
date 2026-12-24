@@ -42,6 +42,8 @@ func TestPoliciesRefuse(t *testing.T) {
 		PolicySource + `(show MEMBER (super_admin))`:                                                                   "not @viewer",
 		PolicySource + `(show PERSON true)`:                                                                            "PERSON has two show clauses",
 		PolicySource + `(show EFFECTIVE_MEMBER true)`:                                                                  "is generated",
+		PolicySource + `(insert PERSON (nickname) true)`:                                                               "nickname",
+		PolicySource + `(insert * (id) true)`:                                                                          "(insert TABLE (column…) condition)",
 		PolicySource + `(set * true)`:                                                                                  "set *.*",
 		PolicySource + `(read *.* true)`:                                                                               "set *.*",
 		PolicySource + `(read * (id) true)`:                                                                            "(read * (*) condition)",
