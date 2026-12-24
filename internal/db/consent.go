@@ -262,9 +262,14 @@ func (c *Consent) apply() {
 	if len(writes) == 0 {
 		return
 	}
-	if _, err := serverWrite(context.Background(), c.s, "consent", writes); err != nil {
-		slog.Error("write consent", "people", len(writes), "error", err)
+	ids, err := serverBuild(context.Background(), c.s, "consent", func(m *Model, w *pendingWrites) error {
+		var err error
+		w.edits, err = m.consentWrites(c.rows)
+		return err
+	})
+	if err != nil {
+		slog.Error("write consent", "error", err)
 		return
 	}
-	slog.Info("wrote consent", "people", len(writes), "responses", len(c.rows))
+	slog.Info("wrote consent", "people", len(ids), "responses", len(c.rows))
 }

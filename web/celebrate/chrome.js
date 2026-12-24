@@ -5,7 +5,7 @@ import {initResults, showResults, closeResults, resultDay} from '/searchmenu.js'
 import {parseWhen} from '/datecard.js';
 import {navigate, setPath} from '/router.js';
 import {openParty} from './edit.js';
-import {invitationHead, topbarLine, guestListWords, guestListShown} from '/invitation.js';
+import {invitationHead, topbarLine, guestListShown} from '/invitation.js';
 import {dropMenu} from '/invites.js';
 import {themed, sealMark} from '/themes.js';
 

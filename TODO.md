@@ -84,9 +84,10 @@ Last verified: bff8f634
   If someone recorded a guest's Yes or No and was later hidden, a host who removes that guest is refused with "remove guest[0]: no MEMBER …". Main does the same.
   `stageGuestRemoval` in `internal/db/guest_writes.go` clears the answers as the host's own write, which can't see a row naming a hidden person. Making the clearing the server's write would fix it, but would also skip the check that stops answers changing after the event has passed, so keep that check.
   Source: [Audit of 4161d93: Simplicity Audit](byre-app://task/tskULXEtDUmeLT?server=https://byre-iso.tailcecab.ts.net)
-- Fix the flaky activity-guest restore test
-  Fix the flaky `TestActivityBringersRestoreTheirOwnSentGuests` in `internal/db/activityguests_test.go`: run together with the other activity-guest tests, it fails about one batch in three on main, with "restoring a guest changed their commitment or invitation".
-  Source: [Simplicity audit cc7d774](byre-app://task/tskeApYP0a6csd?server=https://byre-iso.tailcecab.ts.net)
+- Stop queued reminders to guests who have answered
+  Automatic reminders and resends already in the outbox still go to a guest who answers before their copy is sent.
+  The sending step (`sendQueued` in `internal/db/invitemail.go`) checks whether the guest was taken off the list and whether the event is closed, cancelled or past, but not whether they answered. Choosing who to mail (`autoMail` in `internal/db/autoremind.go`) does check, so this is only the time between queueing and sending.
+  Source: [Audit of 5a55358: Simplicity Audit](byre-app://task/tsk78MMccRyXaG?server=https://byre-iso.tailcecab.ts.net)
 - Limit Heliosian audience rules to groups the admin can see
   A Heliosian admin can add a rule to a front-page audience group that names any group by its ID, such as a private event, and then read who is in it (`insert RULE` under Home admins in `internal/db/policy.go`). It reproduces on the sample data. It needs a Heliosian admin who knows the ID.
   Loop's rules already ask that the author sees the members of each group a rule names. Ask the same here, still allowing the plain and admins groups a Heliosian admin may read, and cover `target`, `within` and `under`.

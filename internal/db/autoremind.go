@@ -94,49 +94,91 @@ func (m *Model) resendsDue(g store.Row, now time.Time) []string {
 	return out
 }
 
-func (iv *Invitations) autoRemind(ctx context.Context) {
-	m := iv.s.Model()
-	now := time.Now()
-	for _, g := range m.Table("GROUP").All() {
-		if !slices.Contains(guestListKinds, g["kind"]) || g["status"] != "open" || m.ended(g, now) {
-			continue
-		}
-		if people := m.remindersDue(g, now); len(people) > 0 {
-			iv.queueAutoReminder(ctx, m, g, people, now)
-		}
-		if people := m.resendsDue(g, now); len(people) > 0 {
-			if _, err := serverWrite(ctx, iv.s, invitationsJob, invitationEdits(g["id"], "", "resend", people, now)); err != nil {
-				slog.ErrorContext(ctx, "invitations: resend not queued", "group", g["id"], "error", err)
+type autoMail struct {
+	kind    string
+	due     func(*Model, store.Row, time.Time) []string
+	subject string
+	words   func(store.Row) string
+}
+
+var autoMails = []autoMail{
+	{kind: "invitation", due: (*Model).newcomersDue},
+	{kind: "reminder", due: (*Model).remindersDue, subject: "Reminder: please RSVP", words: reminderWords},
+	{kind: "resend", due: (*Model).resendsDue},
+}
+
+func (m *Model) newcomersDue(g store.Row, _ time.Time) []string {
+	if g["auto_invite"] != "Yes" {
+		return nil
+	}
+	return m.pendingOf(g["id"])
+}
+
+func reminderWords(g store.Row) string {
+	when, hours := dayAndHours(g)
+	if hours != "" {
+		when += ", " + hours
+	}
+	return fmt.Sprintf("We haven't heard from you yet about %s on %s. Open the invitation to let the hosts know whether you can come.", g["name"], when)
+}
+
+func (m *Model) autoMailDue(a autoMail, group string, now time.Time) (store.Row, []string) {
+	g, ok := m.Table("GROUP").Get(group)
+	if !ok || !slices.Contains(guestListKinds, g["kind"]) || g["status"] != "open" || m.ended(g, now) {
+		return g, nil
+	}
+	return g, a.due(m, g, now)
+}
+
+func (iv *Invitations) autoMail(ctx context.Context, now time.Time) {
+	for _, a := range autoMails {
+		for _, row := range iv.s.Model().Table("GROUP").All() {
+			g, people := iv.s.Model().autoMailDue(a, row["id"], now)
+			if len(people) == 0 {
 				continue
 			}
-			slog.InfoContext(ctx, "invitations: resent to those who have not opened", "group", g["id"], "people", len(people))
+			sent, err := iv.queueAutoMail(ctx, a, g, now)
+			if err != nil {
+				slog.ErrorContext(ctx, "invitations: automatic mail not queued", "group", g["id"], "kind", a.kind, "error", err)
+				continue
+			}
+			if sent == 0 {
+				continue
+			}
+			slog.InfoContext(ctx, "invitations: automatic mail queued", "group", g["id"], "kind", a.kind, "people", sent)
 		}
 	}
 }
 
-func (iv *Invitations) queueAutoReminder(ctx context.Context, m *Model, g store.Row, people []string, now time.Time) {
-	day, hours := dayAndHours(g)
-	when := day
-	if hours != "" {
-		when += ", " + hours
-	}
-	text := fmt.Sprintf("We haven't heard from you yet about %s on %s. Open the invitation to let the hosts know whether you can come.", g["name"], when)
-	words, err := iv.keepWords(ctx, m, text)
-	if err != nil {
-		slog.ErrorContext(ctx, "invitations: reminder words not stored", "group", g["id"], "error", err)
-		return
-	}
-	_, err = serverBuild(ctx, iv.s, invitationsJob, func(m *Model, w *pendingWrites) error {
-		content, err := w.content(m, words)
-		if err != nil {
-			return err
+func (iv *Invitations) queueAutoMail(ctx context.Context, a autoMail, found store.Row, now time.Time) (int, error) {
+	var text string
+	var words madeBytes
+	if a.words != nil {
+		var err error
+		text = a.words(found)
+		if words, err = iv.keepWords(ctx, iv.s.Model(), text); err != nil {
+			return 0, err
 		}
-		w.edits = append(w.edits, queuedMail(map[string]any{"kind": "reminder", "group": g["id"], "subject": "Reminder: please RSVP", "content": content}, people, now)...)
+	}
+	sent := 0
+	_, err := serverBuild(ctx, iv.s, invitationsJob, func(m *Model, w *pendingWrites) error {
+		g, people := m.autoMailDue(a, found["id"], now)
+		// Words stored for a name or time that has just changed go unsent; that change wakes the next pass.
+		if len(people) == 0 || a.words != nil && a.words(g) != text {
+			return nil
+		}
+		msg := map[string]any{"kind": a.kind, "group": g["id"]}
+		if a.words != nil {
+			content, err := w.content(m, words)
+			if err != nil {
+				return err
+			}
+			msg["subject"], msg["content"] = a.subject, content
+		}
+		w.edits = append(w.edits, answerGroupEdits(g)...)
+		w.edits = append(w.edits, queuedMail(msg, people, now)...)
+		sent = len(people)
 		return nil
 	})
-	if err != nil {
-		slog.ErrorContext(ctx, "invitations: reminder not queued", "group", g["id"], "error", err)
-		return
-	}
-	slog.InfoContext(ctx, "invitations: reminded those who have not answered", "group", g["id"], "people", len(people))
+	return sent, err
 }

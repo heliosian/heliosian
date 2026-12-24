@@ -39,38 +39,54 @@ func (m *Model) invitedGroup(token string) (store.Row, store.Row, bool) {
 	return rcp, g, true
 }
 
-func (iv *Invitations) extCopy(r *http.Request) (extCopy, error) {
-	m := iv.s.Model()
-	rcp, g, ok := m.invitedGroup(r.PathValue("token"))
+func (m *Model) extCopy(token string) (extCopy, error) {
+	rcp, g, ok := m.invitedGroup(token)
 	if !ok || !m.onList(g, rcp["person"]) {
 		return extCopy{}, access.Missing("that invitation is not here")
 	}
 	return extCopy{m: m, group: g, person: rcp["person"]}, nil
 }
 
-func (iv *Invitations) extWriting(r *http.Request) (extCopy, error) {
-	c, err := iv.extCopy(r)
-	if err != nil {
-		return c, err
-	}
-	if _, shown := c.m.Shown("PERSON").Get(c.person); !shown {
-		return extCopy{}, access.Missing("that invitation is not here")
-	}
-	return c, nil
+func (iv *Invitations) extCopy(r *http.Request) (extCopy, error) {
+	return iv.s.Model().extCopy(r.PathValue("token"))
 }
 
-func (iv *Invitations) extAnswering(r *http.Request) (extCopy, error) {
-	c, err := iv.extWriting(r)
-	if err != nil {
-		return c, err
+func (c extCopy) mayWrite() error {
+	if _, shown := c.m.Shown("PERSON").Get(c.person); !shown {
+		return access.Missing("that invitation is not here")
+	}
+	return nil
+}
+
+func (c extCopy) mayAnswer() error {
+	if err := c.mayWrite(); err != nil {
+		return err
 	}
 	if c.group["rsvp_style"] == "party" {
-		return extCopy{}, access.Forbidden("use the RSVP on the invitation")
+		return access.Forbidden("use the RSVP on the invitation")
 	}
 	if c.group["kind"] == "event" && passed(c.group, time.Now()) {
-		return extCopy{}, access.Forbidden("this event has passed")
+		return access.Forbidden("this event has passed")
 	}
-	return c, nil
+	return nil
+}
+
+func (iv *Invitations) extWrite(r *http.Request, may func(extCopy) error, build func(extCopy, *pendingWrites) error) (extCopy, []string, error) {
+	asking, err := iv.extCopy(r)
+	if err != nil {
+		return extCopy{}, nil, err
+	}
+	ids, err := iv.write(r.Context(), asking.actor(), func(m *Model, w *pendingWrites) error {
+		c, err := m.extCopy(r.PathValue("token"))
+		if err != nil {
+			return err
+		}
+		if err := may(c); err != nil {
+			return err
+		}
+		return build(c, w)
+	})
+	return asking, ids, err
 }
 
 type extPerson struct {
@@ -333,15 +349,14 @@ func (m *Model) hasKids(g store.Row, questions []extQuestion) bool {
 }
 
 func (iv *Invitations) noteOpened(ctx context.Context, c extCopy) {
-	at := stamp(time.Now())
-	edit := Edit{Insert: "MEMBER", Row: map[string]any{"group": c.group["id"], "person": c.person, "opened": at}}
-	if row, ok := c.m.Table("MEMBER").Find(c.group["id"], c.person); ok {
-		if row["opened"] != "" {
-			return
-		}
-		edit = Edit{Set: row["id"], Cells: map[string]any{"opened": at}}
+	if c.m.openedBy(c.group, c.person) {
+		return
 	}
-	if _, err := iv.write(ctx, c.actor(), []Edit{edit}); err != nil {
+	_, err := iv.write(ctx, c.actor(), func(_ *Model, w *pendingWrites) error {
+		w.add(Edit{Insert: "MEMBER", Row: map[string]any{"group": c.group["id"], "person": c.person, "opened": stamp(time.Now())}})
+		return nil
+	})
+	if err != nil {
 		slog.ErrorContext(ctx, "invitations: opened not noted", "group", c.group["id"], "person", c.person, "error", err)
 	}
 }
@@ -352,24 +367,22 @@ type extAnswerAsk struct {
 }
 
 func (iv *Invitations) extAnswer(r *http.Request, ask extAnswerAsk) (serve.None, error) {
-	none := serve.None{}
-	c, err := iv.extAnswering(r)
+	c, _, err := iv.extWrite(r, extCopy.mayAnswer, func(c extCopy, w *pendingWrites) error {
+		if ask.Answer != "" && answerColumn(c.group, ask.Answer) == "" {
+			return access.Invalid("an answer is yes, no, maybe when offered, or blank, not %q", ask.Answer)
+		}
+		subject := cmp.Or(ask.Key, c.person)
+		if !slices.Contains(c.m.answersFor(c.group, c.person), subject) {
+			return access.Forbidden("you answer for yourself, your family and your guests")
+		}
+		w.edits = append(answerGroupEdits(c.group), c.m.answerEdits(c.group, subject, ask.Answer, c.person, time.Now())...)
+		return nil
+	})
 	if err != nil {
-		return none, err
+		return serve.None{}, err
 	}
-	if ask.Answer != "" && answerColumn(c.group, ask.Answer) == "" {
-		return none, access.Invalid("an answer is yes, no, maybe when offered, or blank, not %q", ask.Answer)
-	}
-	subject := cmp.Or(ask.Key, c.person)
-	if !slices.Contains(c.m.answersFor(c.group, c.person), subject) {
-		return none, access.Forbidden("you answer for yourself, your family and your guests")
-	}
-	edits := append(answerGroupEdits(c.group), c.m.answerEdits(c.group, subject, ask.Answer, c.person, time.Now())...)
-	if _, err := iv.write(r.Context(), c.actor(), edits); err != nil {
-		return none, err
-	}
-	slog.InfoContext(r.Context(), "invitations: answered from outside", "person", c.person, "for", subject, "group", c.group["id"], "answer", ask.Answer)
-	return none, nil
+	slog.InfoContext(r.Context(), "invitations: answered from outside", "person", c.person, "for", cmp.Or(ask.Key, c.person), "group", c.group["id"], "answer", ask.Answer)
+	return serve.None{}, nil
 }
 
 type extGuestAsk struct {
@@ -379,29 +392,33 @@ type extGuestAsk struct {
 }
 
 func (iv *Invitations) extGuest(r *http.Request, ask extGuestAsk) (serve.None, error) {
-	none := serve.None{}
-	c, err := iv.extAnswering(r)
-	if err != nil {
-		return none, err
+	c, ids, err := iv.extWrite(r, extCopy.mayAnswer, func(c extCopy, w *pendingWrites) error {
+		return c.bringGuest(r.Context(), w, ask)
+	})
+	if err != nil || len(ids) == 0 {
+		return serve.None{}, err
 	}
-	m := c.m
-	may, err := m.guestsMayInvite(r.Context(), c.group, c.person, time.Now())
+	slog.InfoContext(r.Context(), "invitations: guest brought from outside", "person", c.person, "group", c.group["id"])
+	return serve.None{}, nil
+}
+
+func (c extCopy) bringGuest(ctx context.Context, w *pendingWrites, ask extGuestAsk) error {
+	m, g, at := c.m, c.group, time.Now()
+	may, err := m.guestsMayInvite(ctx, g, c.person, at)
 	if err != nil {
-		return none, err
+		return err
 	}
 	if !may {
-		return none, access.Forbidden("the hosts add the guests to this one")
+		return access.Forbidden("the hosts add the guests to this one")
 	}
 	name := strings.Join(strings.Fields(ask.Name), " ")
 	address := mail.Normalize(ask.Email)
 	if name == "" {
-		return none, access.Invalid("a guest needs a name")
+		return access.Invalid("a guest needs a name")
 	}
 	if address != "" && !mail.IsAddress(address) {
-		return none, access.Invalid("%q is not an address", ask.Email)
+		return access.Invalid("%q is not an address", ask.Email)
 	}
-	at := time.Now()
-	edits := []Edit{}
 	guest := ""
 	if address != "" {
 		if row, ok := m.Table("PERSON_EMAIL").Find(address, "Yes"); ok {
@@ -409,41 +426,34 @@ func (iv *Invitations) extGuest(r *http.Request, ask extGuestAsk) (serve.None, e
 		}
 	}
 	if guest == "" {
-		edits = guestPersonEdits("guest", name, address, ask.Child)
+		w.edits = guestPersonEdits("guest", name, address, ask.Child)
 		guest = "@guest"
-	} else if m.onList(c.group, guest) {
-		return none, nil
+	} else if m.onList(g, guest) {
+		return nil
 	}
-	join := guestMembership(c.group, c.person, Edit{Insert: "MEMBER", Row: map[string]any{"group": c.group["id"], "person": guest, "member": "yes", "guest_of": c.person, "added_by": c.person, "added": stamp(at)}})
-	if row, ok := m.Table("MEMBER").Find(c.group["id"], guest); ok && c.group["kind"] == "activity" {
-		ownGuest := row["guest_of"] == c.person
-		if row["member"] == "excluded" || row["invited"] == "excluded" && !ownGuest {
-			return none, access.Forbidden("the hosts kept this person off the guest list")
+	join := guestMembership(g, c.person, Edit{Insert: "MEMBER", Row: map[string]any{"group": g["id"], "person": guest, "member": "yes", "guest_of": c.person, "added_by": c.person, "added": stamp(at)}})
+	if row, ok := m.Table("MEMBER").Find(g["id"], guest); ok {
+		removed := row["member"] == "cancelled"
+		if g["kind"] == "activity" {
+			removed = row["invited"] == "excluded"
 		}
-		join.Set, join.Insert, join.Cells, join.Row = row["id"], "", join.Row, nil
-		delete(join.Cells, "group")
-		delete(join.Cells, "person")
-	}
-	if row, ok := m.Table("MEMBER").Find(c.group["id"], guest); ok && c.group["kind"] != "activity" {
-		if row["member"] == "excluded" || row["member"] == "cancelled" && row["guest_of"] != c.person {
-			return none, access.Forbidden("the hosts kept this person off the guest list")
+		if row["member"] == "excluded" || removed && row["guest_of"] != c.person {
+			return access.Forbidden("the hosts kept this person off the guest list")
 		}
-		if row["member"] == "cancelled" {
-			join = guestMembership(c.group, c.person, Edit{Set: row["id"], Cells: map[string]any{"member": "yes"}})
+		switch {
+		case g["kind"] == "activity":
+			join.Set, join.Insert, join.Cells, join.Row = row["id"], "", join.Row, nil
+			delete(join.Cells, "group")
+			delete(join.Cells, "person")
+		case removed:
+			join = guestMembership(g, c.person, Edit{Set: row["id"], Cells: map[string]any{"member": "yes"}})
 		}
 	}
-	edits = append(edits, join)
-	sending := []string{}
-	if address != "" && m.copiesOf(c.group["id"])[guest] == nil {
-		edits = append(edits, invitationEdits(c.group["id"], c.person, "invitation", []string{guest}, at)...)
-		sending = append(sending, guest)
+	w.add(join)
+	if address == "" || m.copiesOf(g["id"])[guest] != nil {
+		return nil
 	}
-	_, err = iv.writeGuests(r.Context(), c.actor(), edits, c.group["id"], c.person, sending, nil, len(sending))
-	if err != nil {
-		return none, err
-	}
-	slog.InfoContext(r.Context(), "invitations: guest brought from outside", "person", c.person, "group", c.group["id"])
-	return none, nil
+	return m.sendInvitation(w, g["id"], c.person, "invitation", []string{guest}, true, at)
 }
 
 type extRemoveGuestAsk struct {
@@ -451,24 +461,26 @@ type extRemoveGuestAsk struct {
 }
 
 func (iv *Invitations) extRemoveGuest(r *http.Request, ask extRemoveGuestAsk) (serve.None, error) {
-	c, err := iv.extAnswering(r)
+	asking, err := iv.extCopy(r)
 	if err != nil {
 		return serve.None{}, err
 	}
-	_, err = iv.s.Transact(r.Context(), c.actor(), func(tx *store.Tx[Model]) error {
-		m := iv.s.In(tx)
-		recipient, g, ok := m.invitedGroup(r.PathValue("token"))
-		if !ok {
-			return access.Missing("no invitation")
-		}
-		row, ok := m.Table("MEMBER").Find(g["id"], ask.Key)
-		if !ok || row["guest_of"] != recipient["person"] {
-			return access.Missing("no guest of yours %s", ask.Key)
-		}
-		if _, err := stageEdits(iv.s, tx, serverEnv(invitationsJob, time.Now()), m.clearAnswerEdits(g, ask.Key), "remove guest answers"); err != nil {
+	_, err = iv.s.Transact(r.Context(), asking.actor(), func(tx *store.Tx[Model]) error {
+		c, err := iv.s.In(tx).extCopy(r.PathValue("token"))
+		if err != nil {
 			return err
 		}
-		_, err := stageGuestRemoval(iv.s, tx, Env{Viewer: recipient["person"], Now: time.Now()}, g, ask.Key)
+		if err := c.mayAnswer(); err != nil {
+			return err
+		}
+		row, ok := c.m.Table("MEMBER").Find(c.group["id"], ask.Key)
+		if !ok || row["guest_of"] != c.person {
+			return access.Missing("no guest of yours %s", ask.Key)
+		}
+		if _, err := stageEdits(iv.s, tx, serverEnv(invitationsJob, time.Now()), c.m.clearAnswerEdits(c.group, ask.Key), "remove guest answers"); err != nil {
+			return err
+		}
+		_, err = stageGuestRemoval(iv.s, tx, Env{Viewer: c.person, Now: time.Now()}, c.group, ask.Key)
 		return err
 	})
 	return serve.None{}, err
@@ -546,31 +558,29 @@ func (iv *Invitations) replies(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	msg, _ := m.Table("MESSAGE").Get(rcp["message"])
-	g, ok := m.Table("GROUP").Get(msg["group"])
-	if !ok {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-	if g["rsvp_style"] == "party" {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-	if g["kind"] == "event" && passed(g, time.Now()) {
-		log.InfoContext(r.Context(), "invitations: reply after the event", "person", person, "group", g["id"])
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-	if m.keptOff(g, person) {
-		log.InfoContext(r.Context(), "invitations: reply from someone taken off the list", "person", person, "group", g["id"])
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-	edits := append(answerGroupEdits(g), m.answerEdits(g, person, answer, person, time.Now())...)
-	if _, err := iv.write(r.Context(), access.Actor{Email: from}, edits); err != nil {
+	log = log.With("person", person, "group", msg["group"], "answer", answer)
+	ids, err := iv.write(r.Context(), access.Actor{Email: from}, func(m *Model, w *pendingWrites) error {
+		g, ok := m.Table("GROUP").Get(msg["group"])
+		switch {
+		case !ok || g["rsvp_style"] == "party":
+			return nil
+		case g["kind"] == "event" && passed(g, time.Now()):
+			log.InfoContext(r.Context(), "invitations: reply after the event")
+			return nil
+		case m.keptOff(g, person):
+			log.InfoContext(r.Context(), "invitations: reply from someone taken off the list")
+			return nil
+		}
+		w.edits = append(answerGroupEdits(g), m.answerEdits(g, person, answer, person, time.Now())...)
+		return nil
+	})
+	if err != nil {
 		log.ErrorContext(r.Context(), "invitations: reply not recorded", "error", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	log.InfoContext(r.Context(), "invitations: answered by reply", "person", person, "group", g["id"], "answer", answer)
+	if len(ids) > 0 {
+		log.InfoContext(r.Context(), "invitations: answered by reply")
+	}
 	w.WriteHeader(http.StatusOK)
 }

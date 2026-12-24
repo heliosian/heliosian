@@ -256,11 +256,16 @@ func (c *Checkout) open(ctx context.Context, ids []string, back, link string) (s
 	if err != nil {
 		return "", err
 	}
-	edits := []Edit{}
-	for _, id := range paying {
-		edits = append(edits, Edit{Set: id, Cells: map[string]any{"stripe_checkout": session.ID}})
-	}
-	if _, err := serverWrite(ctx, c.s, stripeSystem, edits); err != nil {
+	_, err = serverBuild(ctx, c.s, stripeSystem, func(m *Model, w *pendingWrites) error {
+		if len(m.owedRows(paying)) < len(paying) {
+			return access.Refuse(http.StatusConflict, "One of these has just been paid or cancelled. Open the link again for what's left.")
+		}
+		for _, id := range paying {
+			w.add(Edit{Set: id, Cells: map[string]any{"stripe_checkout": session.ID}})
+		}
+		return nil
+	})
+	if err != nil {
 		return "", err
 	}
 	slog.InfoContext(ctx, "checkout: opened", "session", session.ID, "payments", len(paying))
@@ -407,8 +412,17 @@ func (c *Checkout) event(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *Checkout) settle(ctx context.Context, e stripe.Event) error {
-	m := c.s.Model()
-	edits := []Edit{}
+	ids, err := serverBuild(ctx, c.s, stripeSystem, func(m *Model, w *pendingWrites) error {
+		return m.settle(ctx, w, e)
+	})
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	slog.InfoContext(ctx, "checkout: marked paid", "event", e.ID, "type", e.Type, "payments", len(ids))
+	return nil
+}
+
+func (m *Model) settle(ctx context.Context, w *pendingWrites, e stripe.Event) error {
 	switch e.Type {
 	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
 		var session stripe.Session
@@ -428,7 +442,7 @@ func (c *Checkout) settle(ctx context.Context, e stripe.Event) error {
 			case row["status"] == "paid" || row["status"] == "cancelled":
 				slog.ErrorContext(ctx, "checkout: paid for a payment already paid or cancelled; refund it", "session", session.ID, "payment", id, "status", row["status"], "before", cmp.Or(row["stripe_checkout"], row["stripe_invoice"]))
 			default:
-				edits = append(edits, Edit{Set: id, Cells: map[string]any{"status": "paid", "stripe_checkout": session.ID}})
+				w.add(Edit{Set: id, Cells: map[string]any{"status": "paid", "stripe_checkout": session.ID}})
 			}
 		}
 	case "checkout.session.async_payment_failed":
@@ -438,7 +452,7 @@ func (c *Checkout) settle(ctx context.Context, e stripe.Event) error {
 		}
 		for _, id := range metadataPayments(session.Metadata) {
 			if row, ok := m.Table("PAYMENT").Get(id); ok && row["status"] == "" && row["stripe_checkout"] == session.ID {
-				edits = append(edits, Edit{Set: id, Cells: map[string]any{"stripe_checkout": ""}})
+				w.add(Edit{Set: id, Cells: map[string]any{"stripe_checkout": ""}})
 			}
 		}
 	case "invoice.paid":
@@ -448,16 +462,9 @@ func (c *Checkout) settle(ctx context.Context, e stripe.Event) error {
 		}
 		for _, row := range m.Table("PAYMENT").All() {
 			if invoice.ID != "" && row["stripe_invoice"] == invoice.ID && (row["status"] == "" || row["status"] == "requested") {
-				edits = append(edits, Edit{Set: row["id"], Cells: map[string]any{"status": "paid"}})
+				w.add(Edit{Set: row["id"], Cells: map[string]any{"status": "paid"}})
 			}
 		}
 	}
-	if len(edits) == 0 {
-		return nil
-	}
-	if _, err := serverWrite(ctx, c.s, stripeSystem, edits); err != nil {
-		return err
-	}
-	slog.InfoContext(ctx, "checkout: marked paid", "event", e.ID, "type", e.Type, "payments", len(edits))
 	return nil
 }

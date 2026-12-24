@@ -5,7 +5,7 @@ import {myFamily} from '../families.js';
 import {personByKey, photoOrInitials, personPhotoUrl, roleWithPronouns, gradeChain} from '../people.js';
 import {familyPhotoNeedsUpdate, staleItems, todoChecklist} from '../stale.js';
 import {saveCells, editPencil, fieldEditor, uploadIcon, uploadPhoto, pronounceEditor} from '../edit.js';
-import {cropBadge, cropped, familyPhotoMenu, togglePhotoMenu} from '../photos.js';
+import {cropBadge, cropped, photoMenu, togglePhotoMenu} from '../photos.js';
 import {openPhotoLightbox} from '/crop.js';
 import {fromURL, peopleCrumbs, listedFrom, breadcrumbs} from '../crumbs.js';
 import {render, notFound, trail} from '/router.js';
@@ -69,7 +69,7 @@ export function familyCard(p, family) {
       photoWrap.append(cropBadge());
     }
     if (editable) {
-      const menu = familyPhotoMenu(photo, status);
+      const menu = photoMenu([photo], () => photo, false, false, status);
       img.addEventListener('click', () => togglePhotoMenu(menu));
       photoWrap.append(img, menu);
     } else {
@@ -182,7 +182,7 @@ export function familyPage(key) {
       wrap.append(cropBadge());
     }
     if (editable) {
-      const menu = familyPhotoMenu(photo, status);
+      const menu = photoMenu([photo], () => photo, false, false, status);
       img.addEventListener('click', () => togglePhotoMenu(menu));
       wrap.append(img, menu);
     } else {

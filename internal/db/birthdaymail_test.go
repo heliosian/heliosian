@@ -11,7 +11,8 @@ import (
 )
 
 type sharedRows struct {
-	rows []map[string]string
+	rows    []map[string]string
+	copying func()
 }
 
 func (s *sharedRows) Insert(app, table string, rows []map[string]string) error {
@@ -26,6 +27,9 @@ func (s *sharedRows) Insert(app, table string, rows []map[string]string) error {
 		}
 	}
 	s.rows = append(s.rows, rows...)
+	if s.copying != nil {
+		s.copying()
+	}
 	return nil
 }
 
@@ -129,5 +133,31 @@ func TestTheWeeksIssueIsCopiedForTheNewsletterOnce(t *testing.T) {
 	bm.pass(context.Background(), at(t, "2026-10-23 01:30"))
 	if len(shared.rows) != 1 {
 		t.Errorf("a second pass copied again: %v", shared.rows)
+	}
+}
+
+func TestACharityChosenAsTheWeekIsCopiedIsKept(t *testing.T) {
+	const record, chosen = "bdy00000000005", "chr00000000002"
+	for _, recorded := range []bool{true, false} {
+		s, bm, _, shared := birthdayMailer(t)
+		was, _ := s.Model().Table("BIRTHDAY_YEAR").Get(record)
+		if was["charity"] != "" {
+			t.Fatal("the sample's year already has a charity")
+		}
+		if !recorded {
+			apply(t, s, []Edit{{Delete: record}})
+		}
+		choice := Edit{Set: record, Cells: map[string]any{"charity": chosen, "note": "For the food bank"}}
+		if !recorded {
+			choice = Edit{Insert: "BIRTHDAY_YEAR", Row: map[string]any{"person": was["person"], "year": was["year"], "charity": chosen, "note": "For the food bank"}}
+		}
+		shared.copying = func() { apply(t, s, []Edit{choice}) }
+		bm.pass(context.Background(), at(t, "2026-10-23 00:30"))
+		if len(shared.rows) != 1 {
+			t.Fatalf("copied %v", shared.rows)
+		}
+		if y, _ := s.Model().Table("BIRTHDAY_YEAR").Find(was["person"], was["year"]); y["charity"] != chosen || y["note"] != "For the food bank" || y["published"] == "" {
+			t.Errorf("with a year already recorded %v, the choice made as the week was copied reads %v", recorded, y)
+		}
 	}
 }

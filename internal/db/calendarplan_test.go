@@ -1,6 +1,7 @@
 package db
 
 import (
+	"fmt"
 	"maps"
 	"strings"
 	"testing"
@@ -157,12 +158,48 @@ func TestGooglePlan(t *testing.T) {
 	}
 }
 
+func matchedNow(rows CalendarRows, v *Vocabulary, it CalendarItem, into string) map[string]googleMatch {
+	return map[string]googleMatch{it.Key: {into: into, asked: newCalendarPlan(rows, v).matchHash(it)}}
+}
+
+func TestAnActivityChangedWhileClaudeAnswersIsAskedAboutAgain(t *testing.T) {
+	const night = "grp00000000512"
+	google := GoogleEvent{CalendarItem: CalendarItem{Key: "inight@google", Title: "International Night!", Start: "2027-02-05 17:00", End: "2027-02-05 21:00"}}
+	feed := []GoogleEvent{google}
+	from, to := feedWindow(testNow)
+	classified := map[string]Classification{google.Key: {Classrooms: []string{hummingbirds}, Who: "families"}}
+	for _, answer := range []string{"", night} {
+		for _, held := range []bool{false, true} {
+			t.Run(fmt.Sprintf("into %q, held %v", answer, held), func(t *testing.T) {
+				s, _, _ := calendarSample(t)
+				v, err := NewVocabulary(s.Model().calendarRows())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if held {
+					apply(t, s, GooglePlan(s.Model().calendarRows(), v, feed, from, to, classified, nil))
+				}
+				matched := matchedNow(s.Model().calendarRows(), v, google.CalendarItem, answer)
+				apply(t, s, []Edit{{Set: night, Cells: map[string]any{"name": "International Night of Food"}}})
+				apply(t, s, GooglePlan(s.Model().calendarRows(), v, feed, from, to, classified, matched))
+				sources := sourcesKeyed(s.Model(), google.Key)
+				if len(sources) != 1 || sources[0]["group"] == night {
+					t.Fatalf("an answer about an activity since changed was used: %v", sources)
+				}
+				if again := GoogleToMatch(s.Model().calendarRows(), v, feed); len(again) != 1 {
+					t.Fatalf("the event is not asked about again: %v", again)
+				}
+			})
+		}
+	}
+}
+
 func TestAGoogleEventMergesIntoTheActivityItIs(t *testing.T) {
 	const night = "grp00000000512"
 	s, _, _ := calendarSample(t)
 	from, to := feedWindow(testNow)
 	google := GoogleEvent{CalendarItem: CalendarItem{Key: "inight@google", Title: "International Night!", Start: "2027-02-05 17:00", End: "2027-02-05 21:00"}}
-	sync := func(feed []GoogleEvent, matched map[string]string) {
+	sync := func(feed []GoogleEvent, into *string) {
 		t.Helper()
 		rows := s.Model().calendarRows()
 		v, err := NewVocabulary(rows)
@@ -172,6 +209,10 @@ func TestAGoogleEventMergesIntoTheActivityItIs(t *testing.T) {
 		classified := map[string]Classification{}
 		for _, it := range GoogleToClassify(rows, v, feed) {
 			classified[it.Key] = Classification{Classrooms: []string{hummingbirds}, Who: "families"}
+		}
+		matched := map[string]googleMatch{}
+		if into != nil {
+			matched = matchedNow(rows, v, google.CalendarItem, *into)
 		}
 		apply(t, s, GooglePlan(rows, v, feed, from, to, classified, matched))
 	}
@@ -186,7 +227,7 @@ func TestAGoogleEventMergesIntoTheActivityItIs(t *testing.T) {
 		return keys
 	}
 
-	sync([]GoogleEvent{google}, map[string]string{google.Key: ""})
+	sync([]GoogleEvent{google}, new(""))
 	event := sourcesKeyed(s.Model(), google.Key)[0]["group"]
 	if g, _ := s.Model().Table("GROUP").Get(event); g["kind"] != "event" {
 		t.Fatalf("an unmatched event made %v", g)
@@ -205,7 +246,7 @@ func TestAGoogleEventMergesIntoTheActivityItIs(t *testing.T) {
 		t.Fatalf("a changed activity on the event's date asks nothing again: %v", keys)
 	}
 
-	sync([]GoogleEvent{google}, map[string]string{google.Key: night})
+	sync([]GoogleEvent{google}, new(night))
 	m := s.Model()
 	if m.Has(event) {
 		t.Fatalf("the event %s outlived its merge into the activity", event)
@@ -245,7 +286,7 @@ func TestANewGoogleEventJoinsItsActivity(t *testing.T) {
 	rows := s.Model().calendarRows()
 	v, _ := NewVocabulary(rows)
 	before := len(eventsOf(s.Model(), false))
-	apply(t, s, GooglePlan(rows, v, []GoogleEvent{google}, from, to, map[string]Classification{google.Key: {Classrooms: []string{hummingbirds}, Who: "families"}}, map[string]string{google.Key: night}))
+	apply(t, s, GooglePlan(rows, v, []GoogleEvent{google}, from, to, map[string]Classification{google.Key: {Classrooms: []string{hummingbirds}, Who: "families"}}, matchedNow(rows, v, google.CalendarItem, night)))
 	if n := len(eventsOf(s.Model(), false)) - before; n != 0 {
 		t.Fatalf("a matched event made %d events", n)
 	}

@@ -36,7 +36,7 @@ export function cropBadge() {
   return badge;
 }
 
-export function photoMenu(photos, getPhoto, editing, status) {
+export function photoMenu(photos, getPhoto, editing, square, status) {
   const menu = el('div', 'photo-menu');
   menu.hidden = true;
   menu.rebuild = () => {
@@ -66,33 +66,10 @@ export function photoMenu(photos, getPhoto, editing, status) {
       });
     }
     if (photo.reencode) {
-      item('crop', 'Crop photo', () => openCropTool(fullOf(photo), true, box => cropPhoto(photo, box, status)));
+      item('crop', 'Crop photo', () => openCropTool(fullOf(photo), square, box => cropPhoto(photo, box, status)));
     }
   };
   menu.rebuild();
-  return menu;
-}
-
-export function familyPhotoMenu(photo, status) {
-  const menu = el('div', 'photo-menu');
-  menu.hidden = true;
-  // togglePhotoMenu calls rebuild on every open; a family's items never change.
-  menu.rebuild = () => {};
-  const item = (iconName, label, action) => {
-    const btn = el('button', 'photo-menu-item');
-    btn.type = 'button';
-    btn.append(svg(iconName), el('span', '', label));
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      menu.hidden = true;
-      action();
-    });
-    menu.append(btn);
-  };
-  item('eye', 'View photo', () => openPhotoLightbox(fullOf(photo)));
-  if (photo.reencode) {
-    item('crop', 'Crop photo', () => openCropTool(fullOf(photo), false, box => cropPhoto(photo, box, status)));
-  }
   return menu;
 }
 

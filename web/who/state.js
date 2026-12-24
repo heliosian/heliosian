@@ -87,11 +87,15 @@ export function groupKeyOf(name) {
   return Object.keys(all).find(key => all[key].id === name || all[key].groupSlug.toLowerCase() === lower) || '';
 }
 
+function listOf(g, more) {
+  return {key: listKey(g.id), id: g.id, name: g.name, kind: listKinds[g.kind] || 'group', slug: g.slug || g.id, groupSlug: g.slug || '', group: g, rsvp: g.rsvp_yes || '', run: false, member: false, start: '', people: null, guests: [], ...more};
+}
+
 export async function openGroup(name) {
   const column = /^grp[0-9A-Za-z]{11}$/.test(name) ? 'id' : 'slug';
   const answer = await q(`(from GROUP (where (= ${column} ${JSON.stringify(name)}) (!= status "closed")))`);
   for (const g of rowsOf(answer, 'GROUP')) {
-    opened[listKey(g.id)] = {key: listKey(g.id), id: g.id, name: g.name, kind: listKinds[g.kind] || 'group', slug: g.slug || g.id, groupSlug: g.slug || '', group: g, rsvp: g.rsvp_yes || '', run: false, member: false, start: '', people: null, guests: []};
+    opened[listKey(g.id)] = listOf(g);
   }
 }
 
@@ -297,21 +301,7 @@ function loadLists(managed, joined, mineAnswer) {
       continue;
     }
     const dated = datedFrom(g, groups);
-    lists[listKey(g.id)] = {
-      key: listKey(g.id),
-      id: g.id,
-      name: g.name,
-      kind: listKinds[g.kind] || 'group',
-      slug: g.slug || g.id,
-      groupSlug: g.slug || '',
-      group: g,
-      rsvp: g.rsvp_yes || '',
-      run: running.has(g.id),
-      member: mine.has(g.id),
-      start: dated ? dated.start : '',
-      people: null,
-      guests: [],
-    };
+    lists[listKey(g.id)] = listOf(g, {run: running.has(g.id), member: mine.has(g.id), start: dated ? dated.start : ''});
   }
   for (const g of room) {
     const gradeband = groupById[g.parent];
@@ -325,7 +315,7 @@ function loadLists(managed, joined, mineAnswer) {
         }
       }
     }
-    lists[listKey(g.id)] = {key: listKey(g.id), id: g.id, name: `${gradeband.name} Families`, kind: 'room', slug: '', groupSlug: g.slug || '', group: g, rsvp: '', run: true, member: true, start: '', people: [...ids], guests: []};
+    lists[listKey(g.id)] = listOf(g, {name: `${gradeband.name} Families`, kind: 'room', slug: '', rsvp: '', run: true, member: true, people: [...ids]});
   }
 }
 

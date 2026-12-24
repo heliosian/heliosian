@@ -170,59 +170,56 @@ func TestActivityBringerRestorationKeepsTheirLink(t *testing.T) {
 	}
 }
 
-func TestActivityRestorationRechecksCurrentAuthority(t *testing.T) {
-	const host = "per00000020001"
+func TestActivityRestorationFollowsAHostsRemovalMadeAsItArrives(t *testing.T) {
 	for _, path := range []string{"add-guests", "outside"} {
 		t.Run(path, func(t *testing.T) {
 			h := newInviteHarness(t)
+			h.setup([]Edit{{Set: h.event, Cells: map[string]any{"kind": "activity", "eligible": "", "guests_invited_by": "grp00000000004"}}})
+			if rec := h.do(maya, http.MethodPost, "/api/do/add-guests", map[string]any{"group": h.event, "send": true, "people": []map[string]string{{"person": parent}}}); rec.Code != http.StatusOK {
+				t.Fatalf("invite the bringer: %d %s", rec.Code, rec.Body)
+			}
 			ids := h.setup([]Edit{
-				{Set: h.event, Cells: map[string]any{"kind": "activity", "eligible": "", "guests_invited_by": "grp00000000004"}},
-				{Insert: "MEMBER", Row: map[string]any{"group": h.event, "person": guest, "invited": "excluded", "guest_of": parent}},
-				{Insert: "MEMBER", Row: map[string]any{"group": h.group()["managed_by"], "person": host, "member": "yes"}},
+				{Insert: "PERSON", As: "pat", Row: map[string]any{"source": "guest", "name_long_override": "Coach Pat"}},
+				{Insert: "PERSON_EMAIL", Row: map[string]any{"person": "@pat", "address": "coach@example.net", "primary": true, "source": "guest"}},
+				{Insert: "MEMBER", Row: map[string]any{"group": h.event, "person": "@pat", "invited": "excluded", "guest_of": parent}},
 			})
-			stale := h.s.Model()
-			row, _ := stale.Table("MEMBER").Get(ids[1])
-			g, _ := stale.Table("GROUP").Get(h.event)
-			joined := guestMembership(g, parent, Edit{Set: row["id"], Cells: map[string]any{"member": "yes", "guest_of": parent, "added_by": parent}})
-			if _, err := Write(t.Context(), h.s, access.Actor{Email: maya}, Env{Viewer: staff, Now: testNow}, Batch{Batch: []Edit{{Set: row["id"], Cells: map[string]any{"invited": "excluded", "guest_of": ""}}}}); err != nil {
-				t.Fatalf("host removes the guest during restoration: %v", err)
+			restore := func(as string) func() int {
+				return func() int {
+					return h.do(as, http.MethodPost, "/api/do/add-guests", map[string]any{"group": h.event, "people": []map[string]string{{"name": "Coach Pat", "email": "coach@example.net"}}}).Code
+				}
 			}
-			iv := &Invitations{s: h.s}
-			var err error
-			if path == "add-guests" {
-				_, err = iv.addGuests(t.Context(), stale, Env{Viewer: parent, Now: testNow}, access.Actor{Email: rowan}, addGuestsAsk{Group: h.event, People: []guestAsk{{Person: guest}}})
-			} else {
-				_, err = iv.writeGuests(t.Context(), access.Actor{Email: rowan}, []Edit{joined}, h.event, parent, nil, nil, 0)
+			bring := restore(rowan)
+			if path == "outside" {
+				bring = func() int {
+					return h.do("", http.MethodPost, "/open/ext/"+h.copyOf(parent)["token"]+"/guest", map[string]string{"name": "Coach Pat", "email": "coach@example.net"}).Code
+				}
 			}
-			if err == nil {
-				t.Fatal("stale bringer authority undid the host's removal")
+			code := atOnce(t, h.s, []Edit{{Set: ids[2], Cells: map[string]any{"guest_of": ""}}}, bring)[0]
+			current, _ := h.s.Model().Table("MEMBER").Get(ids[2])
+			if current["invited"] != "excluded" || current["guest_of"] != "" || h.s.Model().onList(h.group(), ids[0]) {
+				t.Fatalf("answered %d and undid the host's removal: %v", code, current)
 			}
-			t.Logf("restoration refused: %v", err)
-			current, _ := h.s.Model().Table("MEMBER").Get(row["id"])
-			if current["invited"] != "excluded" || current["guest_of"] != "" || h.s.Model().onList(h.group(), guest) {
-				t.Fatalf("the refused restoration changed the guest: %v", current)
-			}
-			if _, err := iv.addGuests(t.Context(), stale, Env{Viewer: host, Now: testNow}, access.Actor{Email: stale.addressOf(host)}, addGuestsAsk{Group: h.event, People: []guestAsk{{Person: guest}}}); err != nil {
-				t.Fatalf("the current host cannot restore from a stale snapshot: %v", err)
+			if code := restore(maya)(); code != http.StatusOK || !h.s.Model().onList(h.group(), ids[0]) {
+				t.Fatalf("the host restores the guest: %d", code)
 			}
 		})
 	}
 }
 
-func TestActivityRestorationPreservesConcurrentSignUp(t *testing.T) {
+func TestActivityRestorationKeepsASignUpMadeAsItArrives(t *testing.T) {
 	h := newInviteHarness(t)
 	ids := h.setup([]Edit{
 		{Set: h.event, Cells: map[string]any{"kind": "activity", "eligible": "", "guests_invited_by": "grp00000000004"}},
 		{Insert: "MEMBER", Row: map[string]any{"group": h.event, "person": guest, "member": "excluded", "invited": "yes"}},
 	})
-	stale := h.s.Model()
-	h.setup([]Edit{{Set: ids[1], Cells: map[string]any{"member": "yes"}}})
-	iv := &Invitations{s: h.s}
-	if _, err := iv.addGuests(t.Context(), stale, Env{Viewer: staff, Now: testNow}, access.Actor{Email: maya}, addGuestsAsk{Group: h.event, People: []guestAsk{{Person: guest}}}); err == nil {
-		t.Fatal("a stale host restoration cancelled a concurrent volunteer sign-up")
+	restore := func() int {
+		return h.do(maya, http.MethodPost, "/api/do/add-guests", map[string]any{"group": h.event, "people": []map[string]string{{"person": guest}}}).Code
+	}
+	if code := atOnce(t, h.s, []Edit{{Set: ids[1], Cells: map[string]any{"member": "yes"}}}, restore)[0]; code != http.StatusOK {
+		t.Fatalf("restoring someone as they sign up: %d", code)
 	}
 	current, _ := h.s.Model().Table("MEMBER").Get(ids[1])
 	if current["member"] != "yes" || current["invited"] != "yes" {
-		t.Fatalf("the refused restoration changed the volunteer: %v", current)
+		t.Fatalf("the restoration changed the volunteer: %v", current)
 	}
 }

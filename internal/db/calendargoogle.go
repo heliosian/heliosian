@@ -353,14 +353,16 @@ func (w *CalendarWatcher) sync(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	edits := GooglePlan(rows, v, feed, from, to, classified, matched)
-	if len(edits) == 0 {
+	ids, err := serverBuild(ctx, w.s, calendarJob, func(m *Model, w *pendingWrites) error {
+		w.edits = GooglePlan(m.calendarRows(), v, feed, from, to, classified, matched)
 		return nil
-	}
-	if _, err := serverWrite(ctx, w.s, calendarJob, edits); err != nil {
+	})
+	if err != nil {
 		return fmt.Errorf("write the calendar: %w", err)
 	}
-	slog.InfoContext(ctx, "calendar import: written", "edits", len(edits))
+	if len(ids) > 0 {
+		slog.InfoContext(ctx, "calendar import: written", "edits", len(ids))
+	}
 	return nil
 }
 
@@ -427,22 +429,21 @@ func (w *CalendarWatcher) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 }
 
 func (w *CalendarWatcher) ensureCounselingCategory(ctx context.Context) error {
-	everyone := ""
-	for _, g := range w.s.Model().Table("GROUP").All() {
-		if g["slug"] == "everyone" {
-			everyone = g["id"]
-		}
-		if g["kind"] == "category" && g["slug"] == counselingSlug {
+	_, err := serverBuild(ctx, w.s, calendarJob, func(m *Model, w *pendingWrites) error {
+		groups := m.Table("GROUP")
+		if g, ok := groups.Distinct("slug", counselingSlug); ok && g["kind"] == "category" {
 			return nil
 		}
-	}
-	if everyone == "" {
-		return fmt.Errorf("no everyone group")
-	}
-	_, err := serverWrite(ctx, w.s, calendarJob, []Edit{{Insert: "GROUP", Row: map[string]any{
-		"kind": "category", "name": CounselingCategory, "slug": counselingSlug, "default": true,
-		"description": "High school admissions, counseling, family presentations and deadlines for grades 5–8.",
-		"status":      "open", "visible_to": everyone,
-	}}})
+		everyone := m.slugGroup("everyone")
+		if everyone == "" {
+			return fmt.Errorf("no everyone group")
+		}
+		w.add(Edit{Insert: "GROUP", Row: map[string]any{
+			"kind": "category", "name": CounselingCategory, "slug": counselingSlug, "default": true,
+			"description": "High school admissions, counseling, family presentations and deadlines for grades 5–8.",
+			"status":      "open", "visible_to": everyone,
+		}})
+		return nil
+	})
 	return err
 }

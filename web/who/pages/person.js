@@ -111,7 +111,7 @@ export function personPage(key) {
     updateCropBadge(photos[0]);
     if (editable) {
       let current = photos[0];
-      const menu = photoMenu(photos, () => current, editing, status);
+      const menu = photoMenu(photos, () => current, editing, true, status);
       img.addEventListener('click', () => togglePhotoMenu(menu));
       wrap.append(menu);
       onHeroPreview = photo => {

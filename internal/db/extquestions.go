@@ -111,31 +111,26 @@ func (m *Model) replyEdits(question, person, family, value, by, at string) []Edi
 }
 
 func (iv *Invitations) extReply(r *http.Request, ask extReply) (serve.None, error) {
-	none := serve.None{}
-	c, err := iv.extAnswering(r)
-	if err != nil {
-		return none, err
-	}
-	q, ok := c.m.Table("QUESTION").Get(ask.Question)
-	if !ok || q["group"] != c.group["id"] {
-		return none, access.Missing("that question is not on this invitation")
-	}
-	switch {
-	case q["asked"] == "household":
-		family, ok := c.m.familyOf(c.person)
-		if ask.Person != "" || !ok || ask.Family != family["id"] {
-			return none, access.Forbidden("a question for the family is answered once, for your own family")
+	c, ids, err := iv.extWrite(r, extCopy.mayAnswer, func(c extCopy, w *pendingWrites) error {
+		q, ok := c.m.Table("QUESTION").Get(ask.Question)
+		if !ok || q["group"] != c.group["id"] {
+			return access.Missing("that question is not on this invitation")
 		}
-	case ask.Family != "" || !slices.Contains(c.m.answersFor(c.group, c.person), ask.Person):
-		return none, access.Forbidden("you answer for yourself, your family and your guests")
+		switch {
+		case q["asked"] == "household":
+			family, ok := c.m.familyOf(c.person)
+			if ask.Person != "" || !ok || ask.Family != family["id"] {
+				return access.Forbidden("a question for the family is answered once, for your own family")
+			}
+		case ask.Family != "" || !slices.Contains(c.m.answersFor(c.group, c.person), ask.Person):
+			return access.Forbidden("you answer for yourself, your family and your guests")
+		}
+		w.edits = c.m.replyEdits(q["id"], ask.Person, ask.Family, ask.Value, c.person, stamp(time.Now()))
+		return nil
+	})
+	if err != nil || len(ids) == 0 {
+		return serve.None{}, err
 	}
-	edits := c.m.replyEdits(q["id"], ask.Person, ask.Family, ask.Value, c.person, stamp(time.Now()))
-	if len(edits) == 0 {
-		return none, nil
-	}
-	if _, err := iv.write(r.Context(), c.actor(), edits); err != nil {
-		return none, err
-	}
-	slog.InfoContext(r.Context(), "invitations: question answered from outside", "person", c.person, "question", q["id"])
-	return none, nil
+	slog.InfoContext(r.Context(), "invitations: question answered from outside", "person", c.person, "question", ask.Question)
+	return serve.None{}, nil
 }

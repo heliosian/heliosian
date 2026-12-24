@@ -87,8 +87,7 @@ func (iv *Invitations) pass(ctx context.Context) {
 	iv.fillAnswerGroups(ctx)
 	iv.dropDeclined(ctx)
 	iv.closeStopped(ctx)
-	iv.autoInvite(ctx)
-	iv.autoRemind(ctx)
+	iv.autoMail(ctx, time.Now())
 	iv.sendQueued(ctx)
 }
 
@@ -111,35 +110,6 @@ func (iv *Invitations) fillAnswerGroups(ctx context.Context) {
 			continue
 		}
 		slog.InfoContext(ctx, "invitations: answer groups made", "group", g["id"])
-	}
-}
-
-func (iv *Invitations) autoInvite(ctx context.Context) {
-	m := iv.s.Model()
-	now := time.Now()
-	for _, g := range m.Table("GROUP").All() {
-		if g["auto_invite"] != "Yes" || !slices.Contains(guestListKinds, g["kind"]) || g["status"] != "open" || m.ended(g, now) {
-			continue
-		}
-		if len(m.pendingOf(g["id"])) == 0 {
-			continue
-		}
-		invited := 0
-		_, err := serverBuild(ctx, iv.s, invitationsJob, func(m *Model, w *pendingWrites) error {
-			g, ok := m.Table("GROUP").Get(g["id"])
-			pending := m.pendingOf(g["id"])
-			if !ok || len(pending) == 0 {
-				return nil
-			}
-			invited = len(pending)
-			w.edits = append(answerGroupEdits(g), invitationEdits(g["id"], "", "invitation", pending, now)...)
-			return nil
-		})
-		if err != nil {
-			slog.ErrorContext(ctx, "invitations: auto-invite not recorded", "group", g["id"], "error", err)
-			continue
-		}
-		slog.InfoContext(ctx, "invitations: newcomers invited", "group", g["id"], "people", invited)
 	}
 }
 

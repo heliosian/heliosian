@@ -1218,8 +1218,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .day-peek-date { font-family: Montserrat, Roboto, sans-serif; font-size: 15px; font-weight: 700; }
 
-.day-peek-empty { font-size: 13px; color: var(--muted); }
-
 /* The plan in the card: the rail's, at the card's width. */
 .day-peek .plan-card { padding: 8px 12px 10px 16px; }
 
@@ -1240,8 +1238,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .day-peek .block-body { flex-direction: column; align-items: flex-start; }
 
 .day-peek .block-hours { font-size: 12.5px; }
-
-.day-peek-list { display: flex; flex-direction: column; gap: 6px; }
 
 .day-peek-row { display: flex; align-items: flex-start; gap: 10px; padding: 6px 8px 6px 0; border-radius: 8px; text-decoration: none; color: inherit; }
 

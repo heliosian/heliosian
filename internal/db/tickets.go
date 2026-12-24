@@ -687,7 +687,12 @@ func (iv *Invitations) closeStoppedCheckout(ctx context.Context, payment string)
 	if closed, err := hold.closeCheckout(ctx, row["stripe_checkout"]); err != nil || !closed {
 		return err
 	}
-	_, err := serverWrite(ctx, iv.s, stripeSystem, []Edit{{Set: payment, Cells: map[string]any{"stripe_checkout": ""}}})
+	_, err := serverBuild(ctx, iv.s, stripeSystem, func(m *Model, w *pendingWrites) error {
+		if now, ok := m.Table("PAYMENT").Get(payment); ok && now["status"] == "" && now["stripe_checkout"] == row["stripe_checkout"] {
+			w.add(Edit{Set: payment, Cells: map[string]any{"stripe_checkout": ""}})
+		}
+		return nil
+	})
 	return err
 }
 

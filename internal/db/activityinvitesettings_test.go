@@ -94,17 +94,17 @@ func TestActivityInvitationsOffStillAllowsVolunteerSignUp(t *testing.T) {
 	}
 }
 
-func TestActivityGuestAdditionRechecksInvitationPermission(t *testing.T) {
+func TestActivityGuestAdditionFollowsASettingChangedAsItArrives(t *testing.T) {
 	h := newInviteHarness(t)
 	h.setup([]Edit{
 		{Set: h.event, Cells: map[string]any{"kind": "activity", "guests_invited_by": h.event}},
 		{Insert: "MEMBER", Row: map[string]any{"group": h.event, "person": parent, "invited": "yes"}},
 	})
-	edits := []Edit{{Insert: "MEMBER", Row: map[string]any{"group": h.event, "person": student, "invited": "yes", "added_by": parent}}}
-	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"guests_invited_by": ""}}})
-	iv := &Invitations{s: h.s}
-	if _, err := iv.writeGuests(t.Context(), access.Actor{Email: rowan}, edits, h.event, parent, nil, nil, 0); err == nil {
-		t.Fatal("a prepared guest addition bypassed the current invitation setting")
+	add := func() int {
+		return h.do(rowan, http.MethodPost, "/api/do/add-guests", map[string]any{"group": h.event, "people": []map[string]string{{"person": student}}}).Code
+	}
+	if code := atOnce(t, h.s, []Edit{{Set: h.event, Cells: map[string]any{"guests_invited_by": ""}}}, add)[0]; code != http.StatusForbidden {
+		t.Fatalf("a guest added as the hosts stop guests inviting: %d", code)
 	}
 	if _, ok := h.s.Model().Table("MEMBER").Find(h.event, student); ok {
 		t.Fatal("the refused guest was inserted")

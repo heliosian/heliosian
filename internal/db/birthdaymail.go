@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"log/slog"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -71,9 +72,9 @@ func (bm *BirthdayMailer) run() {
 }
 
 func (bm *BirthdayMailer) pass(ctx context.Context, now time.Time) {
-	bm.invites(ctx, now)
+	bm.queue(ctx, now, "invite", (*Model).birthdayInviteDue)
 	if h := now.Hour(); h >= remindHours[0] && h < remindHours[1] {
-		bm.reminders(ctx, now)
+		bm.queue(ctx, now, "reminder", (*Model).birthdayReminderDue)
 	}
 	bm.sendQueued(ctx)
 	bm.weekly(ctx, now)
@@ -153,26 +154,30 @@ func birthdayCopy(kind, record, person, subject string, now time.Time) []Edit {
 	return queuedMail(map[string]any{"kind": kind, "about": record, "subject": subject}, []string{person}, now)
 }
 
-func (bm *BirthdayMailer) write(ctx context.Context, edits []Edit) error {
-	if len(edits) == 0 {
-		return nil
-	}
-	_, err := serverWrite(ctx, bm.s, birthdayJob, edits)
-	return err
-}
-
-func (bm *BirthdayMailer) invites(ctx context.Context, now time.Time) {
+func (bm *BirthdayMailer) queue(ctx context.Context, now time.Time, what string, due func(*Model, staffBirthday, time.Time) []Edit) {
 	m := bm.s.Model()
 	for _, b := range m.birthdaysOf(m.birthdayYearOf(now)) {
-		to := b.assignee()
-		if to == "" || (b.record["invite_day"] == b.row["ask_by"] && m.birthdayInvitedTo(b.record["id"]) == to) {
+		if len(due(m, b, now)) == 0 {
 			continue
 		}
-		edits := append(birthdayCopy("calendar", b.record["id"], to, m.birthdaySubject(b), now), Edit{Set: b.record["id"], Cells: map[string]any{"invite_day": b.row["ask_by"]}})
-		if err := bm.write(ctx, edits); err != nil {
-			slog.ErrorContext(ctx, "birthday mail: invite not recorded", "birthday", b.row["id"], "error", err)
+		_, err := serverBuild(ctx, bm.s, birthdayJob, func(m *Model, w *pendingWrites) error {
+			if b, ok := m.birthdayOfRecord(b.record["id"]); ok {
+				w.edits = due(m, b, now)
+			}
+			return nil
+		})
+		if err != nil {
+			slog.ErrorContext(ctx, "birthday mail: not queued", "mail", what, "birthday", b.row["id"], "error", err)
 		}
 	}
+}
+
+func (m *Model) birthdayInviteDue(b staffBirthday, now time.Time) []Edit {
+	to := b.assignee()
+	if to == "" || (b.record["invite_day"] == b.row["ask_by"] && m.birthdayInvitedTo(b.record["id"]) == to) {
+		return nil
+	}
+	return append(birthdayCopy("calendar", b.record["id"], to, m.birthdaySubject(b), now), Edit{Set: b.record["id"], Cells: map[string]any{"invite_day": b.row["ask_by"]}})
 }
 
 type birthdayStep struct {
@@ -210,22 +215,17 @@ func (m *Model) issueDay(issue string) string {
 	return day.Format(time.DateOnly)
 }
 
-func (bm *BirthdayMailer) reminders(ctx context.Context, now time.Time) {
-	m := bm.s.Model()
+func (m *Model) birthdayReminderDue(b staffBirthday, now time.Time) []Edit {
 	today := now.Format(time.DateOnly)
-	for _, b := range m.birthdaysOf(m.birthdayYearOf(now)) {
-		to := b.assignee()
-		if to == "" || today > m.issueDay(b.row["newsletter"]) {
-			continue
-		}
-		due, ok := stepOn(b, today)
-		if !ok || slices.ContainsFunc(m.birthdayMessages(b.record["id"], "reminder"), func(r store.Row) bool { return dayPart(r["created"]) >= due.day }) {
-			continue
-		}
-		if err := bm.write(ctx, birthdayCopy("reminder", b.record["id"], to, "Re: "+m.birthdaySubject(b), now)); err != nil {
-			slog.ErrorContext(ctx, "birthday mail: reminder not recorded", "birthday", b.row["id"], "step", due.kind, "error", err)
-		}
+	to := b.assignee()
+	if to == "" || today > m.issueDay(b.row["newsletter"]) {
+		return nil
 	}
+	due, ok := stepOn(b, today)
+	if !ok || slices.ContainsFunc(m.birthdayMessages(b.record["id"], "reminder"), func(r store.Row) bool { return dayPart(r["created"]) >= due.day }) {
+		return nil
+	}
+	return birthdayCopy("reminder", b.record["id"], to, "Re: "+m.birthdaySubject(b), now)
 }
 
 func (bm *BirthdayMailer) sendQueued(ctx context.Context) {
@@ -267,7 +267,10 @@ func (bm *BirthdayMailer) sendQueued(ctx context.Context) {
 			edits = append(edits, Edit{Set: r["id"], Cells: map[string]any{"sent": stamp(time.Now())}})
 		}
 	}
-	if err := bm.write(ctx, edits); err != nil {
+	if len(edits) == 0 {
+		return
+	}
+	if _, err := serverWrite(ctx, bm.s, birthdayJob, edits); err != nil {
 		slog.ErrorContext(ctx, "birthday mail: sends not recorded", "copies", len(edits), "error", err)
 	}
 }
@@ -519,6 +522,11 @@ func (m *Model) fallbackCharity(b staffBirthday) (string, string) {
 	return m.Setting(birthdayApp, "Default Charity"), ""
 }
 
+type publishedBirthday struct {
+	person, year string
+	fallback     map[string]any
+}
+
 func (bm *BirthdayMailer) weekly(ctx context.Context, now time.Time) {
 	m := bm.s.Model()
 	issue := m.weekIssue(now)
@@ -526,20 +534,20 @@ func (bm *BirthdayMailer) weekly(ctx context.Context, now time.Time) {
 		return
 	}
 	rows := []map[string]string{}
-	edits := []Edit{}
+	published := []publishedBirthday{}
 	at := stamp(now)
 	for _, b := range m.birthdaysOf(m.birthdayYearOf(now)) {
 		if b.row["newsletter"] != issue || b.participation() == "skip" || (b.record != nil && b.record["published"] != "") {
 			continue
 		}
 		charity, note, selected, contacted := "", "", "", ""
-		cells := map[string]any{"published": at}
+		copied := publishedBirthday{person: b.row["person"], year: b.row["year"]}
 		if b.record != nil {
 			charity, note, selected, contacted = b.record["charity"], b.record["note"], b.record["recorded"], b.record["contacted"]
 		}
 		if charity == "" {
 			charity, note = m.fallbackCharity(b)
-			cells["charity"], cells["note"], cells["recorded"] = charity, note, at
+			copied.fallback = map[string]any{"charity": charity, "note": note, "recorded": at}
 		}
 		c, _ := m.Table("CHARITY").Get(charity)
 		preference := ""
@@ -551,12 +559,7 @@ func (bm *BirthdayMailer) weekly(ctx context.Context, now time.Time) {
 			"Target Newsletter Date": m.issueDay(issue), "Contacted On": dayPart(contacted), "Charity Selected On": dayPart(selected),
 			"Charity Name": c["name"], "Charity Link": c["url"], "Charity Blurb": c["description"], "Note": note, "Preference": preference,
 		})
-		if b.record == nil {
-			cells["person"], cells["year"] = b.row["person"], b.row["year"]
-			edits = append(edits, Edit{Insert: "BIRTHDAY_YEAR", Row: cells})
-			continue
-		}
-		edits = append(edits, Edit{Set: b.record["id"], Cells: cells})
+		published = append(published, copied)
 	}
 	if len(rows) == 0 {
 		return
@@ -565,7 +568,22 @@ func (bm *BirthdayMailer) weekly(ctx context.Context, now time.Time) {
 		slog.ErrorContext(ctx, "birthday mail: weekly copy not written to the shared sheet", "issue", issue, "error", err)
 		return
 	}
-	if err := bm.write(ctx, edits); err != nil {
+	_, err := serverBuild(ctx, bm.s, birthdayJob, func(m *Model, w *pendingWrites) error {
+		for _, copied := range published {
+			row, ok := m.Table("BIRTHDAY_YEAR").Find(copied.person, copied.year)
+			cells := map[string]any{"person": copied.person, "year": copied.year, "published": at}
+			if row["charity"] == "" {
+				maps.Copy(cells, copied.fallback)
+			}
+			if ok {
+				w.add(Edit{Set: row["id"], Cells: cells})
+				continue
+			}
+			w.add(Edit{Insert: "BIRTHDAY_YEAR", Row: cells})
+		}
+		return nil
+	})
+	if err != nil {
 		slog.ErrorContext(ctx, "birthday mail: weekly copy written but not recorded", "issue", issue, "rows", len(rows), "error", err)
 		return
 	}

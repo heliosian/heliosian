@@ -534,14 +534,18 @@ type googleAsk struct {
 	candidates []map[string]string
 }
 
-func (v *Vocabulary) MatchGoogle(ctx context.Context, client anthropic.Client, rows CalendarRows, items []CalendarItem) (map[string]string, error) {
+type googleMatch struct {
+	into, asked string
+}
+
+func (v *Vocabulary) MatchGoogle(ctx context.Context, client anthropic.Client, rows CalendarRows, items []CalendarItem) (map[string]googleMatch, error) {
 	p := newCalendarPlan(rows, v)
 	asks := []googleAsk{}
-	out := map[string]string{}
+	out := map[string]googleMatch{}
 	for _, it := range items {
 		candidates := p.candidates(it)
+		out[it.Key] = googleMatch{asked: p.matchHash(it)}
 		if len(candidates) == 0 {
-			out[it.Key] = ""
 			continue
 		}
 		asks = append(asks, googleAsk{item: it, candidates: candidates})
@@ -557,11 +561,13 @@ func (v *Vocabulary) MatchGoogle(ctx context.Context, client anthropic.Client, r
 		if result.Err != nil {
 			return nil, fmt.Errorf("match google events to activities and parties, batch %d of %d: %w", i+1, len(batches), result.Err)
 		}
-		maps.Copy(out, result.Value)
+		for key, into := range result.Value {
+			out[key] = googleMatch{into: into, asked: out[key].asked}
+		}
 	}
 	same := 0
-	for _, g := range out {
-		if g != "" {
+	for _, match := range out {
+		if match.into != "" {
 			same++
 		}
 	}

@@ -48,22 +48,20 @@ type extCommentAsk struct {
 }
 
 func (iv *Invitations) extComment(r *http.Request, ask extCommentAsk) (serve.None, error) {
-	none := serve.None{}
-	c, err := iv.extWriting(r)
-	if err != nil {
-		return none, err
-	}
 	text := strings.TrimSpace(ask.Text)
-	if text == "" || len(text) > maxNoteWords {
-		return none, access.Invalid("a note is some words, at most %d characters", maxNoteWords)
-	}
-	if c.group["kind"] != "event" {
-		return none, access.Forbidden("notes to the hosts are for events")
-	}
-	edit := Edit{Insert: "COMMENT", Row: map[string]any{"group": c.group["id"], "person": c.person, "text": text, "added": stamp(time.Now())}}
-	if _, err := iv.write(r.Context(), c.actor(), []Edit{edit}); err != nil {
-		return none, err
+	c, _, err := iv.extWrite(r, extCopy.mayWrite, func(c extCopy, w *pendingWrites) error {
+		if text == "" || len(text) > maxNoteWords {
+			return access.Invalid("a note is some words, at most %d characters", maxNoteWords)
+		}
+		if c.group["kind"] != "event" {
+			return access.Forbidden("notes to the hosts are for events")
+		}
+		w.add(Edit{Insert: "COMMENT", Row: map[string]any{"group": c.group["id"], "person": c.person, "text": text, "added": stamp(time.Now())}})
+		return nil
+	})
+	if err != nil {
+		return serve.None{}, err
 	}
 	slog.InfoContext(r.Context(), "invitations: note to the hosts from outside", "person", c.person, "group", c.group["id"])
-	return none, nil
+	return serve.None{}, nil
 }

@@ -239,18 +239,18 @@ func (p *calendarPlan) merge(event, into string) {
 	p.deleteGroup(event)
 }
 
-func (p *calendarPlan) matchHeld(e GoogleEvent, s map[string]string, matched map[string]string) string {
+func (p *calendarPlan) matchHeld(e GoogleEvent, s map[string]string, matched map[string]googleMatch) string {
 	group := s["group"]
 	m, asked := matched[e.Key]
 	if !asked || e.Series != "" || p.kind(s) != "event" {
 		return group
 	}
-	p.setChanged(s["id"], s, map[string]any{"match": p.matchHash(e.CalendarItem)})
-	if m == "" {
+	p.setChanged(s["id"], s, map[string]any{"match": m.asked})
+	if m.into == "" {
 		return group
 	}
-	p.merge(group, m)
-	return m
+	p.merge(group, m.into)
+	return m.into
 }
 
 func GoogleToMatch(rows CalendarRows, v *Vocabulary, feed []GoogleEvent) []CalendarItem {
@@ -431,7 +431,7 @@ func GoogleToClassify(rows CalendarRows, v *Vocabulary, feed []GoogleEvent) []Ca
 	return out
 }
 
-func GooglePlan(rows CalendarRows, v *Vocabulary, feed []GoogleEvent, from, to time.Time, classified map[string]Classification, matched map[string]string) []Edit {
+func GooglePlan(rows CalendarRows, v *Vocabulary, feed []GoogleEvent, from, to time.Time, classified map[string]Classification, matched map[string]googleMatch) []Edit {
 	p := newCalendarPlan(rows, v)
 	events := p.googleEvents(false)
 	series := p.googleEvents(true)
@@ -441,6 +441,13 @@ func GooglePlan(rows CalendarRows, v *Vocabulary, feed []GoogleEvent, from, to t
 			days[s["calendar_event"]] = append(days[s["calendar_event"]], s)
 		}
 	}
+	current := map[string]googleMatch{}
+	for _, e := range feed {
+		if match, ok := matched[e.Key]; ok && match.asked == p.matchHash(e.CalendarItem) {
+			current[e.Key] = match
+		}
+	}
+	matched = current
 	reclassified := func(e GoogleEvent) (Classification, bool) {
 		c, have := classified[e.Key]
 		s, ok := events[e.Key]
@@ -494,11 +501,12 @@ func GooglePlan(rows CalendarRows, v *Vocabulary, feed []GoogleEvent, from, to t
 			if !reclassify {
 				continue
 			}
-			if _, asked := matched[e.Key]; asked && e.Series == "" {
-				source["match"] = p.matchHash(e.CalendarItem)
+			match, asked := matched[e.Key]
+			if asked && e.Series == "" {
+				source["match"] = match.asked
 			}
-			if into := matched[e.Key]; into != "" && e.Series == "" {
-				source["group"] = into
+			if match.into != "" && e.Series == "" {
+				source["group"] = match.into
 				p.edits = append(p.edits, Edit{Insert: "GROUP_SOURCE", Row: source})
 				p.googleDays(e, c, hash)
 				continue

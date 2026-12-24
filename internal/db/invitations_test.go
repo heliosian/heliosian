@@ -243,22 +243,19 @@ func TestAGatherInvitationComesFromGather(t *testing.T) {
 	}
 }
 
-func TestASecondSendFromTheSameViewMailsNobodyTwice(t *testing.T) {
+func TestTwoSendsAtOnceMailNobodyTwice(t *testing.T) {
 	h := newInviteHarness(t)
 	if rec := h.do(maya, http.MethodPost, "/api/do/add-guests", map[string]any{"group": h.event, "people": []map[string]string{{"person": parent}, {"person": student}}}); rec.Code != http.StatusOK {
 		t.Fatalf("the host adds guests: %d %s", rec.Code, rec.Body)
 	}
-	stale := h.s.Model()
-	iv := &Invitations{s: h.s}
-	env := Env{Viewer: staff, Now: testNow}
-	if _, err := iv.invite(context.Background(), stale, env, access.Actor{Email: maya}, inviteAsk{Group: h.event, People: []string{parent, parent}}); err == nil {
-		t.Error("a send naming someone twice went through")
+	if rec := h.do(maya, http.MethodPost, "/api/do/invite", inviteAsk{Group: h.event, People: []string{parent, parent}}); rec.Code != http.StatusBadRequest {
+		t.Errorf("a send naming someone twice: %d %s", rec.Code, rec.Body)
 	}
-	if _, err := iv.invite(context.Background(), stale, env, access.Actor{Email: maya}, inviteAsk{Group: h.event}); err != nil {
-		t.Fatalf("the first send: %v", err)
-	}
-	if _, err := iv.invite(context.Background(), stale, env, access.Actor{Email: maya}, inviteAsk{Group: h.event}); err == nil {
-		t.Error("a second send read before the first committed went through")
+	send := func() int { return h.do(maya, http.MethodPost, "/api/do/invite", inviteAsk{Group: h.event}).Code }
+	for _, code := range atOnce(t, h.s, nil, send, send) {
+		if code != http.StatusOK {
+			t.Errorf("one of two sends at once: %d", code)
+		}
 	}
 	copies := 0
 	for _, msg := range h.s.Model().Table("MESSAGE").Referencing("group", h.event) {

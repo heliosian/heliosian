@@ -37,7 +37,7 @@ func TestAHiddenGuestsInvitationWaitsWhileOthersGoOut(t *testing.T) {
 
 func TestAHiddenAssigneesBirthdayMailWaitsWhileOthersGoOut(t *testing.T) {
 	s, bm, sender, _ := birthdayMailer(t)
-	bm.invites(context.Background(), at(t, "2026-10-17 10:00"))
+	bm.queue(context.Background(), at(t, "2026-10-17 10:00"), "invite", (*Model).birthdayInviteDue)
 	queued := slices.DeleteFunc(slices.Clone(s.Model().Table("RECIPIENT").All()), func(r store.Row) bool { return r["sent"] != "" })
 	if len(queued) != 4 {
 		t.Fatalf("%d invites queued, want 4", len(queued))

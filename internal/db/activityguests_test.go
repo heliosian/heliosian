@@ -211,6 +211,7 @@ func TestActivityBringersRestoreTheirOwnSentGuests(t *testing.T) {
 		t.Fatalf("bring an activity guest: %d %s", rec.Code, rec.Body)
 	}
 	guest := h.s.Model().personAt("coach@example.net")
+	h.waitFor("the invitation sent", func() bool { return h.copyOf(guest)["sent"] != "" })
 	row, _ := h.s.Model().Table("MEMBER").Find(h.event, guest)
 	token := h.copyOf(guest)["token"]
 	mailed := h.s.Model().invitationsFrom(h.event, parent)
