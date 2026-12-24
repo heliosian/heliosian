@@ -61,7 +61,7 @@ export function editFeedPopup(f) {
   const emojiField = el('div', 'field');
   emojiField.append(el('span', '', 'Emoji'));
   const {node, input} = emojiPicker(f.emoji || '');
-  emojiField.append(node, el('small', '', 'Shown before the name in the rail and over the calendar; none means the calendar icon.'));
+  emojiField.append(node, el('small', '', 'Shown before the name in the sidebar and over the calendar; none means the calendar icon.'));
   form.append(nameField, emojiField);
   const actions = el('div', 'modal-actions');
   const status = el('span', 'save-status');

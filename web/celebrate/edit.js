@@ -987,7 +987,7 @@ export function openParty(p) {
   };
   pretty.addEventListener('input', paintPretty);
   paintPretty();
-  const prettyField = field('Friendly address', pretty);
+  const prettyField = field('Custom URL', pretty);
   prettyField.append(prettyHint);
   const curates = allows('celebrate.curate');
   const basics = [

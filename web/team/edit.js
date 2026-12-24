@@ -1039,7 +1039,7 @@ export function openCategory(category, eventId, after) {
   if (!eventId) {
     fields.push(addingField);
   }
-  const onMain = eventId ? null : checkbox('Show on the main page (it stays in the toolbar either way)', category ? category.showOnMain : true);
+  const onMain = eventId ? null : checkbox('Show on the main page (it stays in the sidebar either way)', category ? category.showOnMain : true);
   if (onMain) {
     fields.push(onMain.wrap);
   }
@@ -1094,7 +1094,7 @@ export function categoryList(root, after) {
     const body = el('div', 'grow');
     body.append(el('div', '', category.title));
     body.append(el('div', 'sub', [category.description, addingWords(category),
-      !root && !category.showOnMain ? 'Toolbar only' : ''].filter(Boolean).join(' · ')));
+      !root && !category.showOnMain ? 'Sidebar only' : ''].filter(Boolean).join(' · ')));
     const up = button('', 'up', 'icon-button', () => move(i, i - 1));
     up.setAttribute('aria-label', `Move ${category.title} up`);
     up.disabled = i === 0;
@@ -1133,7 +1133,7 @@ export function openRedirect(item) {
   const old = text(item ? item.old : '', {required: true, placeholder: 'https://hca.heliosian.com/dl/signup/... or /old/path'});
   const to = text(item ? item.new : '', {required: true, placeholder: '/g/spring-celebration, or https://...'});
   openModal(item ? 'Edit Redirect' : 'Add Redirect', [
-    field('Old address', old, 'The link people still hold: paste the whole link, or its path. A bare word is a friendly address, /g/word.'),
+    field('Old address', old, 'The link people still hold: paste the whole link, or its path. A bare word is a short name, /g/word.'),
     field('Send them to', to, 'A page here, as its path, or a whole address on another site. A link into what sits under the old address follows along.'),
   ], {
     submit: () => write([item

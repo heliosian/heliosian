@@ -40,8 +40,8 @@ To run against real community data instead, see [docs/dev.md](docs/dev.md).
 - `internal/devcache` — the dev tools' intercept of the storage API that caches bucket reads under `local/cache/blobs/`
 - `internal/access` — the actor a write is made as, a person or a system job, and the refusals handlers answer with (`Forbidden`, `Missing`, `Invalid`), each carrying its HTTP status
 - `internal/serve` — how handlers outside the data model's API answer: a file or bytes with an ETag, a decoded body, JSON, a refusal with its status
-- `internal/cells` — the readings column kinds share: a yes/no cell, a link, a moment, a comma list, a friendly address
-- `internal/id` — reads the old sites' 13-symbol IDs, which live on as `ALIAS` rows, so a friendly address is never one
+- `internal/cells` — the readings column kinds share: a yes/no cell, a link, a moment, a comma list, a slug
+- `internal/id` — reads the old sites' 13-symbol IDs, which live on as `ALIAS` rows, so a slug is never one
 - `internal/claude` — the Claude model and effort each feature calls with, a call that answers JSON of a given shape and one that answers text, and the per-person limit every Claude feature shares
 - `internal/describe` — Claude's descriptions of a group, an activity and a charity, behind the Generate buttons
 - `internal/tomarkdown` — HTML and plain text to Markdown, for documents' extracts and what Helios Ask reads

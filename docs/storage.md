@@ -63,7 +63,7 @@ The store reads every sheet at startup. After that every sheet is read together,
 
 ## IDs
 
-A row that anything else refers to is keyed by an ID, and every reference to it holds the ID, never a title or a name, so renaming a thing is one cell and nothing chases it. The data model's IDs, minted and derived, are in `docs/datamodel.md`, IDs. The old sites' IDs, 13 symbols of lowercase Crockford base32, live on only as `ALIAS` rows naming the row each became, so an old link still lands; a friendly address - a slug, a saved search's word - is refused when it reads as one of them (`id.Parse` in `internal/id`, `cells.CheckPretty`), so the two never collide.
+A row that anything else refers to is keyed by an ID, and every reference to it holds the ID, never a title or a name, so renaming a thing is one cell and nothing chases it. The data model's IDs, minted and derived, are in `docs/datamodel.md`, IDs. The old sites' IDs, 13 symbols of lowercase Crockford base32, live on only as `ALIAS` rows naming the row each became, so an old link still lands; a slug or a saved search's word is refused when it reads as one of them (`id.Parse` in `internal/id`, `cells.CheckPretty`), so the two never collide.
 
 ## Order
 
@@ -73,7 +73,7 @@ A list nobody arranges sorts by a real field of its rows instead - a celebration
 
 ## Cells
 
-What a cell holds is its column's kind, checked on every load and write (`docs/datamodel.md`, Cells); `internal/cells` holds the readings the kinds share - a yes/no cell, a link, a moment, a comma list, a friendly address.
+What a cell holds is its column's kind, checked on every load and write (`docs/datamodel.md`, Cells); `internal/cells` holds the readings the kinds share - a yes/no cell, a link, a moment, a comma list, a slug.
 
 ## Change log
 

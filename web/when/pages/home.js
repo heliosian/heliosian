@@ -167,7 +167,7 @@ function saveCalendar() {
   const tags = selectedTags();
   const roomWords = rooms.length === classroomNames().length ? 'every classroom' : rooms.join(', ');
   const tagWords = tags.length === tagIds().length ? 'every category' : `${tags.length} of ${tagIds().length} categories`;
-  form.append(el('p', 'modal-intro', `Keeps what the filters show now - ${roomWords} \u00b7 ${tagWords} - under Calendar in the rail, to come back to by name. Get Feed then gives you its address for your own calendar app.`));
+  form.append(el('p', 'modal-intro', `Keeps what the filters show now - ${roomWords} \u00b7 ${tagWords} - under Calendar in the sidebar, to come back to by name. Then use Subscribe to add it to your own calendar app.`));
   const field = el('label', 'field');
   field.append(el('span', '', 'Name'));
   const name = el('input');
@@ -210,7 +210,7 @@ function saveCalendar() {
       submit.disabled = false;
     }
     shut();
-    longToast(`Saved. ${body.name} is under Calendar in the rail.`);
+    longToast(`Saved. ${body.name} is under Calendar in the sidebar.`);
     await loadModel();
     setActiveFeed(state.model.feeds.find(f => f.id === made.id).key);
     render();
@@ -277,7 +277,7 @@ function saveButton() {
   const feeds = state.model.feeds || [];
   if (!feeds.length) {
     const feed = button('Save Calendar', 'save', 'button button-secondary button-small pager-feed', saveCalendar);
-    feed.title = 'Keep what the filters show, by name, under Calendar in the rail';
+    feed.title = 'Keep what the filters show, by name, under Calendar in the sidebar';
     return feed;
   }
   const active = activeFeed();
@@ -289,7 +289,7 @@ function saveButton() {
   }
   const split = el('div', 'split-button pager-feed');
   const main = button('Save Calendar', 'save', 'button button-secondary button-small', () => working ? saveOnto(working) : saveCalendar());
-  main.title = working ? `Save these filters onto ${working.name}` : 'Keep what the filters show, by name, under Calendar in the rail';
+  main.title = working ? `Save these filters onto ${working.name}` : 'Keep what the filters show, by name, under Calendar in the sidebar';
   const caret = button('', 'chevron-down', 'button button-secondary button-small split-caret', () => {
     menu.hidden = !menu.hidden;
     if (!menu.hidden) {

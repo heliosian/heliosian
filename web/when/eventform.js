@@ -105,7 +105,7 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
     const row = el('div', 'event-slug-row');
     row.append(el('span', 'event-slug-prefix', location.host + '/g/'), slug);
     const slugField = el('div', 'field');
-    slugField.append(el('span', '', 'Web address'), row, el('small', '', 'A friendly address for sharing - letters, digits and dashes. Blank for none; the event’s own link works either way.'));
+    slugField.append(el('span', '', 'Custom URL'), row, el('small', '', 'A short word for the link you share - letters, digits and dashes. Blank for none; the event’s own link works either way.'));
     eventPanel.append(slugField);
   }
 
@@ -181,7 +181,7 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
     const row = el('div', 'event-slug-row');
     row.append(el('span', 'event-slug-prefix', location.host + '/g/'), address);
     const addressField = el('div', 'field');
-    addressField.append(el('span', '', 'Web address'), row, el('small', '', 'A friendly address for sharing - letters, digits and dashes. Blank for none; the event\u2019s old link keeps working either way.'));
+    addressField.append(el('span', '', 'Custom URL'), row, el('small', '', 'A short word for the link you share - letters, digits and dashes. Blank for none; the event\u2019s old link keeps working either way.'));
     eventPanel.append(addressField);
   }
 

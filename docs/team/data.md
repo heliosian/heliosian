@@ -6,7 +6,7 @@ The portal keeps everything in the data model (`docs/datamodel.md`): its pages r
 Everything the portal shows is a `GROUP` under the top-level `Community` category:
 
 - **A school year** is a `kind=activity` group directly under `Community` (or under nothing, as in the sample data), named for its span (`2026 - 2027`). Its `notify` names the group whose members hear of every sign-up and addition in that year (Email in `team.md`).
-- **A heading** is a `kind=category` group. Under a year it is a heading on the Opportunities page, its `listed` saying whether its events show there among everyone else's (it stays in the toolbar with its count either way). Under an activity it is one of that event's own categories, which the things under it are grouped by on its page.
+- **A heading** is a `kind=category` group. Under a year it is a heading on the Opportunities page, its `listed` saying whether its events show there among everyone else's (it stays in the sidebar with its count either way). Under an activity it is one of that event's own categories, which the things under it are grouped by on its page.
 - **An activity** is a `kind=activity` group under a heading or under another activity, to any depth: an event, a committee, a booth, a shift. A root is one whose nearest activity above it is a year, and the roots are what the Opportunities page lists; an activity under a year with no heading lists under Uncategorized.
 
 `order` places a group among its siblings (`docs/storage.md`, Order), written by drag-and-drop on the page and in Volunteer settings. Moving an activity is a change of its `parent`, which its managers may make only to somewhere else they run.
