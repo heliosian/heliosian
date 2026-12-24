@@ -1107,7 +1107,7 @@ function guestCounts(e, view, refresh) {
     {icon: 'check', label: view.group.rsvp_style === 'party' ? 'Seats reserved' : 'Yes', count: c.yes, tone: 'yes', expand: listOf(r => r.answer === 'yes')},
     ...(view.maybe || c.maybe ? [{icon: 'clock', label: 'Maybe', count: c.maybe, tone: 'maybe', expand: listOf(r => r.answer === 'maybe')}] : []),
     {icon: 'ban', label: 'No', count: c.no, tone: 'no', expand: listOf(r => r.answer === 'no')},
-    {icon: 'reply', label: 'No reply yet', count: view.list.filter(waiting).length, tone: 'waiting', expand: listOf(waiting)},
+    {icon: 'reply', label: 'No response', count: view.list.filter(waiting).length, tone: 'waiting', expand: listOf(waiting)},
     {icon: 'clock', label: 'Pending (Unsent)', count: view.list.filter(unsent).length, tone: 'pending', expand: listOf(unsent)},
   ];
   if (view.sent) {

@@ -59,7 +59,7 @@ export function photoMenu(photos, getPhoto, editing, square, status) {
       item('star', 'Set as primary', () => movePhoto(photos, at, 0, status));
     }
     if (editing) {
-      item('trash', 'Delete photo', () => {
+      item('trash', 'Remove photo', () => {
         if (confirm('Remove this photo?')) {
           removePhoto(photo, status);
         }

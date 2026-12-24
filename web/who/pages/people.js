@@ -182,7 +182,5 @@ export function peoplePage() {
     ensureMembers().then(renderGrid);
   }
   paint();
-  // The router mounts the page after this returns.
-  queueMicrotask(() => input.focus());
   return page;
 }

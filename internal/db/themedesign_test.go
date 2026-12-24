@@ -269,7 +269,7 @@ func TestTheAnswersMailSpeaksInTheThemesWords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(html.UnescapeString(msg.HTML), "Awaiting the raven") || strings.Contains(msg.HTML, "No response yet") {
+	if !strings.Contains(html.UnescapeString(msg.HTML), "Awaiting the raven") || strings.Contains(msg.HTML, "No response") {
 		t.Errorf("the answers mail doesn't speak in the theme's words: %s", msg.Text)
 	}
 }

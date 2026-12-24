@@ -16,6 +16,7 @@ import (
 )
 
 const (
+	project  = "heliosian"
 	service  = "heliosian"
 	region   = "us-west1"
 	image    = "us-west1-docker.pkg.dev/heliosian/heliosian/heliosian:latest"
@@ -58,13 +59,13 @@ func gcloudLines(args ...string) []string {
 }
 
 func mapDomains() {
-	have := gcloudLines("beta", "run", "domain-mappings", "list", "--region", region, "--format", "value(metadata.name)")
+	have := gcloudLines("beta", "run", "domain-mappings", "list", "--region", region, "--project", project, "--format", "value(metadata.name)")
 	for _, host := range app.Hostnames(app.Domain) {
 		if slices.Contains(have, host) {
 			continue
 		}
 		slog.Info("mapping", "domain", host, "service", service)
-		gcloud("beta", "run", "domain-mappings", "create", "--service", service, "--domain", host, "--region", region, "--quiet")
+		gcloud("beta", "run", "domain-mappings", "create", "--service", service, "--domain", host, "--region", region, "--project", project, "--quiet")
 	}
 }
 
@@ -75,6 +76,7 @@ func main() {
 	gcloud("run", "deploy", service,
 		"--image", image,
 		"--region", region,
+		"--project", project,
 		"--service-account", identity,
 		"--allow-unauthenticated",
 		"--min-instances", "1",

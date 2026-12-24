@@ -678,7 +678,7 @@ func (iv *Invitations) note(m *Model, g, msg store.Row, from, person, words, lin
 	l.Intro = fmt.Sprintf("A message from %s about %s:", m.nameOf(from), g["name"])
 	l.Note = words
 	waiting := false
-	said := map[string]string{"yes": "Yes", "maybe": "Maybe", "no": "No", "": "No response yet"}
+	said := map[string]string{"yes": "Yes", "maybe": "Maybe", "no": "No", "": "No response"}
 	if g["theme"] != "" {
 		card, err := cardDesign(m, lookOf(g))
 		if err != nil {

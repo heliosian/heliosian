@@ -73,7 +73,7 @@ func stageGuestRemoval(s *Store, tx *store.Tx[Model], env Env, g store.Row, pers
 	state := "excluded"
 	if g["kind"] == "activity" {
 		if row["member"] == "yes" {
-			return nil, access.Refuse(http.StatusConflict, "cancel the sign-up in hca-team to leave the guest list")
+			return nil, access.Refuse(http.StatusConflict, "cancel the sign-up in HCA-Team to leave the guest list")
 		}
 		column = "invited"
 	} else {

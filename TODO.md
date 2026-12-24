@@ -50,6 +50,9 @@ Last verified: bff8f634
   A parent invited to the event with the cookie theme downloads 3.0 MB on Gather's front page, and 2.3 MB of it is one picture, `cookie-seal.png` (`THEME_PICTURE` row `tpc0m1f0FBRqnc`). The server keeps transparent pictures as PNG at up to 2,048 pixels (`ReencodePicture` in `internal/blob/blob.go`), though a seal is drawn small. Atlantis's sticker is 1.4 MB for the same reason.
   Either make transparent theme pictures at a smaller size, or replace those two files with smaller ones. Check first how large each is drawn.
   Source: [Audit of 61ba9fb: Performance Audit](byre-app://task/tskxEg6vMIM9IC?server=https://byre-iso.tailcecab.ts.net)
+- Use the theme's own answer words on the Guest list card
+  On an invitation whose theme sets its own words, the guest table uses them ("Still orbiting") but the Guest list card says Yes, Maybe, No and No response. The theme editor also still labels that setting "No answer yet". Seen on the sample spring-gala invitation.
+  Source: [Consistency audit 61ba9fb](byre-app://task/tskSa1DNRI3R1y?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Loop
 
@@ -73,9 +76,9 @@ Last verified: bff8f634
   Source: [Audit of e2364d5: Security Audit](byre-app://task/tskbG55vmEa6vR?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Who?
-- Fix the directory's search box focus error
-  Who's directory page throws `ReferenceError: input is not defined` at web/who/pages/people.js:189 (`queueMicrotask(() => input.focus())`) on every load, so the search box never takes focus.
-  Source: [Upgrade heliosian dependencies](byre-app://task/tskmOPoIsGvriZ?server=https://byre-iso.tailcecab.ts.net)
+- Return to the same row when going Back to the Helios Who? Directory
+  Scroll down the Directory page, open a person and press Back: it lands at the top. `peoplePage` in `web/who/pages/people.js` draws its cards only after `ensureMembers()` resolves, so the page is still empty when the router restores the scroll. Lists > Everyone draws at once and returns to the row. Measured on the sample site in Chrome, before and after the consistency audit of 61ba9fb1.
+  Source: [Consistency audit 61ba9fb](byre-app://task/tskSa1DNRI3R1y?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Ask
 - Stop Helios Ask answering with a blank reply

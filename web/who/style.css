@@ -708,7 +708,7 @@ main {
 }
 
 .share-remove:hover {
-  background: #eee;
+  background: var(--wash, #eee);
 }
 
 .share-search {

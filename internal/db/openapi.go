@@ -944,7 +944,7 @@ func spec() schema {
 				"responses": refusals(schema{
 					"200": answers("The MEMBER row written.", "Sent"),
 					"404": failure("No event, party or activity the caller can see."),
-					"409": failure("An activity volunteer who signed up, who cancels the sign-up in hca-team."),
+					"409": failure("An activity volunteer who signed up, who cancels the sign-up in HCA-Team."),
 				}),
 			},
 		},
