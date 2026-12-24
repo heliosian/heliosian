@@ -124,8 +124,8 @@ func saveWiki(ctx context.Context, s *Store, pics *Pictures, actor access.Actor,
 		}
 	}
 	named := wikiNamed(page)
-	at := 0
-	ids, err := commitEdits(ctx, s, actor, env, wikiWhere, func(m *Model, w *pendingWrites) error {
+	document := ""
+	done, err := commitEdits(ctx, s, actor, env, wikiWhere, func(m *Model, w *pendingWrites) error {
 		if err := m.wikiParentFits(page.Document, page.Parent); err != nil {
 			return err
 		}
@@ -161,8 +161,7 @@ func saveWiki(ctx context.Context, s *Store, pics *Pictures, actor access.Actor,
 			}
 		}
 		edit.uploaded = contentID
-		at = len(w.edits)
-		written := w.add(edit)
+		document = w.add(edit)
 		if page.Sides == nil {
 			return nil
 		}
@@ -178,7 +177,7 @@ func saveWiki(ctx context.Context, s *Store, pics *Pictures, actor access.Actor,
 		for i, side := range page.Sides {
 			cells := map[string]any{"name": strings.TrimSpace(side.Name), "content": sideContents[i], "order": orders[i]}
 			if side.ID == "" {
-				cells["parent"], cells["relation"] = written, "side"
+				cells["parent"], cells["relation"] = document, "side"
 				w.add(Edit{Insert: "DOCUMENT", Row: cells, uploaded: sideContents[i]})
 				continue
 			}
@@ -205,7 +204,7 @@ func saveWiki(ctx context.Context, s *Store, pics *Pictures, actor access.Actor,
 	if err != nil {
 		return "", "", err
 	}
-	return ids[at], main.hash, nil
+	return done.id(document), main.hash, nil
 }
 
 func (m *Model) wikiParentFits(document, parent string) error {

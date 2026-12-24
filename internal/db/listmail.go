@@ -233,8 +233,8 @@ func (l *ListMailer) received(ctx context.Context, raw []byte, lists []string) e
 	lines, _ := mail.SplitMessage(raw)
 	from := strings.ToLower(mail.AddressOf(mail.Header(lines, "from")))
 	at := stamp(time.Now())
-	posts := 0
-	ids, err := serverBuild(ctx, l.s, mailerSystem, func(m *Model, w *pendingWrites) error {
+	posts := []string{}
+	done, err := serverBuild(ctx, l.s, mailerSystem, func(m *Model, w *pendingWrites) error {
 		content, err := w.content(m, kept)
 		if err != nil {
 			return err
@@ -253,15 +253,15 @@ func (l *ListMailer) received(ctx context.Context, raw []byte, lists []string) e
 			if id := messageID(lines); id != "" {
 				row["header_id"] = id
 			}
-			w.add(Edit{Insert: "MESSAGE", Row: row})
-			posts++
+			posts = append(posts, w.add(Edit{Insert: "MESSAGE", Row: row}))
 		}
 		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("record the post: %w", err)
 	}
-	for _, id := range ids[len(ids)-posts:] {
+	for _, post := range posts {
+		id := done.id(post)
 		slog.InfoContext(ctx, "list mail: post received", "message", id, "hash", kept.hash)
 		l.enqueue(id)
 	}
@@ -336,9 +336,9 @@ func (l *ListMailer) forward(ctx context.Context, id string) {
 			out[column] = post[column]
 		}
 	}
-	addresses, failures := []string{}, []string{}
+	addresses, failures := map[string]string{}, []string{}
 	members := 0
-	ids, err := serverBuild(ctx, l.s, mailerSystem, func(m *Model, w *pendingWrites) error {
+	done, err := serverBuild(ctx, l.s, mailerSystem, func(m *Model, w *pendingWrites) error {
 		g := m.openList(g["id"])
 		if g == nil {
 			return errors.New("the list is gone")
@@ -354,7 +354,7 @@ func (l *ListMailer) forward(ctx context.Context, id string) {
 				failures = append(failures, member["person"]+": no address")
 				continue
 			}
-			addresses = append(addresses, address)
+			addresses[member["person"]] = address
 			people = append(people, member["person"])
 		}
 		w.edits = queuedMail(out, people, time.Now())
@@ -365,8 +365,8 @@ func (l *ListMailer) forward(ctx context.Context, id string) {
 		return
 	}
 	copies, sent := []Edit{}, 0
-	for i, address := range addresses {
-		row := ids[i+1]
+	for _, copy := range l.s.Model().Table("RECIPIENT").Referencing("message", done.id("@mail")) {
+		row, address := copy["id"], addresses[copy["person"]]
 		tok := unsubscribeToken(l.mail.Key, g["id"], address)
 		msg, err := render(head, "<mailto:"+unsubscribeLocal+"@"+LoopDomain+"?subject="+tok+">, <"+l.mail.Base+"/open/unsubscribe/"+tok+">", body)
 		if err == nil {
@@ -498,7 +498,7 @@ func (m *Model) unsubscribeEdits(g store.Row, person, note string) []Edit {
 	if g["unsubscribed"] != "" {
 		return []Edit{{Insert: "MEMBER", Row: member}}
 	}
-	group := map[string]any{"kind": "group", "name": g["name"] + " Unsubscribed", "status": "open"}
+	group := map[string]any{"kind": "group", "name": servingName(g["name"], "unsubscribed"), "status": "open"}
 	if g["managed_by"] != "" {
 		group["managed_by"] = g["managed_by"]
 	}
@@ -535,7 +535,7 @@ func (l *ListMailer) unsubscribePage(w http.ResponseWriter, r *http.Request) {
 
 func (l *ListMailer) unsubscribeAddress(ctx context.Context, g store.Row, email, how string) error {
 	person := ""
-	ids, err := serverBuild(ctx, l.s, mailerSystem, func(m *Model, w *pendingWrites) error {
+	done, err := serverBuild(ctx, l.s, mailerSystem, func(m *Model, w *pendingWrites) error {
 		person = m.personAt(email)
 		if person == "" {
 			return access.Missing("no one has the address %s", email)
@@ -544,7 +544,7 @@ func (l *ListMailer) unsubscribeAddress(ctx context.Context, g store.Row, email,
 		w.edits = m.unsubscribeEdits(g, person, "Unsubscribed by "+how)
 		return nil
 	})
-	if err != nil || len(ids) == 0 {
+	if err != nil || len(done.ids) == 0 {
 		return err
 	}
 	slog.InfoContext(ctx, "list mail: unsubscribed", "group", g["slug"], "person", person, "how", how)

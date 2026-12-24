@@ -85,7 +85,7 @@ func (iv *Invitations) Start() {
 	iv.kick.poke()
 }
 
-func (iv *Invitations) write(ctx context.Context, actor access.Actor, build func(*Model, *pendingWrites) error) ([]string, error) {
+func (iv *Invitations) write(ctx context.Context, actor access.Actor, build func(*Model, *pendingWrites) error) (committed, error) {
 	return serverBuildFor(ctx, iv.s, actor, invitationsJob, build)
 }
 
@@ -191,7 +191,7 @@ func (m *Model) pendingOf(group string) []string {
 	return out
 }
 
-var answerColumns = []struct{ column, word, suffix string }{{"rsvp_yes", "yes", " Going"}, {"rsvp_maybe", "maybe", " Maybe"}, {"rsvp_no", "no", " Not Going"}}
+var answerColumns = []struct{ column, word string }{{"rsvp_yes", "yes"}, {"rsvp_maybe", "maybe"}, {"rsvp_no", "no"}}
 
 func (m *Model) answerOf(g store.Row, person string) string {
 	for _, a := range answerColumns {
@@ -438,7 +438,7 @@ func (m *Model) stillToInvite(g store.Row, viewer string, runs bool, ask inviteA
 
 func (iv *Invitations) invite(ctx context.Context, _ *Model, env Env, actor access.Actor, ask inviteAsk) (sentAnswer, error) {
 	people := ask.People
-	ids, err := iv.write(ctx, actor, func(m *Model, w *pendingWrites) error {
+	done, err := iv.write(ctx, actor, func(m *Model, w *pendingWrites) error {
 		g, err := m.guestList(ctx, env, ask.Group)
 		if err != nil {
 			return err
@@ -465,8 +465,7 @@ func (iv *Invitations) invite(ctx context.Context, _ *Model, env Env, actor acce
 		return sentAnswer{Result: []string{}}, nil
 	}
 	slog.InfoContext(ctx, "invitations: sent", "viewer", env.Viewer, "group", ask.Group, "kind", ask.kind(), "people", len(people))
-	message := len(ids) - len(people) - 1
-	return sentAnswer{Result: ids[message : message+1], Sent: len(people)}, nil
+	return sentAnswer{Result: []string{done.id("@mail")}, Sent: len(people)}, nil
 }
 
 type guestMailAsk struct {
@@ -616,7 +615,7 @@ func (iv *Invitations) makeAnswerGroups(ctx context.Context, m *Model, env Env, 
 	if err != nil {
 		return answerGroupsAnswer{}, err
 	}
-	if _, err := iv.giveAnswerGroups(ctx, g["id"]); err != nil {
+	if err := iv.giveAnswerGroups(ctx, g["id"]); err != nil {
 		return answerGroupsAnswer{}, err
 	}
 	g, _ = iv.s.Model().Table("GROUP").Get(ask.Group)

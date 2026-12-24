@@ -174,12 +174,7 @@ func (p *WhenPages) extPage(shell string) http.HandlerFunc {
 }
 
 func (p *WhenPages) shareUpcoming(w http.ResponseWriter, r *http.Request) {
-	picture, err := os.ReadFile(whenHeader)
-	if err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	card := sharecard.Card{
+	p.style.Serve(w, r, sharecard.Card{
 		Kicker: "One calendar for everything at Helios",
 		Title:  "The school year, day by day",
 		Lines: []sharecard.Line{
@@ -188,9 +183,8 @@ func (p *WhenPages) shareUpcoming(w http.ResponseWriter, r *http.Request) {
 			{Icon: "pin", Text: "Calendars you save and subscribe to"},
 		},
 		Button:  "Open Helios When",
-		Picture: picture,
-	}
-	p.style.Serve(w, r, card, card.Kicker, card.Title, card.Button)
+		Picture: sharecard.File(whenHeader),
+	})
 }
 
 func (p *WhenPages) shareCard(w http.ResponseWriter, r *http.Request) {
@@ -233,18 +227,14 @@ func (p *WhenPages) drawn(w http.ResponseWriter, r *http.Request, m *Model, g st
 		p.art.invitationCard(w, r, m, g, lookOf(g), true, nil)
 		return
 	}
-	name, whole := m.sharedPicture(g)
-	kicker := m.topCategory(g)
+	content, whole := m.sharedPicture(g)
 	day, hours := whenLines(g)
 	button := map[string]string{"event": "RSVP", "party": "See the Party", "activity": "Sign Up"}[g["kind"]]
-	load := func() ([]byte, error) {
-		if name == whenHeader {
-			return os.ReadFile(whenHeader)
-		}
-		return m.cardPicture(r.Context(), p.bucket, "when pages", g, name), nil
+	picture := sharecard.File(whenHeader)
+	if content != "" {
+		picture = m.cardPicture(r.Context(), p.bucket, "when pages", g, content)
 	}
-	card := sharecard.Card{Kicker: kicker, Title: g["name"], Lines: whenCardLines(day, hours, whereWords(g)), Button: button}
-	serveGroupCard(w, r, p.style, card, name, whole, load, g["name"], kicker, day, hours, whereWords(g), button)
+	p.style.Serve(w, r, sharecard.Card{Kicker: m.topCategory(g), Title: g["name"], Lines: whenCardLines(day, hours, whereWords(g)), Button: button, Picture: picture, Whole: whole})
 }
 
 func (m *Model) sharedPicture(g store.Row) (string, bool) {
@@ -257,7 +247,7 @@ func (m *Model) sharedPicture(g store.Row) (string, bool) {
 			return image, false
 		}
 	}
-	return whenHeader, false
+	return "", false
 }
 
 func (m *Model) topCategory(g store.Row) string {

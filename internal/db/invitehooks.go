@@ -71,12 +71,12 @@ func (c extCopy) mayAnswer() error {
 	return nil
 }
 
-func (iv *Invitations) extWrite(r *http.Request, may func(extCopy) error, build func(extCopy, *pendingWrites) error) (extCopy, []string, error) {
+func (iv *Invitations) extWrite(r *http.Request, may func(extCopy) error, build func(extCopy, *pendingWrites) error) (extCopy, committed, error) {
 	asking, err := iv.extCopy(r)
 	if err != nil {
-		return extCopy{}, nil, err
+		return extCopy{}, committed{}, err
 	}
-	ids, err := iv.write(r.Context(), asking.actor(), func(m *Model, w *pendingWrites) error {
+	done, err := iv.write(r.Context(), asking.actor(), func(m *Model, w *pendingWrites) error {
 		c, err := m.extCopy(r.PathValue("token"))
 		if err != nil {
 			return err
@@ -86,7 +86,7 @@ func (iv *Invitations) extWrite(r *http.Request, may func(extCopy) error, build 
 		}
 		return build(c, w)
 	})
-	return asking, ids, err
+	return asking, done, err
 }
 
 type extPerson struct {
@@ -392,10 +392,10 @@ type extGuestAsk struct {
 }
 
 func (iv *Invitations) extGuest(r *http.Request, ask extGuestAsk) (serve.None, error) {
-	c, ids, err := iv.extWrite(r, extCopy.mayAnswer, func(c extCopy, w *pendingWrites) error {
+	c, done, err := iv.extWrite(r, extCopy.mayAnswer, func(c extCopy, w *pendingWrites) error {
 		return c.bringGuest(r.Context(), w, ask)
 	})
-	if err != nil || len(ids) == 0 {
+	if err != nil || len(done.ids) == 0 {
 		return serve.None{}, err
 	}
 	slog.InfoContext(r.Context(), "invitations: guest brought from outside", "person", c.person, "group", c.group["id"])
@@ -559,7 +559,7 @@ func (iv *Invitations) replies(w http.ResponseWriter, r *http.Request) {
 	}
 	msg, _ := m.Table("MESSAGE").Get(rcp["message"])
 	log = log.With("person", person, "group", msg["group"], "answer", answer)
-	ids, err := iv.write(r.Context(), access.Actor{Email: from}, func(m *Model, w *pendingWrites) error {
+	done, err := iv.write(r.Context(), access.Actor{Email: from}, func(m *Model, w *pendingWrites) error {
 		g, ok := m.Table("GROUP").Get(msg["group"])
 		switch {
 		case !ok || g["rsvp_style"] == "party":
@@ -579,7 +579,7 @@ func (iv *Invitations) replies(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	if len(ids) > 0 {
+	if len(done.ids) > 0 {
 		log.InfoContext(r.Context(), "invitations: answered by reply")
 	}
 	w.WriteHeader(http.StatusOK)

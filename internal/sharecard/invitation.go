@@ -1,15 +1,20 @@
 package sharecard
 
 import (
+	"errors"
 	"image"
 	"image/color"
 	"net/http"
 	"strings"
+	"sync"
 
 	"golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
+
+	"heliosian/internal/blob"
+	"heliosian/internal/serve"
 )
 
 const (
@@ -22,10 +27,10 @@ type Invitation struct {
 	Backdrop, Paper, Accent                          color.RGBA
 	Ink, KickerInk, TitleInk, DayInk, PlaceInk       color.RGBA
 	HostsInk                                         color.RGBA
-	BackdropPicture, CardPicture                     image.Image
+	BackdropPicture, CardPicture                     Picture
 	Wordless, KickerUpper, SideBySide                bool
 	Kicker, Title, Day, Hours, Place, Address, Hosts string
-	DisplayFont, BodyFont, KickerFont, PlaceFont     *opentype.Font
+	DisplayFont, BodyFont, KickerFont, PlaceFont     Font
 	Lines                                            []Passage
 	Footer                                           string
 }
@@ -35,40 +40,73 @@ type Passage struct {
 	Heading bool
 }
 
-func SiteFonts() (*opentype.Font, *opentype.Font, error) {
-	return loadFaces()
+type Font struct {
+	Name string
+	Load func() (*opentype.Font, error) `json:"-"`
 }
 
-func InvitationAnswered(w http.ResponseWriter, r *http.Request, parts ...string) bool {
-	return answer(w, r, ETag(append(parts, "invitation")...))
-}
+var (
+	SiteBold = Font{Name: "site bold", Load: func() (*opentype.Font, error) {
+		bold, _, err := loadFaces()
+		return bold, err
+	}}
+	SiteMedium = Font{Name: "site medium", Load: func() (*opentype.Font, error) {
+		_, medium, err := loadFaces()
+		return medium, err
+	}}
+)
 
-func ServeInvitation(w http.ResponseWriter, r *http.Request, v Invitation, parts ...string) {
-	etag := ETag(append(parts, "invitation")...)
-	card, err := DrawInvitation(v)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+func ServeInvitation(w http.ResponseWriter, r *http.Request, v Invitation) {
+	etag := tagOf("invitation", v)
+	if answered(w, r, etag) {
 		return
 	}
-	cardCache.Put(etag, card)
-	writeCard(w, etag, card)
+	card, err := v.draw()
+	serveDrawn(w, r, etag, card, err)
 }
 
-func PictureAnswered(w http.ResponseWriter, r *http.Request, content string) bool {
-	return answer(w, r, ETag(content, "picture"))
-}
-
-func ServePicture(w http.ResponseWriter, r *http.Request, picture image.Image, content string) {
+func ServePicture(w http.ResponseWriter, r *http.Request, p Picture) {
+	etag := tagOf("picture", p)
+	if answered(w, r, etag) {
+		return
+	}
+	picture, err := p.firstFrame()
+	if err != nil {
+		serve.Error(w, r, err)
+		return
+	}
 	img := image.NewRGBA(image.Rect(0, 0, Width, Height))
 	cover(img, img.Bounds(), picture)
 	card, err := encodeCard(img)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+	serveDrawn(w, r, etag, card, err)
+}
+
+func (p Picture) firstFrame() (image.Image, error) {
+	data, err := p.read()
+	if err != nil || p.Name == "" {
+		return nil, err
 	}
-	etag := ETag(content, "picture")
-	cardCache.Put(etag, card)
-	writeCard(w, etag, card)
+	return blob.FirstFrame(data)
+}
+
+type loadedInvitation struct {
+	Invitation
+	backdrop, art                image.Image
+	display, body, kicker, place *opentype.Font
+}
+
+func (v Invitation) load() (loadedInvitation, error) {
+	out := loadedInvitation{Invitation: v}
+	var wg sync.WaitGroup
+	failed := make([]error, 6)
+	wg.Go(func() { out.backdrop, failed[0] = v.BackdropPicture.firstFrame() })
+	wg.Go(func() { out.art, failed[1] = v.CardPicture.firstFrame() })
+	wg.Go(func() { out.display, failed[2] = v.DisplayFont.Load() })
+	wg.Go(func() { out.body, failed[3] = v.BodyFont.Load() })
+	wg.Go(func() { out.kicker, failed[4] = v.KickerFont.Load() })
+	wg.Go(func() { out.place, failed[5] = v.PlaceFont.Load() })
+	wg.Wait()
+	return out, errors.Join(failed...)
 }
 
 func cover(dst draw.Image, at image.Rectangle, src image.Image) {
@@ -117,13 +155,13 @@ func built(build lineBuilder, within int, specs ...lineSpec) ([]textLine, error)
 	return out, nil
 }
 
-func (v Invitation) details(build lineBuilder, width int) ([]textLine, error) {
-	day := lineSpec{v.BodyFont, 26, v.DayInk, v.Day, 40}
-	hours := lineSpec{v.BodyFont, 22, v.DayInk, v.Hours, 0}
-	place := lineSpec{v.PlaceFont, 22, v.PlaceInk, v.Place, 14}
+func (v loadedInvitation) details(build lineBuilder, width int) ([]textLine, error) {
+	day := lineSpec{v.body, 26, v.DayInk, v.Day, 40}
+	hours := lineSpec{v.body, 22, v.DayInk, v.Hours, 0}
+	place := lineSpec{v.place, 22, v.PlaceInk, v.Place, 14}
 	street, town, _ := strings.Cut(v.Address, ", ")
-	address := lineSpec{v.PlaceFont, 20, v.PlaceInk, street, 0}
-	city := lineSpec{v.PlaceFont, 20, v.PlaceInk, town, 0}
+	address := lineSpec{v.place, 20, v.PlaceInk, street, 0}
+	city := lineSpec{v.place, 20, v.PlaceInk, town, 0}
 	if !v.SideBySide || strings.TrimSpace(v.Place+v.Address) == "" {
 		return built(build, width, day, hours, place, address, city)
 	}
@@ -165,11 +203,15 @@ func (v Invitation) details(build lineBuilder, width int) ([]textLine, error) {
 	return rows, nil
 }
 
-func DrawInvitation(v Invitation) ([]byte, error) {
+func (inv Invitation) draw() ([]byte, error) {
+	v, err := inv.load()
+	if err != nil {
+		return nil, err
+	}
 	img := image.NewRGBA(image.Rect(0, 0, InvitationWidth, InvitationHeight))
 	draw.Draw(img, img.Bounds(), image.NewUniform(v.Backdrop), image.Point{}, draw.Src)
-	if v.BackdropPicture != nil {
-		cover(img, img.Bounds(), v.BackdropPicture)
+	if v.backdrop != nil {
+		cover(img, img.Bounds(), v.backdrop)
 	}
 	card := image.Rect(370, 30, 830, 600)
 	if len(v.Lines) > 0 {
@@ -182,18 +224,18 @@ func DrawInvitation(v Invitation) ([]byte, error) {
 	fill(img, v.Paper, func(p iconPath) {
 		p.roundRect(float32(card.Min.X), float32(card.Min.Y), float32(card.Dx()), float32(card.Dy()), 6, true)
 	})
-	if v.CardPicture != nil {
-		cover(img, card, v.CardPicture)
+	if v.art != nil {
+		cover(img, card, v.art)
 	}
 	if !v.Wordless {
-		if err := drawWords(img, card, v); err != nil {
+		if err := v.words(img, card); err != nil {
 			return nil, err
 		}
 	}
 	return encodeCard(img)
 }
 
-func drawWords(img *image.RGBA, card image.Rectangle, v Invitation) error {
+func (v loadedInvitation) words(img *image.RGBA, card image.Rectangle) error {
 	width := card.Dx() - 72
 	d := &font.Drawer{Dst: img}
 	build := func(s lineSpec, within int) ([]textLine, error) {
@@ -224,7 +266,7 @@ func drawWords(img *image.RGBA, card image.Rectangle, v Invitation) error {
 		titleSize, titleLines = 50, 2
 	}
 	for ; titleSize > 30; titleSize -= 2 {
-		fc, err := face(v.DisplayFont, titleSize)
+		fc, err := face(v.display, titleSize)
 		if err != nil {
 			return err
 		}
@@ -233,7 +275,7 @@ func drawWords(img *image.RGBA, card image.Rectangle, v Invitation) error {
 			break
 		}
 	}
-	lines, err := built(build, width, lineSpec{v.KickerFont, 20, v.KickerInk, kicker, 0}, lineSpec{v.DisplayFont, titleSize, v.TitleInk, v.Title, 12})
+	lines, err := built(build, width, lineSpec{v.kicker, 20, v.KickerInk, kicker, 0}, lineSpec{v.display, titleSize, v.TitleInk, v.Title, 12})
 	if err != nil {
 		return err
 	}
@@ -245,7 +287,7 @@ func drawWords(img *image.RGBA, card image.Rectangle, v Invitation) error {
 	if err != nil {
 		return err
 	}
-	hosts, err := build(lineSpec{v.BodyFont, 18, v.HostsInk, v.Hosts, 22}, width)
+	hosts, err := build(lineSpec{v.body, 18, v.HostsInk, v.Hosts, 22}, width)
 	if err != nil {
 		return err
 	}
@@ -272,12 +314,12 @@ func drawWords(img *image.RGBA, card image.Rectangle, v Invitation) error {
 	return nil
 }
 
-func (v Invitation) page(build lineBuilder, d *font.Drawer, width int) ([]textLine, error) {
+func (v loadedInvitation) page(build lineBuilder, d *font.Drawer, width int) ([]textLine, error) {
 	out := []textLine{}
 	for i, p := range v.Lines {
-		spec := lineSpec{v.BodyFont, 22, v.Ink, p.Text, 10}
+		spec := lineSpec{v.body, 22, v.Ink, p.Text, 10}
 		if p.Heading {
-			spec = lineSpec{v.KickerFont, 20, v.KickerInk, p.Text, 18}
+			spec = lineSpec{v.kicker, 20, v.KickerInk, p.Text, 18}
 		}
 		if i == 0 {
 			spec.gap = 34
@@ -297,7 +339,7 @@ func (v Invitation) page(build lineBuilder, d *font.Drawer, width int) ([]textLi
 		}
 		last.text = strings.TrimRight(last.text, " ,;:.-–—") + " …"
 	}
-	footer, err := build(lineSpec{v.KickerFont, 18, v.KickerInk, v.Footer, 34}, width)
+	footer, err := build(lineSpec{v.kicker, 18, v.KickerInk, v.Footer, 34}, width)
 	if err != nil {
 		return nil, err
 	}

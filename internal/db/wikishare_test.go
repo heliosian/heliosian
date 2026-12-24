@@ -1,7 +1,6 @@
 package db
 
 import (
-	"cmp"
 	"context"
 	"net/http"
 	"strconv"
@@ -85,9 +84,9 @@ func TestWikiShareHeader(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		content, file, err := share.header(ctx, m, page)
-		if got := cmp.Or(content, file); err != nil || got != want {
-			t.Errorf("%s wears %q (%v), want %q", id, got, err, want)
+		header, err := share.header(ctx, m, page)
+		if err != nil || header.Name != want {
+			t.Errorf("%s wears %q (%v), want %q", id, header.Name, err, want)
 		}
 	}
 	mux := http.NewServeMux()

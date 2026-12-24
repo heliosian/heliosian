@@ -412,13 +412,13 @@ func (c *Checkout) event(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *Checkout) settle(ctx context.Context, e stripe.Event) error {
-	ids, err := serverBuild(ctx, c.s, stripeSystem, func(m *Model, w *pendingWrites) error {
+	done, err := serverBuild(ctx, c.s, stripeSystem, func(m *Model, w *pendingWrites) error {
 		return m.settle(ctx, w, e)
 	})
-	if err != nil || len(ids) == 0 {
+	if err != nil || len(done.ids) == 0 {
 		return err
 	}
-	slog.InfoContext(ctx, "checkout: marked paid", "event", e.ID, "type", e.Type, "payments", len(ids))
+	slog.InfoContext(ctx, "checkout: marked paid", "event", e.ID, "type", e.Type, "payments", len(done.ids))
 	return nil
 }
 

@@ -73,22 +73,23 @@ func ticketEnv(buyer string, now time.Time) Env {
 	return env
 }
 
-func commitTickets(ctx context.Context, s *Store, buyer string, now time.Time, build func(*Model, *pendingWrites) error) ([]string, error) {
+func commitTickets(ctx context.Context, s *Store, buyer string, now time.Time, build func(*Model, *pendingWrites) error) (committed, error) {
 	return commitEdits(ctx, s, access.System(ticketSystem), ticketEnv(buyer, now), "tickets", build)
 }
 
 func stageOrder(s *Store, tx *store.Tx[Model], event store.Row, buyer string, order ticketOrder, held map[string]int, now time.Time) ([]string, error) {
-	edits, paid, err := s.In(tx).ticketEdits(event, buyer, order, stamp(now), held)
+	w := &pendingWrites{}
+	paid, err := s.In(tx).ticketEdits(w, event, buyer, order, stamp(now), held)
 	if err != nil {
 		return nil, err
 	}
-	ids, err := stageEdits(s, tx, ticketEnv(buyer, now), edits, "tickets")
+	done, err := stageEdits(s, tx, ticketEnv(buyer, now), w.edits, "tickets")
 	if err != nil {
 		return nil, err
 	}
 	payments := []string{}
-	for _, i := range paid {
-		payments = append(payments, ids[i])
+	for _, payment := range paid {
+		payments = append(payments, done.id(payment))
 	}
 	return payments, nil
 }
@@ -397,8 +398,8 @@ func paidCents(g store.Row, amount string) (int, error) {
 }
 
 // ticketEdits writes an order for buyer: each ticket a membership of its type, for someone in the buyer's household or a guest
-// named here, of the ticket's ages, and with room; each paid ticket and item a payment the buyer owes. paid lists the payment edits.
-func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at string, held map[string]int) (edits []Edit, paid []int, err error) {
+// named here, of the ticket's ages, and with room; each paid ticket and item a payment the buyer owes. paid names the payments.
+func (m *Model) ticketEdits(w *pendingWrites, event store.Row, buyer string, order ticketOrder, at string, held map[string]int) (paid []string, err error) {
 	items := map[string]store.Row{}
 	for _, it := range m.offered(event["id"], "item") {
 		items[it["id"]] = it
@@ -409,93 +410,91 @@ func (m *Model) ticketEdits(event store.Row, buyer string, order ticketOrder, at
 	for i, pick := range order.Tickets {
 		t, ok := m.ticketType(event["id"], pick.Type)
 		if !ok || !forSale(t) {
-			return nil, nil, access.Invalid("%s doesn't sell that ticket", event["name"])
+			return nil, access.Invalid("%s doesn't sell that ticket", event["name"])
 		}
 		holder := pick.Person
 		name := strings.Join(strings.Fields(pick.Name), " ")
 		switch {
 		case holder != "":
 			if !slices.Contains(household, holder) && !m.ownGuest(event["id"], holder, buyer) {
-				return nil, nil, access.Forbidden("take tickets for your household or your guests, or name a new guest")
+				return nil, access.Forbidden("take tickets for your household or your guests, or name a new guest")
 			}
 			stopped, replaced := m.stoppedPicks(event["id"], holder, household)
 			if slices.Contains(holders, holder) || (m.ticketsHeld(event["id"], holder) > 0 && !replaced) {
-				return nil, nil, access.Invalid("%s already has a ticket", m.nameOf(holder))
+				return nil, access.Invalid("%s already has a ticket", m.nameOf(holder))
 			}
 			if replaced {
-				edits = append(edits, m.dropPicks(stopped, t["id"])...)
+				w.edits = append(w.edits, m.dropPicks(stopped, t["id"])...)
 			}
 			p, _ := m.Table("PERSON").Get(holder)
 			if !agesFit(t["ages"], m.isKid(holder), p["source"] == "guest") {
-				return nil, nil, access.Invalid("%s can't hold a %s ticket", m.nameOf(holder), t["name"])
+				return nil, access.Invalid("%s can't hold a %s ticket", m.nameOf(holder), t["name"])
 			}
 			holders = append(holders, holder)
 		case name != "":
 			if !agesFit(t["ages"], pick.Child, true) {
-				return nil, nil, access.Invalid("%s is a child and can't hold a %s ticket", name, t["name"])
+				return nil, access.Invalid("%s is a child and can't hold a %s ticket", name, t["name"])
 			}
 			as := "t" + strconv.Itoa(i)
 			holder = "@" + as
 			added, err := m.newGuestEdits(event, as, name, buyer, at, pick.Child, pick.Answers)
 			if err != nil {
-				return nil, nil, err
+				return nil, err
 			}
-			edits = append(edits, added...)
+			w.edits = append(w.edits, added...)
 		default:
-			return nil, nil, access.Invalid("say who each ticket is for")
+			return nil, access.Invalid("say who each ticket is for")
 		}
 		taken[t["id"]]++
 		cents, err := paidCents(t, pick.Amount)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if err := m.ticketRoom(t, taken[t["id"]], cents, held); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if cents > 0 {
-			paid = append(paid, len(edits))
-			edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": holder, "group": t["id"], "amount": dollarsOf(cents), "added": at}})
+			paid = append(paid, w.add(Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": holder, "group": t["id"], "amount": dollarsOf(cents), "added": at}}))
 		}
-		edits = append(edits, ticketMember(t["id"], holder, buyer, at, household))
+		w.add(ticketMember(t["id"], holder, buyer, at, household))
 	}
 	taking := map[string]int{}
 	for _, pick := range order.Items {
 		it, ok := items[pick.Item]
 		if !ok {
-			return nil, nil, access.Invalid("%s doesn't sell that", event["name"])
+			return nil, access.Invalid("%s doesn't sell that", event["name"])
 		}
 		count := pick.Quantity
 		if variablePrice(it) {
 			count = 1
 		}
 		if count < 0 || count > ticketsMax {
-			return nil, nil, access.Invalid("choose between 0 and %d of %s", ticketsMax, it["name"])
+			return nil, access.Invalid("choose between 0 and %d of %s", ticketsMax, it["name"])
 		}
 		taking[it["id"]] += count
 		if most, _ := strconv.Atoi(it["per_person"]); most > 0 && m.itemsBought(it["id"], buyer)+taking[it["id"]] > most {
-			return nil, nil, access.Invalid("take at most %d of %s", most, it["name"])
+			return nil, access.Invalid("take at most %d of %s", most, it["name"])
 		}
 		cents, err := paidCents(it, pick.Amount)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		for range count {
 			if cents > 0 {
-				paid = append(paid, len(edits))
-				edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "group": it["id"], "amount": dollarsOf(cents), "added": at}})
+				paid = append(paid, w.add(Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "group": it["id"], "amount": dollarsOf(cents), "added": at}}))
 			}
 		}
 	}
 	if len(order.Tickets) > ticketsMax {
-		return nil, nil, access.Invalid("take at most %d tickets at once", ticketsMax)
+		return nil, access.Invalid("take at most %d tickets at once", ticketsMax)
 	}
 	if len(paid) > checkoutLinesMax {
-		return nil, nil, access.Invalid("buy at most %d things at once", checkoutLinesMax)
+		return nil, access.Invalid("buy at most %d things at once", checkoutLinesMax)
 	}
-	if len(edits) == 0 {
-		return nil, nil, access.Invalid("choose a ticket or something to buy")
+	if len(w.edits) == 0 {
+		return nil, access.Invalid("choose a ticket or something to buy")
 	}
-	return edits, paid, nil
+	return paid, nil
 }
 
 func (m *Model) ownGuest(event, person, by string) bool {

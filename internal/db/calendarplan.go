@@ -323,7 +323,7 @@ func (p *calendarPlan) audience(event, name string) string {
 	}
 	everyone := p.v.Roles["everyone"]
 	a := p.insert("GROUP", map[string]any{
-		"kind": "group", "parent": event, "name": name + " Audience", "status": "open", "listed": false,
+		"kind": "group", "parent": event, "name": servingName(name, "audience"), "status": "open", "listed": false,
 		"visible_to": everyone, "members_visible_to": everyone, "posting": "none", "replying": "none",
 	})
 	p.edits = append(p.edits, Edit{Set: event, Cells: map[string]any{"audience": a}})

@@ -20,7 +20,7 @@ func StartCelebrationClosing(s *Store) {
 }
 
 func closePassedCelebrations(ctx context.Context, s *Store, now time.Time) {
-	ids, err := serverBuild(ctx, s, celebrationJob, func(m *Model, w *pendingWrites) error {
+	done, err := serverBuild(ctx, s, celebrationJob, func(m *Model, w *pendingWrites) error {
 		for _, c := range m.celebrations() {
 			if c["adding"] != "" && Ended(c, now) {
 				w.add(Edit{Set: c["id"], Cells: map[string]any{"adding": ""}})
@@ -32,7 +32,7 @@ func closePassedCelebrations(ctx context.Context, s *Store, now time.Time) {
 		slog.Error("celebrations: stop taking parties", "error", err)
 		return
 	}
-	if len(ids) > 0 {
-		slog.Info("celebrations: stopped taking parties once passed", "celebrations", ids)
+	if len(done.ids) > 0 {
+		slog.Info("celebrations: stopped taking parties once passed", "celebrations", done.ids)
 	}
 }

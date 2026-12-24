@@ -240,16 +240,16 @@ func servingNames(m *Model, c Change) ([]Edit, error) {
 		return nil, nil
 	}
 	writes := []Edit{}
-	for _, served := range []struct{ column, suffix string }{{"managed_by", " Managers"}, {"waitlist", " Waitlist"}, {"rsvp_yes", " Going"}, {"rsvp_no", " Not Going"}, {"rsvp_maybe", " Maybe"}, {"unsubscribed", " Unsubscribed"}, {"chair_offers", " Co-Chair Offers"}, {"leads", " Leads"}, {"audience", " Audience"}, {"hidden_for", " Hidden"}} {
-		id, suffix := c.New[served.column], served.suffix
+	for _, column := range servingColumns {
+		id := c.New[column]
 		if id == "" || id == c.New["id"] {
 			continue
 		}
 		g, ok := m.Table("GROUP").Get(id)
-		if !ok || g["name"] != c.Old["name"]+suffix {
+		if !ok || g["name"] != servingName(c.Old["name"], column) {
 			continue
 		}
-		writes = append(writes, Edit{Set: id, Cells: map[string]any{"name": c.New["name"] + suffix}})
+		writes = append(writes, Edit{Set: id, Cells: map[string]any{"name": servingName(c.New["name"], column)}})
 	}
 	return writes, nil
 }
@@ -309,7 +309,7 @@ func hiddenFor(_ *Model, c Change) ([]Edit, error) {
 	}
 	return []Edit{
 		{Insert: "GROUP", As: "hidden", Row: map[string]any{
-			"kind": "group", "name": c.New["name"] + " Hidden", "status": "open", "listed": false,
+			"kind": "group", "name": servingName(c.New["name"], "hidden_for"), "status": "open", "listed": false,
 			"posting": "none", "replying": "none", "join": "self",
 		}},
 		{Set: c.New["id"], Cells: map[string]any{"hidden_for": "@hidden"}},
@@ -334,7 +334,7 @@ func answerGroupEdits(g store.Row) []Edit {
 		}
 		writes = append(writes,
 			Edit{Insert: "GROUP", As: answer.column, Row: map[string]any{
-				"kind": "group", "parent": g["id"], "name": g["name"] + answer.suffix, "status": "open", "listed": true,
+				"kind": "group", "parent": g["id"], "name": servingName(g["name"], answer.column), "status": "open", "listed": true,
 				"visible_to": g["visible_to"], "members_visible_to": g["members_visible_to"], "posting": "none", "replying": "none",
 			}},
 			Edit{Set: g["id"], Cells: map[string]any{answer.column: "@" + answer.column}},

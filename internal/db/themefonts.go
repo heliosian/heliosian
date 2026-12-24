@@ -16,6 +16,7 @@ import (
 	"golang.org/x/image/font/opentype"
 
 	"heliosian/internal/blob"
+	"heliosian/internal/sharecard"
 )
 
 const googleFontsCSS = "https://fonts.googleapis.com/css2"
@@ -110,6 +111,14 @@ func abs(n int) int {
 		return -n
 	}
 	return n
+}
+
+func (t *themeFonts) face(ctx context.Context, design map[string]any, role string, site sharecard.Font) sharecard.Font {
+	f, loaded := themeFace(design, role)
+	if !loaded {
+		return site
+	}
+	return sharecard.Font{Name: f.object(), Load: func() (*opentype.Font, error) { return t.font(ctx, f) }}
 }
 
 func (t *themeFonts) font(ctx context.Context, f fontFace) (*opentype.Font, error) {

@@ -368,13 +368,13 @@ func (p *PartyPages) takeTickets(ctx context.Context, order visitorOrder, addres
 		capacity, _ := strconv.Atoi(g["capacity"])
 		sold := m.directMemberCount(g["id"])
 		at := stamp(now)
-		edits := []Edit{}
-		paid := []int{}
+		w := &pendingWrites{}
+		paid := []string{}
 		for i, name := range order.People {
 			holder := buyer
 			if i > 0 || !strings.EqualFold(name, order.Name) {
 				as := "g" + strconv.Itoa(i)
-				edits = append(edits, guestPersonEdits(as, name, "", false)...)
+				w.edits = append(w.edits, guestPersonEdits(as, name, "", false)...)
 				holder = "@" + as
 			}
 			row := map[string]any{"person": holder, "member": "yes", "added_by": buyer, "added": at}
@@ -386,11 +386,10 @@ func (p *PartyPages) takeTickets(ctx context.Context, order visitorOrder, addres
 			}
 			if capacity == 0 || sold+taken.Tickets < capacity {
 				if g["price"] != "" {
-					paid = append(paid, len(edits))
-					edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": holder, "group": g["id"], "amount": g["price"], "added": at}})
+					paid = append(paid, w.add(Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": holder, "group": g["id"], "amount": g["price"], "added": at}}))
 				}
 				row["group"] = g["id"]
-				edits = append(edits, Edit{Insert: "MEMBER", Row: row})
+				w.add(Edit{Insert: "MEMBER", Row: row})
 				taken.Tickets++
 				continue
 			}
@@ -398,17 +397,17 @@ func (p *PartyPages) takeTickets(ctx context.Context, order visitorOrder, addres
 				return access.Forbidden("only %d tickets are left", capacity-sold)
 			}
 			row["group"] = g["waitlist"]
-			edits = append(edits, Edit{Insert: "MEMBER", Row: row})
+			w.add(Edit{Insert: "MEMBER", Row: row})
 			taken.Waiting++
 		}
 		env.Viewer = buyer
-		ids, err := stageEdits(p.s, tx, env, edits, "visitor tickets")
+		done, err := stageEdits(p.s, tx, env, w.edits, "visitor tickets")
 		if err != nil {
 			return err
 		}
 		payments := []string{}
-		for _, i := range paid {
-			payments = append(payments, ids[i])
+		for _, payment := range paid {
+			payments = append(payments, done.id(payment))
 		}
 		if len(payments) > 0 {
 			taken.Pay = PayPath(p.payKey, payments)

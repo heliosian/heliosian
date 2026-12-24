@@ -4,16 +4,18 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"html"
 	"image"
 	"image/jpeg"
 	"image/png"
 	"net/http"
-	"slices"
+	"os"
 	"strings"
 
 	"heliosian/internal/lru"
+	"heliosian/internal/serve"
 )
 
 func (s *Style) PreviewTags(title, desc, url, image string) string {
@@ -44,9 +46,20 @@ func (s *Style) PreviewTags(title, desc, url, image string) string {
 	return b.String()
 }
 
-func ETag(parts ...string) string {
-	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
-	return `"` + hex.EncodeToString(sum[:8]) + `"`
+type Picture struct {
+	Name string
+	Load func() ([]byte, error) `json:"-"`
+}
+
+func (p Picture) read() ([]byte, error) {
+	if p.Name == "" {
+		return nil, nil
+	}
+	return p.Load()
+}
+
+func File(path string) Picture {
+	return Picture{Name: path, Load: func() ([]byte, error) { return os.ReadFile(path) }}
 }
 
 const (
@@ -60,9 +73,10 @@ func newCardCache() *lru.Cache[string, []byte] {
 	return lru.New[string, []byte](cardCacheBudget, func(card []byte) int { return len(card) })
 }
 
-func (s *Style) cardTag(parts ...string) (string, string) {
-	name, tagline := s.Name(), s.Tagline()
-	return ETag(slices.Concat(parts, []string{name, tagline})...), tagline
+func tagOf(drawn ...any) string {
+	shape, _ := json.Marshal(drawn)
+	sum := sha256.Sum256(shape)
+	return `"` + hex.EncodeToString(sum[:8]) + `"`
 }
 
 func encodeCard(img *image.RGBA) ([]byte, error) {
@@ -86,12 +100,7 @@ func writeCard(w http.ResponseWriter, etag string, card []byte) {
 	w.Write(card)
 }
 
-func (s *Style) Answered(w http.ResponseWriter, r *http.Request, parts ...string) bool {
-	etag, _ := s.cardTag(parts...)
-	return answer(w, r, etag)
-}
-
-func answer(w http.ResponseWriter, r *http.Request, etag string) bool {
+func answered(w http.ResponseWriter, r *http.Request, etag string) bool {
 	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(http.StatusNotModified)
 		return true
@@ -104,38 +113,33 @@ func answer(w http.ResponseWriter, r *http.Request, etag string) bool {
 	return true
 }
 
-func (s *Style) Serve(w http.ResponseWriter, r *http.Request, c Card, parts ...string) {
-	s.serve(w, r, c, true, parts...)
-}
-
-// ServeOnce writes this request's card and leaves it out of the cache. A picture that did not
-// load shares its etag with the card that has the picture, so keeping it would hide the picture.
-func (s *Style) ServeOnce(w http.ResponseWriter, r *http.Request, c Card, parts ...string) {
-	s.serve(w, r, c, false, parts...)
-}
-
-func (s *Style) serve(w http.ResponseWriter, r *http.Request, c Card, keep bool, parts ...string) {
-	etag, tagline := s.cardTag(parts...)
-	if answer(w, r, etag) {
-		return
-	}
-	card, err := s.draw(c, tagline)
+func serveDrawn(w http.ResponseWriter, r *http.Request, etag string, card []byte, err error) {
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		serve.Error(w, r, err)
 		return
 	}
-	if keep {
-		cardCache.Put(etag, card)
-	}
+	cardCache.Put(etag, card)
 	writeCard(w, etag, card)
 }
 
-func (l *Listing) Words() []string {
-	out := []string{l.Heading, l.Empty}
-	for _, it := range l.Items {
-		out = append(out, it.Title, it.Note)
+func (s *Style) Serve(w http.ResponseWriter, r *http.Request, c Card) {
+	name, tagline := s.Name(), s.Tagline()
+	etag := tagOf("card", s.Palette, s.Wordmark, s.Mark, s.Lockup, s.Corner, name, tagline, c)
+	if answered(w, r, etag) {
+		return
 	}
-	return out
+	picture, err := c.Picture.read()
+	if err != nil {
+		serve.Error(w, r, err)
+		return
+	}
+	if c.Picture.Name != "" && len(picture) == 0 {
+		c.Picture = Picture{}
+		s.Serve(w, r, c)
+		return
+	}
+	card, err := s.draw(c, picture, tagline)
+	serveDrawn(w, r, etag, card, err)
 }
 
 type About struct {
@@ -152,5 +156,5 @@ func (a *About) PreviewHead(r *http.Request) string {
 
 func (a *About) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	card := Card{Title: a.Style.Name(), Subtitle: a.Style.Tagline(), Button: a.Button, Listing: &a.Listing}
-	a.Style.Serve(w, r, card, a.Listing.Words()...)
+	a.Style.Serve(w, r, card)
 }

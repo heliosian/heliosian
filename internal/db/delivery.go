@@ -38,11 +38,12 @@ func (m *Model) sendShared(ctx context.Context, s *Store, sender *mail.Mailgun, 
 			to = append(to, p)
 		}
 	}
-	ids, err := serverWrite(ctx, s, system, queuedMail(map[string]any{"kind": kind, "group": group, "subject": msg.Subject}, to, time.Now()))
+	done, err := serverWrite(ctx, s, system, queuedMail(map[string]any{"kind": kind, "group": group, "subject": msg.Subject}, to, time.Now()))
 	if err != nil {
 		return fmt.Errorf("record mail: %w", err)
 	}
-	headers := map[string]string{"Message-Id": mail.MessageID(ids[0], sender.From())}
+	message := done.id("@mail")
+	headers := map[string]string{"Message-Id": mail.MessageID(message, sender.From())}
 	maps.Copy(headers, msg.Headers)
 	msg.Headers = headers
 	raw, err := mail.Compose(sender.From(), msg)
@@ -50,7 +51,7 @@ func (m *Model) sendShared(ctx context.Context, s *Store, sender *mail.Mailgun, 
 		return err
 	}
 	sent := []Edit{}
-	for _, c := range s.Model().Table("RECIPIENT").Referencing("message", ids[0]) {
+	for _, c := range s.Model().Table("RECIPIENT").Referencing("message", message) {
 		id := c["id"]
 		if err := sender.SendCopy(ctx, sender.From(), []string{m.addressOf(c["person"])}, raw, id); err != nil {
 			slog.ErrorContext(ctx, "mail: copy not sent", "recipient", id, "error", err)

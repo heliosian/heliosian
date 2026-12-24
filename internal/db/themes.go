@@ -675,7 +675,7 @@ func registerThemeUpload(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 			}
 		}
 		design, _ := json.Marshal(t.design)
-		ids, err := commitEdits(r.Context(), s, actor, env, "theme", func(m *Model, w *pendingWrites) error {
+		done, err := commitEdits(r.Context(), s, actor, env, "theme", func(m *Model, w *pendingWrites) error {
 			cells := map[string]any{"name": t.name, "blurb": t.blurb, "design": string(design)}
 			theme := ""
 			old := map[string]store.Row{}
@@ -722,6 +722,6 @@ func registerThemeUpload(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 			return stored{}, err
 		}
 		slog.InfoContext(r.Context(), "uploaded a theme", "viewer", env.Viewer, "key", t.key, "pictures", len(kept))
-		return stored{Result: ids}, nil
+		return stored{Result: done.ids}, nil
 	}))
 }

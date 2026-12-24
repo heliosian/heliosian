@@ -63,7 +63,8 @@ func registerThemeDesign(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 		}
 		design, _ := json.Marshal(e.design)
 		named, _ := pictureNames(e.design)
-		ids, err := commitEdits(r.Context(), s, actor, env, "theme", func(m *Model, w *pendingWrites) error {
+		saved := ""
+		done, err := commitEdits(r.Context(), s, actor, env, "theme", func(m *Model, w *pendingWrites) error {
 			src, found := m.Table("THEME").Get(e.theme)
 			if !found || !m.newRun(env).idReadable(e.theme) {
 				return access.Missing("no theme %s", e.theme)
@@ -78,14 +79,14 @@ func registerThemeDesign(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 				}
 			}
 			cells := map[string]any{"name": e.name, "blurb": e.blurb, "design": string(design)}
-			theme := src["id"]
+			saved = src["id"]
 			if e.copy {
 				cells["key"], cells["added_by"] = freeThemeKey(m, src["key"], env.Viewer), env.Viewer
-				theme = w.add(Edit{Insert: "THEME", Row: cells})
+				saved = w.add(Edit{Insert: "THEME", Row: cells})
 				for _, name := range named {
 					if _, fresh := kept[name]; !fresh && old[name] != nil {
 						pic := old[name]
-						w.server(Edit{Insert: "THEME_PICTURE", Row: map[string]any{"theme": theme, "name": name, "original": pic["original"], "picture": pic["picture"]}})
+						w.server(Edit{Insert: "THEME_PICTURE", Row: map[string]any{"theme": saved, "name": name, "original": pic["original"], "picture": pic["picture"]}})
 					}
 				}
 				if e.event != "" {
@@ -93,10 +94,10 @@ func registerThemeDesign(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 					if !ok {
 						return access.Missing("no event %s", e.event)
 					}
-					drawn := map[string]any{"theme": theme}
+					drawn := map[string]any{"theme": saved}
 					for _, col := range []string{"envelope", "seal", "liner"} {
 						if g[col] == src["id"] {
-							drawn[col] = theme
+							drawn[col] = saved
 						}
 					}
 					w.add(Edit{Set: e.event, Cells: drawn})
@@ -109,7 +110,7 @@ func registerThemeDesign(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 				if !admin {
 					return access.Forbidden("only Gather's admins save over a theme; save a copy of your own")
 				}
-				w.add(Edit{Set: theme, Cells: cells})
+				w.add(Edit{Set: saved, Cells: cells})
 				for name, pic := range old {
 					if !slices.Contains(named, name) {
 						w.add(Edit{Delete: pic["id"]})
@@ -127,14 +128,14 @@ func registerThemeDesign(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 					}
 					continue
 				}
-				w.add(Edit{Insert: "THEME_PICTURE", Row: map[string]any{"theme": theme, "name": name, "original": content}, uploaded: content})
+				w.add(Edit{Insert: "THEME_PICTURE", Row: map[string]any{"theme": saved, "name": name, "original": content}, uploaded: content})
 			}
 			return nil
 		})
 		if err != nil {
 			return stored{}, err
 		}
-		slog.InfoContext(r.Context(), "saved a theme's design", "viewer", env.Viewer, "theme", e.theme, "copy", e.copy, "saved", ids[0], "pictures", len(kept))
-		return stored{Result: ids[:1]}, nil
+		slog.InfoContext(r.Context(), "saved a theme's design", "viewer", env.Viewer, "theme", e.theme, "copy", e.copy, "saved", done.id(saved), "pictures", len(kept))
+		return stored{Result: []string{done.id(saved)}}, nil
 	}))
 }

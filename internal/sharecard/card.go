@@ -54,7 +54,7 @@ type Card struct {
 	Subtitle string
 	Lines    []Line
 	Button   string
-	Picture  []byte
+	Picture  Picture
 	Whole    bool
 	Listing  *Listing
 }
@@ -66,8 +66,7 @@ type Listing struct {
 }
 
 type Item struct {
-	Title, Note string
-	Icon        image.Image
+	Title, Note, Icon string
 }
 
 var (
@@ -142,11 +141,7 @@ func Wrap(d *font.Drawer, text string, width fixed.Int26_6) []string {
 	return lines
 }
 
-func (s *Style) Draw(c Card) ([]byte, error) {
-	return s.draw(c, s.Tagline())
-}
-
-func (s *Style) draw(c Card, tagline string) ([]byte, error) {
+func (s *Style) draw(c Card, picture []byte, tagline string) ([]byte, error) {
 	bold, medium, err := loadFaces()
 	if err != nil {
 		return nil, fmt.Errorf("share card fonts: %w", err)
@@ -161,7 +156,7 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 			return nil, err
 		}
 		textRight = panel.Min.X - 48
-	} else if pic, err := blob.Decode(c.Picture); err == nil && c.Picture != nil {
+	} else if pic, err := blob.Decode(picture); err == nil && picture != nil {
 		b := pic.Bounds()
 		panelW := 480
 		if c.Whole {
@@ -468,21 +463,25 @@ func (s *Style) drawListing(img *image.RGBA, panel image.Rectangle, l *Listing, 
 		titleSize, noteSize = 26, 20
 	}
 	dot := 10
-	indentOf := func(item Item) int {
-		if item.Icon != nil {
+	icons := []image.Image{}
+	for _, item := range l.Items {
+		icons = append(icons, readImage(item.Icon))
+	}
+	indentOf := func(i int) int {
+		if icons[i] != nil {
 			return 62
 		}
 		return dot * 3
 	}
 	size := titleSize
-	for _, item := range l.Items {
+	for i, item := range l.Items {
 		for ; size > 20; size -= 2 {
 			title, err := face(bold, size)
 			if err != nil {
 				return err
 			}
 			d.Face = title
-			if len(Wrap(d, item.Title, width-fixed.I(indentOf(item)))) <= 1 {
+			if len(Wrap(d, item.Title, width-fixed.I(indentOf(i)))) <= 1 {
 				break
 			}
 		}
@@ -491,8 +490,8 @@ func (s *Style) drawListing(img *image.RGBA, panel image.Rectangle, l *Listing, 
 	if err != nil {
 		return err
 	}
-	for _, item := range l.Items {
-		indent := indentOf(item)
+	for i, item := range l.Items {
+		indent := indentOf(i)
 		d.Face = title
 		lines := Wrap(d, item.Title, width-fixed.I(indent))
 		text := item.Title
@@ -500,12 +499,12 @@ func (s *Style) drawListing(img *image.RGBA, panel image.Rectangle, l *Listing, 
 			text = lines[0] + "…"
 		}
 		mid := y - int(size*0.36)
-		if item.Icon != nil {
+		if icon := icons[i]; icon != nil {
 			if item.Note != "" {
 				mid = y + int(noteSize*0.55) - int(size*0.36)
 			}
 			at := image.Rect(left, mid-24, left+48, mid+24)
-			draw.CatmullRom.Scale(img, at, item.Icon, item.Icon.Bounds(), draw.Over, nil)
+			draw.CatmullRom.Scale(img, at, icon, icon.Bounds(), draw.Over, nil)
 		} else {
 			DrawDot(img, image.Rect(left, mid-dot, left+dot*2, mid+dot), s.Accent)
 		}

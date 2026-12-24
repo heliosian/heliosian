@@ -1,13 +1,11 @@
 package db
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
-	netmail "net/mail"
 	"regexp"
 	"slices"
 	"strconv"
@@ -24,10 +22,8 @@ import (
 )
 
 const (
-	digestActor   = "digest"
-	digestLimit   = 24 << 10
-	digestBackoff = 30 * time.Second
-	MailWindow    = 14 * 24 * time.Hour
+	digestActor = "digest"
+	MailWindow  = 14 * 24 * time.Hour
 )
 
 const DigestRevision = "2026-10-18.1"
@@ -157,45 +153,18 @@ type listedToDo struct {
 }
 
 type Digest struct {
-	s       *Store
-	bucket  *blob.Bucket
-	client  anthropic.Client
-	skipped map[string]bool
-	in      *inbox
-	now     func() time.Time
+	s      *Store
+	bucket *blob.Bucket
+	client anthropic.Client
+	now    func() time.Time
 }
 
 func StartDigest(s *Store, bucket *blob.Bucket, anthropicKey string, now func() time.Time) *Digest {
-	d := &Digest{s: s, bucket: bucket, client: anthropic.NewClient(option.WithAPIKey(anthropicKey)), skipped: map[string]bool{}, in: s.Model().services.inbox(digestInbox), now: now}
-	go d.run()
-	d.in.wake.poke()
+	d := &Digest{s: s, bucket: bucket, client: anthropic.NewClient(option.WithAPIKey(anthropicKey)), now: now}
+	in := s.Model().services.inbox(digestInbox)
+	go in.readDocuments("digest", d.pending, d.read)
+	in.wake.poke()
 	return d
-}
-
-func (d *Digest) run() {
-	for range d.in.wake {
-		d.in.take()
-		again := false
-		for _, id := range d.pending() {
-			start := time.Now()
-			err := d.read(id)
-			if errors.Is(err, errAskAgain) {
-				slog.Error("digest, to be asked again", "document", id, "error", err)
-				time.Sleep(digestBackoff)
-				again = true
-				continue
-			}
-			if err != nil {
-				d.skipped[id] = true
-				slog.Error("digest", "document", id, "error", err)
-				continue
-			}
-			slog.Info("digest: read", "document", id, "took", time.Since(start).Round(time.Millisecond))
-		}
-		if again {
-			d.in.wake.poke()
-		}
-	}
 }
 
 func (d *Digest) since() string {
@@ -207,7 +176,7 @@ func (d *Digest) pending() []string {
 	since := d.since()
 	rows := []store.Row{}
 	for _, row := range m.Table("DOCUMENT").All() {
-		if row["parent"] != "" || row["kind"] != "mail" || row["published"] < since || row["digest"] >= DigestRevision || d.skipped[row["id"]] || classifiable(row) {
+		if row["parent"] != "" || row["kind"] != "mail" || row["published"] < since || row["digest"] >= DigestRevision || classifiable(row) {
 			continue
 		}
 		if _, ready := m.bodyMarkdown(row); !ready || len(m.sentTo(row["id"])) == 0 {
@@ -263,43 +232,19 @@ func (d *Digest) listed(m *Model, except string) []listedToDo {
 	return out
 }
 
-func (d *Digest) markdown(ctx context.Context, m *Model, root store.Row) (string, string, error) {
-	content, ok := m.Table("CONTENT").Get(root["content"])
-	if !ok {
-		return "", "", fmt.Errorf("its content %s is missing", root["content"])
-	}
-	raw, _, err := d.bucket.Get(ctx, content["blob"])
-	if err != nil {
-		return "", "", err
-	}
-	msg, err := netmail.ReadMessage(bytes.NewReader(raw))
-	if err != nil {
-		return "", "", err
-	}
-	body, _ := m.bodyMarkdown(root)
-	if body == "" {
-		return msg.Header.Get("From"), "", nil
-	}
-	b, _ := m.Table("CONTENT").Get(body)
-	text, _, err := d.bucket.Get(ctx, b["blob"])
-	if err != nil {
-		return "", "", err
-	}
-	markdown := string(text)
-	if len(markdown) > digestLimit {
-		markdown = markdown[:digestLimit]
-	}
-	return msg.Header.Get("From"), markdown, nil
-}
-
 func (d *Digest) read(id string) error {
+	start := time.Now()
 	ctx := context.Background()
 	m := d.s.Model()
 	root, ok := m.Table("DOCUMENT").Get(id)
 	if !ok {
 		return nil
 	}
-	from, markdown, err := d.markdown(ctx, m, root)
+	header, err := m.mailHeader(ctx, d.bucket, root)
+	if err != nil {
+		return err
+	}
+	markdown, _, err := m.mailMarkdown(ctx, d.bucket, root)
 	if err != nil {
 		return err
 	}
@@ -320,7 +265,7 @@ func (d *Digest) read(id string) error {
 		sent = at.Format("Monday, January 2, 2006")
 	}
 	prompt := fmt.Sprintf("Already on the list:\n%s\n\nSubject: %s\nFrom: %s\nSent to: %s\nSent: %s\n\n%s",
-		strings.Join(lines, "\n"), root["name"], from, m.sentToNames(id), sent, markdown)
+		strings.Join(lines, "\n"), root["name"], header.Get("From"), m.sentToNames(id), sent, markdown)
 	var out digestAnswer
 	_, err = claude.JSON(ctx, d.client, anthropic.MessageNewParams{
 		Model:        claude.DigestModel,
@@ -339,7 +284,11 @@ func (d *Digest) read(id string) error {
 	repeated := digestRepeats(out.Repeats, len(points), listed)
 	toDos := digestUnrepeated(digestClean(out.ToDos, markdown, len(points)), repeated)
 	slog.Info("digest: read an email", "document", id, "points", len(points), "asked", len(out.ToDos), "kept", len(toDos), "repeats", len(repeated))
-	return d.write(id, tidy(out.Summary), points, repeated, toDos)
+	if err := d.write(id, tidy(out.Summary), points, repeated, toDos); err != nil {
+		return err
+	}
+	slog.Info("digest: read", "document", id, "took", time.Since(start).Round(time.Millisecond))
+	return nil
 }
 
 func (d *Digest) write(id, summary string, points []string, repeated map[int]string, toDos []digestToDo) error {

@@ -132,14 +132,15 @@ func (f *Feedback) file(w http.ResponseWriter, r *http.Request, app, appName str
 		"time_zone": clipText(in.Timezone, 80), "errors": strings.Join(clipErrors(in.Errors), "\n"),
 		"status": "new", "added_by": env.Viewer, "added": stamp(now),
 	}
-	ids, err := serverWrite(r.Context(), f.s, feedbackActor, []Edit{{Insert: "REPORT", Row: row}})
+	done, err := serverWrite(r.Context(), f.s, feedbackActor, []Edit{{Insert: "REPORT", As: "report", Row: row}})
 	if err != nil {
 		slog.ErrorContext(r.Context(), "feedback: saving failed", "error", err, "kind", in.Kind, "summary", summary, "details", in.Details)
 		http.Error(w, "we couldn't take the report just now; please try again in a moment", http.StatusServiceUnavailable)
 		return
 	}
-	slog.InfoContext(r.Context(), "feedback: saved", "id", ids[0], "kind", in.Kind, "summary", summary, "screenshot", len(shot.content))
-	go f.finish(ids[0], appName, actor.Email, shot)
+	report := done.id("@report")
+	slog.InfoContext(r.Context(), "feedback: saved", "id", report, "kind", in.Kind, "summary", summary, "screenshot", len(shot.content))
+	go f.finish(report, appName, actor.Email, shot)
 	w.WriteHeader(http.StatusNoContent)
 }
 

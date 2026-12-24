@@ -503,7 +503,30 @@ func (r *membershipResolver) selectRule(group string, rule store.Row) map[string
 	return picked
 }
 
-var servingColumns = []string{"managed_by", "waitlist", "rsvp_yes", "rsvp_no", "rsvp_maybe", "unsubscribed", "chair_offers", "leads", "audience", "hidden_for"}
+var servingGroups = []struct{ column, suffix string }{
+	{"managed_by", " Managers"},
+	{"waitlist", " Waitlist"},
+	{"rsvp_yes", " Going"},
+	{"rsvp_no", " Not Going"},
+	{"rsvp_maybe", " Maybe"},
+	{"unsubscribed", " Unsubscribed"},
+	{"chair_offers", " Co-Chair Offers"},
+	{"leads", " Leads"},
+	{"audience", " Audience"},
+	{"hidden_for", " Hidden"},
+}
+
+var servingColumns = func() []string {
+	out := []string{}
+	for _, s := range servingGroups {
+		out = append(out, s.column)
+	}
+	return out
+}()
+
+func servingName(served, column string) string {
+	return served + servingGroups[slices.Index(servingColumns, column)].suffix
+}
 
 func (groups *View) groupsUnder(group string) []string {
 	out := []string{}

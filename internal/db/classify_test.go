@@ -66,7 +66,7 @@ func TestTheNewestMailIsClassifiedFirst(t *testing.T) {
 		{Insert: "DOCUMENT", Row: map[string]any{"kind": "mail", "name": "Oldest", "published": "2019-03-01 09:00:00"}},
 		{Insert: "DOCUMENT", Row: map[string]any{"kind": "mail", "name": "Newest", "published": "2027-01-05 09:00:00"}},
 	})
-	c := &Classifier{s: s, skipped: map[string]bool{}}
+	c := &Classifier{s: s}
 	got := []string{}
 	for _, id := range c.pending() {
 		if slices.Contains(ids, id) {

@@ -12,7 +12,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"golang.org/x/net/html"
@@ -26,7 +25,6 @@ import (
 const (
 	linkMost     = 200
 	linkContext  = 300
-	linkBackoff  = 30 * time.Second
 	linkMaxReply = 16000
 	fetchLink    = "fetch"
 )

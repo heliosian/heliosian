@@ -40,11 +40,11 @@ func stageGuestBuyer(s *Store, tx *store.Tx[Model], env Env, address, name, labe
 	if row, ok := s.In(tx).Table("PERSON_EMAIL").Find(address, "Yes"); ok {
 		return row["person"], nil
 	}
-	ids, err := stageEdits(s, tx, env, guestPersonEdits("buyer", name, address, false), label)
+	done, err := stageEdits(s, tx, env, guestPersonEdits("buyer", name, address, false), label)
 	if err != nil {
 		return "", err
 	}
-	return ids[0], nil
+	return done.id("@buyer"), nil
 }
 
 type removeGuestAsk struct {
@@ -53,38 +53,38 @@ type removeGuestAsk struct {
 }
 
 func (iv *Invitations) removeGuest(ctx context.Context, _ *Model, env Env, actor access.Actor, ask removeGuestAsk) (sentAnswer, error) {
-	var written []string
+	var done committed
 	_, err := iv.s.Transact(ctx, actor, func(tx *store.Tx[Model]) error {
 		m := iv.s.In(tx)
 		g, err := m.guestList(ctx, env, ask.Group)
 		if err != nil {
 			return err
 		}
-		written, err = stageGuestRemoval(iv.s, tx, env, g, ask.Person)
+		done, err = stageGuestRemoval(iv.s, tx, env, g, ask.Person)
 		return err
 	})
-	return sentAnswer{Result: written}, err
+	return sentAnswer{Result: done.ids}, err
 }
 
-func stageGuestRemoval(s *Store, tx *store.Tx[Model], env Env, g store.Row, person string) ([]string, error) {
+func stageGuestRemoval(s *Store, tx *store.Tx[Model], env Env, g store.Row, person string) (committed, error) {
 	m := s.In(tx)
 	row, exists := m.Table("MEMBER").Find(g["id"], person)
 	column := "member"
 	state := "excluded"
 	if g["kind"] == "activity" {
 		if row["member"] == "yes" {
-			return nil, access.Refuse(http.StatusConflict, "cancel the sign-up in HCA-Team to leave the guest list")
+			return committed{}, access.Refuse(http.StatusConflict, "cancel the sign-up in HCA-Team to leave the guest list")
 		}
 		column = "invited"
 	} else {
 		if exists {
 			if err := m.Authorize(env, Change{Table: "MEMBER", Old: row}); err != nil {
-				return nil, err
+				return committed{}, err
 			}
 		}
 		runs, err := m.runsList(tx.Context(), env, g["id"])
 		if err != nil {
-			return nil, err
+			return committed{}, err
 		}
 		if !runs && row["member"] != "excluded" {
 			state = "cancelled"
@@ -96,7 +96,7 @@ func stageGuestRemoval(s *Store, tx *store.Tx[Model], env Env, g store.Row, pers
 		if column == "invited" && row["guest_of"] != "" {
 			runs, err := m.runsList(tx.Context(), env, g["id"])
 			if err != nil {
-				return nil, err
+				return committed{}, err
 			}
 			if runs || row["guest_of"] != env.Viewer {
 				edit.Cells["guest_of"] = ""
@@ -140,7 +140,7 @@ func (iv *Invitations) changeGuestEmail(ctx context.Context, _ *Model, env Env, 
 	if !mail.IsAddress(address) {
 		return sentAnswer{}, access.Invalid("%q is not an address", ask.Email)
 	}
-	written, err := serverBuildFor(ctx, iv.s, actor, invitationsJob, func(m *Model, w *pendingWrites) error {
+	done, err := serverBuildFor(ctx, iv.s, actor, invitationsJob, func(m *Model, w *pendingWrites) error {
 		g, err := m.hostedList(ctx, env, ask.Group, "only the hosts change a guest's address")
 		if err != nil {
 			return err
@@ -166,5 +166,5 @@ func (iv *Invitations) changeGuestEmail(ctx context.Context, _ *Model, env Env, 
 		w.add(edit)
 		return nil
 	})
-	return sentAnswer{Result: written}, err
+	return sentAnswer{Result: done.ids}, err
 }

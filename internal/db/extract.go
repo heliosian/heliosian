@@ -35,9 +35,7 @@ type Extractor struct {
 	s      *Store
 	bucket *blob.Bucket
 	client anthropic.Client
-	failed map[string]bool
 	asked  map[string]int
-	in     *inbox
 }
 
 type extracted struct {
@@ -74,43 +72,27 @@ func extractable(kind string) bool {
 }
 
 func NewExtractor(s *Store, bucket *blob.Bucket, anthropicKey string) *Extractor {
-	x := &Extractor{s: s, bucket: bucket, client: anthropic.NewClient(option.WithAPIKey(anthropicKey), option.WithRequestTimeout(extractTimeout)), failed: map[string]bool{}, asked: map[string]int{}, in: s.Model().services.inbox(extractInbox)}
-	go x.run()
-	x.in.wake.poke()
+	x := &Extractor{s: s, bucket: bucket, client: anthropic.NewClient(option.WithAPIKey(anthropicKey), option.WithRequestTimeout(extractTimeout)), asked: map[string]int{}}
+	in := s.Model().services.inbox(extractInbox)
+	go in.readDocuments("extract", x.pending, x.read)
+	in.wake.poke()
 	return x
 }
 
-func (x *Extractor) run() {
-	for range x.in.wake {
-		x.in.take()
-		again := false
-		for _, id := range x.pending() {
-			start := time.Now()
-			n, err := x.extract(id)
-			if errors.Is(err, errAskAgain) {
-				x.asked[id]++
-				if x.asked[id] >= extractAsks {
-					x.failed[id] = true
-					slog.Error("extract, left until a restart", "document", id, "asked", x.asked[id], "error", err)
-					continue
-				}
-				slog.Error("extract, to be asked again", "document", id, "asked", x.asked[id], "error", err)
-				time.Sleep(linkBackoff)
-				again = true
-				continue
-			}
-			if err != nil {
-				x.failed[id] = true
-				slog.Error("extract", "document", id, "error", err)
-				continue
-			}
-			slog.Info("extract: made", "document", id, "children", n, "took", time.Since(start).Round(time.Millisecond))
+func (x *Extractor) read(id string) error {
+	start := time.Now()
+	n, err := x.extract(id)
+	if errors.Is(err, errAskAgain) {
+		x.asked[id]++
+		if x.asked[id] >= extractAsks {
+			return fmt.Errorf("asked %d times: %v", x.asked[id], err)
 		}
-		if !again {
-			continue
-		}
-		x.in.wake.poke()
 	}
+	if err != nil {
+		return err
+	}
+	slog.Info("extract: made", "document", id, "children", n, "took", time.Since(start).Round(time.Millisecond))
+	return nil
 }
 
 func baseType(mimeType string) string {
@@ -126,7 +108,7 @@ func (x *Extractor) pending() []string {
 	contents := m.Table("CONTENT")
 	out := []string{}
 	for _, row := range m.Table("DOCUMENT").All() {
-		if row["extracted"] != "" || row["content"] == "" || x.failed[row["id"]] {
+		if row["extracted"] != "" || row["content"] == "" {
 			continue
 		}
 		c, ok := contents.Get(row["content"])

@@ -1,19 +1,14 @@
 package db
 
 import (
-	"image"
 	"image/color"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
-	"sync"
 
 	"heliosian/internal/serve"
 	"heliosian/internal/sharecard"
 	"heliosian/internal/store"
-
-	_ "image/png"
 )
 
 const (
@@ -31,7 +26,6 @@ func HomeCardStyle(name, tagline func() string) *sharecard.Style {
 type HomePages struct {
 	s     *Store
 	style *sharecard.Style
-	marks sync.Map
 }
 
 func NewHomePages(s *Store, style *sharecard.Style) *HomePages {
@@ -90,27 +84,11 @@ func (p *HomePages) PreviewHead(r *http.Request) string {
 	return p.style.PreviewTags(homeShareTitle, desc, origin+"/", origin+"/open/share/apps.png")
 }
 
-func (p *HomePages) appMark(key string) image.Image {
-	if v, ok := p.marks.Load(key); ok {
-		img, _ := v.(image.Image)
-		return img
-	}
-	var img image.Image
-	if f, err := os.Open("web/public/common/brand/apps/" + key + ".png"); err == nil {
-		defer f.Close()
-		img, _, _ = image.Decode(f)
-	}
-	p.marks.Store(key, img)
-	return img
-}
-
 func (p *HomePages) shareApps(w http.ResponseWriter, r *http.Request) {
-	parts := []string{}
 	listing := &sharecard.Listing{Empty: "The apps are on their way - check back soon."}
 	for _, a := range p.s.Model().sharedApps() {
-		listing.Items = append(listing.Items, sharecard.Item{Title: a["name"], Note: a["subtitle"], Icon: p.appMark(a["key"])})
-		parts = append(parts, a["key"], a["name"], a["subtitle"])
+		listing.Items = append(listing.Items, sharecard.Item{Title: a["name"], Note: a["subtitle"], Icon: "web/public/common/brand/apps/" + a["key"] + ".png"})
 	}
 	card := sharecard.Card{Title: homeShareTitle, Subtitle: homeShareLead, Button: "Open Heliosian", Listing: listing}
-	p.style.Serve(w, r, card, parts...)
+	p.style.Serve(w, r, card)
 }

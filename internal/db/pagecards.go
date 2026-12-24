@@ -251,6 +251,5 @@ func (p *PartyPages) pageCard(w http.ResponseWriter, r *http.Request, m *Model, 
 		p.art.invitationCard(w, r, m, inv, l, false, page)
 		return
 	}
-	card := sharecard.Card{Kicker: c["name"], Title: page.title, Subtitle: pageBlurb(page.lines)}
-	p.style.Serve(w, r, card, page.key, c["name"], page.title, card.Subtitle)
+	p.style.Serve(w, r, sharecard.Card{Kicker: c["name"], Title: page.title, Subtitle: pageBlurb(page.lines)})
 }

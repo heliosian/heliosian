@@ -5,9 +5,9 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 )
@@ -22,37 +22,48 @@ func TestADrawnCardIsServedAgainWithoutItsPicture(t *testing.T) {
 	t.Cleanup(isolateCardCache())
 	t.Chdir("../..")
 	style := &Style{Palette: Standard, Name: func() string { return "Helios When" }, Tagline: func() string { return "The school year" }, Wordmark: "Helios When"}
-	picture, err := os.ReadFile("web/wiki/backgrounds/nature.jpg")
-	if err != nil {
-		t.Fatal(err)
+	loads := 0
+	nature := File("web/wiki/backgrounds/nature.jpg")
+	counted := Picture{Name: nature.Name, Load: func() ([]byte, error) {
+		loads++
+		return nature.Load()
+	}}
+	card := Card{Title: "Fall Picnic", Picture: counted, Whole: true, Lines: []Line{{Icon: "pin", Text: "The field"}}}
+	get := func(c Card, etag string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", "/open/share/picnic.png", nil)
+		req.Header.Set("If-None-Match", etag)
+		rec := httptest.NewRecorder()
+		style.Serve(rec, req, c)
+		return rec
 	}
-	card := Card{Title: "Fall Picnic", Picture: picture, Whole: true, Lines: []Line{{Icon: "pin", Text: "The field"}}}
-	parts := []string{"Fall Picnic", "The field", "nature"}
-	req := httptest.NewRequest("GET", "/open/share/picnic.png", nil)
-	if style.Answered(httptest.NewRecorder(), req, parts...) {
-		t.Fatal("answered a card that has not been drawn")
+	first := get(card, "")
+	if first.Code != http.StatusOK || first.Body.Len() == 0 || loads != 1 {
+		t.Fatalf("first draw: %d, %d bytes, %d loads", first.Code, first.Body.Len(), loads)
 	}
-	first := httptest.NewRecorder()
-	style.Serve(first, req, card, parts...)
-	if first.Code != http.StatusOK || first.Body.Len() == 0 {
-		t.Fatalf("first draw: %d, %d bytes", first.Code, first.Body.Len())
+	second := get(card, "")
+	if second.Code != http.StatusOK || !bytes.Equal(first.Body.Bytes(), second.Body.Bytes()) || loads != 1 {
+		t.Fatalf("repeat: %d, same bytes %v, %d loads", second.Code, bytes.Equal(first.Body.Bytes(), second.Body.Bytes()), loads)
 	}
-	card.Picture = nil
-	second := httptest.NewRecorder()
-	if !style.Answered(second, req, parts...) {
-		t.Fatal("a repeat was not answered from the drawn card")
+	if again := get(card, first.Header().Get("ETag")); again.Code != http.StatusNotModified || again.Body.Len() != 0 {
+		t.Fatalf("revalidation: %d, %d bytes", again.Code, again.Body.Len())
 	}
-	if second.Code != http.StatusOK || !bytes.Equal(first.Body.Bytes(), second.Body.Bytes()) {
-		t.Fatalf("repeat: %d, same bytes %v (%d vs %d)", second.Code, bytes.Equal(first.Body.Bytes(), second.Body.Bytes()), first.Body.Len(), second.Body.Len())
-	}
-	if style.Answered(httptest.NewRecorder(), req, "something else") {
-		t.Fatal("a different card was answered from this one")
-	}
-	again := httptest.NewRequest("GET", "/open/share/picnic.png", nil)
-	again.Header.Set("If-None-Match", first.Header().Get("ETag"))
-	notModified := httptest.NewRecorder()
-	if !style.Answered(notModified, again, parts...) || notModified.Code != http.StatusNotModified || notModified.Body.Len() != 0 {
-		t.Fatalf("revalidation: %d, %d bytes", notModified.Code, notModified.Body.Len())
+	for what, change := range map[string]func(*Card){
+		"kicker":   func(c *Card) { c.Kicker = "Next party" },
+		"section":  func(c *Card) { c.Section = "Guides" },
+		"title":    func(c *Card) { c.Title = "Spring Picnic" },
+		"subtitle": func(c *Card) { c.Subtitle = "Bring a blanket" },
+		"line":     func(c *Card) { c.Lines = []Line{{Icon: "pin", Text: "The gym"}} },
+		"icon":     func(c *Card) { c.Lines = []Line{{Icon: "clock", Text: "The field"}} },
+		"button":   func(c *Card) { c.Button = "RSVP" },
+		"whole":    func(c *Card) { c.Whole = false },
+		"picture":  func(c *Card) { c.Picture = File("web/wiki/backgrounds/music.jpg") },
+		"listing":  func(c *Card) { c.Listing = &Listing{Items: []Item{{Title: "One"}}} },
+	} {
+		changed := card
+		change(&changed)
+		if rec := get(changed, first.Header().Get("ETag")); rec.Code != http.StatusOK || rec.Header().Get("ETag") == first.Header().Get("ETag") {
+			t.Errorf("a card with another %s was answered as the first one: %d", what, rec.Code)
+		}
 	}
 }
 
@@ -70,29 +81,27 @@ func TestACardKeepsTheBrandingItWasDrawnWith(t *testing.T) {
 		},
 	}
 	card := Card{Title: "Fall Picnic"}
-	parts := []string{"Fall Picnic"}
-	req := httptest.NewRequest("GET", "/open/share/picnic.png", nil)
-	got := httptest.NewRecorder()
-	style.Serve(got, req, card, parts...)
-	if got.Code != http.StatusOK || got.Header().Get("ETag") != ETag("Fall Picnic", "Helios When", "Before") {
-		t.Fatalf("drawn card: %d %s", got.Code, got.Header().Get("ETag"))
-	}
 	steady := func(appName, line string) *Style {
 		return &Style{Palette: Standard, Wordmark: "Helios When", Name: func() string { return appName }, Tagline: func() string { return line }}
 	}
-	drawn, err := steady("Helios When", "Before").Draw(card)
+	get := func(s *Style) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		s.Serve(rec, httptest.NewRequest("GET", "/open/share/picnic.png", nil), card)
+		return rec
+	}
+	got := get(style)
+	drawn, err := steady("Helios When", "Before").draw(card, nil, "Before")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(got.Body.Bytes(), drawn) {
+	if got.Code != http.StatusOK || !bytes.Equal(got.Body.Bytes(), drawn) {
 		t.Fatal("the card was drawn with branding read after it changed")
 	}
-	if steady("Renamed", "After").Answered(httptest.NewRecorder(), req, parts...) {
-		t.Fatal("the card was stored under the branding it changed to")
-	}
-	kept := httptest.NewRecorder()
-	if !steady("Helios When", "Before").Answered(kept, req, parts...) || !bytes.Equal(kept.Body.Bytes(), drawn) {
+	if kept := get(steady("Helios When", "Before")); kept.Header().Get("ETag") != got.Header().Get("ETag") || !bytes.Equal(kept.Body.Bytes(), drawn) {
 		t.Fatal("the card was not kept under the branding it was drawn with")
+	}
+	if renamed := get(steady("Renamed", "After")); renamed.Header().Get("ETag") == got.Header().Get("ETag") || bytes.Equal(renamed.Body.Bytes(), drawn) {
+		t.Fatal("the card was stored under the branding it changed to")
 	}
 }
 
@@ -146,10 +155,18 @@ func TestAPictureKeepsItsSeeThroughParts(t *testing.T) {
 		picture         image.Image
 		alpha           uint32
 	}{{"half", "png", half, 0}, {"whole", "jpeg", whole, 0xffff}} {
+		loads := 0
+		picture := Picture{Name: c.content, Load: func() ([]byte, error) {
+			loads++
+			var out bytes.Buffer
+			err := png.Encode(&out, c.picture)
+			return out.Bytes(), err
+		}}
 		first, again := httptest.NewRecorder(), httptest.NewRecorder()
-		ServePicture(first, req, c.picture, c.content)
-		if !PictureAnswered(again, req, c.content) {
-			t.Fatalf("%s was not kept", c.content)
+		ServePicture(first, req, picture)
+		ServePicture(again, req, picture)
+		if loads != 1 {
+			t.Fatalf("%s was not kept: %d loads", c.content, loads)
 		}
 		for _, rec := range []*httptest.ResponseRecorder{first, again} {
 			img, format, err := image.Decode(rec.Body)

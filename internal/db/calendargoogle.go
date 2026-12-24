@@ -353,15 +353,15 @@ func (w *CalendarWatcher) sync(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	ids, err := serverBuild(ctx, w.s, calendarJob, func(m *Model, w *pendingWrites) error {
+	done, err := serverBuild(ctx, w.s, calendarJob, func(m *Model, w *pendingWrites) error {
 		w.edits = GooglePlan(m.calendarRows(), v, feed, from, to, classified, matched)
 		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("write the calendar: %w", err)
 	}
-	if len(ids) > 0 {
-		slog.InfoContext(ctx, "calendar import: written", "edits", len(ids))
+	if len(done.ids) > 0 {
+		slog.InfoContext(ctx, "calendar import: written", "edits", len(done.ids))
 	}
 	return nil
 }

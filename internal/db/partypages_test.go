@@ -301,13 +301,15 @@ func TestAMissedPictureIsDrawnAfterTheReadWorks(t *testing.T) {
 	mux := http.NewServeMux()
 	pages.Register(mux)
 	t.Chdir("../..")
-	get := func() *httptest.ResponseRecorder {
+	get := func(etag string) *httptest.ResponseRecorder {
 		t.Helper()
+		req := httptest.NewRequest("GET", "/open/share/"+tacoNight+".png", nil)
+		req.Header.Set("If-None-Match", etag)
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequest("GET", "/open/share/"+tacoNight+".png", nil))
+		mux.ServeHTTP(rec, req)
 		return rec
 	}
-	missed := get()
+	missed := get("")
 	if missed.Code != http.StatusOK || missed.Header().Get("Content-Type") != "image/jpeg" || missed.Body.Len() == 0 {
 		t.Fatalf("missing picture: %d %s, %d bytes", missed.Code, missed.Header().Get("Content-Type"), missed.Body.Len())
 	}
@@ -315,14 +317,14 @@ func TestAMissedPictureIsDrawnAfterTheReadWorks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shown := get()
-	if shown.Code != http.StatusOK || bytes.Equal(missed.Body.Bytes(), shown.Body.Bytes()) || missed.Header().Get("ETag") != shown.Header().Get("ETag") {
+	shown := get(missed.Header().Get("ETag"))
+	if shown.Code != http.StatusOK || bytes.Equal(missed.Body.Bytes(), shown.Body.Bytes()) || missed.Header().Get("ETag") == shown.Header().Get("ETag") {
 		t.Fatalf("after the picture loaded: %d, same card %v, etag %s then %s", shown.Code, bytes.Equal(missed.Body.Bytes(), shown.Body.Bytes()), missed.Header().Get("ETag"), shown.Header().Get("ETag"))
 	}
 	if err := bucket.Remove(context.Background(), "content/"+hash, generation); err != nil {
 		t.Fatal(err)
 	}
-	kept := get()
+	kept := get("")
 	if kept.Code != http.StatusOK || !bytes.Equal(shown.Body.Bytes(), kept.Body.Bytes()) {
 		t.Fatalf("the drawn picture was not kept: %d, same bytes %v", kept.Code, bytes.Equal(shown.Body.Bytes(), kept.Body.Bytes()))
 	}

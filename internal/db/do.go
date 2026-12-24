@@ -76,15 +76,15 @@ func registerDo(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens
 		case of["document"] == "":
 			cells["order"] = m.firstOrder(of["person"], of["group"])
 		}
-		ids, hash, err := writeUpload(r.Context(), s, pics, actor, env, img, func(content string) Edit {
+		photo, hash, err := writeUpload(r.Context(), s, pics, actor, env, img, func(content string) Edit {
 			cells["original"] = content
 			return Edit{Insert: "PHOTO", Row: cells}
 		})
 		if err != nil {
 			return stored{}, err
 		}
-		slog.InfoContext(r.Context(), "added a photo", "viewer", env.Viewer, "of", of, "photo", ids[len(ids)-1], "hash", hash)
-		return stored{Result: ids[len(ids)-1:], Hash: hash}, nil
+		slog.InfoContext(r.Context(), "added a photo", "viewer", env.Viewer, "of", of, "photo", photo, "hash", hash)
+		return stored{Result: []string{photo}, Hash: hash}, nil
 	}))
 	mux.HandleFunc("POST /api/do/flyer", setAction(s, pics, tokens, "the flyer", func(r *http.Request) (cellKey, error) {
 		return cellKey{table: "GROUP", id: r.FormValue("group"), column: "flyer_original"}, nil
@@ -312,18 +312,17 @@ func storeRoot(ctx context.Context, s *Store, pics *Pictures, actor access.Actor
 	if err != nil {
 		return "", "", err
 	}
-	stored, at := "", 0
-	ids, err := commitEdits(ctx, s, actor, env, "batch", func(m *Model, w *pendingWrites) error {
-		if stored = m.storedRoot(made, root); stored != "" {
-			w.edits = m.sentToEdits(stored, sentTo, supersedes)
+	document := ""
+	done, err := commitEdits(ctx, s, actor, env, "batch", func(m *Model, w *pendingWrites) error {
+		if document = m.storedRoot(made, root); document != "" {
+			w.edits = m.sentToEdits(document, sentTo, supersedes)
 			return nil
 		}
 		var err error
 		if root["content"], err = w.content(m, kept); err != nil {
 			return err
 		}
-		at = len(w.edits)
-		document := w.add(Edit{Insert: "DOCUMENT", Row: root})
+		document = w.add(Edit{Insert: "DOCUMENT", Row: root})
 		for _, group := range sentTo {
 			w.add(Edit{Insert: "DOCUMENT_GROUP", Row: map[string]any{"document": document, "group": group, "relation": "sent_to"}})
 		}
@@ -335,10 +334,7 @@ func storeRoot(ctx context.Context, s *Store, pics *Pictures, actor access.Actor
 	if err != nil {
 		return "", "", err
 	}
-	if stored == "" {
-		stored = ids[at]
-	}
-	return stored, hash, nil
+	return done.id(document), hash, nil
 }
 
 func (m *Model) storedRoot(made madeBytes, root map[string]any) string {
@@ -480,7 +476,7 @@ func (m *Model) pagePhoto(document string, up upload) (string, string, bool) {
 	return photo["id"], content["hash"], ok
 }
 
-func writeUpload(ctx context.Context, s *Store, pics *Pictures, actor access.Actor, env Env, up upload, edit func(content string) Edit) ([]string, string, error) {
+func writeUpload(ctx context.Context, s *Store, pics *Pictures, actor access.Actor, env Env, up upload, edit func(content string) Edit) (string, string, error) {
 	var kept madeBytes
 	if up.held != "" {
 		row, _ := s.Model().Table("CONTENT").Get(up.held)
@@ -488,20 +484,21 @@ func writeUpload(ctx context.Context, s *Store, pics *Pictures, actor access.Act
 	} else {
 		var err error
 		if kept, err = keepBytes(ctx, s.Model(), pics.bucket, up.mimeType, up.content); err != nil {
-			return nil, "", err
+			return "", "", err
 		}
 	}
-	ids, err := commitEdits(ctx, s, actor, env, "batch", func(m *Model, w *pendingWrites) error {
+	row := ""
+	done, err := commitEdits(ctx, s, actor, env, "batch", func(m *Model, w *pendingWrites) error {
 		content, err := w.content(m, kept)
 		if err != nil {
 			return err
 		}
 		e := edit(content)
 		e.uploaded = content
-		w.add(e)
+		row = w.add(e)
 		return nil
 	})
-	return ids, kept.hash, err
+	return done.id(row), kept.hash, err
 }
 
 func setAction(s *Store, pics *Pictures, tokens auth.Tokens, what string, cellOf func(*http.Request) (cellKey, error), read func(*http.Request, *Model) (upload, error)) http.HandlerFunc {
@@ -523,14 +520,14 @@ func setAction(s *Store, pics *Pictures, tokens auth.Tokens, what string, cellOf
 		if err != nil {
 			return stored{}, err
 		}
-		ids, hash, err := writeUpload(r.Context(), s, pics, actor, env, up, func(content string) Edit {
+		row, hash, err := writeUpload(r.Context(), s, pics, actor, env, up, func(content string) Edit {
 			return Edit{Set: cell.id, Cells: map[string]any{cell.column: content}}
 		})
 		if err != nil {
 			return stored{}, err
 		}
 		slog.InfoContext(r.Context(), "set an upload", "viewer", env.Viewer, "of", cell.id, "column", cell.column, "hash", hash)
-		return stored{Result: ids[len(ids)-1:], Hash: hash}, nil
+		return stored{Result: []string{row}, Hash: hash}, nil
 	})
 }
 

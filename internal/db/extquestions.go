@@ -111,7 +111,7 @@ func (m *Model) replyEdits(question, person, family, value, by, at string) []Edi
 }
 
 func (iv *Invitations) extReply(r *http.Request, ask extReply) (serve.None, error) {
-	c, ids, err := iv.extWrite(r, extCopy.mayAnswer, func(c extCopy, w *pendingWrites) error {
+	c, done, err := iv.extWrite(r, extCopy.mayAnswer, func(c extCopy, w *pendingWrites) error {
 		q, ok := c.m.Table("QUESTION").Get(ask.Question)
 		if !ok || q["group"] != c.group["id"] {
 			return access.Missing("that question is not on this invitation")
@@ -128,7 +128,7 @@ func (iv *Invitations) extReply(r *http.Request, ask extReply) (serve.None, erro
 		w.edits = c.m.replyEdits(q["id"], ask.Person, ask.Family, ask.Value, c.person, stamp(time.Now()))
 		return nil
 	})
-	if err != nil || len(ids) == 0 {
+	if err != nil || len(done.ids) == 0 {
 		return serve.None{}, err
 	}
 	slog.InfoContext(r.Context(), "invitations: question answered from outside", "person", c.person, "question", ask.Question)

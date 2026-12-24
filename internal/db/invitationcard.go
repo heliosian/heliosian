@@ -1,20 +1,12 @@
 package db
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
-	"image"
 	"image/color"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
-	"golang.org/x/image/font/opentype"
-
-	"heliosian/internal/blob"
 	"heliosian/internal/serve"
 	"heliosian/internal/sharecard"
 	"heliosian/internal/store"
@@ -48,21 +40,13 @@ func (a *InvitationArt) invitationCard(w http.ResponseWriter, r *http.Request, m
 	if names := m.hostedBy(g); hosted && names != "" {
 		hosts = designValue(card, "words.hostedBy") + " " + names
 	}
-	design, _ := json.Marshal(card)
-	parts := []string{g["id"], string(design), backdrop, cardArt, g["name"], day, hours, g["place"], g["location"], hosts}
-	if page != nil {
-		parts = append(parts, page.key, page.title, page.background)
-		for _, l := range page.lines {
-			parts = append(parts, l.Text, strconv.FormatBool(l.Heading))
-		}
-	}
-	if sharecard.InvitationAnswered(w, r, parts...) {
-		return
-	}
 	v := sharecard.Invitation{
 		Kicker: designValue(card, "text.kicker.words"), KickerUpper: designValue(card, "text.kicker.case") == "uppercase",
 		Title: g["name"], Day: day, Hours: hours, Place: g["place"], Address: oneLine(g["location"]), Hosts: hosts,
 		Wordless: l.cardPicture != "" && designAt(card, "card.words") == false, SideBySide: designValue(card, "card.details") == "side-by-side",
+		BackdropPicture: m.contentPicture(r.Context(), a.pics.bucket, backdrop), CardPicture: m.contentPicture(r.Context(), a.pics.bucket, cardArt),
+		DisplayFont: a.fonts.face(r.Context(), card, "title", sharecard.SiteBold), BodyFont: a.fonts.face(r.Context(), card, "day", sharecard.SiteMedium),
+		KickerFont: a.fonts.face(r.Context(), card, "kicker", sharecard.SiteMedium), PlaceFont: a.fonts.face(r.Context(), card, "place", sharecard.SiteMedium),
 	}
 	if page != nil {
 		v.Kicker, v.KickerUpper, v.Title, v.Lines, v.Wordless = g["name"], true, page.title, page.lines, false
@@ -91,42 +75,7 @@ func (a *InvitationArt) invitationCard(w http.ResponseWriter, r *http.Request, m
 		}
 		*c.into = hexRGBA(hex)
 	}
-	if v.BackdropPicture, err = a.decoded(r.Context(), m, backdrop); err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	if v.CardPicture, err = a.decoded(r.Context(), m, cardArt); err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	bold, medium, err := sharecard.SiteFonts()
-	if err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	fonts := []struct {
-		into *(*opentype.Font)
-		role string
-		site *opentype.Font
-	}{{&v.DisplayFont, "title", bold}, {&v.BodyFont, "day", medium}, {&v.KickerFont, "kicker", medium}, {&v.PlaceFont, "place", medium}}
-	failed := make([]error, len(fonts))
-	var wg sync.WaitGroup
-	for i, f := range fonts {
-		*f.into = f.site
-		face, loaded := themeFace(card, f.role)
-		if !loaded {
-			continue
-		}
-		wg.Go(func() {
-			*f.into, failed[i] = a.fonts.font(r.Context(), face)
-		})
-	}
-	wg.Wait()
-	if err := errors.Join(failed...); err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	sharecard.ServeInvitation(w, r, v, parts...)
+	sharecard.ServeInvitation(w, r, v)
 }
 
 func hexRGBA(hex string) color.RGBA {
@@ -153,25 +102,6 @@ func coverPicture(m *Model, theme, picture, layers string) string {
 	return ""
 }
 
-func (a *InvitationArt) decoded(ctx context.Context, m *Model, content string) (image.Image, error) {
-	if content == "" {
-		return nil, nil
-	}
-	data, _, err := m.contentBytes(ctx, a.pics.bucket, content)
-	if err != nil {
-		return nil, err
-	}
-	return blob.FirstFrame(data)
-}
-
 func (a *InvitationArt) sharePicture(w http.ResponseWriter, r *http.Request, m *Model, content string) {
-	if sharecard.PictureAnswered(w, r, content) {
-		return
-	}
-	picture, err := a.decoded(r.Context(), m, content)
-	if err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	sharecard.ServePicture(w, r, picture, content)
+	sharecard.ServePicture(w, r, m.contentPicture(r.Context(), a.pics.bucket, content))
 }

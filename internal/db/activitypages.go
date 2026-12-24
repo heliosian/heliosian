@@ -100,7 +100,7 @@ func (a *ActivityPages) shareUpcoming(w http.ResponseWriter, r *http.Request) {
 		listing.Items = append(listing.Items, sharecard.Item{Title: g["name"], Note: tr.needNote(g)})
 	}
 	card := sharecard.Card{Title: a.style.Name(), Subtitle: a.style.Tagline(), Button: "See what's open", Listing: listing}
-	a.style.Serve(w, r, card, listing.Words()...)
+	a.style.Serve(w, r, card)
 }
 
 func (a *ActivityPages) shareCard(w http.ResponseWriter, r *http.Request) {
@@ -110,12 +110,9 @@ func (a *ActivityPages) shareCard(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	name, whole := tr.picture(g)
-	under := tr.lineage(g)
+	content, whole := tr.picture(g)
 	day, hours := whenLines(tr.timed(g))
-	load := func() ([]byte, error) { return tr.m.cardPicture(r.Context(), a.bucket, "activity pages", g, name), nil }
-	card := sharecard.Card{Kicker: under, Title: g["name"], Lines: whenCardLines(day, hours, "")}
-	serveGroupCard(w, r, a.style, card, name, whole, load, g["name"], under, day, hours)
+	a.style.Serve(w, r, sharecard.Card{Kicker: tr.lineage(g), Title: g["name"], Lines: whenCardLines(day, hours, ""), Picture: tr.m.cardPicture(r.Context(), a.bucket, "activity pages", g, content), Whole: whole})
 }
 
 func (t activityTree) lineage(g store.Row) string {

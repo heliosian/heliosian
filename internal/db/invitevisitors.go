@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -345,10 +344,6 @@ func (iv *Invitations) visitorAnswer(ctx context.Context, key, address string, a
 			}
 			return nil
 		}
-		personAt := -1
-		if person == "@visitor" {
-			personAt = slices.IndexFunc(edits, func(e Edit) bool { return e.As == "visitor" })
-		}
 		if strings.HasPrefix(person, "@") {
 			edits = append(edits, Edit{Insert: "MEMBER", Row: map[string]any{"group": g["id"], "person": person, "member": "yes", "added_by": person, "added": at}})
 		} else {
@@ -391,12 +386,10 @@ func (iv *Invitations) visitorAnswer(ctx context.Context, key, address string, a
 			}
 		}
 		people := map[string]string{"": person}
-		guestAt := map[int]int{}
 		for i, guest := range ask.Guests {
 			who, ok := kept[i]
 			if !ok {
 				as := "guest" + strconv.Itoa(i)
-				guestAt[i] = len(edits)
 				who = "@" + as
 				edits = append(edits, guestPersonEdits(as, names[i+1], "", guest.Child)...)
 				edits = append(edits, Edit{Insert: "MEMBER", Row: map[string]any{"group": g["id"], "person": who, "member": "yes", "guest_of": person, "added_by": person, "added": at}})
@@ -412,23 +405,19 @@ func (iv *Invitations) visitorAnswer(ctx context.Context, key, address string, a
 			edits = append(edits, guestFamilyEdits([]string{person})...)
 		}
 		edits = append(edits, replies...)
-		written, err := stageEdits(iv.s, tx, serverEnv(visitorReplies, now), edits, "visitor rsvp")
+		done, err := stageEdits(iv.s, tx, serverEnv(visitorReplies, now), edits, "visitor rsvp")
 		if err != nil || !ordering {
 			return err
 		}
-		if personAt >= 0 {
-			person = written[personAt]
+		ids := map[string]string{}
+		for slot, who := range people {
+			ids[slot] = done.id(who)
 		}
-		ids := map[string]string{"": person}
 		typed := map[string]string{"": names[0]}
 		for i := range ask.Guests {
-			slot := "guest" + strconv.Itoa(i)
-			ids[slot], typed[slot] = people[slot], names[i+1]
-			if n, ok := guestAt[i]; ok {
-				ids[slot] = written[n]
-			}
+			typed["guest"+strconv.Itoa(i)] = names[i+1]
 		}
-		event, buyer = g["id"], person
+		event, buyer = g["id"], ids[""]
 		if ask.donation > 0 {
 			m = iv.s.In(tx)
 			item := m.seatDonation(g)

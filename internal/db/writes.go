@@ -101,35 +101,48 @@ func resolve(text string, names map[string]string) (string, error) {
 }
 
 func Write(ctx context.Context, s *Store, actor access.Actor, env Env, b Batch) ([]string, error) {
-	return commitEdits(ctx, s, actor, env, "batch", func(_ *Model, w *pendingWrites) error {
+	done, err := commitEdits(ctx, s, actor, env, "batch", func(_ *Model, w *pendingWrites) error {
 		w.edits = b.Batch
 		return nil
 	})
+	return done.ids, err
+}
+
+type committed struct {
+	ids   []string
+	named map[string]string
+}
+
+func (c committed) id(ref string) string {
+	if name, ok := strings.CutPrefix(ref, "@"); ok {
+		return c.named[name]
+	}
+	return ref
 }
 
 func serverEnv(system string, now time.Time) Env {
 	return Env{System: system, Whole: true, Now: now}
 }
 
-func serverWrite(ctx context.Context, s *Store, system string, edits []Edit) ([]string, error) {
+func serverWrite(ctx context.Context, s *Store, system string, edits []Edit) (committed, error) {
 	return serverBuild(ctx, s, system, func(_ *Model, w *pendingWrites) error {
 		w.edits = edits
 		return nil
 	})
 }
 
-func serverBuild(ctx context.Context, s *Store, system string, build func(*Model, *pendingWrites) error) ([]string, error) {
+func serverBuild(ctx context.Context, s *Store, system string, build func(*Model, *pendingWrites) error) (committed, error) {
 	return serverBuildFor(ctx, s, access.System(system), system, build)
 }
 
-func serverBuildFor(ctx context.Context, s *Store, actor access.Actor, system string, build func(*Model, *pendingWrites) error) ([]string, error) {
+func serverBuildFor(ctx context.Context, s *Store, actor access.Actor, system string, build func(*Model, *pendingWrites) error) (committed, error) {
 	return commitEdits(ctx, s, actor, serverEnv(system, time.Now()), system, build)
 }
 
-func commitEdits(ctx context.Context, s *Store, actor access.Actor, env Env, label string, build func(*Model, *pendingWrites) error) ([]string, error) {
+func commitEdits(ctx context.Context, s *Store, actor access.Actor, env Env, label string, build func(*Model, *pendingWrites) error) (committed, error) {
 	span := trace.From(ctx)
 	waiting := span.Start("lock")
-	var written []string
+	var done committed
 	var committing *trace.Span
 	_, err := s.Transact(ctx, actor, func(tx *store.Tx[Model]) error {
 		waiting.End()
@@ -138,15 +151,15 @@ func commitEdits(ctx context.Context, s *Store, actor access.Actor, env Env, lab
 		if err := build(s.In(tx), w); err != nil {
 			return err
 		}
-		ids, err := stageEdits(s, tx, env, w.edits, label)
-		written = ids
+		var err error
+		done, err = stageEdits(s, tx, env, w.edits, label)
 		return err
 	})
 	committing.End()
 	if err != nil {
-		return nil, err
+		return committed{}, err
 	}
-	return written, nil
+	return done, nil
 }
 
 type pendingWrites struct {
@@ -193,27 +206,26 @@ func (w *pendingWrites) content(m *Model, b madeBytes) (string, error) {
 	return id, nil
 }
 
-func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label string) ([]string, error) {
+func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label string) (committed, error) {
 	whole := s.In(tx).whole(env)
 	span := trace.From(tx.Context())
 	authorizing, staging, firing, checking := span.Tally("authorize"), span.Tally("stage"), span.Tally("fire"), span.Tally("check")
 	var authorized time.Duration
-	names := map[string]string{}
+	done := committed{ids: []string{}, named: map[string]string{}}
 	createdPeople := map[string]bool{}
-	written := []string{}
 	for i, w := range edits {
 		where := fmt.Sprintf("%s[%d]", label, i)
 		if w.As != "" {
 			if w.Insert == "" || strings.HasPrefix(w.As, "@") {
-				return nil, access.Invalid("%s: as names an insert's row, without the @", where)
+				return committed{}, access.Invalid("%s: as names an insert's row, without the @", where)
 			}
-			if _, dup := names[w.As]; dup {
-				return nil, access.Invalid("%s: the batch names two rows %s", where, w.As)
+			if _, dup := done.named[w.As]; dup {
+				return committed{}, access.Invalid("%s: the batch names two rows %s", where, w.As)
 			}
 		}
 		before, err := s.Built(tx)
 		if err != nil {
-			return nil, err
+			return committed{}, err
 		}
 		authEnv, reach := env, whole && !w.shown
 		if w.viewer != "" {
@@ -235,13 +247,13 @@ func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label stri
 		}
 		authorized = 0
 		start := time.Now()
-		id, c, err := stageWrite(s, tx, w, where, names, reach, allowed)
+		id, c, err := stageWrite(s, tx, w, where, done.named, reach, allowed)
 		staging.Add(time.Since(start) - authorized)
 		if err != nil {
-			return nil, err
+			return committed{}, err
 		}
 		if w.As != "" {
-			names[w.As] = id
+			done.named[w.As] = id
 		}
 		if c.Table == "PERSON" && c.Old == nil {
 			createdPeople[id] = true
@@ -250,7 +262,7 @@ func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label stri
 		err = fire(s, tx, c, env, where)
 		firing.Add(time.Since(start))
 		if err != nil {
-			return nil, err
+			return committed{}, err
 		}
 		start = time.Now()
 		after, err := s.Built(tx)
@@ -262,14 +274,14 @@ func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label stri
 		}
 		checking.Add(time.Since(start))
 		if err != nil {
-			return nil, access.Invalid("%s: %v", where, err)
+			return committed{}, access.Invalid("%s: %v", where, err)
 		}
-		written = append(written, id)
+		done.ids = append(done.ids, id)
 	}
 	if err := keepWikiVersions(s, tx, env); err != nil {
-		return nil, err
+		return committed{}, err
 	}
-	return written, nil
+	return done, nil
 }
 
 func stageWrite(s *Store, tx *store.Tx[Model], w Edit, where string, names map[string]string, whole bool, authorize func(*Model, Change) error) (string, Change, error) {

@@ -4,49 +4,31 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/http"
 	"strings"
 
 	"heliosian/internal/blob"
-	"heliosian/internal/serve"
 	"heliosian/internal/sharecard"
 	"heliosian/internal/store"
 )
 
-func (m *Model) cardPicture(ctx context.Context, bucket *blob.Bucket, app string, g store.Row, name string) []byte {
-	if name == "" {
-		return nil
-	}
-	picture, _, err := m.contentBytes(ctx, bucket, name)
-	if err != nil && !errors.Is(err, blob.ErrNotFound) {
-		slog.ErrorContext(ctx, app+": read a share card's picture", "group", g["id"], "name", name, "error", err)
+func (m *Model) contentPicture(ctx context.Context, bucket *blob.Bucket, content string) sharecard.Picture {
+	return sharecard.Picture{Name: content, Load: func() ([]byte, error) {
+		data, _, err := m.contentBytes(ctx, bucket, content)
+		return data, err
+	}}
+}
+
+func (m *Model) cardPicture(ctx context.Context, bucket *blob.Bucket, app string, g store.Row, content string) sharecard.Picture {
+	picture := m.contentPicture(ctx, bucket, content)
+	read := picture.Load
+	picture.Load = func() ([]byte, error) {
+		data, err := read()
+		if err != nil && !errors.Is(err, blob.ErrNotFound) {
+			slog.ErrorContext(ctx, app+": read a share card's picture", "group", g["id"], "name", content, "error", err)
+		}
+		return data, nil
 	}
 	return picture
-}
-
-func serveGroupCard(w http.ResponseWriter, r *http.Request, style *sharecard.Style, card sharecard.Card, name string, whole bool, load func() ([]byte, error), parts ...string) {
-	parts = append(parts, name, cardWhole(whole))
-	if style.Answered(w, r, parts...) {
-		return
-	}
-	picture, err := load()
-	if err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	card.Picture, card.Whole = picture, whole
-	if name != "" && len(picture) == 0 {
-		style.ServeOnce(w, r, card, parts...)
-		return
-	}
-	style.Serve(w, r, card, parts...)
-}
-
-func cardWhole(whole bool) string {
-	if whole {
-		return "whole"
-	}
-	return "cropped"
 }
 
 func whenCardLines(day, hours, location string) []sharecard.Line {

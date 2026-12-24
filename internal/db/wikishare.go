@@ -1,15 +1,12 @@
 package db
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
-	"slices"
 	"strings"
 
 	"heliosian/internal/serve"
@@ -99,25 +96,12 @@ func (w *WikiShare) serveCard(rw http.ResponseWriter, r *http.Request) {
 		serve.Error(rw, r, err)
 		return
 	}
-	content, file, err := w.header(r.Context(), m, page)
+	picture, err := w.header(r.Context(), m, page)
 	if err != nil {
 		serve.Error(rw, r, err)
 		return
 	}
-	parts := slices.Concat([]string{page.top, page.name, page.sentence, cmp.Or(content, file)}, page.outline)
-	if w.style.Answered(rw, r, parts...) {
-		return
-	}
-	card := sharecard.Card{Section: page.top, Title: page.name, Subtitle: page.sentence}
-	if content != "" {
-		card.Picture, _, err = m.contentBytes(r.Context(), w.pics.bucket, content)
-	} else {
-		card.Picture, err = os.ReadFile(file)
-	}
-	if err != nil {
-		serve.Error(rw, r, err)
-		return
-	}
+	card := sharecard.Card{Section: page.top, Title: page.name, Subtitle: page.sentence, Picture: picture}
 	shown := page.outline
 	if len(shown) > wikiShareSubPages {
 		shown = append(shown[:wikiShareSubPages-1:wikiShareSubPages-1], fmt.Sprintf("and %d more", len(page.outline)-wikiShareSubPages+1))
@@ -125,10 +109,10 @@ func (w *WikiShare) serveCard(rw http.ResponseWriter, r *http.Request) {
 	for _, name := range shown {
 		card.Lines = append(card.Lines, sharecard.Line{Icon: "dot", Text: name})
 	}
-	w.style.Serve(rw, r, card, parts...)
+	w.style.Serve(rw, r, card)
 }
 
-func (w *WikiShare) header(ctx context.Context, m *Model, page wikiShared) (content, file string, err error) {
+func (w *WikiShare) header(ctx context.Context, m *Model, page wikiShared) (picture sharecard.Picture, err error) {
 	docs := m.Table("DOCUMENT")
 	top := page.id
 	markdown := page.markdown
@@ -137,15 +121,15 @@ func (w *WikiShare) header(ctx context.Context, m *Model, page wikiShared) (cont
 		if at != page.id {
 			markdown, err = w.markdown(ctx, m, row)
 			if err != nil {
-				return "", "", err
+				return sharecard.Picture{}, err
 			}
 		}
 		if photo, ok := m.Table("PHOTO").Get(headerImage(markdown)); ok && photo["image"] != "" {
-			return photo["image"], "", nil
+			return m.contentPicture(ctx, w.pics.bucket, photo["image"]), nil
 		}
 		top, at = at, row["parent"]
 	}
-	return "", wikiBackgrounds + wikiBackgroundNames[backgroundHash(top)%uint32(len(wikiBackgroundNames))] + ".jpg", nil
+	return sharecard.File(wikiBackgrounds + wikiBackgroundNames[backgroundHash(top)%uint32(len(wikiBackgroundNames))] + ".jpg"), nil
 }
 
 func (w *WikiShare) markdown(ctx context.Context, m *Model, row map[string]string) (string, error) {

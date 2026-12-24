@@ -209,23 +209,20 @@ func (p *PartyPages) shareUpcoming(w http.ResponseWriter, r *http.Request) {
 	m := p.s.Model()
 	parties := m.upcomingParties(time.Now().In(School))
 	card := sharecard.Card{Title: "Community Fun(d)raiser Parties"}
-	words := []string{card.Title}
 	if len(parties) > 0 {
 		next := parties[0]
 		day, hours := whenLines(next)
 		card.Kicker, card.Title, card.Subtitle = "Next party", next["name"], next["subtitle"]
 		card.Lines = whenCardLines(day, hours, next["location"])
-		words = append(words, next["name"], next["subtitle"], day, hours, next["location"])
 		if rest := parties[1:min(len(parties), 1+partiesListed)]; len(rest) > 0 {
 			card.Listing = &sharecard.Listing{Heading: "Also coming"}
 			for _, g := range rest {
 				day, _ := whenLines(g)
 				card.Listing.Items = append(card.Listing.Items, sharecard.Item{Title: g["name"], Note: day})
-				words = append(words, g["name"], g["start"])
 			}
 		}
 	}
-	p.style.Serve(w, r, card, words...)
+	p.style.Serve(w, r, card)
 }
 
 func (p *PartyPages) shareCard(w http.ResponseWriter, r *http.Request) {
@@ -263,12 +260,10 @@ func (p *PartyPages) shareCard(w http.ResponseWriter, r *http.Request) {
 		p.art.sharePicture(w, r, m, g["share_picture"])
 		return
 	}
-	name, whole := g["flyer"], true
-	if name == "" {
-		name, whole = m.groupPhoto(g["id"]), false
+	content, whole := g["flyer"], true
+	if content == "" {
+		content, whole = m.groupPhoto(g["id"]), false
 	}
 	day, hours := whenLines(g)
-	load := func() ([]byte, error) { return m.cardPicture(r.Context(), p.bucket, "party pages", g, name), nil }
-	card := sharecard.Card{Title: g["name"], Subtitle: g["subtitle"], Lines: whenCardLines(day, hours, g["location"])}
-	serveGroupCard(w, r, p.style, card, name, whole, load, g["name"], g["subtitle"], day, hours, g["location"])
+	p.style.Serve(w, r, sharecard.Card{Title: g["name"], Subtitle: g["subtitle"], Lines: whenCardLines(day, hours, g["location"]), Picture: m.cardPicture(r.Context(), p.bucket, "party pages", g, content), Whole: whole})
 }

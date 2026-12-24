@@ -91,13 +91,14 @@ func (iv *Invitations) pass(ctx context.Context) {
 	iv.sendQueued(ctx)
 }
 
-func (iv *Invitations) giveAnswerGroups(ctx context.Context, group string) ([]string, error) {
-	return serverBuild(ctx, iv.s, invitationsJob, func(m *Model, w *pendingWrites) error {
+func (iv *Invitations) giveAnswerGroups(ctx context.Context, group string) error {
+	_, err := serverBuild(ctx, iv.s, invitationsJob, func(m *Model, w *pendingWrites) error {
 		if g, ok := m.Table("GROUP").Get(group); ok {
 			w.edits = answerGroupEdits(g)
 		}
 		return nil
 	})
+	return err
 }
 
 func (iv *Invitations) fillAnswerGroups(ctx context.Context) {
@@ -105,7 +106,7 @@ func (iv *Invitations) fillAnswerGroups(ctx context.Context) {
 		if g["kind"] != "event" || len(answerGroupEdits(g)) == 0 {
 			continue
 		}
-		if _, err := iv.giveAnswerGroups(ctx, g["id"]); err != nil {
+		if err := iv.giveAnswerGroups(ctx, g["id"]); err != nil {
 			slog.ErrorContext(ctx, "invitations: answer groups not made", "group", g["id"], "error", err)
 			continue
 		}

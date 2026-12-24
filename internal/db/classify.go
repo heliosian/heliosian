@@ -1,12 +1,10 @@
 package db
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
-	netmail "net/mail"
 	"slices"
 	"strings"
 	"time"
@@ -20,14 +18,10 @@ import (
 )
 
 const (
-	classifyActor   = "classify"
-	classifyLimit   = 24 << 10
-	classifyBackoff = 30 * time.Second
+	classifyActor = "classify"
 )
 
 const ClassifyRevision = "2026-10-18.5"
-
-var errAskAgain = errors.New("asking again may answer")
 
 const classifySystem = `You read one email the Helios School community received - the school's newsletter, a notice from the school's mailer, a message to all the families or to one class - and say whom it was written to.
 
@@ -55,54 +49,33 @@ type audience struct {
 }
 
 type Classifier struct {
-	s       *Store
-	bucket  *blob.Bucket
-	client  anthropic.Client
-	skipped map[string]bool
-	in      *inbox
+	s      *Store
+	bucket *blob.Bucket
+	client anthropic.Client
 }
 
 func StartClassifier(s *Store, bucket *blob.Bucket, anthropicKey string) *Classifier {
-	c := &Classifier{s: s, bucket: bucket, client: anthropic.NewClient(option.WithAPIKey(anthropicKey)), skipped: map[string]bool{}, in: s.Model().services.inbox(classifyInbox)}
-	go c.run()
-	c.in.wake.poke()
+	c := &Classifier{s: s, bucket: bucket, client: anthropic.NewClient(option.WithAPIKey(anthropicKey))}
+	in := s.Model().services.inbox(classifyInbox)
+	go in.readDocuments("classify", c.pending, c.read)
+	in.wake.poke()
 	return c
 }
 
-func (c *Classifier) run() {
-	for range c.in.wake {
-		c.in.take()
-		again := false
-		for _, id := range c.pending() {
-			start := time.Now()
-			outcome, err := c.classify(id)
-			if errors.Is(err, errAskAgain) {
-				slog.Error("classify, to be asked again", "document", id, "error", err)
-				time.Sleep(classifyBackoff)
-				again = true
-				continue
-			}
-			if err != nil {
-				c.skipped[id] = true
-				slog.Error("classify", "document", id, "error", err)
-				continue
-			}
-			if outcome == "" {
-				continue
-			}
-			slog.Info("classify: done", "document", id, "sent_to", outcome, "took", time.Since(start).Round(time.Millisecond))
-		}
-		if !again {
-			continue
-		}
-		c.in.wake.poke()
+func (c *Classifier) read(id string) error {
+	start := time.Now()
+	outcome, err := c.classify(id)
+	if err != nil || outcome == "" {
+		return err
 	}
+	slog.Info("classify: done", "document", id, "sent_to", outcome, "took", time.Since(start).Round(time.Millisecond))
+	return nil
 }
 
 func (c *Classifier) pending() []string {
 	rows := []store.Row{}
 	for _, row := range c.s.Model().Table("DOCUMENT").All() {
-		if classifiable(row) && !c.skipped[row["id"]] {
+		if classifiable(row) {
 			rows = append(rows, row)
 		}
 	}
@@ -118,38 +91,6 @@ func classifiable(row store.Row) bool {
 	return row["parent"] == "" && row["kind"] == "mail" && row["message"] == "" && row["classified"] < ClassifyRevision
 }
 
-func (m *Model) bodyMarkdown(root store.Row) (string, bool) {
-	if root["extracted"] == "" {
-		return "", false
-	}
-	docs, contents := m.Table("DOCUMENT"), m.Table("CONTENT")
-	parts := docs.Referencing("parent", root["id"])
-	slices.SortFunc(parts, store.ByOrder)
-	bodies := map[string]string{}
-	for _, part := range parts {
-		content, _ := contents.Get(part["content"])
-		kind := baseType(content["mime"])
-		if kind != "text/html" && kind != "text/plain" {
-			continue
-		}
-		if part["extracted"] == "" {
-			return "", false
-		}
-		if _, seen := bodies[kind]; seen {
-			continue
-		}
-		for _, extract := range docs.Referencing("parent", part["id"]) {
-			if extract["relation"] == "extract" {
-				bodies[kind] = extract["content"]
-			}
-		}
-	}
-	if id, ok := bodies["text/html"]; ok {
-		return id, true
-	}
-	return bodies["text/plain"], true
-}
-
 func (c *Classifier) classify(id string) (string, error) {
 	ctx := context.Background()
 	m := c.s.Model()
@@ -157,41 +98,21 @@ func (c *Classifier) classify(id string) (string, error) {
 	if !ok {
 		return "", nil
 	}
-	content, ok := m.Table("CONTENT").Get(root["content"])
-	if !ok {
-		return "", fmt.Errorf("its content %s is missing", root["content"])
-	}
-	raw, _, err := c.bucket.Get(ctx, content["blob"])
+	header, err := m.mailHeader(ctx, c.bucket, root)
 	if err != nil {
 		return "", err
 	}
-	msg, err := netmail.ReadMessage(bytes.NewReader(raw))
-	if err != nil {
-		return "", err
-	}
-	if listName(msg.Header.Get("List-Id")) != "" {
+	if listName(header.Get("List-Id")) != "" {
 		return "through a list", c.file(id, nil)
 	}
-	body, ready := m.bodyMarkdown(root)
-	if !ready {
-		return "", nil
-	}
-	markdown := ""
-	if body != "" {
-		b, _ := m.Table("CONTENT").Get(body)
-		text, _, err := c.bucket.Get(ctx, b["blob"])
-		if err != nil {
-			return "", err
-		}
-		markdown = string(text)
-		if len(markdown) > classifyLimit {
-			markdown = markdown[:classifyLimit]
-		}
+	markdown, ready, err := m.mailMarkdown(ctx, c.bucket, root)
+	if err != nil || !ready {
+		return "", err
 	}
 	classrooms, grades := m.groupNames("classroom"), m.groupNames("grade")
 	prompt := fmt.Sprintf("The school's classrooms: %s\nThe school's grades: %s\nThe classrooms its sender teaches: %s\n\nSubject: %s\nFrom: %s\nSent: %s\n\n%s",
 		strings.Join(classrooms, ", "), strings.Join(grades, ", "), strings.Join(m.teaches(root["author"]), ", "),
-		root["name"], msg.Header.Get("From"), root["published"], markdown)
+		root["name"], header.Get("From"), root["published"], markdown)
 	var out audience
 	if _, err := claude.JSON(ctx, c.client, anthropic.MessageNewParams{
 		Model:        claude.ClassifyModel,
