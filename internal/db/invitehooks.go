@@ -242,10 +242,13 @@ func (iv *Invitations) extPagePicture(w http.ResponseWriter, r *http.Request) {
 func (m *Model) eventView(g store.Row, now time.Time, picture func(part string) string, pagePicture func(page store.Row) string) extView {
 	day, hours := dayAndHours(g)
 	view := extView{
-		Title: g["name"], Day: day, Hours: hours, Location: g["location"], Place: g["place"], Description: withoutMarkers(g["description"]), Hosts: m.namesOf(m.hostsOf(g)),
+		Title: g["name"], Day: day, Hours: hours, Location: g["location"], Place: g["place"], Description: withoutMarkers(g["description"]), Hosts: []string{},
 		Brought: []extPerson{}, Family: []extPerson{}, Pages: []extPage{}, Notes: []extNote{}, Questions: []extQuestion{}, Replies: []extReply{},
 		Past: passed(g, now), Cancelled: g["status"] == "cancelled", Theme: g["theme"], Envelope: g["envelope"], Maybe: g["maybe"] == "Yes",
 		Seal: g["seal"], Liner: g["liner"], Design: g["design"], HostedBy: g["hosted_by"], Subtitle: g["subtitle"], Start: g["start"],
+	}
+	if g["hosted_by"] == "" {
+		view.Hosts = m.namesOf(m.hostsOf(g))
 	}
 	for part, into := range map[string]*string{"card": &view.CardPicture, "backdrop": &view.Backdrop} {
 		if g[part+"_picture"] != "" {

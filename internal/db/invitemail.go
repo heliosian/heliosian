@@ -223,6 +223,10 @@ func (m *Model) namesOf(people []string) []string {
 	return out
 }
 
+func (m *Model) hostedBy(g store.Row) string {
+	return cmp.Or(g["hosted_by"], joinNames(m.namesOf(m.hostsOf(g))))
+}
+
 func joinNames(names []string) string {
 	switch len(names) {
 	case 0:
@@ -287,10 +291,7 @@ func (iv *Invitations) calendarEvent(m *Model, g store.Row, person, token, link 
 	if !ok {
 		return mail.Event{}, false
 	}
-	hosts := joinNames(m.namesOf(m.hostsOf(g)))
-	if hosts == "" {
-		hosts = brandOf(g).Name
-	}
+	hosts := cmp.Or(m.hostedBy(g), brandOf(g).Name)
 	if original, ok := m.copiesOf(g["id"])[person]; ok {
 		token = original["token"]
 	}
@@ -355,7 +356,7 @@ func (iv *Invitations) sendCopy(ctx context.Context, m *Model, g, msg, r store.R
 	out.CC = cc
 	out.ReplyTo = replyTo
 	out.FromName = brandOf(g).Name
-	if host := cmp.Or(g["hosted_by"], joinNames(m.namesOf(hosts))); host != "" {
+	if host := m.hostedBy(g); host != "" {
 		out.FromName = host
 		if g["theme"] != "" {
 			out.FromName += " via Gather"
@@ -435,7 +436,7 @@ func (iv *Invitations) invitation(m *Model, g store.Row, kind, person, token, li
 		hostedBy, rsvpFor, open = designValue(card, "words.hostedBy"), namedWords(card, "words.emailRsvpFor", names), designValue(card, "words.emailOpen")
 	}
 	hosting := ""
-	if by := cmp.Or(g["hosted_by"], joinNames(m.namesOf(m.hostsOf(g)))); by != "" {
+	if by := m.hostedBy(g); by != "" {
 		hosting = hostedBy + " " + by
 	}
 	var text strings.Builder

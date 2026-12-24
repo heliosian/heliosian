@@ -2,7 +2,9 @@ package db
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -122,5 +124,79 @@ func TestAMembersNewGuestIsNoStaff(t *testing.T) {
 	}
 	if err := add(map[string]any{"child": true}); err != nil {
 		t.Fatalf("a plain guest: %v", err)
+	}
+}
+
+func TestSomeoneKeptOffAListCannotLetThemselvesBackIn(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		kind  string
+		cells map[string]any
+	}{
+		{"a list", "group", map[string]any{"member": "excluded"}},
+		{"an activity", "activity", map[string]any{"member": "excluded"}},
+		{"an activity's guest list", "activity", map[string]any{"invited": "excluded"}},
+		{"an event", "event", map[string]any{"member": "excluded"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newInviteHarness(t)
+			row := map[string]any{"group": h.event, "person": parent}
+			for k, v := range tc.cells {
+				row[k] = v
+			}
+			kept := h.setup([]Edit{
+				{Set: h.event, Cells: map[string]any{"kind": tc.kind, "eligible": "", "guests_invited_by": ""}},
+				{Insert: "RULE", Row: map[string]any{"group": h.event, "person": parent, "order": "a"}},
+				{Insert: "MEMBER", Row: row},
+			})[2]
+			for _, viewer := range []string{parent, student} {
+				for _, edit := range []Edit{
+					{Set: kept, Cells: map[string]any{"member": "cancelled"}},
+					{Set: kept, Cells: map[string]any{"member": ""}},
+					{Set: kept, Cells: map[string]any{"member": "yes"}},
+					{Set: kept, Cells: map[string]any{"invited": ""}},
+					{Delete: kept},
+				} {
+					_, err := Write(t.Context(), h.s, access.Actor{Email: rowan}, Env{Viewer: viewer, Now: testNow}, Batch{Batch: []Edit{edit}})
+					if h.s.Model().effectivelyIn(h.event, parent) {
+						t.Fatalf("%s let %s back in with %+v: %v", viewer, parent, edit, err)
+					}
+				}
+			}
+			if _, err := Write(t.Context(), h.s, access.Actor{Email: maya}, Env{Viewer: staff, Now: testNow}, Batch{Batch: []Edit{{Delete: kept}}}); err != nil || !h.s.Model().effectivelyIn(h.event, parent) {
+				t.Fatalf("a manager could not let them back in: %v", err)
+			}
+		})
+	}
+}
+
+func TestHostsWhoWroteTheirOwnWordsAreNotNamed(t *testing.T) {
+	h := newVisitorHarness(t)
+	g, _ := h.s.Model().Table("GROUP").Get(gala)
+	hosts := h.s.Model().namesOf(h.s.Model().hostsOf(g))
+	invitation := func(hostedBy string) string {
+		t.Helper()
+		apply(t, h.s, []Edit{{Set: gala, Cells: map[string]any{"hosted_by": hostedBy}}})
+		m := h.s.Model()
+		g, _ := m.Table("GROUP").Get(gala)
+		rec := httptest.NewRecorder()
+		h.mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open/invitation/spring-gala", nil))
+		e, _ := h.iv.calendarEvent(m, g, parent, "", "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("the invitation: %d %s", rec.Code, rec.Body)
+		}
+		return rec.Body.String() + e.Organizer.Name
+	}
+	named, worded := invitation(""), invitation("The Gala Committee")
+	if !strings.Contains(worded, "The Gala Committee") {
+		t.Errorf("the invitation leaves out who its hosts say it is from: %s", worded)
+	}
+	for _, name := range hosts {
+		if !strings.Contains(named, name) {
+			t.Errorf("the invitation leaves out its host %s", name)
+		}
+		if strings.Contains(worded, name) {
+			t.Errorf("the invitation names %s to anyone, past what its hosts wrote", name)
+		}
 	}
 }

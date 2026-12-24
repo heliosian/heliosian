@@ -1,7 +1,6 @@
 package db
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -46,7 +45,7 @@ func (a *InvitationArt) invitationCard(w http.ResponseWriter, r *http.Request, m
 	}
 	day, hours := themedDayAndHours(card, g)
 	hosts := ""
-	if names := cmp.Or(g["hosted_by"], joinNames(m.namesOf(m.hostsOf(g)))); hosted && names != "" {
+	if names := m.hostedBy(g); hosted && names != "" {
 		hosts = designValue(card, "words.hostedBy") + " " + names
 	}
 	design, _ := json.Marshal(card)

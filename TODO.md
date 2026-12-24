@@ -30,6 +30,11 @@ Last verified: bff8f634
   Gather: the page's floating Preview and Edit buttons show on top of the theme editor window.
 - Stop Preview and Edit covering titles on phones
   On a phone, Gather's Preview and Edit buttons overlap the page title (for example on Manage list).
+- Make Hide hosts hide names on Gather invitations
+  Hide hosts says "Only the hosts see who hosts this event now", but when an invitation has no "Hosted by" words, its public page, link preview and mail still name the hosts.
+  The server can't tell hidden from never set: Hide hosts blanks the managers group's `visible_to`, and `createInvite` (`web/gather/state.js`) leaves it blank on every new invitation.
+  Decide whether new invitations show their hosts, set `visible_to` when they are made, then have `hostedBy` (`internal/db/invitemail.go`) and `eventView` (`internal/db/invitehooks.go`) leave hidden hosts out.
+  Source: [Security audit](byre-app://task/tskREubeHOzcCB?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Loop
 

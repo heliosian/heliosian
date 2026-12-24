@@ -14,6 +14,7 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/blob"
+	"heliosian/internal/store"
 	"heliosian/internal/testkit"
 )
 
@@ -159,7 +160,11 @@ func TestAPastCelebrationsGuestsAreForItsHostsAlone(t *testing.T) {
 	apply(t, s, []Edit{{Insert: "MEMBER", Row: map[string]any{"group": "grp00000000522", "person": guest, "member": "yes"}}})
 	guests := func(viewer string) []string {
 		t.Helper()
-		return ids(as(t, s, viewer, `(from MEMBER (where (= group "`+tacoNight+`")))`), "person")
+		listed := ids(as(t, s, viewer, `(from MEMBER (where (= group "`+tacoNight+`")))`), "person")
+		if effective := ids(as(t, s, viewer, `(from EFFECTIVE_MEMBER (where (= group "`+tacoNight+`")))`), "person"); !slices.Equal(effective, listed) {
+			t.Errorf("%s sees the party's effective members %v beside its members %v", viewer, effective, listed)
+		}
+		return listed
 	}
 	if got := guests(teacher); !slices.Equal(got, []string{parent}) {
 		t.Fatalf("the latest celebration's party shows its guests as %v", got)
@@ -167,6 +172,9 @@ func TestAPastCelebrationsGuestsAreForItsHostsAlone(t *testing.T) {
 	apply(t, s, []Edit{{Insert: "GROUP", Row: map[string]any{"kind": "celebration", "parent": "grp00000000013", "name": "Spring Celebration 2028", "status": "open", "start": "2028-03-04 17:30"}}})
 	if got := guests(teacher); len(got) != 0 {
 		t.Errorf("a past celebration's party shows its guests to someone not hosting: %v", got)
+	}
+	if err := s.Model().Authorize(Env{Viewer: teacher, Now: testNow}, Change{Table: "GROUP", New: store.Row{"kind": "group", "status": "open", "added_by": teacher, "eligible": tacoNight}}); err == nil {
+		t.Error("someone not hosting makes a group only a past party's guests may join")
 	}
 	if got := guests(guest); !slices.Equal(got, []string{parent}) {
 		t.Errorf("a past celebration's party hides its guests from its host: %v", got)
@@ -184,6 +192,33 @@ func TestAPastCelebrationsGuestsAreForItsHostsAlone(t *testing.T) {
 	apply(t, s, []Edit{{Delete: ids(as(t, s, staff, `(from MEMBER (where (= group "`+tacoNight+`") (= person "`+teacher+`")))`), "id")[0]}, {Set: tacoNight, Cells: map[string]any{"start": "2026-03-07 18:00", "end": "2026-03-07 21:00"}}})
 	if err := add(); err == nil {
 		t.Error("a host added an attendee to a past celebration's party that has happened")
+	}
+}
+
+func TestABuyerStillReadsTheirGuestAtAPastCelebrationsParty(t *testing.T) {
+	const teacher = "per00000020007"
+	s := sample(t)
+	own, _ := s.Model().Table("MEMBER").Find(tacoNight, parent)
+	pat := apply(t, s, []Edit{
+		{Insert: "PERSON", As: "pat", Row: map[string]any{"source": "guest", "name_long_override": "Pat Visitor"}},
+		{Insert: "MEMBER", Row: map[string]any{"group": tacoNight, "person": "@pat", "member": "yes", "guest_of": parent, "added_by": parent}},
+		{Insert: "PAYMENT", Row: map[string]any{"group": tacoNight, "person": parent, "for": "@pat", "amount": "25", "added": "2026-11-03 12:00:00"}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "celebration", "parent": "grp00000000013", "name": "Spring Celebration 2028", "status": "open", "start": "2028-03-04 17:30"}},
+		{Delete: own["id"]},
+	})[0]
+	for _, viewer := range []string{parent, teacher} {
+		if got := ids(as(t, s, viewer, `(from PERSON (where (= id "`+pat+`")))`), "name_show"); !slices.Equal(got, []string{"Pat Visitor"}) {
+			t.Errorf("%s reads the guest as %v", viewer, got)
+		}
+	}
+	for table, column := range map[string]string{"MEMBER": "person", "PAYMENT": "for"} {
+		query := `(from ` + table + ` (where (= group "` + tacoNight + `") (= ` + column + ` "` + pat + `")))`
+		if got := ids(as(t, s, parent, query), column); !slices.Equal(got, []string{pat}) {
+			t.Errorf("the buyer's %s names %v", table, got)
+		}
+		if got := ids(as(t, s, teacher, query), column); len(got) != 0 {
+			t.Errorf("someone not hosting reads the guest's %s", table)
+		}
 	}
 }
 

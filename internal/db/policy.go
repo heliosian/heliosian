@@ -100,19 +100,24 @@ const PolicySource = `
                 (in @g.visible_to (select EFFECTIVE_MEMBER.group (= person @viewer)))))))
 
 ; the viewer may see @g, and manages it or is an effective member of the group its members are visible to
-(define (sees_members @g)
+(define (shown_members @g)
   (and (visible @g)
        (or (manages @g)
            (and (not (declines @g))
                 (in @g.members_visible_to (select EFFECTIVE_MEMBER.group (= person @viewer))))
            (runs_answers @g))))
 
-; @p is the viewer, a guest in one of the viewer's groups, in a group whose members the viewer sees or billed for a group the viewer manages, or anyone else not hidden and active; the consent step has already removed everyone unconsented
+; the viewer is shown @g's members and may read who they are: a past celebration's party keeps them for its managers and whoever runs that celebration
+(define (sees_members @g)
+  (and (shown_members @g)
+       (or (not (past_celebration_party @g)) (manages @g) (runs_celebration @g))))
+
+; @p is the viewer, a guest in one of the viewer's groups, in a group whose members are shown to the viewer, a past celebration's party included since a guest's record doesn't say which, or billed for a group the viewer manages, or anyone else not hidden and active; the consent step has already removed everyone unconsented
 (define (person_visible @p)
   (or (= @p @viewer)
       (and (= @p.source "guest")
            (or (exists MEMBER (in group (groups_of @viewer)) (= person @p))
-               (exists MEMBER (= person @p) (sees_members group))
+               (exists MEMBER (= person @p) (shown_members group))
                (exists PAYMENT (= person @p) (manages group))))
       (and (!= @p.source "guest") (not @p.hidden) (blank @p.deactivated))))
 
@@ -155,6 +160,12 @@ const PolicySource = `
                     (and (= @m.person.source "guest") (self_or_household @m.guest_of)))))
        (or (blank @m.group.capacity)
            (< (count MEMBER (= group @m.group) (= member "yes")) @m.group.capacity))))
+
+; @m keeps its person out of its group even when a rule or an invitation would put them in
+(define (kept_off @m)
+  (or (= @m.member "excluded")
+      (and (= @m.member "cancelled") (in @m.group.kind "event" "party"))
+      (and (= @m.invited "excluded") (!= @m.member "yes"))))
 
 (define (leaves @m)
   (and (not (blank @m.group.join)) (blank @m.group.price)
@@ -667,8 +678,7 @@ const PolicySource = `
       (and (not (hides group))
            (or (manages group)
                (and (not (declines group))
-                    (or (manages_visible group)
-                        (and (sees_members group) (not (past_celebration_party group)))))))
+                    (or (manages_visible group) (sees_members group)))))
       (and (answers_visible group) (answers_for @row))
       (runs_answers group)))
 ; every column of a membership
@@ -710,32 +720,29 @@ const PolicySource = `
        (or (runs_list @old.group) (leaves @old))))
 ; take back a guest the viewer brought to a group that takes joining and no payment
 (delete MEMBER
-  (and (!= @old.group.kind "activity") (= @old.guest_of @viewer)
-       (or (not (in @old.group.kind "event" "party")) (not (in @old.member "cancelled" "excluded")))
+  (and (!= @old.group.kind "activity") (= @old.guest_of @viewer) (not (kept_off @old))
        (not (blank @old.group.join)) (blank @old.group.price)))
 ; take back a guest without a ticket from an event whose ticket sales are closed
 (delete MEMBER
-  (and (= @old.group.kind "event") (= @old.group.sales_closed true) (= @old.guest_of @viewer) (not (in @old.member "cancelled" "excluded"))
+  (and (= @old.group.kind "event") (= @old.group.sales_closed true) (= @old.guest_of @viewer) (not (kept_off @old))
        (not (exists MEMBER (= person @old.person) (= group.kind "ticket") (= group.parent @old.group)))))
 ; hide something the viewer sees from themselves: join its hidden group, oneself alone
 (insert MEMBER
   (and (blank @new.invited) (= @new.group.join "self") (= @new.person @viewer) (= @new.member "yes") (= @new.added_by @viewer)
        (exists GROUP @t (= hidden_for @new.group) (visible @t))))
-; leave a group that takes joining and no payment, or take someone in one's family out of it unless each joins it alone, even once it is closed or full
-(delete MEMBER
-  (and (leaves @old) (or (not (in @old.group.kind "event" "party")) (not (in @old.member "cancelled" "excluded")))))
+; leave a group that takes joining and no payment, or take someone in one's family out of it unless each joins it alone, even once it is closed or full, but never by removing what keeps someone off it
+(delete MEMBER (and (leaves @old) (not (kept_off @old))))
 (insert MEMBER
   (and (in @new.group.kind "event" "party") (= @new.member "cancelled")
        (blank @new.invited) (blank @new.guest_of) (blank @new.opened) (blank @new.note)
        (= @new.added_by @viewer) (visible @new.group) (leaves @new)))
-; a person, someone in their family unless each joins alone, or their host gives up a place; the group's managers set anyone's but who hid something; never in a family, which only super admins change
+; a person, someone in their family unless each joins alone, or their host gives up a place, but never one a manager keeps them from; the group's managers set anyone's but who hid something; never in a family, which only super admins change
 (set MEMBER.member
   (and (!= @old.group.kind "family")
        (or (and (or (= @old.person @viewer)
                     (and (!= @old.group.join "self") (self_or_household @old.person))
                     (and (!= @old.group.kind "activity") (= @old.guest_of @viewer)))
-                (= @new.member "cancelled")
-                (or (not (in @old.group.kind "event" "party")) (!= @old.member "excluded")))
+                (= @new.member "cancelled") (!= @old.member "excluded"))
            (and (manages @old.group) (not (hides @old.group))))))
 ; what the viewer, their household or a ticket of theirs was billed, and what was billed for a group they manage
 (read PAYMENT
