@@ -460,6 +460,33 @@ func TestANameIsFoundPastTheSpacesAroundIt(t *testing.T) {
 	}
 }
 
+func TestWhoSeesAGroupsMembersIsDecidedOncePerGroup(t *testing.T) {
+	m := sample(t).Model()
+	table, _ := Lookup("MEMBER")
+	read := 0
+	for _, g := range m.Table("GROUP").All() {
+		rows := m.Table("MEMBER").Referencing("group", g["id"])
+		if g["kind"] == "family" || len(rows) < 8 {
+			continue
+		}
+		read++
+		r := m.newRun(Env{Viewer: parent, Now: testNow})
+		r.readable(table, rows[0])
+		first := r.visited
+		for _, row := range rows {
+			if alone := m.newRun(Env{Viewer: parent, Now: testNow}).readable(table, row); r.readable(table, row) != alone {
+				t.Errorf("%s: %s reads differently after its group's other members", g["name"], row["id"])
+			}
+		}
+		if rest := r.visited - first; rest > 2*first {
+			t.Errorf("%s: its first member's row visits %d rows and its other %d visit %d", g["name"], first, len(rows)-1, rest)
+		}
+	}
+	if read == 0 {
+		t.Fatal("no group has eight members")
+	}
+}
+
 func TestDecidingASuperAdminsWriteLeavesOtherGroupsUnresolved(t *testing.T) {
 	m := sample(t).Model()
 	day := store.Row{"id": "grp0000000day1", "kind": "day", "name": "Regular Day", "status": "open", "posting": "none", "replying": "none", "start": "2026-10-20"}

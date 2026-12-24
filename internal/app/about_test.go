@@ -2,7 +2,7 @@ package app
 
 import (
 	"bytes"
-	"image/png"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -32,7 +32,7 @@ func TestAboutCards(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s's card: %d", c.host, rec.Code)
 		}
-		img, err := png.Decode(bytes.NewReader(rec.Body.Bytes()))
+		img, err := jpeg.Decode(bytes.NewReader(rec.Body.Bytes()))
 		if err != nil || img.Bounds().Dx() != 1200 || img.Bounds().Dy() != 630 {
 			t.Fatalf("%s's card: %v %v", c.host, err, img)
 		}

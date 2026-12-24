@@ -2,7 +2,7 @@ import {queries, rowsOf} from '/rail.js';
 import {teamQueries, teamWidget} from './team.js';
 import {partyQueries, partiesWidget} from './parties.js';
 import {birthdayWork} from '/birthdays.js';
-import {loadCalendar, buildCalendar, builtinWords, wordsFor, wordsCondition, matchingQuery, roomsOn, by} from '/calendar.js';
+import {loadCalendar, loadBlocks, buildCalendar, builtinWords, wordsFor, wordsCondition, matchingQuery, roomsOn, by} from '/calendar.js';
 
 export const state = {model: null};
 
@@ -301,7 +301,10 @@ export async function loadModel() {
   const cal = buildCalendar(a);
   const calendars = calendarsOf(cal);
   const asked = calendars.filter(c => c.condition);
-  const matched = asked.length ? await queries(Object.fromEntries(asked.map((c, i) => ['match' + i, matchingQuery(c.condition)]))) : {};
+  const [matched] = await Promise.all([
+    asked.length ? queries(Object.fromEntries(asked.map((c, i) => ['match' + i, matchingQuery(c.condition)]))) : {},
+    loadBlocks(cal),
+  ]);
   for (const c of calendars) {
     const i = asked.indexOf(c);
     c.matching = new Set(i >= 0 ? matched['match' + i].result : []);

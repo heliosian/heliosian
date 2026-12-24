@@ -2,7 +2,7 @@ package ask
 
 import (
 	"bytes"
-	"image/png"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -23,7 +23,7 @@ func TestAbout(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("card: %d", rec.Code)
 	}
-	img, err := png.Decode(bytes.NewReader(rec.Body.Bytes()))
+	img, err := jpeg.Decode(bytes.NewReader(rec.Body.Bytes()))
 	if err != nil || img.Bounds().Dx() != 1200 || img.Bounds().Dy() != 630 {
 		t.Fatalf("card: %v %v", err, img)
 	}

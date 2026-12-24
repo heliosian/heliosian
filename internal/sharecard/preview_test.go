@@ -2,6 +2,9 @@ package sharecard
 
 import (
 	"bytes"
+	"image"
+	"image/color"
+	"image/draw"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -77,18 +80,18 @@ func TestACardKeepsTheBrandingItWasDrawnWith(t *testing.T) {
 	steady := func(appName, line string) *Style {
 		return &Style{Palette: Standard, Wordmark: "Helios When", Name: func() string { return appName }, Tagline: func() string { return line }}
 	}
-	png, err := steady("Helios When", "Before").Draw(card)
+	drawn, err := steady("Helios When", "Before").Draw(card)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(got.Body.Bytes(), png) {
+	if !bytes.Equal(got.Body.Bytes(), drawn) {
 		t.Fatal("the card was drawn with branding read after it changed")
 	}
 	if steady("Renamed", "After").Answered(httptest.NewRecorder(), req, parts...) {
 		t.Fatal("the card was stored under the branding it changed to")
 	}
 	kept := httptest.NewRecorder()
-	if !steady("Helios When", "Before").Answered(kept, req, parts...) || !bytes.Equal(kept.Body.Bytes(), png) {
+	if !steady("Helios When", "Before").Answered(kept, req, parts...) || !bytes.Equal(kept.Body.Bytes(), drawn) {
 		t.Fatal("the card was not kept under the branding it was drawn with")
 	}
 }
@@ -113,7 +116,7 @@ func TestServe(t *testing.T) {
 	}
 	rec := fetch("")
 	etag := rec.Header().Get("ETag")
-	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("Cache-Control") != "public, max-age=3600" || etag == "" || rec.Body.Len() == 0 {
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" || rec.Header().Get("Cache-Control") != "public, max-age=3600" || etag == "" || rec.Body.Len() == 0 {
 		t.Fatalf("card: %d %v", rec.Code, rec.Header())
 	}
 	if rec := fetch(etag); rec.Code != http.StatusNotModified || rec.Body.Len() != 0 {
@@ -127,6 +130,35 @@ func TestServe(t *testing.T) {
 	for _, want := range []string{`og:site_name" content="Renamed"`, `og:title" content="Renamed"`, `og:description" content="A line. What it is."`, `og:url" content="https://test.heliosian.com/"`, `og:image" content="https://test.heliosian.com/open/share/about.png"`} {
 		if !strings.Contains(tags, want) {
 			t.Fatalf("preview lacks %s:\n%s", want, tags)
+		}
+	}
+}
+
+func TestAPictureKeepsItsSeeThroughParts(t *testing.T) {
+	t.Cleanup(isolateCardCache())
+	half := image.NewNRGBA(image.Rect(0, 0, 120, 63))
+	draw.Draw(half, image.Rect(0, 0, 60, 63), image.NewUniform(color.NRGBA{200, 30, 30, 255}), image.Point{}, draw.Src)
+	whole := image.NewNRGBA(half.Rect)
+	draw.Draw(whole, whole.Rect, image.NewUniform(color.NRGBA{200, 30, 30, 255}), image.Point{}, draw.Src)
+	req := httptest.NewRequest("GET", "/open/share/picnic.png", nil)
+	for _, c := range []struct {
+		content, format string
+		picture         image.Image
+		alpha           uint32
+	}{{"half", "png", half, 0}, {"whole", "jpeg", whole, 0xffff}} {
+		first, again := httptest.NewRecorder(), httptest.NewRecorder()
+		ServePicture(first, req, c.picture, c.content)
+		if !PictureAnswered(again, req, c.content) {
+			t.Fatalf("%s was not kept", c.content)
+		}
+		for _, rec := range []*httptest.ResponseRecorder{first, again} {
+			img, format, err := image.Decode(rec.Body)
+			if err != nil || format != c.format || rec.Header().Get("Content-Type") != "image/"+c.format {
+				t.Fatalf("%s is %s sent as %s: %v", c.content, format, rec.Header().Get("Content-Type"), err)
+			}
+			if _, _, _, alpha := img.At(Width-10, 10).RGBA(); alpha != c.alpha {
+				t.Errorf("%s has alpha %x at its right, want %x", c.content, alpha, c.alpha)
+			}
 		}
 	}
 }

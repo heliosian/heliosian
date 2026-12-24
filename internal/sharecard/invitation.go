@@ -1,10 +1,8 @@
 package sharecard
 
 import (
-	"bytes"
 	"image"
 	"image/color"
-	"image/png"
 	"net/http"
 	"strings"
 
@@ -47,13 +45,13 @@ func InvitationAnswered(w http.ResponseWriter, r *http.Request, parts ...string)
 
 func ServeInvitation(w http.ResponseWriter, r *http.Request, v Invitation, parts ...string) {
 	etag := ETag(append(parts, "invitation")...)
-	png, err := DrawInvitation(v)
+	card, err := DrawInvitation(v)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	cardCache.Put(etag, png)
-	writeCard(w, etag, png)
+	cardCache.Put(etag, card)
+	writeCard(w, etag, card)
 }
 
 func PictureAnswered(w http.ResponseWriter, r *http.Request, content string) bool {
@@ -63,14 +61,14 @@ func PictureAnswered(w http.ResponseWriter, r *http.Request, content string) boo
 func ServePicture(w http.ResponseWriter, r *http.Request, picture image.Image, content string) {
 	img := image.NewRGBA(image.Rect(0, 0, Width, Height))
 	cover(img, img.Bounds(), picture)
-	var out bytes.Buffer
-	if err := png.Encode(&out, img); err != nil {
+	card, err := encodeCard(img)
+	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	etag := ETag(content, "picture")
-	cardCache.Put(etag, out.Bytes())
-	writeCard(w, etag, out.Bytes())
+	cardCache.Put(etag, card)
+	writeCard(w, etag, card)
 }
 
 func cover(dst draw.Image, at image.Rectangle, src image.Image) {
@@ -192,11 +190,7 @@ func DrawInvitation(v Invitation) ([]byte, error) {
 			return nil, err
 		}
 	}
-	var out bytes.Buffer
-	if err := png.Encode(&out, img); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return encodeCard(img)
 }
 
 func drawWords(img *image.RGBA, card image.Rectangle, v Invitation) error {

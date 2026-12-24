@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/png"
 	"os"
 	"slices"
 	"strings"
@@ -425,11 +424,7 @@ func (s *Style) draw(c Card, tagline string) ([]byte, error) {
 		write(d, c.Button)
 	}
 
-	var out bytes.Buffer
-	if err := png.Encode(&out, img); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return encodeCard(img)
 }
 
 func (s *Style) drawListing(img *image.RGBA, panel image.Rectangle, l *Listing, bold, medium *opentype.Font) error {

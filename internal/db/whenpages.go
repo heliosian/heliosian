@@ -224,7 +224,7 @@ func (p *WhenPages) downloadCard(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Disposition", `attachment; filename="`+cmp.Or(g["slug"], g["id"])+`-link-preview.png"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+cmp.Or(g["slug"], g["id"])+`-link-preview.jpg"`)
 	p.drawn(w, r, m, g)
 }
 

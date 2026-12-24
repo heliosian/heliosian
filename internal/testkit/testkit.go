@@ -2,7 +2,9 @@ package testkit
 
 import (
 	"bytes"
-	"image/png"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -50,13 +52,9 @@ func Cards(t *testing.T, handler http.Handler, found []string, missing ...string
 	for _, path := range found {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
-		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
-			t.Errorf("%s: %d %s", path, rec.Code, rec.Header().Get("Content-Type"))
-			continue
-		}
-		img, err := png.Decode(bytes.NewReader(rec.Body.Bytes()))
-		if err != nil {
-			t.Errorf("%s: %v", path, err)
+		img, format, err := image.Decode(bytes.NewReader(rec.Body.Bytes()))
+		if rec.Code != http.StatusOK || err != nil || rec.Header().Get("Content-Type") != "image/"+format {
+			t.Errorf("%s: %d, %s sent as %s: %v", path, rec.Code, format, rec.Header().Get("Content-Type"), err)
 			continue
 		}
 		if b := img.Bounds(); b.Dx() != 1200 || b.Dy() != 630 {

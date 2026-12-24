@@ -177,6 +177,7 @@ type compiler struct {
 	defines map[string]*define
 	digests map[*sexp]string
 	hidden  int
+	perRow  int
 	touched []*scope
 	selects []*selectSpec
 	slugs   []string
@@ -335,6 +336,9 @@ func (cx *compiler) scan(s *sexp, at int, outer *scope, also func(*scope) error)
 func (cx *compiler) keyed(out *scan, s *sexp, mark int, inner *scope) {
 	out.outer = cx.outside(mark, inner)
 	out.key = guardKey(out.guarded) + cx.digest(s)
+	if !out.guarded && len(out.outer) > 0 {
+		cx.perRow++
+	}
 }
 
 func (cx *compiler) digest(s *sexp) string {
@@ -698,14 +702,26 @@ func (cx *compiler) cond(s *sexp, sc *scope) (cond, error) {
 			if err != nil {
 				return cond{}, err
 			}
-			mark := len(cx.touched)
+			mark, scans := len(cx.touched), cx.perRow
 			c, err := cx.cond(expanded, sc)
-			if err != nil || cx.policy || c.cheap {
+			if err != nil || c.cheap {
 				return c, err
 			}
-			key, outer, work := guardKey(true)+cx.digest(expanded), cx.outside(mark, nil), c.eval
+			var key func(*frame) string
+			if cx.policy {
+				if cx.perRow == scans {
+					return c, nil
+				}
+				if key, err = cx.referredKey(s, d, sc); err != nil || key == nil {
+					return c, err
+				}
+			} else {
+				text, outer := guardKey(true)+cx.digest(expanded), cx.outside(mark, nil)
+				key = func(f *frame) string { return f.memoKey(text, outer) }
+			}
+			work := c.eval
 			c.eval = func(f *frame) bool {
-				k := f.memoKey(key, outer)
+				k := key(f)
 				if held, ok := f.run.memo[k]; ok {
 					return held.(bool)
 				}
@@ -717,6 +733,37 @@ func (cx *compiler) cond(s *sexp, sc *scope) (cond, error) {
 		}
 		return cond{}, s.errorf("no condition %s", op)
 	}
+}
+
+// referredKey keys a policy's definition call by the rows its reference columns name, or is nil when the call
+// is given the row being checked itself, which a write may not have stored yet.
+func (cx *compiler) referredKey(call *sexp, d *define, sc *scope) (func(*frame) string, error) {
+	name := "d\x00" + call.head()
+	refs := []operand{}
+	for i, arg := range call.list[1:] {
+		if !arg.isList() && arg.kind == atomString {
+			name += "\x00" + arg.text
+			continue
+		}
+		if !strings.HasPrefix(d.params[i], "@") || arg.isList() {
+			return nil, nil
+		}
+		ref, err := cx.path(arg, sc)
+		if err != nil {
+			return nil, err
+		}
+		if ref.t.kind != Ref {
+			return nil, nil
+		}
+		refs = append(refs, ref)
+	}
+	return func(f *frame) string {
+		key := name
+		for _, ref := range refs {
+			key += "\x00" + ref.eval(f).s
+		}
+		return key
+	}, nil
 }
 
 func (cx *compiler) expand(call *sexp, d *define, sc *scope) (*sexp, error) {

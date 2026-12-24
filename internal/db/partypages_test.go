@@ -87,8 +87,8 @@ func TestAnInvitationsOwnPictureIsItsLinkPreview(t *testing.T) {
 		t.Helper()
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
-		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
-			t.Fatalf("%s: %d %s", path, rec.Code, rec.Header().Get("Content-Type"))
+		if _, format, err := image.DecodeConfig(bytes.NewReader(rec.Body.Bytes())); rec.Code != http.StatusOK || err != nil || rec.Header().Get("Content-Type") != "image/"+format {
+			t.Fatalf("%s: %d, %s sent as %s: %v", path, rec.Code, format, rec.Header().Get("Content-Type"), err)
 		}
 		return rec
 	}
@@ -114,8 +114,12 @@ func TestAnInvitationsOwnPictureIsItsLinkPreview(t *testing.T) {
 		t.Errorf("the standard preview, drawn in mail and on the page, comes as %q", got)
 	}
 	download := get(gatherMux, "/open/share/download/"+gala+".png")
-	if !bytes.Equal(download.Body.Bytes(), drawn.Body.Bytes()) || !strings.HasPrefix(download.Header().Get("Content-Disposition"), "attachment") {
-		t.Errorf("Download the standard one gives %q", download.Header().Get("Content-Disposition"))
+	named := download.Header().Get("Content-Disposition")
+	if !bytes.Equal(download.Body.Bytes(), drawn.Body.Bytes()) || !strings.HasPrefix(named, "attachment") || !strings.HasSuffix(named, `-link-preview.jpg"`) {
+		t.Errorf("Download the standard one gives %q", named)
+	}
+	if _, format, err := image.DecodeConfig(download.Body); err != nil || format != "jpeg" {
+		t.Errorf("Download the standard one is %s: %v", format, err)
 	}
 }
 
@@ -268,7 +272,7 @@ func TestACelebrationsSiteThemeDressesItsShareCard(t *testing.T) {
 		t.Helper()
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest("GET", "/open/share/"+gala+".png", nil))
-		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" {
 			t.Fatalf("the invitation's card: %d %s", rec.Code, rec.Header().Get("Content-Type"))
 		}
 		return rec
@@ -304,7 +308,7 @@ func TestAMissedPictureIsDrawnAfterTheReadWorks(t *testing.T) {
 		return rec
 	}
 	missed := get()
-	if missed.Code != http.StatusOK || missed.Header().Get("Content-Type") != "image/png" || missed.Body.Len() == 0 {
+	if missed.Code != http.StatusOK || missed.Header().Get("Content-Type") != "image/jpeg" || missed.Body.Len() == 0 {
 		t.Fatalf("missing picture: %d %s, %d bytes", missed.Code, missed.Header().Get("Content-Type"), missed.Body.Len())
 	}
 	generation, err := bucket.Put(context.Background(), "content/"+hash, "image/png", picture, 0)

@@ -1,10 +1,14 @@
 package sharecard
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"html"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"net/http"
 	"slices"
 	"strings"
@@ -45,12 +49,15 @@ func ETag(parts ...string) string {
 	return `"` + hex.EncodeToString(sum[:8]) + `"`
 }
 
-const cardCacheBudget = 32 << 20
+const (
+	cardCacheBudget = 32 << 20
+	cardQuality     = 90
+)
 
 var cardCache = newCardCache()
 
 func newCardCache() *lru.Cache[string, []byte] {
-	return lru.New[string, []byte](cardCacheBudget, func(png []byte) int { return len(png) })
+	return lru.New[string, []byte](cardCacheBudget, func(card []byte) int { return len(card) })
 }
 
 func (s *Style) cardTag(parts ...string) (string, string) {
@@ -58,11 +65,25 @@ func (s *Style) cardTag(parts ...string) (string, string) {
 	return ETag(slices.Concat(parts, []string{name, tagline})...), tagline
 }
 
-func writeCard(w http.ResponseWriter, etag string, png []byte) {
-	w.Header().Set("Content-Type", "image/png")
+func encodeCard(img *image.RGBA) ([]byte, error) {
+	var out bytes.Buffer
+	if !img.Opaque() {
+		if err := png.Encode(&out, img); err != nil {
+			return nil, err
+		}
+		return out.Bytes(), nil
+	}
+	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: cardQuality}); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+func writeCard(w http.ResponseWriter, etag string, card []byte) {
+	w.Header().Set("Content-Type", http.DetectContentType(card))
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	w.Write(png)
+	w.Write(card)
 }
 
 func (s *Style) Answered(w http.ResponseWriter, r *http.Request, parts ...string) bool {
@@ -75,11 +96,11 @@ func answer(w http.ResponseWriter, r *http.Request, etag string) bool {
 		w.WriteHeader(http.StatusNotModified)
 		return true
 	}
-	png, ok := cardCache.Get(etag)
+	card, ok := cardCache.Get(etag)
 	if !ok {
 		return false
 	}
-	writeCard(w, etag, png)
+	writeCard(w, etag, card)
 	return true
 }
 
@@ -98,15 +119,15 @@ func (s *Style) serve(w http.ResponseWriter, r *http.Request, c Card, keep bool,
 	if answer(w, r, etag) {
 		return
 	}
-	png, err := s.draw(c, tagline)
+	card, err := s.draw(c, tagline)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if keep {
-		cardCache.Put(etag, png)
+		cardCache.Put(etag, card)
 	}
-	writeCard(w, etag, png)
+	writeCard(w, etag, card)
 }
 
 func (l *Listing) Words() []string {

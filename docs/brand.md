@@ -36,4 +36,6 @@ Only art on an opaque ground - the app icons, the maskable icons and the splash 
 
     magick <export> -resize <width> +dither -colors 255 -depth 8 -strip PNG8:<out>
 
-Painted pictures - the hero and rail landscapes - are never palette-reduced either: a 255-color palette turns their gradients into hard bands. They are resized and stripped only, kept in full color, and allowed to be larger.
+Painted pictures - the hero, foot and rail landscapes - are never palette-reduced either: a 255-color palette turns their gradients into hard bands. They are WebP in full color with their full alpha, about a quarter of the PNG's size:
+
+    cwebp -q 95 -m 6 -sharp_yuv -alpha_q 100 <resized png> -o <out>.webp

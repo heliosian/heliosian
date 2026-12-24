@@ -3,7 +3,7 @@ import {gradebandsOf} from '/gradebands.js';
 import {queries, rowsOf} from '/rail.js';
 import {api} from '/api.js';
 import {render} from '/router.js';
-import {loadCalendar, buildCalendar, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, answerEvent, roomsOn} from '/calendar.js';
+import {loadCalendar, loadBlocks, buildCalendar, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, answerEvent, roomsOn} from '/calendar.js';
 
 const remembered = readFilters();
 export const state = {model: null, filters: {classrooms: remembered.classrooms, tags: remembered.tags}, query: '', day: '', month: '', activeFeed: remembered.active, appliedCalendar: '', matching: new Set(), found: new Set()};
@@ -46,7 +46,7 @@ export async function loadModel() {
     misc: (cal.tags.find(t => t.slug === 'misc') || {}).id || '',
     calendar: cal,
   });
-  await refreshMatches();
+  await Promise.all([refreshMatches(), loadBlocks(cal)]);
 }
 
 export function wordsFor(rooms, picked) {

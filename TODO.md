@@ -17,6 +17,9 @@ Last verified: bff8f634
   `docs/gather/gather.md` says any event's questions are asked on the page for a guest from outside. When's own page for them (`web/public/when/ext.js`) shows no questions, no Maybe and no way to write the hosts, though the server sends and accepts all three (`/open/ext/{token}`). Gather's page (`web/public/common/ext.js`) has them.
   Found by reading the code, not by opening the page. Either add them to When's page or draw both from one script.
   Source: [Audit of e2364d5: Simplicity Audit](byre-app://task/tskzLBP6ztPYgr?server=https://byre-iso.tailcecab.ts.net)
+- Load the calendar's events by period instead of all at once
+  Every load of When and of Heliosian's home page downloads every event, party and activity ever added (874 today, most of the remaining 283 KB compressed), and When does it again after each RSVP. It grows every year. `calendarQueries` in `web/common/calendar.js` could fetch the current school year first and older or later months when someone pages to them. Search, links to old events and saved calendars all read the full list today, so they need to keep working.
+  Source: [Audit of e2364d5: Performance Audit](byre-app://task/tskFQ6APrndBZ8?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Fix the signed-out RSVP email test

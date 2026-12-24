@@ -104,7 +104,7 @@ html[data-theme="dark"] {
   --disc-border: 1px solid rgba(255, 255, 255, 0.18);
   --disc-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
   --disc-blur: blur(6px);
-  --camp: url('/brand/sidebar-camp-dark.png');
+  --camp: url('/brand/sidebar-camp-dark.webp');
   --day-art: none;
   --night-art: block;
   --chip-tint-1: #143a3c;

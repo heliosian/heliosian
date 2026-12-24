@@ -103,7 +103,6 @@ export const calendarQueries = {
   categories: '(from GROUP (where (= kind "category") (blank parent)) (order order asc name asc) (columns name slug description default))',
   dayTypes: '(from GROUP (where (= kind "category") (= parent.slug "schedule")) (columns name))',
   days: '(from GROUP (where (= kind "day")) (columns name start parent))',
-  parts: '(from GROUP (where (= kind "day_part")) (columns name start end parent))',
   dayRules: '(from RULE (where (in group (select GROUP.id (= kind "day")))) (columns group target))',
   tree: '(from GROUP (where (in kind "category" "activity" "celebration" "event")) (columns kind parent slug sales_closed))',
   events: `(from GROUP @e (where ${eventKinds} (!= status "closed") (not (blank start))) (order start asc) (columns kind name slug start end all_day location place description parent status visible_to listed audience rsvp_yes rsvp_no rsvp_maybe maybe waitlist hidden_for capacity join added_by added path when_href celebrate_href team_href))`,
@@ -144,13 +143,8 @@ export function buildCalendar(a) {
     }
     return top;
   };
-  const partsOf = by(rowsOf(a.parts, 'GROUP'), 'parent');
   const days = rowsOf(a.days, 'GROUP');
-  const dayTypes = rowsOf(a.dayTypes, 'GROUP').map(t => {
-    const sample = days.find(d => d.parent === t.id);
-    const blocks = ((sample && partsOf[sample.id]) || []).map(p => ({name: p.name, start: p.start.slice(11), end: (p.end || p.start).slice(11)}));
-    return {id: t.id, name: t.name, role: dayRoles[t.name] || '', blocks};
-  });
+  const dayTypes = rowsOf(a.dayTypes, 'GROUP').map(t => ({id: t.id, name: t.name, role: dayRoles[t.name] || '', sample: days.find(d => d.parent === t.id)?.id || '', blocks: []}));
   const order = ['regular', 'no-school', 'early-dismissal'];
   dayTypes.sort((x, y) => ((order.indexOf(x.role) + 1) || 9) - ((order.indexOf(y.role) + 1) || 9));
   const roles = Object.fromEntries(dayTypes.map(t => [t.id, t.role]));
@@ -324,4 +318,16 @@ export async function answerEvent(e, word, viewer) {
 
 export function loadCalendar(extra = {}) {
   return queries({...calendarQueries, ...extra});
+}
+
+export async function loadBlocks(cal) {
+  const sampled = cal.dayTypes.filter(t => t.sample);
+  if (!sampled.length) {
+    return;
+  }
+  const a = await queries({parts: `(from GROUP (where (= kind "day_part") (in parent ${sampled.map(t => JSON.stringify(t.sample)).join(' ')})) (columns name start end parent))`});
+  const partsOf = by(rowsOf(a.parts, 'GROUP'), 'parent');
+  for (const t of sampled) {
+    t.blocks = (partsOf[t.sample] || []).map(p => ({name: p.name, start: p.start.slice(11), end: (p.end || p.start).slice(11)}));
+  }
 }
