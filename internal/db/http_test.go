@@ -255,7 +255,7 @@ func child(t *testing.T, s *trace.Span, name string) *trace.Span {
 }
 
 func TestServeQueryTrace(t *testing.T) {
-	rec := send(t, sample(t), "QUERY", "text/plain", "Rowan.Ashdown@example.org", picnicText)
+	rec := send(t, sample(t), "QUERY", "text/plain", "Rowan.Ashdown@example.org", picnicText, TraceHeader, "yes")
 	var root trace.Span
 	if err := json.Unmarshal([]byte(rec.Header().Get("Trace")), &root); err != nil {
 		t.Fatalf("Trace header %q: %v", rec.Header().Get("Trace"), err)
@@ -290,6 +290,19 @@ func TestServeQueryTrace(t *testing.T) {
 	}
 	if policy.Count < member.Count {
 		t.Fatalf("policy counts %d checks, fewer than MEMBER's %d", policy.Count, member.Count)
+	}
+}
+
+func TestATraceIsSentOnlyWhenAskedFor(t *testing.T) {
+	s := sample(t)
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"query":  send(t, s, "QUERY", "text/plain", "rowan.ashdown@example.org", picnicText),
+		"batch":  send(t, s, "QUERY", "application/json", "rowan.ashdown@example.org", `{"queries": {"people": "(from PERSON (limit 1))"}}`),
+		"writes": send(t, s, http.MethodPost, "application/json", "rowan.ashdown@example.org", `{"batch": [{"insert": "MEMBER", "row": {"group": "grp00000000043", "person": "per00000000002", "member": "yes"}}]}`),
+	} {
+		if rec.Code != http.StatusOK || rec.Header().Get("Trace") != "" {
+			t.Errorf("%s: %d, Trace %q", name, rec.Code, rec.Header().Get("Trace"))
+		}
 	}
 }
 
@@ -434,7 +447,7 @@ func TestServeWriteTrace(t *testing.T) {
 	s := sample(t)
 	rec := send(t, s, http.MethodPost, "application/json", "rowan.ashdown@example.org", `{"batch": [
 		{"insert": "MEMBER", "row": {"group": "grp00000000043", "person": "per00000000002", "member": "yes"}},
-		{"insert": "MEMBER", "row": {"group": "grp00000000042", "person": "per00000000004", "member": "yes"}}]}`)
+		{"insert": "MEMBER", "row": {"group": "grp00000000042", "person": "per00000000004", "member": "yes"}}]}`, TraceHeader, "yes")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("write: %d %s", rec.Code, rec.Body.String())
 	}

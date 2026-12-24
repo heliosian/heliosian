@@ -127,6 +127,7 @@ func main() {
 		chosen := fs.String("columns", "", "comma-separated columns of the listed table to print, uncut, in place of every filled one cut short")
 		traced := fs.Bool("trace", false, "print the round trip's time and the server's trace of the query after the rows")
 		fs.Parse(flag.Args()[1:])
+		c.Trace = *traced
 		columns := []string{}
 		if *chosen != "" {
 			columns = strings.Split(*chosen, ",")

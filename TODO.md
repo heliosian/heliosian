@@ -74,6 +74,11 @@ Last verified: bff8f634
   Celebrate and HCA-Team show an approved party or activity that was later cancelled as Open: `statusOf` in `web/celebrate/state.js` and `web/team/state.js` has no word for cancelled. The server also still accepts a free sign-up to a cancelled party (`joins` in `internal/db/policy.go` doesn't look at `status`), which reproduces on the sample data.
   Mark it Cancelled in both apps, and refuse new sign-ups and ticket purchases for it.
   Source: [Audit of e2364d5: Security Audit](byre-app://task/tskbG55vmEa6vR?server=https://byre-iso.tailcecab.ts.net)
+- Shrink Celebrate's animated backdrop
+  The moving background of the "Area 51: Greetings, Earthlings" theme is a 2.6 MB animated GIF, 1,280 by 720 with about 120 frames: `backdrop.gif`, `THEME_PICTURE` row `tpcbZXh74Q8sGA`. It is most of what a first visit to Celebrate downloads (3.9 MB in all).
+  Celebrate's pages draw it behind everything while the "Greetings, Earthlings!" celebration is the one shown (`siteTheme` in `web/celebrate/app.js`), its front page and `/rsvp` among them. Gather downloads it too, on that event's page, `/g/earthlings`. Production logs show about 140 downloads in two weeks, 113 of them from Celebrate's `/rsvp`.
+  The simplest fix needs no encoder on the server: make a smaller file by hand, with fewer frames, fewer colors or a smaller size, or a still picture, and replace the theme's `backdrop.gif` with it. Having the server shrink it to WebP or video would need an encoder that the no-cgo rule excludes. It is production data and changes how the page looks, so show the new file beside the old one before replacing it.
+  Source: [Audit of 74d860e: Performance Audit](byre-app://task/tskLdVSY0kUUSg?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Who?
 - Return to the same row when going Back to the Helios Who? Directory

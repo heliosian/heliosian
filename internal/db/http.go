@@ -81,8 +81,7 @@ func respond(ctx context.Context, w http.ResponseWriter, r *http.Request, root *
 	}
 	encoding.Set("bytes", buf.Len())
 	encoding.End()
-	root.End()
-	w.Header().Set("Trace", root.Header())
+	answerTrace(w, root)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
 	if _, err := w.Write(buf.Bytes()); err != nil {
@@ -116,7 +115,24 @@ func body(w http.ResponseWriter, r *http.Request, limit int64) (string, []byte, 
 const (
 	ModeHeader  = "Helios-Mode"
 	SpoofHeader = "Helios-Spoof"
+	TraceHeader = "Helios-Trace"
 )
+
+func traced(r *http.Request) (context.Context, *trace.Span) {
+	if r.Header.Get(TraceHeader) == "" {
+		return r.Context(), nil
+	}
+	root := trace.New("request")
+	return trace.With(r.Context(), root), root
+}
+
+func answerTrace(w http.ResponseWriter, root *trace.Span) {
+	if root == nil {
+		return
+	}
+	root.End()
+	w.Header().Set("Trace", root.Header())
+}
 
 func modelAction[In, Out any](s *Store, tokens auth.Tokens, run func(context.Context, *Model, Env, access.Actor, In) (Out, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -205,8 +221,7 @@ func Register(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) 
 	registerExplain(mux, s, tokens)
 	mux.HandleFunc("GET /api/openapi.json", openapi)
 	mux.HandleFunc("QUERY /api/q", func(w http.ResponseWriter, r *http.Request) {
-		root := trace.New("request")
-		ctx := trace.With(r.Context(), root)
+		ctx, root := traced(r)
 		m := s.Model()
 		env, _, ok := caller(w, r, m, tokens)
 		if !ok {
@@ -291,10 +306,9 @@ func Register(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) 
 			return
 		}
 		slog.InfoContext(r.Context(), "write", "viewer", env.Viewer, "system", env.System, "writes", len(b.Batch))
-		root := trace.New("request")
-		ids, err := Write(trace.With(r.Context(), root), s, actor, env, b)
-		root.End()
-		w.Header().Set("Trace", root.Header())
+		ctx, root := traced(r)
+		ids, err := Write(ctx, s, actor, env, b)
+		answerTrace(w, root)
 		if err != nil {
 			serve.Error(w, r, err)
 			return

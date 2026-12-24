@@ -24,6 +24,7 @@ type Client struct {
 	Token    string
 	Mode     string
 	Spoof    string
+	Trace    bool
 	insecure bool
 }
 
@@ -75,6 +76,9 @@ func (c *Client) once(method, path, kind string, raw []byte, out any) (http.Head
 	}
 	if c.Spoof != "" {
 		req.Header.Set("Helios-Spoof", c.Spoof)
+	}
+	if c.Trace {
+		req.Header.Set("Helios-Trace", "yes")
 	}
 	client := http.DefaultClient
 	if c.insecure {

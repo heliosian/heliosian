@@ -102,8 +102,6 @@ func registerBlobs(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tok
 		w.Header().Set("ETag", etag)
 		w.Header().Add("Content-Security-Policy", "sandbox")
 		if r.Header.Get("If-None-Match") == etag {
-			root.End()
-			w.Header().Set("Trace", root.Header())
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}
@@ -118,8 +116,6 @@ func registerBlobs(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tok
 			serve.Error(w, r, err)
 			return
 		}
-		root.End()
-		w.Header().Set("Trace", root.Header())
 		w.Header().Set("Content-Type", mimeType)
 		w.Write(content)
 	})
