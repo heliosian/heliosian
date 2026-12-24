@@ -7,7 +7,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"time"
 
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
@@ -364,10 +363,6 @@ func (mm *MembershipMailer) invite(m *Model, g store.Row, person string, to []st
 	return e, true
 }
 
-func (mm *MembershipMailer) calendar(e mail.Event, method string) mail.Attachment {
-	return mail.Calendar{Product: teamBrand.Name, Method: method, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()
-}
-
 func (mm *MembershipMailer) thank(ctx context.Context, m *Model, g store.Row, change placeChange) {
 	chairs := without(m.managersAbove(g), change.person)
 	l := mm.letter(m, g)
@@ -403,7 +398,7 @@ func (mm *MembershipMailer) thank(ctx context.Context, m *Model, g store.Row, ch
 	il.Intro = fmt.Sprintf("Here's the calendar invite for %s - accept it and it's on your calendar. The details of your sign-up are in the note that came with it.", g["name"])
 	il.Button = "See the details"
 	il.Calendar = l.Calendar
-	mm.send(ctx, mm.config.Sender, m, g, "calendar", "Calendar invite: "+g["name"], il, to, nil, chairs, []mail.Attachment{mm.calendar(e, mail.MethodRequest)})
+	mm.send(ctx, mm.config.Sender, m, g, "calendar", "Calendar invite: "+g["name"], il, to, nil, chairs, mail.Invite(teamBrand.Name, mail.MethodRequest, e))
 }
 
 func (mm *MembershipMailer) removed(ctx context.Context, m *Model, g store.Row, change placeChange) {
@@ -420,7 +415,7 @@ func (mm *MembershipMailer) removed(ctx context.Context, m *Model, g store.Row, 
 	}
 	l.Button = "See the details"
 	chairs := without(m.managersAbove(g), change.person)
-	mm.send(ctx, mm.config.Sender, m, g, "notice", "Removed: "+g["name"], l, to, chairs, chairs, []mail.Attachment{mm.calendar(e, mail.MethodCancel)})
+	mm.send(ctx, mm.config.Sender, m, g, "notice", "Removed: "+g["name"], l, to, chairs, chairs, mail.Invite(teamBrand.Name, mail.MethodCancel, e))
 }
 
 func (mm *MembershipMailer) leads(ctx context.Context, m *Model, g store.Row, change placeChange) {

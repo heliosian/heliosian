@@ -662,30 +662,19 @@ func (m *Model) gatherAdmin(ctx context.Context, env Env) (bool, error) {
 }
 
 func registerThemeUpload(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) {
-	mux.HandleFunc("POST /api/do/theme", func(w http.ResponseWriter, r *http.Request) {
-		env, actor, ok := caller(w, r, s.Model(), tokens)
-		if !ok {
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, fileLimit)
-		if err := r.ParseMultipartForm(formMemory); err != nil {
-			serve.Error(w, r, access.Invalid("send the theme as multipart form data: %v", err))
-			return
-		}
+	mux.HandleFunc("POST /api/do/theme", formAction(s, tokens, fileLimit, "the theme", func(r *http.Request, m *Model, env Env, actor access.Actor) (stored, error) {
 		t, err := readThemeUpload(r)
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
 		kept := map[string]madeBytes{}
 		for name, up := range t.pictures {
-			if kept[name], err = keepBytes(r.Context(), s.Model(), pics.bucket, up.mimeType, up.content); err != nil {
-				serve.Error(w, r, err)
-				return
+			if kept[name], err = keepBytes(r.Context(), m, pics.bucket, up.mimeType, up.content); err != nil {
+				return stored{}, err
 			}
 		}
 		design, _ := json.Marshal(t.design)
-		whole := s.Model().whole(env)
+		whole := m.whole(env)
 		var ids []string
 		_, err = s.Transact(r.Context(), actor, func(tx *store.Tx[Model]) error {
 			m := s.In(tx)
@@ -735,10 +724,9 @@ func registerThemeUpload(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 			return err
 		})
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
 		slog.InfoContext(r.Context(), "uploaded a theme", "viewer", env.Viewer, "key", t.key, "pictures", len(kept))
-		serve.Write(w, r, http.StatusOK, stored{Result: ids})
-	})
+		return stored{Result: ids}, nil
+	}))
 }

@@ -13,7 +13,6 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
-	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
 
@@ -67,23 +66,14 @@ type wikiSide struct {
 }
 
 func registerWiki(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) {
-	mux.HandleFunc("POST /api/do/wiki", func(w http.ResponseWriter, r *http.Request) {
-		env, actor, ok := caller(w, r, s.Model(), tokens)
-		if !ok {
-			return
-		}
-		var page wikiPage
-		if !serve.Decode(w, r, &page) {
-			return
-		}
-		id, hash, err := saveWiki(r.Context(), s, pics, actor, env, page)
+	mux.HandleFunc("POST /api/do/wiki", modelAction(s, tokens, func(ctx context.Context, _ *Model, env Env, actor access.Actor, page wikiPage) (stored, error) {
+		id, hash, err := saveWiki(ctx, s, pics, actor, env, page)
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
-		slog.InfoContext(r.Context(), "saved a wiki page", "viewer", env.Viewer, "document", id, "hash", hash)
-		serve.Write(w, r, http.StatusOK, stored{Result: []string{id}, Hash: hash})
-	})
+		slog.InfoContext(ctx, "saved a wiki page", "viewer", env.Viewer, "document", id, "hash", hash)
+		return stored{Result: []string{id}, Hash: hash}, nil
+	}))
 }
 
 func wikiNamed(page wikiPage) map[string]bool {

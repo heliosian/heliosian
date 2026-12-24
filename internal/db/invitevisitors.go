@@ -13,7 +13,6 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
-	"heliosian/internal/mail"
 	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
@@ -459,11 +458,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 			return err
 		}
 		if family == "@family" {
-			edits = append(edits,
-				Edit{Insert: "GROUP", As: "family", Row: map[string]any{"kind": "family", "status": "open", "consent": "listed", "address_consent": "withheld", "phone_consent": "withheld", "posting": "none", "replying": "none"}},
-				Edit{Set: "@family", Cells: map[string]any{"managed_by": "@family", "visible_to": "@family", "members_visible_to": "@family"}},
-				Edit{Insert: "MEMBER", Row: map[string]any{"group": "@family", "person": person, "member": "yes"}},
-			)
+			edits = append(edits, guestFamilyEdits([]string{person})...)
 		}
 		edits = append(edits, replies...)
 		written, err := stageEdits(iv.s, tx, Env{System: visitorReplies, Now: now}, edits, "visitor rsvp", true)
@@ -646,12 +641,7 @@ func (m *Model) visitorListing(g store.Row, person, at string) []Edit {
 }
 
 func (iv *Invitations) visitorConfirmation(ctx context.Context, m *Model, g store.Row, person, answer string) {
-	token := ""
-	if original, ok := m.copiesOf(g["id"])[person]; ok {
-		token = original["token"]
-	}
-	link := iv.guestLink(m, g, person, token)
-	l := iv.letter(g, link)
+	l := iv.letter(g, iv.guestLink(m, g, person, m.copiesOf(g["id"])[person]["token"]))
 	l.Heading = "Thanks for your RSVP"
 	l.Intro = fmt.Sprintf("You answered %s to %s. To change your answer, your guests or your answers to the hosts' questions, open your invitation.", answerWord(answer), g["name"])
 	if g["rsvp_style"] == "party" {
@@ -659,23 +649,10 @@ func (iv *Invitations) visitorConfirmation(ctx context.Context, m *Model, g stor
 	}
 	l.Button = "Open your invitation"
 	subject := "Your RSVP: " + g["name"]
-	var attachments []mail.Attachment
-	if answer == "yes" {
-		ticketNotice := iv.rsvpTicketNotice(m, g, person, &l)
-		if ticketNotice {
-			subject = l.Heading + ": " + g["name"]
-		}
-		if e, ok := iv.calendarEvent(m, g, person, "", l.Path); ok {
-			e.RSVP = false
-			if ticketNotice {
-				e.Description = l.Heading + "\n" + l.Intro + "\n\n" + e.Description
-			}
-			l.Calendar = e.GoogleLink()
-			attachments = []mail.Attachment{mail.Calendar{Product: brandOf(g).Name, Method: mail.MethodRequest, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
-		}
-	}
 	msg := l.Message(subject, nil, nil, nil)
-	msg.Attachments = attachments
+	if answer == "yes" {
+		msg, _ = iv.goingLetter(m, g, person, l, subject)
+	}
 	iv.sendNow(ctx, m, g, "notice", []string{person}, msg)
 }
 

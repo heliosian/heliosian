@@ -12,53 +12,36 @@ import (
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
 	"heliosian/internal/blob"
-	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
 
 func registerPDFPages(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) {
-	mux.HandleFunc("POST /api/do/pdf-page", func(w http.ResponseWriter, r *http.Request) {
-		env, actor, ok := caller(w, r, s.Model(), tokens)
-		if !ok {
-			return
+	mux.HandleFunc("POST /api/do/pdf-page", formAction(s, tokens, fileLimit+1<<20, "the page", func(r *http.Request, m *Model, env Env, actor access.Actor) (stored, error) {
+		if !m.whole(env) {
+			return stored{}, access.Forbidden("upload pdf pages in import mode")
 		}
-		if !s.Model().whole(env) {
-			serve.Error(w, r, access.Forbidden("upload pdf pages in import mode"))
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, fileLimit+1<<20)
-		if err := r.ParseMultipartForm(formMemory); err != nil {
-			serve.Error(w, r, access.Invalid("send the page as multipart form data: %v", err))
-			return
-		}
-		defer r.MultipartForm.RemoveAll()
 		page, err := strconv.Atoi(r.FormValue("page"))
 		total, totalErr := strconv.Atoi(r.FormValue("pages"))
 		if err != nil || totalErr != nil || page < 1 || total < page {
-			serve.Error(w, r, access.Invalid("page and pages must name a page from 1 through the total"))
-			return
+			return stored{}, access.Invalid("page and pages must name a page from 1 through the total")
 		}
 		id, original := r.FormValue("document"), r.FormValue("content")
-		doc, found := s.Model().Table("DOCUMENT").Get(id)
-		content, _ := s.Model().Table("CONTENT").Get(doc["content"])
+		doc, found := m.Table("DOCUMENT").Get(id)
+		content, _ := m.Table("CONTENT").Get(doc["content"])
 		if !found || original == "" || doc["content"] != original || baseType(content["mime"]) != pdfType {
-			serve.Error(w, r, access.Invalid("the document must still hold the pdf drawn"))
-			return
+			return stored{}, access.Invalid("the document must still hold the pdf drawn")
 		}
 		file, _, err := r.FormFile("picture")
 		if err != nil {
-			serve.Error(w, r, access.Invalid("the picture is required"))
-			return
+			return stored{}, access.Invalid("the picture is required")
 		}
 		defer file.Close()
 		raw, err := io.ReadAll(file)
 		if err != nil {
-			serve.Error(w, r, access.Invalid("could not read the page"))
-			return
+			return stored{}, access.Invalid("could not read the page")
 		}
 		if err := blob.Check(raw); err != nil {
-			serve.Error(w, r, access.Invalid("the page: %v", err))
-			return
+			return stored{}, access.Invalid("the page: %v", err)
 		}
 		if err := s.Work.Do(r.Context(), func() error {
 			if _, err := png.Decode(bytes.NewReader(raw)); err != nil {
@@ -66,13 +49,11 @@ func registerPDFPages(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.
 			}
 			return nil
 		}); err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
-		kept, err := keepBytes(r.Context(), s.Model(), pics.bucket, "image/png", raw)
+		kept, err := keepBytes(r.Context(), m, pics.bucket, "image/png", raw)
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
 		_, err = s.Transact(r.Context(), actor, func(tx *store.Tx[Model]) error {
 			m := s.In(tx)
@@ -128,9 +109,8 @@ func registerPDFPages(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.
 			return err
 		})
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
-		serve.Write(w, r, http.StatusOK, stored{Result: []string{id}, Hash: blob.Hash(raw)})
-	})
+		return stored{Result: []string{id}, Hash: blob.Hash(raw)}, nil
+	}))
 }

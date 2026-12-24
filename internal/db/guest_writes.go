@@ -24,6 +24,17 @@ func guestPersonEdits(as, name, address string, child bool) []Edit {
 	return edits
 }
 
+func guestFamilyEdits(people []string) []Edit {
+	edits := []Edit{
+		{Insert: "GROUP", As: "family", Row: map[string]any{"kind": "family", "status": "open", "consent": "listed", "address_consent": "withheld", "phone_consent": "withheld", "posting": "none", "replying": "none"}},
+		{Set: "@family", Cells: map[string]any{"managed_by": "@family", "visible_to": "@family", "members_visible_to": "@family"}},
+	}
+	for _, p := range people {
+		edits = append(edits, Edit{Insert: "MEMBER", Row: map[string]any{"group": "@family", "person": p, "member": "yes"}})
+	}
+	return edits
+}
+
 func stageGuestBuyer(s *Store, tx *store.Tx[Model], env Env, address, name, label string) (string, error) {
 	if row, ok := s.In(tx).Table("PERSON_EMAIL").Find(address, "Yes"); ok {
 		return row["person"], nil

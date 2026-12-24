@@ -64,29 +64,18 @@ func payToken(key []byte, token string) ([]string, bool) {
 }
 
 func (c *Checkout) RegisterAPI(api *http.ServeMux, tokens auth.Tokens) {
-	api.HandleFunc("POST /api/do/checkout", func(w http.ResponseWriter, r *http.Request) {
-		m := c.s.Model()
-		env, _, ok := caller(w, r, m, tokens)
-		if !ok {
-			return
-		}
-		var ask struct {
-			Payments []string `json:"payments"`
-		}
-		if !serve.Decode(w, r, &ask) {
-			return
-		}
-		owed, err := m.owedBy(r.Context(), env, ask.Payments)
+	api.HandleFunc("POST /api/do/checkout", modelAction(c.s, tokens, func(ctx context.Context, m *Model, env Env, _ access.Actor, ask struct {
+		Payments []string `json:"payments"`
+	}) (map[string]string, error) {
+		owed, err := m.owedBy(ctx, env, ask.Payments)
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return nil, err
 		}
 		if len(owed) == 0 {
-			serve.Error(w, r, access.Invalid("nothing there is yours to pay"))
-			return
+			return nil, access.Invalid("nothing there is yours to pay")
 		}
-		serve.Write(w, r, http.StatusOK, map[string]string{"pay": PayPath(c.config.Key, owed)})
-	})
+		return map[string]string{"pay": PayPath(c.config.Key, owed)}, nil
+	}))
 }
 
 func (c *Checkout) RegisterPay(mux *http.ServeMux) {

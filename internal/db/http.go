@@ -138,6 +138,27 @@ func modelAction[In, Out any](s *Store, tokens auth.Tokens, run func(context.Con
 	}
 }
 
+func formAction[Out any](s *Store, tokens auth.Tokens, limit int64, what string, run func(*http.Request, *Model, Env, access.Actor) (Out, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		env, actor, ok := caller(w, r, s.Model(), tokens)
+		if !ok {
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
+		if err := r.ParseMultipartForm(formMemory); err != nil {
+			serve.Error(w, r, access.Invalid("send %s as multipart form data: %v", what, err))
+			return
+		}
+		defer r.MultipartForm.RemoveAll()
+		out, err := run(r, s.Model(), env, actor)
+		if err != nil {
+			serve.Error(w, r, err)
+			return
+		}
+		serve.Write(w, r, http.StatusOK, out)
+	}
+}
+
 func caller(w http.ResponseWriter, r *http.Request, m *Model, tokens auth.Tokens) (Env, access.Actor, bool) {
 	mode, at := r.Header.Get(ModeHeader), tokens.Now()
 	token, bearer := auth.Bearer(r)

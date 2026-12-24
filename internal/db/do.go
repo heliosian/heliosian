@@ -17,7 +17,6 @@ import (
 	"heliosian/internal/auth"
 	"heliosian/internal/blob"
 	"heliosian/internal/cells"
-	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
 
@@ -39,16 +38,7 @@ func registerDo(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens
 	registerSubscription(mux, s, tokens)
 	registerThemeUpload(mux, s, pics, tokens)
 	registerThemeDesign(mux, s, pics, tokens)
-	mux.HandleFunc("POST /api/do/photo", func(w http.ResponseWriter, r *http.Request) {
-		env, actor, ok := caller(w, r, s.Model(), tokens)
-		if !ok {
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, photoLimit)
-		if err := r.ParseMultipartForm(photoLimit); err != nil {
-			serve.Error(w, r, access.Invalid("send the photo as multipart form data: %v", err))
-			return
-		}
+	mux.HandleFunc("POST /api/do/photo", formAction(s, tokens, photoLimit, "the photo", func(r *http.Request, m *Model, env Env, actor access.Actor) (stored, error) {
 		of := map[string]string{}
 		for _, col := range []string{"person", "group", "document", "highlight"} {
 			if v := r.FormValue(col); v != "" {
@@ -56,30 +46,24 @@ func registerDo(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens
 			}
 		}
 		if len(of) != 1 {
-			serve.Error(w, r, access.Invalid("a photo is of a person, a group or a wiki page, or an event's highlight: send one of them"))
-			return
+			return stored{}, access.Invalid("a photo is of a person, a group or a wiki page, or an event's highlight: send one of them")
 		}
 		box, err := formBox(r)
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
-		m := s.Model()
 		row := store.Row{}
 		maps.Copy(row, of)
 		maps.Copy(row, box)
 		if err := m.Authorize(env, Change{Table: "PHOTO", New: row}); err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
 		img, err := pictureOf(r, m, "photo")
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
 		if photo, hash, ok := m.pagePhoto(of["document"], img); ok {
-			serve.Write(w, r, http.StatusOK, stored{Result: []string{photo}, Hash: hash})
-			return
+			return stored{Result: []string{photo}, Hash: hash}, nil
 		}
 		cells := map[string]any{}
 		for k, v := range row {
@@ -96,133 +80,53 @@ func registerDo(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens
 			return Edit{Insert: "PHOTO", Row: cells}
 		})
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
 		slog.InfoContext(r.Context(), "added a photo", "viewer", env.Viewer, "of", of, "photo", ids[len(ids)-1], "hash", hash)
-		serve.Write(w, r, http.StatusOK, stored{Result: ids[len(ids)-1:], Hash: hash})
-	})
-	for _, u := range []struct{ path, field, column string }{
-		{"/api/do/flyer", "flyer", "flyer_original"},
-		{"/api/do/share-picture", "picture", "share_picture_original"},
-	} {
-		mux.HandleFunc("POST "+u.path, func(w http.ResponseWriter, r *http.Request) {
-			env, actor, ok := caller(w, r, s.Model(), tokens)
-			if !ok {
-				return
-			}
-			r.Body = http.MaxBytesReader(w, r.Body, photoLimit)
-			if err := r.ParseMultipartForm(photoLimit); err != nil {
-				serve.Error(w, r, access.Invalid("send the %s as multipart form data: %v", u.field, err))
-				return
-			}
-			id := r.FormValue("group")
-			ids, hash, err := setUpload(r, s, pics, actor, env, "GROUP", id, u.column, func(m *Model) (upload, error) {
-				return pictureOf(r, m, u.field)
-			})
-			if err != nil {
-				serve.Error(w, r, err)
-				return
-			}
-			slog.InfoContext(r.Context(), "set a picture", "viewer", env.Viewer, "group", id, "column", u.column, "hash", hash)
-			serve.Write(w, r, http.StatusOK, stored{Result: ids, Hash: hash})
-		})
+		return stored{Result: ids[len(ids)-1:], Hash: hash}, nil
+	}))
+	mux.HandleFunc("POST /api/do/flyer", setAction(s, pics, tokens, "the flyer", func(r *http.Request) (cellKey, error) {
+		return cellKey{table: "GROUP", id: r.FormValue("group"), column: "flyer_original"}, nil
+	}, func(r *http.Request, m *Model) (upload, error) {
+		return pictureOf(r, m, "flyer")
+	}))
+	readPicture := func(r *http.Request, m *Model) (upload, error) {
+		return pictureOf(r, m, "picture")
 	}
-	mux.HandleFunc("POST /api/do/design-picture", func(w http.ResponseWriter, r *http.Request) {
-		env, actor, ok := caller(w, r, s.Model(), tokens)
-		if !ok {
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, photoLimit)
-		if err := r.ParseMultipartForm(photoLimit); err != nil {
-			serve.Error(w, r, access.Invalid("send the picture as multipart form data: %v", err))
-			return
-		}
-		id, part := r.FormValue("group"), r.FormValue("part")
+	mux.HandleFunc("POST /api/do/share-picture", setAction(s, pics, tokens, "the picture", func(r *http.Request) (cellKey, error) {
+		return cellKey{table: "GROUP", id: r.FormValue("group"), column: "share_picture_original"}, nil
+	}, readPicture))
+	mux.HandleFunc("POST /api/do/design-picture", setAction(s, pics, tokens, "the picture", func(r *http.Request) (cellKey, error) {
+		part := r.FormValue("part")
 		if part != "card" && part != "backdrop" {
-			serve.Error(w, r, access.Invalid("part is card or backdrop, not %q", part))
-			return
+			return cellKey{}, access.Invalid("part is card or backdrop, not %q", part)
 		}
-		ids, hash, err := setUpload(r, s, pics, actor, env, "GROUP", id, part+"_picture_original", func(m *Model) (upload, error) {
-			return pictureOf(r, m, "picture")
-		})
-		if err != nil {
-			serve.Error(w, r, err)
-			return
-		}
-		slog.InfoContext(r.Context(), "set a design picture", "viewer", env.Viewer, "group", id, "part", part, "hash", hash)
-		serve.Write(w, r, http.StatusOK, stored{Result: ids, Hash: hash})
-	})
-	mux.HandleFunc("POST /api/do/page-picture", func(w http.ResponseWriter, r *http.Request) {
-		env, actor, ok := caller(w, r, s.Model(), tokens)
-		if !ok {
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, photoLimit)
-		if err := r.ParseMultipartForm(photoLimit); err != nil {
-			serve.Error(w, r, access.Invalid("send the picture as multipart form data: %v", err))
-			return
-		}
-		id := r.FormValue("page")
-		ids, hash, err := setUpload(r, s, pics, actor, env, "INVITE_PAGE", id, "picture_original", func(m *Model) (upload, error) {
-			return pictureOf(r, m, "picture")
-		})
-		if err != nil {
-			serve.Error(w, r, err)
-			return
-		}
-		slog.InfoContext(r.Context(), "set a page picture", "viewer", env.Viewer, "page", id, "hash", hash)
-		serve.Write(w, r, http.StatusOK, stored{Result: ids, Hash: hash})
-	})
-	mux.HandleFunc("POST /api/do/pronunciation", func(w http.ResponseWriter, r *http.Request) {
-		env, actor, ok := caller(w, r, s.Model(), tokens)
-		if !ok {
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, photoLimit)
-		if err := r.ParseMultipartForm(photoLimit); err != nil {
-			serve.Error(w, r, access.Invalid("send the recording as multipart form data: %v", err))
-			return
-		}
+		return cellKey{table: "GROUP", id: r.FormValue("group"), column: part + "_picture_original"}, nil
+	}, readPicture))
+	mux.HandleFunc("POST /api/do/page-picture", setAction(s, pics, tokens, "the picture", func(r *http.Request) (cellKey, error) {
+		return cellKey{table: "INVITE_PAGE", id: r.FormValue("page"), column: "picture_original"}, nil
+	}, readPicture))
+	mux.HandleFunc("POST /api/do/pronunciation", setAction(s, pics, tokens, "the recording", func(r *http.Request) (cellKey, error) {
 		person, group := r.FormValue("person"), r.FormValue("group")
 		if (person == "") == (group == "") {
-			serve.Error(w, r, access.Invalid("a recording is of a person or of a family: send one of them"))
-			return
+			return cellKey{}, access.Invalid("a recording is of a person or of a family: send one of them")
 		}
-		id, table := person, "PERSON"
 		if group != "" {
-			id, table = group, "GROUP"
+			return cellKey{table: "GROUP", id: group, column: "pronunciation_original"}, nil
 		}
-		ids, hash, err := setUpload(r, s, pics, actor, env, table, id, "pronunciation_original", func(*Model) (upload, error) {
-			return readRecording(r)
-		})
-		if err != nil {
-			serve.Error(w, r, err)
-			return
-		}
-		slog.InfoContext(r.Context(), "recorded a pronunciation", "viewer", env.Viewer, "of", id, "hash", hash)
-		serve.Write(w, r, http.StatusOK, stored{Result: ids, Hash: hash})
-	})
-	mux.HandleFunc("POST /api/do/file", func(w http.ResponseWriter, r *http.Request) {
-		env, actor, ok := caller(w, r, s.Model(), tokens)
-		if !ok {
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, fileLimit)
-		if err := r.ParseMultipartForm(formMemory); err != nil {
-			serve.Error(w, r, access.Invalid("send the file as multipart form data: %v", err))
-			return
-		}
+		return cellKey{table: "PERSON", id: person, column: "pronunciation_original"}, nil
+	}, func(r *http.Request, _ *Model) (upload, error) {
+		return readRecording(r)
+	}))
+	mux.HandleFunc("POST /api/do/file", formAction(s, tokens, fileLimit, "the file", func(r *http.Request, m *Model, env Env, actor access.Actor) (stored, error) {
 		file, header, err := r.FormFile("file")
 		if err != nil {
-			serve.Error(w, r, access.Invalid("the file is required"))
-			return
+			return stored{}, access.Invalid("the file is required")
 		}
 		defer file.Close()
 		content, err := io.ReadAll(file)
 		if err != nil {
-			serve.Error(w, r, access.Invalid("could not read the file"))
-			return
+			return stored{}, access.Invalid("could not read the file")
 		}
 		mimeType := baseType(header.Header.Get("Content-Type"))
 		if mimeType == "" || mimeType == "application/octet-stream" {
@@ -231,110 +135,72 @@ func registerDo(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens
 		var root map[string]any
 		var sentTo []string
 		if mimeType == "message/rfc822" {
-			root, sentTo, err = s.Model().mailRoot(content)
+			root, sentTo, err = m.mailRoot(content)
 		} else {
 			root, err = fileRoot(r, mimeType)
 			sentTo = r.MultipartForm.Value["sent_to"]
 		}
 		if err != nil {
-			serve.Error(w, r, access.Invalid("%v", err))
-			return
+			return stored{}, access.Invalid("%v", err)
 		}
 		document, hash, err := storeRoot(r.Context(), s, pics, actor, env, content, mimeType, root, sentTo, strings.TrimSpace(r.FormValue("supersedes")))
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
 		slog.InfoContext(r.Context(), "added a file", "viewer", env.Viewer, "document", document, "hash", hash, "kind", root["kind"], "mime", mimeType)
-		serve.Write(w, r, http.StatusOK, stored{Result: []string{document}, Hash: hash})
-	})
-	mux.HandleFunc("POST /api/do/person-at", func(w http.ResponseWriter, r *http.Request) {
-		m := s.Model()
-		if _, _, ok := caller(w, r, m, tokens); !ok {
-			return
-		}
-		var ask struct {
-			Address string `json:"address"`
-		}
-		if !serve.Decode(w, r, &ask) {
-			return
-		}
-		serve.Write(w, r, http.StatusOK, map[string]string{"person": m.personAt(ask.Address)})
-	})
-	mux.HandleFunc("POST /api/do/fetched", func(w http.ResponseWriter, r *http.Request) {
-		env, actor, ok := caller(w, r, s.Model(), tokens)
-		if !ok {
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, fetchLimit+1<<20)
-		if err := r.ParseMultipartForm(fetchLimit); err != nil {
-			serve.Error(w, r, access.Invalid("send what was fetched as multipart form data: %v", err))
-			return
-		}
+		return stored{Result: []string{document}, Hash: hash}, nil
+	}))
+	mux.HandleFunc("POST /api/do/person-at", modelAction(s, tokens, func(_ context.Context, m *Model, _ Env, _ access.Actor, ask struct {
+		Address string `json:"address"`
+	}) (map[string]string, error) {
+		return map[string]string{"person": m.personAt(ask.Address)}, nil
+	}))
+	mux.HandleFunc("POST /api/do/fetched", formAction(s, tokens, fetchLimit+1<<20, "what was fetched", func(r *http.Request, m *Model, env Env, actor access.Actor) (fetchedAnswer, error) {
 		id := r.FormValue("document")
-		doc, found := s.Model().Table("DOCUMENT").Get(id)
+		doc, found := m.Table("DOCUMENT").Get(id)
 		if !found || !slices.Contains(fetchedRelations, doc["relation"]) || doc["url"] == "" || doc["content"] != "" {
-			serve.Error(w, r, access.Invalid("%q is not an image or a link still to fetch", id))
-			return
+			return fetchedAnswer{}, access.Invalid("%q is not an image or a link still to fetch", id)
 		}
 		answer, err := storeFetched(r, s, pics, actor, env, id, doc["relation"])
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return fetchedAnswer{}, err
 		}
 		slog.InfoContext(r.Context(), "filled a linked document", "viewer", env.Viewer, "document", id, "hash", answer.Hash, "fetch", answer.Fetch, "why", answer.Why)
-		serve.Write(w, r, http.StatusOK, answer)
-	})
-	mux.HandleFunc("POST /api/do/thumbnail", func(w http.ResponseWriter, r *http.Request) {
-		env, actor, ok := caller(w, r, s.Model(), tokens)
-		if !ok {
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, thumbnailUpload+1<<20)
-		if err := r.ParseMultipartForm(thumbnailUpload); err != nil {
-			serve.Error(w, r, access.Invalid("send the picture as multipart form data: %v", err))
-			return
-		}
+		return answer, nil
+	}))
+	mux.HandleFunc("POST /api/do/thumbnail", formAction(s, tokens, thumbnailUpload+1<<20, "the picture", func(r *http.Request, m *Model, env Env, actor access.Actor) (stored, error) {
 		id := r.FormValue("document")
-		m := s.Model()
 		doc, found := m.Table("DOCUMENT").Get(id)
 		if !found || doc["content"] == "" || (doc["thumbnailed"] != "" && doc["thumbnail"] != "") {
-			serve.Error(w, r, access.Invalid("%q is not a document still to thumbnail", id))
-			return
+			return stored{}, access.Invalid("%q is not a document still to thumbnail", id)
 		}
 		updated := maps.Clone(doc)
 		updated["thumbnail"], updated["thumbnailed"] = "upload", "upload"
 		if err := m.Authorize(env, Change{Table: "DOCUMENT", Old: doc, New: updated, uploaded: "upload"}); err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
 		if drawn := r.FormValue("content"); drawn != doc["content"] {
-			serve.Error(w, r, access.Invalid("%q holds %q now, not the %q drawn", id, doc["content"], drawn))
-			return
+			return stored{}, access.Invalid("%q holds %q now, not the %q drawn", id, doc["content"], drawn)
 		}
 		file, _, err := r.FormFile("picture")
 		if err != nil {
-			serve.Error(w, r, access.Invalid("the picture is required"))
-			return
+			return stored{}, access.Invalid("the picture is required")
 		}
 		defer file.Close()
 		picture, err := io.ReadAll(file)
 		if err != nil {
-			serve.Error(w, r, access.Invalid("could not read the picture"))
-			return
+			return stored{}, access.Invalid("could not read the picture")
 		}
 		thumb, err := blob.Thumbnail(picture)
 		if err != nil {
-			serve.Error(w, r, access.Invalid("the picture: %v", err))
-			return
+			return stored{}, access.Invalid("the picture: %v", err)
 		}
 		if err := saveThumbnail(r.Context(), s, pics.bucket, actor, env, doc, thumb, m.whole(env)); err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
 		slog.InfoContext(r.Context(), "added a thumbnail", "viewer", env.Viewer, "document", id, "bytes", len(thumb))
-		serve.Write(w, r, http.StatusOK, stored{Result: []string{id}, Hash: blob.Hash(thumb)})
-	})
+		return stored{Result: []string{id}, Hash: blob.Hash(thumb)}, nil
+	}))
 }
 
 type fetchedAnswer struct {
@@ -635,28 +501,34 @@ func writeUpload(ctx context.Context, s *Store, pics *Pictures, actor access.Act
 	return ids, kept.hash, nil
 }
 
-func setUpload(r *http.Request, s *Store, pics *Pictures, actor access.Actor, env Env, table, id, column string, read func(*Model) (upload, error)) ([]string, string, error) {
-	m := s.Model()
-	old, found := m.Shown(table).Get(id)
-	if !found {
-		return nil, "", access.Invalid("no %s %s", table, id)
-	}
-	updated := maps.Clone(old)
-	updated[column] = "upload"
-	if err := m.Authorize(env, Change{Table: table, Old: old, New: updated, uploaded: "upload"}); err != nil {
-		return nil, "", err
-	}
-	up, err := read(m)
-	if err != nil {
-		return nil, "", err
-	}
-	ids, hash, err := writeUpload(r.Context(), s, pics, actor, env, up, func(content string) Edit {
-		return Edit{Set: id, Cells: map[string]any{column: content}}
+func setAction(s *Store, pics *Pictures, tokens auth.Tokens, what string, cellOf func(*http.Request) (cellKey, error), read func(*http.Request, *Model) (upload, error)) http.HandlerFunc {
+	return formAction(s, tokens, photoLimit, what, func(r *http.Request, m *Model, env Env, actor access.Actor) (stored, error) {
+		cell, err := cellOf(r)
+		if err != nil {
+			return stored{}, err
+		}
+		old, found := m.Shown(cell.table).Get(cell.id)
+		if !found {
+			return stored{}, access.Invalid("no %s %s", cell.table, cell.id)
+		}
+		updated := maps.Clone(old)
+		updated[cell.column] = "upload"
+		if err := m.Authorize(env, Change{Table: cell.table, Old: old, New: updated, uploaded: "upload"}); err != nil {
+			return stored{}, err
+		}
+		up, err := read(r, m)
+		if err != nil {
+			return stored{}, err
+		}
+		ids, hash, err := writeUpload(r.Context(), s, pics, actor, env, up, func(content string) Edit {
+			return Edit{Set: cell.id, Cells: map[string]any{cell.column: content}}
+		})
+		if err != nil {
+			return stored{}, err
+		}
+		slog.InfoContext(r.Context(), "set an upload", "viewer", env.Viewer, "of", cell.id, "column", cell.column, "hash", hash)
+		return stored{Result: ids[len(ids)-1:], Hash: hash}, nil
 	})
-	if err != nil {
-		return nil, "", err
-	}
-	return ids[len(ids)-1:], hash, nil
 }
 
 func formBox(r *http.Request) (store.Row, error) {

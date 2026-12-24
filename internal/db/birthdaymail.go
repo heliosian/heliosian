@@ -397,7 +397,7 @@ func (bm *BirthdayMailer) invite(m *Model, b staffBirthday, to string) mail.Mess
 	}
 	out := l.Message(subject, nil, nil, nil)
 	out.Headers = headers
-	out.Attachments = []mail.Attachment{mail.Calendar{Product: birthdayBrand.Name, Method: mail.MethodRequest, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
+	out.Attachments = mail.Invite(birthdayBrand.Name, mail.MethodRequest, e)
 	return out
 }
 

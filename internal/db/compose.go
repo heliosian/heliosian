@@ -16,7 +16,6 @@ import (
 	"heliosian/internal/auth"
 	"heliosian/internal/claude"
 	"heliosian/internal/ratelimit"
-	"heliosian/internal/serve"
 )
 
 const composeTimeout = 3 * time.Minute
@@ -132,37 +131,25 @@ func (c *Composer) Compose(ctx context.Context, words string, today time.Time) (
 }
 
 func RegisterCompose(mux *http.ServeMux, s *Store, c *Composer, tokens auth.Tokens) {
-	mux.HandleFunc("POST /api/do/compose", func(w http.ResponseWriter, r *http.Request) {
-		env, _, ok := caller(w, r, s.Model(), tokens)
-		if !ok {
-			return
-		}
-		var asked struct {
-			Words string `json:"words"`
-		}
-		if !serve.Decode(w, r, &asked) {
-			return
-		}
+	mux.HandleFunc("POST /api/do/compose", modelAction(s, tokens, func(ctx context.Context, _ *Model, env Env, _ access.Actor, asked struct {
+		Words string `json:"words"`
+	}) (Composed, error) {
 		words := strings.TrimSpace(asked.Words)
 		if words == "" {
-			serve.Error(w, r, access.Invalid("words is required"))
-			return
+			return Composed{}, access.Invalid("words is required")
 		}
 		if !c.limit.Allow(env.Viewer, env.Now) {
-			serve.Error(w, r, access.Refuse(http.StatusTooManyRequests, "%v", claude.ErrTooMany))
-			return
+			return Composed{}, access.Refuse(http.StatusTooManyRequests, "%v", claude.ErrTooMany)
 		}
 		start := time.Now()
-		out, err := c.Compose(r.Context(), words, env.Now)
+		out, err := c.Compose(ctx, words, env.Now)
 		if errors.Is(err, claude.ErrFinal) {
-			serve.Error(w, r, access.Invalid("%v", err))
-			return
+			return Composed{}, access.Invalid("%v", err)
 		}
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return Composed{}, err
 		}
-		slog.InfoContext(r.Context(), "compose", "viewer", env.Viewer, "words", words, "query", out.Query, "took", time.Since(start).Round(time.Millisecond))
-		serve.Write(w, r, http.StatusOK, out)
-	})
+		slog.InfoContext(ctx, "compose", "viewer", env.Viewer, "words", words, "query", out.Query, "took", time.Since(start).Round(time.Millisecond))
+		return out, nil
+	}))
 }

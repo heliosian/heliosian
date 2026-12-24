@@ -1,48 +1,33 @@
 package db
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
-	"heliosian/internal/serve"
 )
 
 func registerSubscription(mux *http.ServeMux, s *Store, tokens auth.Tokens) {
-	mux.HandleFunc("POST /api/do/subscription", func(w http.ResponseWriter, r *http.Request) {
-		m := s.Model()
-		env, _, ok := caller(w, r, m, tokens)
-		if !ok {
-			return
-		}
-		if env.Viewer == "" {
-			serve.Error(w, r, access.Forbidden("only a person subscribes or unsubscribes"))
-			return
-		}
-		var asked struct {
-			Group      string `json:"group"`
-			Subscribed bool   `json:"subscribed"`
-		}
-		if !serve.Decode(w, r, &asked) {
-			return
-		}
+	mux.HandleFunc("POST /api/do/subscription", modelAction(s, tokens, func(ctx context.Context, m *Model, env Env, _ access.Actor, asked struct {
+		Group      string `json:"group"`
+		Subscribed bool   `json:"subscribed"`
+	}) (written, error) {
 		g, found := m.Table("GROUP").Get(asked.Group)
 		if !found || !groupOpen(g) || !(m.effectivelyIn(g["id"], env.Viewer) || m.unsubscribed(g, env.Viewer)) {
-			serve.Error(w, r, access.Missing("you are not in a group %s", asked.Group))
-			return
+			return written{}, access.Missing("you are not in a group %s", asked.Group)
 		}
 		edits := m.unsubscribeEdits(g, env.Viewer, "Unsubscribed in Loop")
 		if asked.Subscribed {
 			edits = m.resubscribeEdits(g, env.Viewer)
 		}
 		if len(edits) > 0 {
-			if _, err := Write(r.Context(), s, access.System(mailerSystem), Env{System: mailerSystem, Now: env.Now}, Batch{Batch: edits}); err != nil {
-				serve.Error(w, r, err)
-				return
+			if _, err := Write(ctx, s, access.System(mailerSystem), Env{System: mailerSystem, Now: env.Now}, Batch{Batch: edits}); err != nil {
+				return written{}, err
 			}
 		}
-		slog.InfoContext(r.Context(), "list mail: subscription set", "group", g["id"], "person", env.Viewer, "subscribed", asked.Subscribed)
-		serve.Write(w, r, http.StatusOK, written{Result: []string{g["id"]}})
-	})
+		slog.InfoContext(ctx, "list mail: subscription set", "group", g["id"], "person", env.Viewer, "subscribed", asked.Subscribed)
+		return written{Result: []string{g["id"]}}, nil
+	}))
 }

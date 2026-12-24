@@ -707,13 +707,7 @@ func (iv *Invitations) addGuests(ctx context.Context, m *Model, env Env, actor a
 		addressed["@"+as] = address != ""
 	}
 	if ask.Family && len(outside) > 1 {
-		edits = append(edits,
-			Edit{Insert: "GROUP", As: "family", Row: map[string]any{"kind": "family", "status": "open", "consent": "listed", "address_consent": "withheld", "phone_consent": "withheld", "posting": "none", "replying": "none"}},
-			Edit{Set: "@family", Cells: map[string]any{"managed_by": "@family", "visible_to": "@family", "members_visible_to": "@family"}},
-		)
-		for _, p := range outside {
-			edits = append(edits, Edit{Insert: "MEMBER", Row: map[string]any{"group": "@family", "person": p, "member": "yes"}})
-		}
+		edits = append(edits, guestFamilyEdits(outside)...)
 	}
 	at := stamp(env.Now)
 	added := []string{}

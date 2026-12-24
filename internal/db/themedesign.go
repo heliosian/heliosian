@@ -9,7 +9,6 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
-	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
 
@@ -51,31 +50,20 @@ func readThemeEdit(r *http.Request, m *Model) (themeEdit, error) {
 }
 
 func registerThemeDesign(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) {
-	mux.HandleFunc("POST /api/do/theme-design", func(w http.ResponseWriter, r *http.Request) {
-		env, actor, ok := caller(w, r, s.Model(), tokens)
-		if !ok {
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, fileLimit)
-		if err := r.ParseMultipartForm(formMemory); err != nil {
-			serve.Error(w, r, access.Invalid("send the theme as multipart form data: %v", err))
-			return
-		}
-		e, err := readThemeEdit(r, s.Model())
+	mux.HandleFunc("POST /api/do/theme-design", formAction(s, tokens, fileLimit, "the theme", func(r *http.Request, m *Model, env Env, actor access.Actor) (stored, error) {
+		e, err := readThemeEdit(r, m)
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
 		kept := map[string]madeBytes{}
 		for name, up := range e.pictures {
-			if kept[name], err = keepBytes(r.Context(), s.Model(), pics.bucket, up.mimeType, up.content); err != nil {
-				serve.Error(w, r, err)
-				return
+			if kept[name], err = keepBytes(r.Context(), m, pics.bucket, up.mimeType, up.content); err != nil {
+				return stored{}, err
 			}
 		}
 		design, _ := json.Marshal(e.design)
 		named, _ := pictureNames(e.design)
-		whole := s.Model().whole(env)
+		whole := m.whole(env)
 		var ids []string
 		_, err = s.Transact(r.Context(), actor, func(tx *store.Tx[Model]) error {
 			m := s.In(tx)
@@ -150,10 +138,9 @@ func registerThemeDesign(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 			return err
 		})
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return stored{}, err
 		}
 		slog.InfoContext(r.Context(), "saved a theme's design", "viewer", env.Viewer, "theme", e.theme, "copy", e.copy, "saved", ids[0], "pictures", len(kept))
-		serve.Write(w, r, http.StatusOK, stored{Result: ids[:1]})
-	})
+		return stored{Result: ids[:1]}, nil
+	}))
 }

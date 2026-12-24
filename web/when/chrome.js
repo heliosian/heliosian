@@ -4,7 +4,8 @@ import {el, svg, link, button, toast, longToast} from '/elements.js';
 import {popup} from '/modal.js';
 import {field, text} from '/form.js';
 import {dayColumn} from './day.js';
-import {initShell, appSymbol, onSlash} from '/shell.js';
+import {initShell, appSymbol, onSlash, searchInput} from '/shell.js';
+import {initResults, openResults, closeResults, resultRow, resultBody} from '/searchmenu.js';
 import {load, render, setPath} from '/router.js';
 import {saveFeed, makeDefault, orderFeeds as orderSaved, forgetView} from './writes.js';
 import {write} from '/rail.js';
@@ -69,18 +70,10 @@ export function editFeedPopup(f) {
   submit.append(svg('check'), el('span', '', 'Save'));
   const {shut} = popup('Edit calendar', form);
   const remove = f.locked ? el('span', 'modal-delete modal-locked', '\ud83d\udd12 Everyone keeps this one') : button('Delete calendar', 'trash', 'link-button danger modal-delete', async () => {
-    if (!confirm(`Delete ${f.name}? A calendar app subscribed to its feed stops updating.`)) {
-      return;
+    if (await deleteFeed(f)) {
+      shut();
+      await load();
     }
-    try {
-      await write([{delete: f.id}]);
-    } catch (err) {
-      toast(err.message);
-      return;
-    }
-    shut();
-    toast(`${f.name} deleted`);
-    await load();
   });
   actions.append(submit, button('Cancel', '', 'button button-secondary', shut), status, remove);
   if (defaultFeed().key !== f.key) {
@@ -244,7 +237,11 @@ function feedRow(f, rail) {
     row.append(lock);
     return row;
   }
-  row.append(feedTool('close', 'nav-sub-tool nav-sub-remove', 'Delete ' + f.name, () => deleteFeed(f)));
+  row.append(feedTool('close', 'nav-sub-tool nav-sub-remove', 'Delete ' + f.name, async () => {
+    if (await deleteFeed(f)) {
+      await load();
+    }
+  }));
   return row;
 }
 
@@ -320,16 +317,16 @@ function feedTool(icon, className, title, onClick) {
 
 async function deleteFeed(f) {
   if (!confirm(`Delete ${f.name}? A calendar app subscribed to its feed stops updating.`)) {
-    return;
+    return false;
   }
   try {
     await write([{delete: f.id}]);
   } catch (err) {
     toast(err.message);
-    return;
+    return false;
   }
   toast(`${f.name} deleted`);
-  await load();
+  return true;
 }
 
 function refresh() {
@@ -580,10 +577,6 @@ let arrived = null;
 
 const defaultPlaceholder = 'Search the year…';
 
-function searchInput() {
-  return document.querySelector('#search-input');
-}
-
 function typed() {
   return searchInput().value;
 }
@@ -642,106 +635,36 @@ function showArrived() {
   arrived = null;
   shownRun = run;
   state.found = found;
-  showResults(query);
+  showFound(query);
   if (onSearch) {
     onSearch(query);
   }
 }
 
 const resultLimit = 12;
-let resultRows = [];
-let activeRow = -1;
 
-function resultsNode() {
-  return document.querySelector('#search-results');
+function foundRow({event, hidden}) {
+  const when = el('span', 'search-row-date');
+  const day = event.start.slice(0, 10);
+  const dayWords = parseDate(day).toLocaleDateString('en-US', day.slice(0, 4) === today().slice(0, 4) ? {month: 'short', day: 'numeric'} : {month: 'short', day: 'numeric', year: 'numeric'});
+  when.append(el('span', 'search-row-dow', weekdayShort(day)), el('span', 'search-row-day', dayWords));
+  const line = [timeLine(event), event.where, hidden ? 'off under the filters' : ''].filter(Boolean).join(' · ');
+  const row = resultRow(event.path, hidden ? ' is-hidden-by-filters' : '', el('span', 'search-row-bar'), when, resultBody(event.title, line));
+  row.style.setProperty('--c', eventTint(event));
+  return row;
 }
 
-function closeResults() {
-  const node = resultsNode();
-  node.hidden = true;
-  node.replaceChildren();
-  resultRows = [];
-  activeRow = -1;
-}
-
-function showResults(query) {
-  const node = resultsNode();
-  const found = query ? searchResults(query) : [];
-  if (!found.length) {
+function showFound(query) {
+  if (!query) {
     closeResults();
-    if (query) {
-      node.append(el('div', 'search-empty', 'Nothing matches.'));
-      node.hidden = false;
-    }
     return;
   }
-  node.replaceChildren();
-  resultRows = [];
-  activeRow = -1;
-  for (const {event, hidden} of found.slice(0, resultLimit)) {
-    const row = link(event.path, 'search-row' + (hidden ? ' is-hidden-by-filters' : ''));
-    row.style.setProperty('--c', eventTint(event));
-    const when = el('span', 'search-row-date');
-    const day = event.start.slice(0, 10);
-    const dayWords = parseDate(day).toLocaleDateString('en-US', day.slice(0, 4) === today().slice(0, 4) ? {month: 'short', day: 'numeric'} : {month: 'short', day: 'numeric', year: 'numeric'});
-    when.append(el('span', 'search-row-dow', weekdayShort(day)), el('span', 'search-row-day', dayWords));
-    const body = el('span', 'search-row-body');
-    body.append(el('span', 'search-row-title', event.title));
-    const line = [timeLine(event)];
-    if (event.where) {
-      line.push(event.where);
-    }
-    if (hidden) {
-      line.push('off under the filters');
-    }
-    body.append(el('span', 'search-row-line', line.join(' · ')));
-    row.append(el('span', 'search-row-bar'), when, body);
-    row.addEventListener('mousedown', e => e.preventDefault());
-    row.addEventListener('click', closeResults);
-    row.addEventListener('mouseenter', () => setActive(resultRows.indexOf(row)));
-    resultRows.push(row);
-    node.append(row);
-  }
+  const found = searchResults(query);
+  const rows = found.slice(0, resultLimit).map(foundRow);
   if (found.length > resultLimit) {
-    node.append(el('div', 'search-more', `${found.length - resultLimit} more - keep typing to narrow it down`));
+    rows.push(el('div', 'search-more', `${found.length - resultLimit} more - keep typing to narrow it down`));
   }
-  node.hidden = false;
-}
-
-function setActive(index) {
-  activeRow = index;
-  resultRows.forEach((row, i) => row.classList.toggle('is-active', i === index));
-  if (index >= 0) {
-    resultRows[index].scrollIntoView({block: 'nearest'});
-  }
-}
-
-function onSearchKey(e) {
-  const node = resultsNode();
-  if (node.hidden) {
-    return;
-  }
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    if (!resultRows.length) {
-      return;
-    }
-    const step = e.key === 'ArrowDown' ? 1 : -1;
-    setActive((activeRow + step + resultRows.length) % resultRows.length);
-  } else if (e.key === 'Enter') {
-    if (activeRow >= 0) {
-      e.preventDefault();
-      resultRows[activeRow].click();
-    }
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    closeResults();
-    searchInput().blur();
-  }
-}
-
-function focusSearch() {
-  searchInput().focus();
+  openResults(rows);
 }
 
 export function initChrome() {
@@ -754,8 +677,7 @@ export function initChrome() {
     afterRender: renderRailDay,
   });
   searchInput().addEventListener('input', () => search(typed()));
-  searchInput().addEventListener('keydown', onSearchKey);
-  searchInput().addEventListener('focus', () => showResults(typed().trim()));
-  searchInput().addEventListener('blur', closeResults);
-  onSlash(focusSearch);
+  searchInput().addEventListener('focus', () => showFound(typed().trim()));
+  initResults();
+  onSlash(() => searchInput().focus());
 }

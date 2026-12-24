@@ -37,7 +37,7 @@ func TestCalendarWritesOneEvent(t *testing.T) {
 			t.Errorf("invite lacks %q:\n%s", want, ics)
 		}
 	}
-	if a := c.Attachment(); a.Name != "invite.ics" || a.ContentType != "text/calendar; method=REQUEST; charset=utf-8" {
+	if a := Invite("Helios When", MethodRequest, e)[0]; a.Name != "invite.ics" || a.ContentType != "text/calendar; method=REQUEST; charset=utf-8" {
 		t.Errorf("attachment %s %s", a.Name, a.ContentType)
 	}
 	day, until, allDay, _ := Span("2026-10-03", "2026-10-04", loc)

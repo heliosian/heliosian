@@ -364,7 +364,7 @@ func (iv *Invitations) sendCopy(ctx context.Context, m *Model, g, msg, r store.R
 	out.Headers = map[string]string{"Message-Id": mail.MessageID(r["id"], iv.config.Sender.From())}
 	attach := len(cc) == 0 && msg["kind"] != "post" && msg["kind"] != "thanks"
 	if e, ok := iv.calendarEvent(m, g, person, r["token"], link); ok && attach {
-		out.Attachments = []mail.Attachment{mail.Calendar{Product: brandOf(g).Name, Method: method, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
+		out.Attachments = mail.Invite(brandOf(g).Name, method, e)
 	}
 	mailer := iv.config.Sender
 	sender := mailer.From()
@@ -971,9 +971,9 @@ func (iv *Invitations) tellHosts(ctx context.Context, m *Model, g store.Row, per
 	words := map[string]string{"yes": "is coming", "maybe": "might come", "no": "can't make it"}[answer]
 	l := iv.letter(g, iv.linkFor(m, g, to[0], ""))
 	l.Heading = fmt.Sprintf("%s %s", m.nameOf(person), words)
-	l.Intro = fmt.Sprintf("%s answered %s for %s.", m.nameOf(person), strings.ToUpper(answer[:1])+answer[1:], g["name"])
+	l.Intro = fmt.Sprintf("%s answered %s for %s.", m.nameOf(person), answerWord(answer), g["name"])
 	if by != "" && by != person {
-		l.Intro = fmt.Sprintf("%s answered %s for %s on %s.", m.nameOf(by), strings.ToUpper(answer[:1])+answer[1:], m.nameOf(person), g["name"])
+		l.Intro = fmt.Sprintf("%s answered %s for %s on %s.", m.nameOf(by), answerWord(answer), m.nameOf(person), g["name"])
 	}
 	l.Rows = [][2]string{{"Coming so far", fmt.Sprint(yes)}}
 	if g["rsvp_style"] == "party" {
@@ -981,35 +981,39 @@ func (iv *Invitations) tellHosts(ctx context.Context, m *Model, g store.Row, per
 		l.Path = g["href"] + "/manage"
 	}
 	l.Button = "See the guest list"
-	subject := fmt.Sprintf("[%s] %s: %s", g["name"], m.nameOf(person), strings.ToUpper(answer[:1])+answer[1:])
+	subject := fmt.Sprintf("[%s] %s: %s", g["name"], m.nameOf(person), answerWord(answer))
 	iv.sendNow(ctx, m, g, "notice", to, l.Message(subject, nil, nil, nil))
 }
 
 func (iv *Invitations) calendarInvite(ctx context.Context, m *Model, g store.Row, person string) {
-	token := ""
-	if original, ok := m.copiesOf(g["id"])[person]; ok {
-		token = original["token"]
-	}
-	link := iv.guestLink(m, g, person, token)
-	l := iv.letter(g, link)
+	l := iv.letter(g, iv.guestLink(m, g, person, m.copiesOf(g["id"])[person]["token"]))
 	l.Heading = "It's on your calendar"
 	l.Intro = fmt.Sprintf("Here's the calendar invite for %s - accept it and it's on your calendar.", g["name"])
 	l.Button = "See the event"
-	subject := "Calendar invite: " + g["name"]
-	ticketNotice := iv.rsvpTicketNotice(m, g, person, &l)
-	e, ok := iv.calendarEvent(m, g, person, "", l.Path)
-	if !ok {
+	msg, dated := iv.goingLetter(m, g, person, l, "Calendar invite: "+g["name"])
+	if !dated {
 		return
 	}
-	e.RSVP = false
-	if ticketNotice {
+	iv.sendNow(ctx, m, g, "calendar", []string{person}, msg)
+}
+
+func (iv *Invitations) goingLetter(m *Model, g store.Row, person string, l mail.Letter, subject string) (mail.Message, bool) {
+	noticed := iv.rsvpTicketNotice(m, g, person, &l)
+	if noticed {
 		subject = l.Heading + ": " + g["name"]
+	}
+	e, dated := iv.calendarEvent(m, g, person, "", l.Path)
+	if !dated {
+		return l.Message(subject, nil, nil, nil), false
+	}
+	e.RSVP = false
+	if noticed {
 		e.Description = l.Heading + "\n" + l.Intro + "\n\n" + e.Description
 	}
 	l.Calendar = e.GoogleLink()
 	msg := l.Message(subject, nil, nil, nil)
-	msg.Attachments = []mail.Attachment{mail.Calendar{Product: brandOf(g).Name, Method: mail.MethodRequest, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()}
-	iv.sendNow(ctx, m, g, "calendar", []string{person}, msg)
+	msg.Attachments = mail.Invite(brandOf(g).Name, mail.MethodRequest, e)
+	return msg, true
 }
 
 func (iv *Invitations) cohost(ctx context.Context, m *Model, g store.Row, person, by string) {

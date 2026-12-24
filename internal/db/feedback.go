@@ -364,52 +364,39 @@ type reportRequest struct {
 }
 
 func (f *Feedback) RegisterTriage(mux *http.ServeMux, appName func(key string) string) {
-	read := func(w http.ResponseWriter, r *http.Request) (store.Row, reportRequest, access.Actor, Env, bool) {
-		m := f.s.Model()
-		env, actor, ok := caller(w, r, m, f.tokens)
-		if !ok {
-			return nil, reportRequest{}, actor, env, false
-		}
+	reported := func(m *Model, env Env, in reportRequest) (store.Row, error) {
 		if !m.superAdmin(env.Viewer) {
-			serve.Error(w, r, access.Forbidden("super admin access required"))
-			return nil, reportRequest{}, actor, env, false
-		}
-		var in reportRequest
-		if !serve.Decode(w, r, &in) {
-			return nil, reportRequest{}, actor, env, false
+			return nil, access.Forbidden("super admin access required")
 		}
 		report, ok := m.Table("REPORT").Get(in.Report)
 		if !ok {
-			serve.Error(w, r, access.Missing("no such report"))
-			return nil, reportRequest{}, actor, env, false
+			return nil, access.Missing("no such report")
 		}
-		return report, in, actor, env, true
+		return report, nil
 	}
-	mux.HandleFunc("POST /api/do/report-draft", func(w http.ResponseWriter, r *http.Request) {
-		report, _, _, _, ok := read(w, r)
-		if !ok {
-			return
-		}
-		serve.Write(w, r, http.StatusOK, reportDraft(report, appName(report["app"])))
-	})
-	mux.HandleFunc("POST /api/do/file-report", func(w http.ResponseWriter, r *http.Request) {
-		report, in, actor, env, ok := read(w, r)
-		if !ok {
-			return
-		}
-		issue, err := f.fileIssue(r.Context(), report, in)
+	mux.HandleFunc("POST /api/do/report-draft", modelAction(f.s, f.tokens, func(_ context.Context, m *Model, env Env, _ access.Actor, in reportRequest) (issueDraft, error) {
+		report, err := reported(m, env, in)
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return issueDraft{}, err
 		}
-		slog.InfoContext(r.Context(), "feedback: filed", "id", report["id"], "issue", issue)
+		return reportDraft(report, appName(report["app"])), nil
+	}))
+	mux.HandleFunc("POST /api/do/file-report", modelAction(f.s, f.tokens, func(ctx context.Context, m *Model, env Env, actor access.Actor, in reportRequest) (map[string]string, error) {
+		report, err := reported(m, env, in)
+		if err != nil {
+			return nil, err
+		}
+		issue, err := f.fileIssue(ctx, report, in)
+		if err != nil {
+			return nil, err
+		}
+		slog.InfoContext(ctx, "feedback: filed", "id", report["id"], "issue", issue)
 		edit := Edit{Set: report["id"], Cells: map[string]any{"status": "filed", "issue": issue, "handled": stamp(env.Now), "handled_by": env.Viewer}}
-		if _, err := Write(r.Context(), f.s, actor, env, Batch{Batch: []Edit{edit}}); err != nil {
-			serve.Error(w, r, err)
-			return
+		if _, err := Write(ctx, f.s, actor, env, Batch{Batch: []Edit{edit}}); err != nil {
+			return nil, err
 		}
-		serve.Write(w, r, http.StatusOK, map[string]string{"issue": issue})
-	})
+		return map[string]string{"issue": issue}, nil
+	}))
 }
 
 func (f *Feedback) fileIssue(ctx context.Context, report store.Row, in reportRequest) (string, error) {

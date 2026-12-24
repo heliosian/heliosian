@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
@@ -222,8 +221,7 @@ func (mm *MembershipMailer) tickets(ctx context.Context, m *Model, g store.Row, 
 	il.Intro = fmt.Sprintf("Here's the calendar invite for %s - accept it and the party is on your calendar. The details of your tickets are in the note that came with it.", g["name"])
 	il.Button = "See the party"
 	il.Calendar = l.Calendar
-	invite := mail.Calendar{Product: celebrateBrand.Name, Method: mail.MethodRequest, Stamp: time.Now(), Events: []mail.Event{e}}.Attachment()
-	mm.send(ctx, mm.config.Celebrate, m, g, "calendar", "Calendar invite: "+g["name"], il, to, nil, replyTo, []mail.Attachment{invite})
+	mm.send(ctx, mm.config.Celebrate, m, g, "calendar", "Calendar invite: "+g["name"], il, to, nil, replyTo, mail.Invite(celebrateBrand.Name, mail.MethodRequest, e))
 }
 
 func (mm *MembershipMailer) waiting(ctx context.Context, m *Model, g store.Row, changes []placeChange) {

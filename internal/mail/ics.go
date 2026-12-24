@@ -140,12 +140,13 @@ func cn(p Person) string {
 	return ";CN=" + escape(p.Name)
 }
 
-func (c Calendar) Attachment() Attachment {
+func Invite(product, method string, e Event) []Attachment {
 	name := "invite.ics"
-	if c.Method == MethodCancel {
+	if method == MethodCancel {
 		name = "cancel.ics"
 	}
-	return Attachment{Name: name, ContentType: "text/calendar; method=" + c.Method + "; charset=utf-8", Content: []byte(c.ICS())}
+	c := Calendar{Product: product, Method: method, Stamp: time.Now(), Events: []Event{e}}
+	return []Attachment{{Name: name, ContentType: "text/calendar; method=" + method + "; charset=utf-8", Content: []byte(c.ICS())}}
 }
 
 func (e Event) GoogleLink() string {

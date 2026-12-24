@@ -12,7 +12,6 @@ import (
 	"heliosian/internal/auth"
 	"heliosian/internal/blob"
 	"heliosian/internal/googlephotos"
-	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
 
@@ -62,88 +61,52 @@ func (h *Highlights) allowed(m *Model, env Env, event string) error {
 	return m.Authorize(env, Change{Table: "PHOTO", New: store.Row{"highlight": event}})
 }
 
+type highlightsAsk struct {
+	Group string `json:"group"`
+	Token string `json:"token"`
+}
+
 func (h *Highlights) Register(api *http.ServeMux, tokens auth.Tokens) {
-	api.HandleFunc("POST /api/do/highlights-sign-in", func(w http.ResponseWriter, r *http.Request) {
-		m := h.s.Model()
-		env, _, ok := caller(w, r, m, tokens)
-		if !ok {
-			return
-		}
-		var ask struct {
-			Group string `json:"group"`
-		}
-		if !serve.Decode(w, r, &ask) {
-			return
-		}
+	api.HandleFunc("POST /api/do/highlights-sign-in", modelAction(h.s, tokens, func(ctx context.Context, m *Model, env Env, _ access.Actor, ask highlightsAsk) (map[string]string, error) {
 		if err := h.allowed(m, env, ask.Group); err != nil {
-			serve.Error(w, r, err)
-			return
+			return nil, err
 		}
-		address, err := h.config.Photos.SignInURL(r.Context(), h.config.Origin("gather")+HighlightsConnectedPath, ask.Group)
+		address, err := h.config.Photos.SignInURL(ctx, h.config.Origin("gather")+HighlightsConnectedPath, ask.Group)
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return nil, err
 		}
 		h.mu.Lock()
 		delete(h.picks, env.Viewer+"/"+ask.Group)
 		h.mu.Unlock()
-		serve.Write(w, r, http.StatusOK, map[string]string{"url": address})
-	})
-	api.HandleFunc("POST /api/do/highlights-pick", func(w http.ResponseWriter, r *http.Request) {
-		m := h.s.Model()
-		env, actor, ok := caller(w, r, m, tokens)
-		if !ok {
-			return
-		}
-		var ask struct {
-			Group string `json:"group"`
-			Token string `json:"token"`
-		}
-		if !serve.Decode(w, r, &ask) {
-			return
-		}
+		return map[string]string{"url": address}, nil
+	}))
+	api.HandleFunc("POST /api/do/highlights-pick", modelAction(h.s, tokens, func(ctx context.Context, m *Model, env Env, actor access.Actor, ask highlightsAsk) (map[string]string, error) {
 		if ask.Token == "" {
-			serve.Error(w, r, access.Invalid("the Google sign-in's token is required"))
-			return
+			return nil, access.Invalid("the Google sign-in's token is required")
 		}
 		if err := h.allowed(m, env, ask.Group); err != nil {
-			serve.Error(w, r, err)
-			return
+			return nil, err
 		}
-		session, err := googlephotos.CreateSession(r.Context(), ask.Token, highlightsMost)
+		session, err := googlephotos.CreateSession(ctx, ask.Token, highlightsMost)
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return nil, err
 		}
 		pick := &highlightPick{State: "picking"}
 		h.mu.Lock()
 		h.picks[env.Viewer+"/"+ask.Group] = pick
 		h.mu.Unlock()
-		slog.InfoContext(r.Context(), "opened a google photos picker", "viewer", env.Viewer, "event", ask.Group, "session", session.ID)
+		slog.InfoContext(ctx, "opened a google photos picker", "viewer", env.Viewer, "event", ask.Group, "session", session.ID)
 		go h.follow(env, actor, ask.Group, ask.Token, session, pick)
-		serve.Write(w, r, http.StatusOK, map[string]string{"picker": session.Picker})
-	})
-	api.HandleFunc("POST /api/do/highlights-status", func(w http.ResponseWriter, r *http.Request) {
-		m := h.s.Model()
-		env, _, ok := caller(w, r, m, tokens)
-		if !ok {
-			return
-		}
-		var ask struct {
-			Group string `json:"group"`
-		}
-		if !serve.Decode(w, r, &ask) {
-			return
-		}
+		return map[string]string{"picker": session.Picker}, nil
+	}))
+	api.HandleFunc("POST /api/do/highlights-status", modelAction(h.s, tokens, func(_ context.Context, _ *Model, env Env, _ access.Actor, ask highlightsAsk) (highlightPick, error) {
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		pick, ok := h.picks[env.Viewer+"/"+ask.Group]
-		if !ok {
-			serve.Write(w, r, http.StatusOK, highlightPick{})
-			return
+		if pick, ok := h.picks[env.Viewer+"/"+ask.Group]; ok {
+			return *pick, nil
 		}
-		serve.Write(w, r, http.StatusOK, *pick)
-	})
+		return highlightPick{}, nil
+	}))
 }
 
 func (h *Highlights) update(pick *highlightPick, change func(*highlightPick)) {

@@ -28,7 +28,6 @@ import (
 	"heliosian/internal/blob"
 	"heliosian/internal/claude"
 	"heliosian/internal/parallel"
-	"heliosian/internal/serve"
 	"heliosian/internal/store"
 	"heliosian/internal/workload"
 )
@@ -1329,33 +1328,17 @@ func (x *Searcher) Similar(m *Model, env Env, id string) ([]SearchRef, error) {
 }
 
 func RegisterSearch(mux *http.ServeMux, s *Store, x *Searcher, tokens auth.Tokens) {
-	mux.HandleFunc("POST /api/do/search", func(w http.ResponseWriter, r *http.Request) {
-		m := s.Model()
-		env, _, ok := caller(w, r, m, tokens)
-		if !ok {
-			return
-		}
-		var asked struct {
-			Words  string         `json:"words"`
-			Limits map[string]int `json:"limits"`
-		}
-		if !serve.Decode(w, r, &asked) {
-			return
-		}
+	mux.HandleFunc("POST /api/do/search", modelAction(s, tokens, func(ctx context.Context, m *Model, env Env, _ access.Actor, asked struct {
+		Words  string         `json:"words"`
+		Limits map[string]int `json:"limits"`
+	}) (map[string][]SearchResult, error) {
 		if strings.TrimSpace(asked.Words) == "" {
-			serve.Error(w, r, access.Invalid("words is required"))
-			return
+			return nil, access.Invalid("words is required")
 		}
 		limits, err := SearchLimits(asked.Limits)
 		if err != nil {
-			serve.Error(w, r, err)
-			return
+			return nil, err
 		}
-		results, err := x.Search(r.Context(), m, env, asked.Words, limits)
-		if err != nil {
-			serve.Error(w, r, err)
-			return
-		}
-		serve.Write(w, r, http.StatusOK, results)
-	})
+		return x.Search(ctx, m, env, asked.Words, limits)
+	}))
 }
