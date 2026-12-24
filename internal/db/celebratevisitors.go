@@ -2,7 +2,7 @@ package db
 
 import (
 	"cmp"
-	"encoding/json"
+	"context"
 	"errors"
 	"log/slog"
 	"maps"
@@ -243,10 +243,8 @@ func (p *PartyPages) visitorShell(w http.ResponseWriter, r *http.Request) {
 	serve.Content(w, r, partiesShell, []byte(out))
 }
 
-func (p *PartyPages) visitorModel(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(p.s.Model().visitorAnswer())
+func (p *PartyPages) visitorModel(*http.Request, serve.None) (visitorAnswer, error) {
+	return p.s.Model().visitorAnswer(), nil
 }
 
 func (p *PartyPages) visitorPicture(w http.ResponseWriter, r *http.Request) {
@@ -322,39 +320,30 @@ func (o *visitorOrder) checked() (string, error) {
 	return address, nil
 }
 
-func (p *PartyPages) visitorTickets(w http.ResponseWriter, r *http.Request) {
-	var order visitorOrder
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, queryLimit)).Decode(&order); err != nil {
-		serve.Error(w, r, access.Invalid("send {\"party\", \"name\", \"email\", \"people\": [...], \"note\"}: %v", err))
-		return
-	}
+func (p *PartyPages) visitorTickets(r *http.Request, order visitorOrder) (visitorTaken, error) {
 	address, err := order.checked()
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return visitorTaken{}, err
 	}
 	party, ok := p.s.Model().visitorView().parties[order.Party]
 	if !ok {
-		serve.Error(w, r, access.Forbidden("that party isn't open to everyone"))
-		return
+		return visitorTaken{}, access.Forbidden("that party isn't open to everyone")
 	}
-	if err := p.limits.check(address, party, time.Now()); err != nil {
-		serve.Error(w, r, err)
-		return
+	now := time.Now()
+	if err := p.limits.check(address, party, now); err != nil {
+		return visitorTaken{}, err
 	}
-	taken, err := p.takeTickets(r, order, address, time.Now())
+	taken, err := p.takeTickets(r.Context(), order, address, now)
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return visitorTaken{}, err
 	}
 	slog.InfoContext(r.Context(), "celebrate: tickets taken signed out", "party", order.Party, "tickets", taken.Tickets, "waiting", taken.Waiting)
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(taken)
+	return taken, nil
 }
 
-func (p *PartyPages) takeTickets(r *http.Request, order visitorOrder, address string, now time.Time) (visitorTaken, error) {
+func (p *PartyPages) takeTickets(ctx context.Context, order visitorOrder, address string, now time.Time) (visitorTaken, error) {
 	var taken visitorTaken
-	_, err := p.s.Transact(r.Context(), access.System(visitorSystem), func(tx *store.Tx[Model]) error {
+	_, err := p.s.Transact(ctx, access.System(visitorSystem), func(tx *store.Tx[Model]) error {
 		m := p.s.In(tx)
 		v := m.visitorView()
 		g, ok := v.parties[order.Party]

@@ -1,7 +1,6 @@
 package db
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -44,34 +43,27 @@ func (m *Model) notesFor(g store.Row, person string) []extNote {
 	return out
 }
 
-func (iv *Invitations) extComment(w http.ResponseWriter, r *http.Request) {
+type extCommentAsk struct {
+	Text string `json:"text"`
+}
+
+func (iv *Invitations) extComment(r *http.Request, ask extCommentAsk) (serve.None, error) {
+	none := serve.None{}
 	c, err := iv.extWriting(r)
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return none, err
 	}
-	var body struct {
-		Text string `json:"text"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, queryLimit)).Decode(&body); err != nil {
-		serve.Error(w, r, access.Invalid("send {\"text\": \"...\"}: %v", err))
-		return
-	}
-	text := strings.TrimSpace(body.Text)
+	text := strings.TrimSpace(ask.Text)
 	if text == "" || len(text) > maxNoteWords {
-		serve.Error(w, r, access.Invalid("a note is some words, at most %d characters", maxNoteWords))
-		return
+		return none, access.Invalid("a note is some words, at most %d characters", maxNoteWords)
 	}
 	if c.group["kind"] != "event" {
-		serve.Error(w, r, access.Forbidden("notes to the hosts are for events"))
-		return
+		return none, access.Forbidden("notes to the hosts are for events")
 	}
-	m := iv.s.Model()
 	edit := Edit{Insert: "COMMENT", Row: map[string]any{"group": c.group["id"], "person": c.person, "text": text, "added": stamp(time.Now())}}
-	if _, err := iv.write(r.Context(), access.Actor{Email: m.addressOf(c.person)}, []Edit{edit}); err != nil {
-		serve.Error(w, r, err)
-		return
+	if _, err := iv.write(r.Context(), c.actor(), []Edit{edit}); err != nil {
+		return none, err
 	}
 	slog.InfoContext(r.Context(), "invitations: note to the hosts from outside", "person", c.person, "group", c.group["id"])
-	w.WriteHeader(http.StatusNoContent)
+	return none, nil
 }

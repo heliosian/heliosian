@@ -2,7 +2,6 @@ package db
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -47,12 +46,12 @@ func (m *Model) bringsGuests(g store.Row) bool {
 }
 
 func (iv *Invitations) RegisterVisitorPages(mux *http.ServeMux) {
-	mux.HandleFunc("GET /open/invitation/{key}", iv.visitorView)
+	mux.HandleFunc("GET /open/invitation/{key}", serve.NoStore(serve.JSON(iv.visitorView)))
 	mux.HandleFunc("GET /open/invitation/{key}/picture/{part}", iv.visitorPicture)
 	mux.HandleFunc("GET /open/invitation/{key}/page/{page}/picture", iv.visitorPagePicture)
-	mux.HandleFunc("POST /open/invitation/{key}/rsvp", iv.visitorRSVP)
-	mux.HandleFunc("GET /open/invitation/{key}/support", iv.visitorSupport)
-	mux.HandleFunc("POST /open/invitation/{key}/support", iv.visitorGive)
+	mux.HandleFunc("POST /open/invitation/{key}/rsvp", serve.JSON(iv.visitorRSVP))
+	mux.HandleFunc("GET /open/invitation/{key}/support", serve.NoStore(serve.JSON(iv.visitorSupport)))
+	mux.HandleFunc("POST /open/invitation/{key}/support", serve.JSON(iv.visitorGive))
 }
 
 type supportAsk struct {
@@ -61,50 +60,39 @@ type supportAsk struct {
 	Items []itemPick `json:"items"`
 }
 
-func (iv *Invitations) visitorSupport(w http.ResponseWriter, r *http.Request) {
+func (iv *Invitations) visitorSupport(r *http.Request, _ serve.None) (map[string][]extSold, error) {
 	m := iv.s.Model()
 	g, err := m.visitorRSVPEvent(r.PathValue("key"), time.Now())
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return nil, err
 	}
 	if g["rsvp_style"] == "party" {
-		serve.Error(w, r, access.Forbidden("donate from the RSVP on the invitation"))
-		return
+		return nil, access.Forbidden("donate from the RSVP on the invitation")
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	serve.Write(w, r, http.StatusOK, map[string][]extSold{"items": m.soldAs(g["id"], "item")})
+	return map[string][]extSold{"items": m.soldAs(g["id"], "item")}, nil
 }
 
-func (iv *Invitations) visitorGive(w http.ResponseWriter, r *http.Request) {
-	var ask supportAsk
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, queryLimit)).Decode(&ask); err != nil {
-		serve.Error(w, r, access.Invalid("send {\"name\", \"email\", \"items\"}: %v", err))
-		return
-	}
+func (iv *Invitations) visitorGive(r *http.Request, ask supportAsk) (ticketsBought, error) {
 	order := visitorOrder{Name: ask.Name, Email: ask.Email, People: []string{ask.Name}}
 	address, err := order.checked()
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return ticketsBought{}, err
 	}
 	now := time.Now()
 	key := r.PathValue("key")
 	g, err := iv.s.Model().visitorRSVPEvent(key, now)
-	if err == nil {
-		err = iv.limits.check(address, g, now)
-	}
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return ticketsBought{}, err
+	}
+	if err := iv.limits.check(address, g, now); err != nil {
+		return ticketsBought{}, err
 	}
 	bought, err := iv.give(r.Context(), key, address, order.Name, ask.Items, now)
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return ticketsBought{}, err
 	}
 	slog.InfoContext(r.Context(), "invitations: support given signed out", "invitation", key)
-	serve.Write(w, r, http.StatusOK, bought)
+	return bought, nil
 }
 
 func (iv *Invitations) give(ctx context.Context, key, address, name string, picks []itemPick, now time.Time) (ticketsBought, error) {
@@ -142,12 +130,11 @@ func (iv *Invitations) give(ctx context.Context, key, address, name string, pick
 	return ticketsBought{Pay: PayPath(iv.config.PayKey, payments)}, nil
 }
 
-func (iv *Invitations) visitorView(w http.ResponseWriter, r *http.Request) {
+func (iv *Invitations) visitorView(r *http.Request, _ serve.None) (extView, error) {
 	m := iv.s.Model()
 	g, ok := m.publicInvitation(r.PathValue("key"))
 	if !ok {
-		serve.Error(w, r, access.Missing("that invitation is not open to everyone"))
-		return
+		return extView{}, access.Missing("that invitation is not open to everyone")
 	}
 	base := "/open/invitation/" + g["id"]
 	view := m.eventView(g, time.Now(), func(part string) string { return base + "/picture/" + part + "?c=" + g[part+"_picture"] }, func(p store.Row) string {
@@ -155,7 +142,7 @@ func (iv *Invitations) visitorView(w http.ResponseWriter, r *http.Request) {
 	})
 	if g["rsvp_style"] == "party" {
 		view.SeatRSVP = base + "/seat-rsvp"
-		if account := iv.seats.InvitationAccount(r, g["id"]); account.Subject == "" && !account.ReadOnly {
+		if account := iv.accounts.InvitationAccount(r, g["id"]); account.Subject == "" && !account.ReadOnly {
 			view = extView{Title: view.Title, Theme: view.Theme, Envelope: view.Envelope, Seal: view.Seal, Liner: view.Liner, Design: view.Design, CardPicture: view.CardPicture, Backdrop: view.Backdrop, SeatRSVP: view.SeatRSVP, SignIn: true, Hosts: []string{}, Brought: []extPerson{}, Family: []extPerson{}, Pages: []extPage{}, Notes: []extNote{}, Questions: []extQuestion{}, Replies: []extReply{}}
 		}
 	} else {
@@ -163,40 +150,27 @@ func (iv *Invitations) visitorView(w http.ResponseWriter, r *http.Request) {
 		view.Questions = m.questionViews(g)
 		view.Sold = m.soldToVisitors(g["id"])
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	serve.Write(w, r, http.StatusOK, view)
-}
-
-func (iv *Invitations) visitorContent(w http.ResponseWriter, r *http.Request, content string) {
-	raw, kind, err := iv.s.Model().contentBytes(r.Context(), iv.pics.bucket, content)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Content-Type", kind)
-	w.Header().Set("Content-Security-Policy", "sandbox")
-	w.Write(raw)
+	return view, nil
 }
 
 func (iv *Invitations) visitorPicture(w http.ResponseWriter, r *http.Request) {
-	part := r.PathValue("part")
-	g, ok := iv.s.Model().publicInvitation(r.PathValue("key"))
-	if !ok || (part != "card" && part != "backdrop") || g[part+"_picture"] == "" {
+	m := iv.s.Model()
+	g, ok := m.publicInvitation(r.PathValue("key"))
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	iv.visitorContent(w, r, g[part+"_picture"])
+	iv.outsidePicture(w, r, m, g)
 }
 
 func (iv *Invitations) visitorPagePicture(w http.ResponseWriter, r *http.Request) {
 	m := iv.s.Model()
-	g, shown := m.publicInvitation(r.PathValue("key"))
-	page, ok := m.Table("INVITE_PAGE").Get(r.PathValue("page"))
-	if !shown || !ok || page["group"] != g["id"] || page["picture"] == "" {
+	g, ok := m.publicInvitation(r.PathValue("key"))
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	iv.visitorContent(w, r, page["picture"])
+	iv.outsidePagePicture(w, r, m, g)
 }
 
 type visitorGuest struct {
@@ -245,51 +219,41 @@ func (ask visitorAnswerAsk) holders() (map[string]bool, error) {
 	return holding, nil
 }
 
-func (iv *Invitations) visitorRSVP(w http.ResponseWriter, r *http.Request) {
-	var ask visitorAnswerAsk
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, queryLimit)).Decode(&ask); err != nil {
-		serve.Error(w, r, access.Invalid("send {\"name\", \"email\", \"answer\", \"guests\", \"replies\", \"tickets\", \"items\"}: %v", err))
-		return
-	}
+func (iv *Invitations) visitorRSVP(r *http.Request, ask visitorAnswerAsk) (ticketsBought, error) {
 	order := visitorOrder{Name: ask.Name, Email: ask.Email, People: []string{ask.Name}}
 	for _, guest := range ask.Guests {
 		order.People = append(order.People, guest.Name)
 	}
 	address, err := order.checked()
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return ticketsBought{}, err
 	}
 	if len(order.People) != len(ask.Guests)+1 {
-		serve.Error(w, r, access.Invalid("give each guest a name"))
-		return
+		return ticketsBought{}, access.Invalid("give each guest a name")
 	}
 	for _, reply := range ask.Replies {
 		if len([]rune(reply.Value)) > visitorNoteMax {
-			serve.Error(w, r, access.Invalid("keep each answer under %d characters", visitorNoteMax))
-			return
+			return ticketsBought{}, access.Invalid("keep each answer under %d characters", visitorNoteMax)
 		}
 	}
 	now := time.Now()
 	key := r.PathValue("key")
 	g, err := iv.s.Model().visitorRSVPEvent(key, now)
-	if err == nil {
-		err = iv.limits.check(address, g, now)
-	}
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return ticketsBought{}, err
 	}
-	bought, err := iv.visitorAnswer(r, key, address, ask, order.People, now)
+	if err := iv.limits.check(address, g, now); err != nil {
+		return ticketsBought{}, err
+	}
+	bought, err := iv.visitorAnswer(r.Context(), key, address, ask, order.People, now)
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return ticketsBought{}, err
 	}
 	slog.InfoContext(r.Context(), "invitations: answered signed out", "invitation", key, "answer", ask.Answer, "people", len(order.People), "tickets", bought.Tickets)
-	serve.Write(w, r, http.StatusOK, bought)
+	return bought, nil
 }
 
-func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask visitorAnswerAsk, names []string, now time.Time) (ticketsBought, error) {
+func (iv *Invitations) visitorAnswer(ctx context.Context, key, address string, ask visitorAnswerAsk, names []string, now time.Time) (ticketsBought, error) {
 	holding, err := ask.holders()
 	if err != nil {
 		return ticketsBought{}, err
@@ -309,7 +273,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 				picks = append(picks, ticketPick{Type: t.Type, Amount: t.Amount})
 			}
 		}
-		if held, err = hold.heldForFree(r.Context(), g["id"], picks, now); err != nil {
+		if held, err = hold.heldForFree(ctx, g["id"], picks, now); err != nil {
 			return ticketsBought{}, err
 		}
 	}
@@ -317,7 +281,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 	var payments, notes []string
 	var taken int
 	var retry bool
-	_, err = iv.s.Transact(r.Context(), access.System(visitorReplies), func(tx *store.Tx[Model]) error {
+	_, err = iv.s.Transact(ctx, access.System(visitorReplies), func(tx *store.Tx[Model]) error {
 		m := iv.s.In(tx)
 		g, err := m.visitorRSVPEvent(key, now)
 		if err != nil {
@@ -495,7 +459,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 	if !retry {
 		m := iv.s.Model()
 		g, _ := m.Table("GROUP").Get(event)
-		go iv.ticketsLetter(context.WithoutCancel(r.Context()), m, g, buyer, payments, now)
+		go iv.ticketsLetter(context.WithoutCancel(ctx), m, g, buyer, payments, now)
 	}
 	return bought, nil
 }
@@ -587,24 +551,7 @@ func (m *Model) visitorReplyEdits(g store.Row, replies []extReply, people map[st
 			}
 			person = who
 		}
-		var existing store.Row
-		if !strings.HasPrefix(person, "@") && !strings.HasPrefix(family, "@") {
-			for _, a := range m.Table("ANSWER").Referencing("question", q["id"]) {
-				if a["person"] == person && a["family"] == family {
-					existing = a
-				}
-			}
-		}
-		stamped := map[string]any{"value": reply.Value, "added": at, "added_by": by}
-		switch {
-		case existing != nil && reply.Value == "":
-			edits = append(edits, Edit{Delete: existing["id"]})
-		case existing != nil:
-			edits = append(edits, Edit{Set: existing["id"], Cells: stamped})
-		case reply.Value != "":
-			stamped["question"], stamped["person"], stamped["family"] = q["id"], person, family
-			edits = append(edits, Edit{Insert: "ANSWER", Row: stamped})
-		}
+		edits = append(edits, m.replyEdits(q["id"], person, family, reply.Value, by, at)...)
 	}
 	return edits, nil
 }

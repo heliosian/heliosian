@@ -13,6 +13,10 @@ Last verified: bff8f634
   On an event the calendar import brings, Helios When's Edit Event form has a Who tab where an admin can change the classrooms and the category. Saving drops both (`eventForm` in `web/when/eventform.js` calls `editEvent` with `classrooms: null, category: ''`) and still says "Saved over the school's version".
   Either save those changes or don't offer the tab on these events.
   Source: [Audit of 4858a78: Consistency Audit](byre-app://task/tskzVyLIQ2wKYN?server=https://byre-iso.tailcecab.ts.net)
+- Ask hosts' questions on Helios When's outside guest page
+  `docs/gather/gather.md` says any event's questions are asked on the page for a guest from outside. When's own page for them (`web/public/when/ext.js`) shows no questions, no Maybe and no way to write the hosts, though the server sends and accepts all three (`/open/ext/{token}`). Gather's page (`web/public/common/ext.js`) has them.
+  Found by reading the code, not by opening the page. Either add them to When's page or draw both from one script.
+  Source: [Audit of e2364d5: Simplicity Audit](byre-app://task/tskzLBP6ztPYgr?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Fix the signed-out RSVP email test

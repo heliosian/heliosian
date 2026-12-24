@@ -49,11 +49,7 @@ func (m *Model) guestAnswerEdits(event store.Row, guest, buyer, at string, child
 		if q["asked"] == "household" || (q["asked"] == "adults" && child) || (q["asked"] == "kids" && !child) {
 			return nil, access.Invalid("%q isn't asked of that guest", q["text"])
 		}
-		value := strings.TrimSpace(a.Value)
-		if value == "" {
-			continue
-		}
-		edits = append(edits, Edit{Insert: "ANSWER", Row: map[string]any{"question": q["id"], "person": guest, "value": value, "added": at, "added_by": buyer}})
+		edits = append(edits, m.replyEdits(q["id"], guest, "", strings.TrimSpace(a.Value), buyer, at)...)
 	}
 	return edits, nil
 }

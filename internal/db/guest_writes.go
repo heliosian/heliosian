@@ -82,7 +82,7 @@ func stageGuestRemoval(s *Store, tx *store.Tx[Model], env Env, g store.Row, pers
 				return nil, err
 			}
 		}
-		runs, err := m.passes(tx.Context(), Env{Viewer: env.Viewer, Now: env.Now}, "GROUP", g["id"], "(runs_list @row)")
+		runs, err := m.runsList(tx.Context(), env, g["id"])
 		if err != nil {
 			return nil, err
 		}
@@ -94,7 +94,7 @@ func stageGuestRemoval(s *Store, tx *store.Tx[Model], env Env, g store.Row, pers
 	if exists {
 		edit = Edit{Set: row["id"], Cells: map[string]any{column: state}}
 		if column == "invited" && row["guest_of"] != "" {
-			runs, err := m.passes(tx.Context(), Env{Viewer: env.Viewer, Now: env.Now}, "GROUP", g["id"], "(runs_list @row)")
+			runs, err := m.runsList(tx.Context(), env, g["id"])
 			if err != nil {
 				return nil, err
 			}
@@ -125,7 +125,7 @@ func (m *Model) onOthersLists(ctx context.Context, env Env, person string) (bool
 			lists = append(lists, g["id"])
 		}
 	}
-	run, err := m.visibleIDs(ctx, Env{Viewer: env.Viewer, Now: env.Now}, "GROUP", " (runs_list @r)", lists)
+	run, err := m.visibleIDs(ctx, env, "GROUP", " (runs_list @r)", lists)
 	return len(run) < len(lists), err
 }
 
@@ -141,16 +141,9 @@ func (iv *Invitations) changeGuestEmail(ctx context.Context, _ *Model, env Env, 
 		return sentAnswer{}, access.Invalid("%q is not an address", ask.Email)
 	}
 	written, err := serverBuildFor(ctx, iv.s, actor, invitationsJob, func(m *Model, w *pendingWrites) error {
-		g, err := m.guestList(ctx, env, ask.Group)
+		g, err := m.hostedList(ctx, env, ask.Group, "only the hosts change a guest's address")
 		if err != nil {
 			return err
-		}
-		runs, err := m.passes(ctx, Env{Viewer: env.Viewer, Now: env.Now}, "GROUP", g["id"], "(runs_list @row)")
-		if err != nil {
-			return err
-		}
-		if !runs {
-			return access.Forbidden("only the hosts change a guest's address")
 		}
 		person, ok := m.Table("PERSON").Get(ask.Person)
 		if _, listed := m.Table("MEMBER").Find(g["id"], ask.Person); !ok || !listed || person["source"] != "guest" {

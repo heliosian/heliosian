@@ -1,7 +1,6 @@
 package db
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -93,58 +92,50 @@ func (m *Model) extQuestions(g store.Row, person string) ([]extQuestion, []extRe
 	return questions, replies, &extFamily{ID: family["id"], Name: family["name"]}
 }
 
-func (iv *Invitations) extReply(w http.ResponseWriter, r *http.Request) {
+func (m *Model) replyEdits(question, person, family, value, by, at string) []Edit {
+	cells := map[string]any{"value": value, "added": at, "added_by": by}
+	for _, a := range m.Table("ANSWER").Referencing("question", question) {
+		if a["person"] != person || a["family"] != family {
+			continue
+		}
+		if value == "" {
+			return []Edit{{Delete: a["id"]}}
+		}
+		return []Edit{{Set: a["id"], Cells: cells}}
+	}
+	if value == "" {
+		return nil
+	}
+	cells["question"], cells["person"], cells["family"] = question, person, family
+	return []Edit{{Insert: "ANSWER", Row: cells}}
+}
+
+func (iv *Invitations) extReply(r *http.Request, ask extReply) (serve.None, error) {
+	none := serve.None{}
 	c, err := iv.extAnswering(r)
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return none, err
 	}
-	var body extReply
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, queryLimit)).Decode(&body); err != nil {
-		serve.Error(w, r, access.Invalid("send {\"question\", \"person\" or \"family\", \"value\"}: %v", err))
-		return
-	}
-	m := iv.s.Model()
-	q, ok := m.Table("QUESTION").Get(body.Question)
+	q, ok := c.m.Table("QUESTION").Get(ask.Question)
 	if !ok || q["group"] != c.group["id"] {
-		serve.Error(w, r, access.Missing("that question is not on this invitation"))
-		return
+		return none, access.Missing("that question is not on this invitation")
 	}
 	switch {
 	case q["asked"] == "household":
-		family, ok := m.familyOf(c.person)
-		if body.Person != "" || !ok || body.Family != family["id"] {
-			serve.Error(w, r, access.Forbidden("a question for the family is answered once, for your own family"))
-			return
+		family, ok := c.m.familyOf(c.person)
+		if ask.Person != "" || !ok || ask.Family != family["id"] {
+			return none, access.Forbidden("a question for the family is answered once, for your own family")
 		}
-	case body.Family != "" || !slices.Contains(m.answersFor(c.group, c.person), body.Person):
-		serve.Error(w, r, access.Forbidden("you answer for yourself, your family and your guests"))
-		return
+	case ask.Family != "" || !slices.Contains(c.m.answersFor(c.group, c.person), ask.Person):
+		return none, access.Forbidden("you answer for yourself, your family and your guests")
 	}
-	var edit Edit
-	var existing store.Row
-	for _, a := range m.Table("ANSWER").Referencing("question", q["id"]) {
-		if a["person"] == body.Person && a["family"] == body.Family {
-			existing = a
-		}
+	edits := c.m.replyEdits(q["id"], ask.Person, ask.Family, ask.Value, c.person, stamp(time.Now()))
+	if len(edits) == 0 {
+		return none, nil
 	}
-	stamped := map[string]any{"value": body.Value, "added": stamp(time.Now()), "added_by": c.person}
-	switch {
-	case existing != nil && body.Value == "":
-		edit = Edit{Delete: existing["id"]}
-	case existing != nil:
-		edit = Edit{Set: existing["id"], Cells: stamped}
-	case body.Value != "":
-		stamped["question"], stamped["person"], stamped["family"] = q["id"], body.Person, body.Family
-		edit = Edit{Insert: "ANSWER", Row: stamped}
-	default:
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	if _, err := iv.write(r.Context(), access.Actor{Email: m.addressOf(c.person)}, []Edit{edit}); err != nil {
-		serve.Error(w, r, err)
-		return
+	if _, err := iv.write(r.Context(), c.actor(), edits); err != nil {
+		return none, err
 	}
 	slog.InfoContext(r.Context(), "invitations: question answered from outside", "person", c.person, "question", q["id"])
-	w.WriteHeader(http.StatusNoContent)
+	return none, nil
 }

@@ -63,7 +63,7 @@ func (m *Model) visibleIDs(ctx context.Context, env Env, table, condition string
 	if len(ids) == 0 {
 		return out, nil
 	}
-	q, err := Parse("(from " + table + " @r (where (in id " + quoted(ids) + ")" + condition + "))")
+	q, err := Parse("(from " + table + " @r (where (in id " + quoted(ids) + ")" + condition + ") (columns id))")
 	if err != nil {
 		return nil, err
 	}
@@ -80,11 +80,11 @@ func (m *Model) visibleIDs(ctx context.Context, env Env, table, condition string
 func (m *Model) checkDraft(ctx context.Context, env Env, d groupDraft) error {
 	g, _ := m.Table("GROUP").Get(d.List)
 	if d.List != "" {
-		runs, err := m.visibleIDs(ctx, env, "GROUP", " (runs_list @r)", []string{d.List})
+		runs, err := m.runsList(ctx, env, d.List)
 		if err != nil {
 			return err
 		}
-		if !runs[d.List] {
+		if !runs {
 			return access.Forbidden("you do not run this email list")
 		}
 	}
@@ -248,15 +248,8 @@ func RegisterDrafts(mux *http.ServeMux, s *Store, describer *describe.Describer,
 			return nil, err
 		}
 		description, err := describer.Group(ctx, actor.Email, m.groupFacts(d, members.Members))
-		if errors.Is(err, claude.ErrTooMany) {
-			return nil, access.Refuse(http.StatusTooManyRequests, "%v", err)
-		}
-		if errors.Is(err, describe.ErrTooLong) {
-			return nil, access.Invalid("%v", err)
-		}
 		if err != nil {
-			slog.ErrorContext(ctx, "describe group", "viewer", env.Viewer, "name", d.Name, "error", err)
-			return nil, access.Refuse(http.StatusBadGateway, "could not write a description right now")
+			return nil, unwritten(ctx, err, "could not write a description right now", "describe group", "viewer", env.Viewer, "name", d.Name)
 		}
 		slog.InfoContext(ctx, "described group", "viewer", env.Viewer, "name", d.Name, "members", len(members.Members))
 		return map[string]string{"description": description}, nil
@@ -264,15 +257,8 @@ func RegisterDrafts(mux *http.ServeMux, s *Store, describer *describe.Describer,
 	mux.HandleFunc("POST /api/do/describe-activity", modelAction(s, tokens, func(ctx context.Context, _ *Model, _ Env, actor access.Actor, body activityDraft) (map[string]string, error) {
 		facts := describe.ActivityFacts{Title: body.Title, Parent: body.Parent, Category: body.Category, When: body.When, Notes: body.Notes}
 		description, err := describer.Activity(ctx, actor.Email, facts)
-		if errors.Is(err, claude.ErrTooMany) {
-			return nil, access.Refuse(http.StatusTooManyRequests, "%v", err)
-		}
-		if errors.Is(err, describe.ErrTooLong) {
-			return nil, access.Invalid("%v", err)
-		}
 		if err != nil {
-			slog.ErrorContext(ctx, "describe activity", "actor", actor.Email, "title", body.Title, "error", err)
-			return nil, access.Refuse(http.StatusBadGateway, "could not write a description right now")
+			return nil, unwritten(ctx, err, "could not write a description right now", "describe activity", "actor", actor.Email, "title", body.Title)
 		}
 		slog.InfoContext(ctx, "described activity", "actor", actor.Email, "title", body.Title)
 		return map[string]string{"description": description}, nil
@@ -283,15 +269,8 @@ func RegisterDrafts(mux *http.ServeMux, s *Store, describer *describe.Describer,
 		}
 		facts := describe.InvitationFacts{Kind: body.Kind, Heading: body.Heading, Title: body.Title, Subtitle: body.Subtitle, When: body.When, Where: body.Where, Hosts: body.Hosts, Kicker: body.Kicker, Notes: body.Notes}
 		description, err := describer.Invitation(ctx, actor.Email, facts)
-		if errors.Is(err, claude.ErrTooMany) {
-			return nil, access.Refuse(http.StatusTooManyRequests, "%v", err)
-		}
-		if errors.Is(err, describe.ErrTooLong) {
-			return nil, access.Invalid("%v", err)
-		}
 		if err != nil {
-			slog.ErrorContext(ctx, "describe event", "actor", actor.Email, "title", body.Title, "error", err)
-			return nil, access.Refuse(http.StatusBadGateway, "could not write a summary right now")
+			return nil, unwritten(ctx, err, "could not write a summary right now", "describe event", "actor", actor.Email, "title", body.Title)
 		}
 		slog.InfoContext(ctx, "described event", "actor", actor.Email, "title", body.Title)
 		return map[string]string{"description": description}, nil
@@ -302,15 +281,8 @@ func RegisterDrafts(mux *http.ServeMux, s *Store, describer *describe.Describer,
 			return nil, err
 		}
 		words, err := describer.Invitation(ctx, actor.Email, facts)
-		if errors.Is(err, claude.ErrTooMany) {
-			return nil, access.Refuse(http.StatusTooManyRequests, "%v", err)
-		}
-		if errors.Is(err, describe.ErrTooLong) {
-			return nil, access.Invalid("%v", err)
-		}
 		if err != nil {
-			slog.ErrorContext(ctx, "describe guest words", "actor", actor.Email, "group", body.Group, "kind", body.Kind, "error", err)
-			return nil, access.Refuse(http.StatusBadGateway, "could not write it right now")
+			return nil, unwritten(ctx, err, "could not write it right now", "describe guest words", "actor", actor.Email, "group", body.Group, "kind", body.Kind)
 		}
 		slog.InfoContext(ctx, "described guest words", "actor", actor.Email, "group", body.Group, "kind", body.Kind)
 		return map[string]string{"description": words}, nil
@@ -332,15 +304,8 @@ func RegisterDrafts(mux *http.ServeMux, s *Store, describer *describe.Describer,
 			return nil, access.Forbidden("only the Birthdays team looks charities up")
 		}
 		info, err := describer.Charity(ctx, actor.Email, name, body.URL)
-		if errors.Is(err, claude.ErrTooMany) {
-			return nil, access.Refuse(http.StatusTooManyRequests, "%v", err)
-		}
-		if errors.Is(err, describe.ErrTooLong) {
-			return nil, access.Invalid("%v", err)
-		}
 		if err != nil {
-			slog.ErrorContext(ctx, "describe charity", "actor", actor.Email, "name", name, "error", err)
-			return nil, access.Refuse(http.StatusBadGateway, "could not look this charity up right now")
+			return nil, unwritten(ctx, err, "could not look this charity up right now", "describe charity", "actor", actor.Email, "name", name)
 		}
 		if info.Sentence == "" {
 			return nil, access.Missing("could not find this charity; please enter its information")
@@ -348,6 +313,17 @@ func RegisterDrafts(mux *http.ServeMux, s *Store, describer *describe.Describer,
 		slog.InfoContext(ctx, "described charity", "actor", actor.Email, "name", name, "url", info.DonationLink)
 		return map[string]string{"description": info.Sentence, "url": info.DonationLink}, nil
 	}))
+}
+
+func unwritten(ctx context.Context, err error, refusal, doing string, about ...any) error {
+	if errors.Is(err, claude.ErrTooMany) {
+		return access.Refuse(http.StatusTooManyRequests, "%v", err)
+	}
+	if errors.Is(err, describe.ErrTooLong) {
+		return access.Invalid("%v", err)
+	}
+	slog.ErrorContext(ctx, doing, append(about, "error", err)...)
+	return access.Refuse(http.StatusBadGateway, "%s", refusal)
 }
 
 type charityDraft struct {
@@ -378,16 +354,9 @@ func (m *Model) guestWordsFacts(ctx context.Context, env Env, body guestWordsDra
 	if body.Kind != "page" && body.Kind != "mail" {
 		return describe.InvitationFacts{}, access.Invalid("kind is page or mail, not %q", body.Kind)
 	}
-	g, err := m.guestList(ctx, env, body.Group)
+	g, err := m.hostedList(ctx, env, body.Group, "only the hosts write their invitation's words")
 	if err != nil {
 		return describe.InvitationFacts{}, err
-	}
-	runs, err := m.passes(ctx, env, "GROUP", g["id"], "(runs_list @row)")
-	if err != nil {
-		return describe.InvitationFacts{}, err
-	}
-	if !runs {
-		return describe.InvitationFacts{}, access.Forbidden("only the hosts write their invitation's words")
 	}
 	kicker := ""
 	if g["theme"] != "" {

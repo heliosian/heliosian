@@ -94,9 +94,9 @@ func (p *PartyPages) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{page}", p.celebrationPage)
 	mux.HandleFunc("GET /open/share/upcoming.png", p.shareUpcoming)
 	mux.HandleFunc("GET /open/share/{id}", p.shareCard)
-	mux.HandleFunc("GET /open/celebrate/model", p.visitorModel)
+	mux.HandleFunc("GET /open/celebrate/model", serve.NoStore(serve.JSON(p.visitorModel)))
 	mux.HandleFunc("GET /open/celebrate/picture/{id}/{column}", p.visitorPicture)
-	mux.HandleFunc("POST /open/celebrate/tickets", p.visitorTickets)
+	mux.HandleFunc("POST /open/celebrate/tickets", serve.JSON(p.visitorTickets))
 }
 
 func (p *PartyPages) Redirected(next http.Handler) http.Handler {

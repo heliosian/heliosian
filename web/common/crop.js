@@ -7,18 +7,7 @@ export function openPhotoLightbox(url) {
   img.src = url;
   img.alt = '';
   overlay.append(img);
-  const close = openLayer(() => {
-    overlay.remove();
-    document.removeEventListener('keydown', onKey);
-  });
-  function onKey(e) {
-    if (e.key === 'Escape') {
-      close();
-    }
-  }
-  overlay.addEventListener('click', close);
-  document.addEventListener('keydown', onKey);
-  document.body.append(overlay);
+  img.addEventListener('click', openLayer(overlay));
 }
 
 export function openCropTool(imageUrl, square, onSave) {
@@ -49,23 +38,8 @@ export function openCropTool(imageUrl, square, onSave) {
   panel.append(stage, actions);
   overlay.append(panel);
 
-  const close = openLayer(() => {
-    overlay.remove();
-    document.removeEventListener('keydown', onKey);
-  });
-  function onKey(e) {
-    if (e.key === 'Escape') {
-      close();
-    }
-  }
-  overlay.addEventListener('click', e => {
-    if (e.target === overlay) {
-      close();
-    }
-  });
+  const close = openLayer(overlay);
   cancel.addEventListener('click', close);
-  document.addEventListener('keydown', onKey);
-  document.body.append(overlay);
 
   const minSide = 60;
   let left = 0;

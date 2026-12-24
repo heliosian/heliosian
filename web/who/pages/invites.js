@@ -550,25 +550,10 @@ const GREETING_PREVIEW_FAMILY = {
 function openGreetingDialog(onSaved) {
   const overlay = el('div', 'greeting-dialog-overlay');
   const panel = el('div', 'greeting-dialog-panel');
-  const close = openLayer(() => {
-    overlay.remove();
-    document.removeEventListener('keydown', onKey);
-  });
-  function onKey(e) {
-    if (e.key === 'Escape') {
-      close();
-    }
-  }
-  overlay.addEventListener('click', e => {
-    if (e.target === overlay) {
-      close();
-    }
-  });
-  document.addEventListener('keydown', onKey);
+  overlay.append(panel);
+  const close = openLayer(overlay);
   const dialog = greetingDialogState(close, onSaved);
   panel.append(greetingDialogHeader(close), greetingForm(dialog));
-  overlay.append(panel);
-  document.body.append(overlay);
   dialog.formatInput.focus();
   dialog.formatInput.select();
 }

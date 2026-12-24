@@ -3,23 +3,39 @@ import {el} from '/elements.js';
 let current = null;
 let reload = null;
 const stack = [];
-const layers = new Set();
+let layers = [];
 
 const overlay = () => document.querySelector('#modal-overlay');
 const form = () => document.querySelector('#modal');
 
-export function openLayer(shut) {
-  const close = () => {
-    layers.delete(close);
-    shut();
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && layers.length) {
+    e.stopImmediatePropagation();
+    layers.at(-1).dismiss();
+  }
+}, true);
+
+export function openLayer(node, {dismiss, outside = true} = {}) {
+  const shut = () => {
+    layers = layers.filter(l => l !== layer);
+    node.remove();
   };
-  layers.add(close);
-  return close;
+  const layer = {shut, dismiss: dismiss || shut};
+  if (outside) {
+    node.addEventListener('click', e => {
+      if (e.target === node) {
+        layer.dismiss();
+      }
+    });
+  }
+  layers.push(layer);
+  document.body.append(node);
+  return shut;
 }
 
 export function closeLayers() {
-  for (const close of [...layers]) {
-    close();
+  for (const layer of layers) {
+    layer.shut();
   }
   stack.length = 0;
   if (current) {
@@ -163,26 +179,10 @@ export function popup(title, node, {wide = false} = {}) {
   const close = el('button', 'modal-close', '×');
   close.type = 'button';
   close.setAttribute('aria-label', 'Close');
-  const shut = openLayer(() => {
-    layer.remove();
-    document.removeEventListener('keydown', onKey, true);
-  });
-  const onKey = e => {
-    if (e.key === 'Escape') {
-      e.stopImmediatePropagation();
-      shut();
-    }
-  };
-  close.addEventListener('click', shut);
-  layer.addEventListener('click', e => {
-    if (e.target === layer) {
-      shut();
-    }
-  });
-  document.addEventListener('keydown', onKey, true);
   header.append(close);
   box.append(header, node);
   layer.append(box);
-  document.body.append(layer);
+  const shut = openLayer(layer);
+  close.addEventListener('click', shut);
   return {box, shut};
 }

@@ -15,6 +15,7 @@ import (
 	"heliosian/internal/auth"
 	"heliosian/internal/cells"
 	"heliosian/internal/mail"
+	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
 
@@ -36,14 +37,14 @@ type InvitationConfig struct {
 }
 
 type Invitations struct {
-	s       *Store
-	pics    *Pictures
-	config  InvitationConfig
-	in      *inbox
-	kick    wake
-	limits  visitorLimits
-	started atomic.Bool
-	seats   *auth.Auth
+	s        *Store
+	pics     *Pictures
+	config   InvitationConfig
+	in       *inbox
+	kick     wake
+	limits   visitorLimits
+	started  atomic.Bool
+	accounts *auth.Auth
 }
 
 func RegisterInvitations(mux, api *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens, config InvitationConfig) *Invitations {
@@ -66,15 +67,15 @@ func RegisterInvitations(mux, api *http.ServeMux, s *Store, pics *Pictures, toke
 }
 
 func (iv *Invitations) RegisterGuestPages(mux *http.ServeMux) {
-	mux.HandleFunc("GET /open/ext/{token}", iv.extView)
+	mux.HandleFunc("GET /open/ext/{token}", serve.JSON(iv.extView))
 	mux.HandleFunc("GET /open/ext/{token}/flyer", iv.extFlyer)
 	mux.HandleFunc("GET /open/ext/{token}/picture/{part}", iv.extPicture)
 	mux.HandleFunc("GET /open/ext/{token}/page/{page}/picture", iv.extPagePicture)
-	mux.HandleFunc("POST /open/ext/{token}", iv.extAnswer)
-	mux.HandleFunc("POST /open/ext/{token}/guest", iv.extGuest)
-	mux.HandleFunc("POST /open/ext/{token}/reply", iv.extReply)
-	mux.HandleFunc("POST /open/ext/{token}/comment", iv.extComment)
-	mux.HandleFunc("DELETE /open/ext/{token}/guest", iv.extRemoveGuest)
+	mux.HandleFunc("POST /open/ext/{token}", serve.JSON(iv.extAnswer))
+	mux.HandleFunc("POST /open/ext/{token}/guest", serve.JSON(iv.extGuest))
+	mux.HandleFunc("POST /open/ext/{token}/reply", serve.JSON(iv.extReply))
+	mux.HandleFunc("POST /open/ext/{token}/comment", serve.JSON(iv.extComment))
+	mux.HandleFunc("DELETE /open/ext/{token}/guest", serve.JSON(iv.extRemoveGuest))
 }
 
 func (iv *Invitations) Start() {
@@ -117,7 +118,7 @@ func (iv *Invitations) writeGuests(ctx context.Context, actor access.Actor, edit
 				if allowed {
 					break
 				}
-				allowed, err = m.passes(ctx, Env{Viewer: from, Now: now}, "GROUP", group, "(runs_list @row)")
+				allowed, err = m.runsList(ctx, Env{Viewer: from, Now: now}, group)
 				if err != nil {
 					return err
 				}
@@ -140,7 +141,7 @@ func (iv *Invitations) writeGuests(ctx context.Context, actor access.Actor, edit
 				if row["member"] != "excluded" && row["invited"] != "excluded" {
 					continue
 				}
-				runs, err := m.passes(ctx, Env{Viewer: from, Now: now}, "GROUP", group, "(runs_list @row)")
+				runs, err := m.runsList(ctx, Env{Viewer: from, Now: now}, group)
 				if err != nil {
 					return err
 				}
@@ -189,7 +190,7 @@ func guestMembership(g store.Row, viewer string, edit Edit) Edit {
 }
 
 func (m *Model) passes(ctx context.Context, env Env, table, id, cond string) (bool, error) {
-	q, err := Parse(fmt.Sprintf("(from %s @row (where (= id %q) %s))", table, id, cond))
+	q, err := Parse(fmt.Sprintf("(from %s @row (where (= id %q) %s) (columns id))", table, id, cond))
 	if err != nil {
 		return false, err
 	}
@@ -208,6 +209,25 @@ func (m *Model) guestList(ctx context.Context, env Env, id string) (store.Row, e
 	}
 	if !visible {
 		return nil, access.Missing("no event, party or activity %s", id)
+	}
+	return g, nil
+}
+
+func (m *Model) runsList(ctx context.Context, env Env, group string) (bool, error) {
+	return m.passes(ctx, env, "GROUP", group, "(runs_list @row)")
+}
+
+func (m *Model) hostedList(ctx context.Context, env Env, id, refusal string) (store.Row, error) {
+	g, err := m.guestList(ctx, env, id)
+	if err != nil {
+		return nil, err
+	}
+	runs, err := m.runsList(ctx, env, id)
+	if err != nil {
+		return nil, err
+	}
+	if !runs {
+		return nil, access.Forbidden("%s", refusal)
 	}
 	return g, nil
 }
@@ -342,10 +362,12 @@ func (m *Model) clearAnswerEdits(g store.Row, person string) []Edit {
 }
 
 func answerColumn(g store.Row, answer string) string {
-	if answer == "maybe" && g["maybe"] != "Yes" {
-		return ""
+	for _, a := range answerColumns {
+		if a.word == answer && (answer != "maybe" || g["maybe"] == "Yes") {
+			return a.column
+		}
 	}
-	return map[string]string{"yes": "rsvp_yes", "maybe": "rsvp_maybe", "no": "rsvp_no"}[answer]
+	return ""
 }
 
 func (m *Model) answerEdits(g store.Row, person, answer, by string, at time.Time) []Edit {
@@ -458,7 +480,7 @@ func (iv *Invitations) invite(ctx context.Context, m *Model, env Env, actor acce
 	if err != nil {
 		return sentAnswer{}, err
 	}
-	runs, err := m.passes(ctx, env, "GROUP", g["id"], "(runs_list @row)")
+	runs, err := m.runsList(ctx, env, g["id"])
 	if err != nil {
 		return sentAnswer{}, err
 	}
@@ -525,16 +547,9 @@ func (iv *Invitations) keepWords(ctx context.Context, m *Model, text string) (ma
 }
 
 func (iv *Invitations) guestMail(ctx context.Context, m *Model, env Env, actor access.Actor, ask guestMailAsk) (sentAnswer, error) {
-	g, err := m.guestList(ctx, env, ask.Group)
+	g, err := m.hostedList(ctx, env, ask.Group, "only the hosts mail the guest list")
 	if err != nil {
 		return sentAnswer{}, err
-	}
-	runs, err := m.passes(ctx, env, "GROUP", g["id"], "(runs_list @row)")
-	if err != nil {
-		return sentAnswer{}, err
-	}
-	if !runs {
-		return sentAnswer{}, access.Forbidden("only the hosts mail the guest list")
 	}
 	kind, ok := guestMailKinds[ask.Kind]
 	if !ok {
@@ -656,7 +671,7 @@ func (iv *Invitations) addGuests(ctx context.Context, m *Model, env Env, actor a
 	if err != nil {
 		return sentAnswer{}, err
 	}
-	runs, err := m.passes(ctx, env, "GROUP", g["id"], "(runs_list @row)")
+	runs, err := m.runsList(ctx, env, g["id"])
 	if err != nil {
 		return sentAnswer{}, err
 	}

@@ -808,18 +808,9 @@ function editModal(g, startTab, isNew) {
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
   box.setAttribute('aria-label', isNew ? 'New email list' : 'Edit ' + g.title);
-  const onKey = e => {
-    if (e.key === 'Escape') {
-      close();
-      if (isNew) {
-        navigate('/');
-      }
-    }
-  };
-  const close = openLayer(() => {
-    overlay.remove();
-    document.removeEventListener('keydown', onKey);
-  });
+  overlay.append(box);
+  const dismiss = () => (isNew ? navigate('/') : close());
+  const close = openLayer(overlay, {dismiss, outside: false});
   const form = editor(g, isNew, close, startTab);
   const header = el('div', 'modal-header');
   const heading = el('div', 'modal-heading');
@@ -828,17 +819,9 @@ function editModal(g, startTab, isNew) {
   const x = el('button', 'modal-close', '×');
   x.type = 'button';
   x.setAttribute('aria-label', 'Close');
-  x.addEventListener('click', () => {
-    close();
-    if (isNew) {
-      navigate('/');
-    }
-  });
+  x.addEventListener('click', dismiss);
   header.append(x);
   box.append(header, form);
-  overlay.append(box);
-  document.addEventListener('keydown', onKey);
-  document.body.append(overlay);
   box.scrollTo(0, 0);
 }
 

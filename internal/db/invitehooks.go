@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -18,8 +17,13 @@ import (
 )
 
 type extCopy struct {
-	recipient, group store.Row
-	person           string
+	m      *Model
+	group  store.Row
+	person string
+}
+
+func (c extCopy) actor() access.Actor {
+	return access.Actor{Email: c.m.addressOf(c.person)}
 }
 
 func (m *Model) invitedGroup(token string) (store.Row, store.Row, bool) {
@@ -36,14 +40,12 @@ func (m *Model) invitedGroup(token string) (store.Row, store.Row, bool) {
 }
 
 func (iv *Invitations) extCopy(r *http.Request) (extCopy, error) {
-	rcp, g, ok := iv.s.Model().invitedGroup(r.PathValue("token"))
-	if !ok {
+	m := iv.s.Model()
+	rcp, g, ok := m.invitedGroup(r.PathValue("token"))
+	if !ok || !m.onList(g, rcp["person"]) {
 		return extCopy{}, access.Missing("that invitation is not here")
 	}
-	if !iv.s.Model().onList(g, rcp["person"]) {
-		return extCopy{}, access.Missing("that invitation is not here")
-	}
-	return extCopy{recipient: rcp, group: g, person: rcp["person"]}, nil
+	return extCopy{m: m, group: g, person: rcp["person"]}, nil
 }
 
 func (iv *Invitations) extWriting(r *http.Request) (extCopy, error) {
@@ -51,7 +53,7 @@ func (iv *Invitations) extWriting(r *http.Request) (extCopy, error) {
 	if err != nil {
 		return c, err
 	}
-	if _, shown := iv.s.Model().Shown("PERSON").Get(c.person); !shown {
+	if _, shown := c.m.Shown("PERSON").Get(c.person); !shown {
 		return extCopy{}, access.Missing("that invitation is not here")
 	}
 	return c, nil
@@ -119,13 +121,8 @@ type extView struct {
 	FamilyGroup *extFamily    `json:"familyGroup,omitempty"`
 }
 
-func (iv *Invitations) extFlyer(w http.ResponseWriter, r *http.Request) {
-	c, err := iv.extCopy(r)
-	if err != nil || c.group["flyer"] == "" {
-		http.NotFound(w, r)
-		return
-	}
-	raw, kind, err := iv.s.Model().contentBytes(r.Context(), iv.pics.bucket, c.group["flyer"])
+func (iv *Invitations) outsideContent(w http.ResponseWriter, r *http.Request, m *Model, content string) {
+	raw, kind, err := m.contentBytes(r.Context(), iv.pics.bucket, content)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -135,21 +132,40 @@ func (iv *Invitations) extFlyer(w http.ResponseWriter, r *http.Request) {
 	w.Write(raw)
 }
 
-func (iv *Invitations) extPicture(w http.ResponseWriter, r *http.Request) {
+func (iv *Invitations) outsidePicture(w http.ResponseWriter, r *http.Request, m *Model, g store.Row) {
 	part := r.PathValue("part")
-	c, err := iv.extCopy(r)
-	if err != nil || (part != "card" && part != "backdrop") || c.group[part+"_picture"] == "" {
+	if part != "card" && part != "backdrop" {
 		http.NotFound(w, r)
 		return
 	}
-	raw, kind, err := iv.s.Model().contentBytes(r.Context(), iv.pics.bucket, c.group[part+"_picture"])
+	iv.outsideContent(w, r, m, g[part+"_picture"])
+}
+
+func (iv *Invitations) outsidePagePicture(w http.ResponseWriter, r *http.Request, m *Model, g store.Row) {
+	page, _ := m.Table("INVITE_PAGE").Get(r.PathValue("page"))
+	if page["group"] != g["id"] {
+		http.NotFound(w, r)
+		return
+	}
+	iv.outsideContent(w, r, m, page["picture"])
+}
+
+func (iv *Invitations) extFlyer(w http.ResponseWriter, r *http.Request) {
+	c, err := iv.extCopy(r)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Type", kind)
-	w.Header().Set("Content-Security-Policy", "sandbox")
-	w.Write(raw)
+	iv.outsideContent(w, r, c.m, c.group["flyer"])
+}
+
+func (iv *Invitations) extPicture(w http.ResponseWriter, r *http.Request) {
+	c, err := iv.extCopy(r)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	iv.outsidePicture(w, r, c.m, c.group)
 }
 
 func (m *Model) broughtGuests(g store.Row, person string) []string {
@@ -185,19 +201,16 @@ func (m *Model) guestsMayInvite(ctx context.Context, g store.Row, person string,
 	return ok, nil
 }
 
-func (iv *Invitations) extView(w http.ResponseWriter, r *http.Request) {
+func (iv *Invitations) extView(r *http.Request, _ serve.None) (extView, error) {
 	c, err := iv.extCopy(r)
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return extView{}, err
 	}
-	m := iv.s.Model()
-	g := c.group
+	m, g := c.m, c.group
 	now := time.Now()
 	guests, err := m.guestsMayInvite(r.Context(), g, c.person, now)
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return extView{}, err
 	}
 	base := "/open/ext/" + r.PathValue("token")
 	view := m.eventView(g, now, func(part string) string { return base + "/picture/" + part }, func(p store.Row) string {
@@ -207,7 +220,7 @@ func (iv *Invitations) extView(w http.ResponseWriter, r *http.Request) {
 	view.Questions, view.Replies, view.FamilyGroup = m.extQuestions(g, c.person)
 	view.Notes = m.notesFor(g, c.person)
 	if g["flyer"] != "" {
-		view.Flyer = "/open/ext/" + r.PathValue("token") + "/flyer"
+		view.Flyer = base + "/flyer"
 	}
 	for _, p := range m.householdOnList(g, c.person)[1:] {
 		view.Family = append(view.Family, extPerson{Key: p, Name: m.nameOf(p), Answer: m.answerOf(g, p), Kid: m.isKid(p)})
@@ -215,8 +228,8 @@ func (iv *Invitations) extView(w http.ResponseWriter, r *http.Request) {
 	for _, p := range m.broughtGuests(g, c.person) {
 		view.Brought = append(view.Brought, extPerson{Key: p, Name: m.nameOf(p), Answer: m.answerOf(g, p), Kid: m.isKid(p)})
 	}
-	iv.noteOpened(r.Context(), m, g, c.person)
-	serve.Write(w, r, http.StatusOK, view)
+	iv.noteOpened(r.Context(), c)
+	return view, nil
 }
 
 type extPage struct {
@@ -235,19 +248,11 @@ func (m *Model) invitePages(g store.Row) []store.Row {
 
 func (iv *Invitations) extPagePicture(w http.ResponseWriter, r *http.Request) {
 	c, err := iv.extCopy(r)
-	page, ok := iv.s.Model().Table("INVITE_PAGE").Get(r.PathValue("page"))
-	if err != nil || !ok || page["group"] != c.group["id"] || page["picture"] == "" {
-		http.NotFound(w, r)
-		return
-	}
-	raw, kind, err := iv.s.Model().contentBytes(r.Context(), iv.pics.bucket, page["picture"])
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Type", kind)
-	w.Header().Set("Content-Security-Policy", "sandbox")
-	w.Write(raw)
+	iv.outsidePagePicture(w, r, c.m, c.group)
 }
 
 func (m *Model) eventView(g store.Row, now time.Time, picture func(part string) string, pagePicture func(page store.Row) string) extView {
@@ -284,16 +289,9 @@ type previewAsk struct {
 }
 
 func (iv *Invitations) previewInvitation(ctx context.Context, m *Model, env Env, actor access.Actor, ask previewAsk) (extView, error) {
-	g, err := m.guestList(ctx, env, ask.Group)
+	g, err := m.hostedList(ctx, env, ask.Group, "only the hosts preview their invitation")
 	if err != nil {
 		return extView{}, err
-	}
-	runs, err := m.passes(ctx, env, "GROUP", g["id"], "(runs_list @row)")
-	if err != nil {
-		return extView{}, err
-	}
-	if !runs {
-		return extView{}, access.Forbidden("only the hosts preview their invitation")
 	}
 	view := m.eventView(g, env.Now, func(part string) string {
 		return "/api/blob/" + g["id"] + "/" + part + "_picture?c=" + g[part+"_picture"]
@@ -334,90 +332,73 @@ func (m *Model) hasKids(g store.Row, questions []extQuestion) bool {
 	return false
 }
 
-func (iv *Invitations) noteOpened(ctx context.Context, m *Model, g store.Row, person string) {
+func (iv *Invitations) noteOpened(ctx context.Context, c extCopy) {
 	at := stamp(time.Now())
-	edit := Edit{Insert: "MEMBER", Row: map[string]any{"group": g["id"], "person": person, "opened": at}}
-	if row, ok := m.Table("MEMBER").Find(g["id"], person); ok {
+	edit := Edit{Insert: "MEMBER", Row: map[string]any{"group": c.group["id"], "person": c.person, "opened": at}}
+	if row, ok := c.m.Table("MEMBER").Find(c.group["id"], c.person); ok {
 		if row["opened"] != "" {
 			return
 		}
 		edit = Edit{Set: row["id"], Cells: map[string]any{"opened": at}}
 	}
-	if _, err := iv.write(ctx, access.Actor{Email: m.addressOf(person)}, []Edit{edit}); err != nil {
-		slog.ErrorContext(ctx, "invitations: opened not noted", "group", g["id"], "person", person, "error", err)
+	if _, err := iv.write(ctx, c.actor(), []Edit{edit}); err != nil {
+		slog.ErrorContext(ctx, "invitations: opened not noted", "group", c.group["id"], "person", c.person, "error", err)
 	}
 }
 
-func (iv *Invitations) extAnswer(w http.ResponseWriter, r *http.Request) {
-	c, err := iv.extAnswering(r)
-	if err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	var body struct {
-		Answer string `json:"answer"`
-		Key    string `json:"key"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, queryLimit)).Decode(&body); err != nil {
-		serve.Error(w, r, access.Invalid("send {\"answer\": \"yes\"}: %v", err))
-		return
-	}
-	if body.Answer != "" && answerColumn(c.group, body.Answer) == "" {
-		serve.Error(w, r, access.Invalid("an answer is yes, no, maybe when offered, or blank, not %q", body.Answer))
-		return
-	}
-	m := iv.s.Model()
-	subject := c.person
-	if body.Key != "" && body.Key != c.person {
-		if !slices.Contains(m.householdOnList(c.group, c.person), body.Key) && !slices.Contains(m.broughtGuests(c.group, c.person), body.Key) {
-			serve.Error(w, r, access.Forbidden("you answer for yourself, your family and your guests"))
-			return
-		}
-		subject = body.Key
-	}
-	edits := append(answerGroupEdits(c.group), m.answerEdits(c.group, subject, body.Answer, c.person, time.Now())...)
-	if _, err := iv.write(r.Context(), access.Actor{Email: m.addressOf(c.person)}, edits); err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	slog.InfoContext(r.Context(), "invitations: answered from outside", "person", c.person, "for", subject, "group", c.group["id"], "answer", body.Answer)
-	w.WriteHeader(http.StatusNoContent)
+type extAnswerAsk struct {
+	Answer string `json:"answer"`
+	Key    string `json:"key"`
 }
 
-func (iv *Invitations) extGuest(w http.ResponseWriter, r *http.Request) {
+func (iv *Invitations) extAnswer(r *http.Request, ask extAnswerAsk) (serve.None, error) {
+	none := serve.None{}
 	c, err := iv.extAnswering(r)
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return none, err
 	}
-	may, err := iv.s.Model().guestsMayInvite(r.Context(), c.group, c.person, time.Now())
+	if ask.Answer != "" && answerColumn(c.group, ask.Answer) == "" {
+		return none, access.Invalid("an answer is yes, no, maybe when offered, or blank, not %q", ask.Answer)
+	}
+	subject := cmp.Or(ask.Key, c.person)
+	if !slices.Contains(c.m.answersFor(c.group, c.person), subject) {
+		return none, access.Forbidden("you answer for yourself, your family and your guests")
+	}
+	edits := append(answerGroupEdits(c.group), c.m.answerEdits(c.group, subject, ask.Answer, c.person, time.Now())...)
+	if _, err := iv.write(r.Context(), c.actor(), edits); err != nil {
+		return none, err
+	}
+	slog.InfoContext(r.Context(), "invitations: answered from outside", "person", c.person, "for", subject, "group", c.group["id"], "answer", ask.Answer)
+	return none, nil
+}
+
+type extGuestAsk struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+	Child bool   `json:"child"`
+}
+
+func (iv *Invitations) extGuest(r *http.Request, ask extGuestAsk) (serve.None, error) {
+	none := serve.None{}
+	c, err := iv.extAnswering(r)
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return none, err
+	}
+	m := c.m
+	may, err := m.guestsMayInvite(r.Context(), c.group, c.person, time.Now())
+	if err != nil {
+		return none, err
 	}
 	if !may {
-		serve.Error(w, r, access.Forbidden("the hosts add the guests to this one"))
-		return
+		return none, access.Forbidden("the hosts add the guests to this one")
 	}
-	var body struct {
-		Name  string `json:"name"`
-		Email string `json:"email"`
-		Child bool   `json:"child"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, queryLimit)).Decode(&body); err != nil {
-		serve.Error(w, r, access.Invalid("send {\"name\": \"…\", \"email\": \"…\", \"child\": false}: %v", err))
-		return
-	}
-	m := iv.s.Model()
-	name := strings.Join(strings.Fields(body.Name), " ")
-	address := mail.Normalize(body.Email)
+	name := strings.Join(strings.Fields(ask.Name), " ")
+	address := mail.Normalize(ask.Email)
 	if name == "" {
-		serve.Error(w, r, access.Invalid("a guest needs a name"))
-		return
+		return none, access.Invalid("a guest needs a name")
 	}
 	if address != "" && !mail.IsAddress(address) {
-		serve.Error(w, r, access.Invalid("%q is not an address", body.Email))
-		return
+		return none, access.Invalid("%q is not an address", ask.Email)
 	}
 	at := time.Now()
 	edits := []Edit{}
@@ -428,18 +409,16 @@ func (iv *Invitations) extGuest(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if guest == "" {
-		edits = guestPersonEdits("guest", name, address, body.Child)
+		edits = guestPersonEdits("guest", name, address, ask.Child)
 		guest = "@guest"
 	} else if m.onList(c.group, guest) {
-		w.WriteHeader(http.StatusNoContent)
-		return
+		return none, nil
 	}
 	join := guestMembership(c.group, c.person, Edit{Insert: "MEMBER", Row: map[string]any{"group": c.group["id"], "person": guest, "member": "yes", "guest_of": c.person, "added_by": c.person, "added": stamp(at)}})
 	if row, ok := m.Table("MEMBER").Find(c.group["id"], guest); ok && c.group["kind"] == "activity" {
 		ownGuest := row["guest_of"] == c.person
 		if row["member"] == "excluded" || row["invited"] == "excluded" && !ownGuest {
-			serve.Error(w, r, access.Forbidden("the hosts kept this person off the guest list"))
-			return
+			return none, access.Forbidden("the hosts kept this person off the guest list")
 		}
 		join.Set, join.Insert, join.Cells, join.Row = row["id"], "", join.Row, nil
 		delete(join.Cells, "group")
@@ -447,63 +426,52 @@ func (iv *Invitations) extGuest(w http.ResponseWriter, r *http.Request) {
 	}
 	if row, ok := m.Table("MEMBER").Find(c.group["id"], guest); ok && c.group["kind"] != "activity" {
 		if row["member"] == "excluded" || row["member"] == "cancelled" && row["guest_of"] != c.person {
-			serve.Error(w, r, access.Forbidden("the hosts kept this person off the guest list"))
-			return
+			return none, access.Forbidden("the hosts kept this person off the guest list")
 		}
 		if row["member"] == "cancelled" {
 			join = guestMembership(c.group, c.person, Edit{Set: row["id"], Cells: map[string]any{"member": "yes"}})
 		}
 	}
 	edits = append(edits, join)
-	actor := access.Actor{Email: m.addressOf(c.person)}
 	sending := []string{}
 	if address != "" && m.copiesOf(c.group["id"])[guest] == nil {
 		edits = append(edits, invitationEdits(c.group["id"], c.person, "invitation", []string{guest}, at)...)
 		sending = append(sending, guest)
 	}
-	_, err = iv.writeGuests(r.Context(), actor, edits, c.group["id"], c.person, sending, nil, len(sending))
+	_, err = iv.writeGuests(r.Context(), c.actor(), edits, c.group["id"], c.person, sending, nil, len(sending))
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return none, err
 	}
 	slog.InfoContext(r.Context(), "invitations: guest brought from outside", "person", c.person, "group", c.group["id"])
-	w.WriteHeader(http.StatusNoContent)
+	return none, nil
 }
 
-func (iv *Invitations) extRemoveGuest(w http.ResponseWriter, r *http.Request) {
+type extRemoveGuestAsk struct {
+	Key string `json:"key"`
+}
+
+func (iv *Invitations) extRemoveGuest(r *http.Request, ask extRemoveGuestAsk) (serve.None, error) {
 	c, err := iv.extAnswering(r)
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return serve.None{}, err
 	}
-	var body struct {
-		Key string `json:"key"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, queryLimit)).Decode(&body); err != nil {
-		serve.Error(w, r, access.Invalid("send {\"key\": \"…\"}: %v", err))
-		return
-	}
-	_, err = iv.s.Transact(r.Context(), access.Actor{Email: iv.s.Model().addressOf(c.person)}, func(tx *store.Tx[Model]) error {
+	_, err = iv.s.Transact(r.Context(), c.actor(), func(tx *store.Tx[Model]) error {
 		m := iv.s.In(tx)
 		recipient, g, ok := m.invitedGroup(r.PathValue("token"))
 		if !ok {
 			return access.Missing("no invitation")
 		}
-		row, ok := m.Table("MEMBER").Find(g["id"], body.Key)
+		row, ok := m.Table("MEMBER").Find(g["id"], ask.Key)
 		if !ok || row["guest_of"] != recipient["person"] {
-			return access.Missing("no guest of yours %s", body.Key)
+			return access.Missing("no guest of yours %s", ask.Key)
 		}
-		if _, err := stageEdits(iv.s, tx, serverEnv(invitationsJob, time.Now()), m.clearAnswerEdits(g, body.Key), "remove guest answers"); err != nil {
+		if _, err := stageEdits(iv.s, tx, serverEnv(invitationsJob, time.Now()), m.clearAnswerEdits(g, ask.Key), "remove guest answers"); err != nil {
 			return err
 		}
-		_, err := stageGuestRemoval(iv.s, tx, Env{Viewer: recipient["person"], Now: time.Now()}, g, body.Key)
+		_, err := stageGuestRemoval(iv.s, tx, Env{Viewer: recipient["person"], Now: time.Now()}, g, ask.Key)
 		return err
 	})
-	if err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	return serve.None{}, err
 }
 
 func (iv *Invitations) replyTag(recipients string) (string, bool) {

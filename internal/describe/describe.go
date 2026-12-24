@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"sort"
 	"strings"
 	"time"
@@ -82,7 +81,6 @@ func (d *Describer) Charity(ctx context.Context, actor, name, link string) (Info
 	}, &out); err != nil {
 		return Info{}, err
 	}
-	slog.InfoContext(ctx, "described charity", "name", name)
 	out.Sentence, out.DonationLink = strings.TrimSpace(out.Sentence), strings.TrimSpace(out.DonationLink)
 	if strings.EqualFold(out.Sentence, "unknown") {
 		out.Sentence = ""
@@ -94,6 +92,44 @@ func (d *Describer) Charity(ctx context.Context, actor, name, link string) (Info
 		out.DonationLink = link
 	}
 	return out, nil
+}
+
+type factSheet struct {
+	strings.Builder
+}
+
+func (s *factSheet) line(label, value string) {
+	if value = strings.TrimSpace(value); value != "" {
+		fmt.Fprintf(s, "%s: %s\n", label, value)
+	}
+}
+
+func (d *Describer) write(ctx context.Context, actor, system, wanted, prompt string) (string, error) {
+	if !d.limit.Allow(actor, time.Now()) {
+		return "", claude.ErrTooMany
+	}
+	if len(prompt) > maxPrompt {
+		return "", ErrTooLong
+	}
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	schema := map[string]any{
+		"type":                 "object",
+		"properties":           map[string]any{"description": map[string]any{"type": "string", "description": wanted}},
+		"required":             []string{"description"},
+		"additionalProperties": false,
+	}
+	var out struct {
+		Description string `json:"description"`
+	}
+	_, err := claude.JSON(ctx, d.client, anthropic.MessageNewParams{
+		Model:        claude.DescribeModel,
+		MaxTokens:    4000,
+		System:       []anthropic.TextBlockParam{{Text: system, CacheControl: anthropic.NewCacheControlEphemeralParam()}},
+		Messages:     []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock(prompt))},
+		OutputConfig: anthropic.OutputConfigParam{Effort: claude.DescribeEffort, Format: anthropic.JSONOutputFormatParam{Schema: schema}},
+	}, &out)
+	return strings.TrimSpace(out.Description), err
 }
 
 type GroupFacts struct {
@@ -116,21 +152,7 @@ Say plainly who the email list reaches and what it is for, as a parent glancing 
 
 Draw on the rules first, and on the tally to say who that comes to - a grade, a classroom, a role. Name nobody. No superlatives, no marketing language, no mention of email or of the rules themselves. One sentence, two at most; return the description alone.`
 
-var groupSchema = map[string]any{
-	"type": "object",
-	"properties": map[string]any{
-		"description": map[string]any{"type": "string", "description": "the description, one or two sentences"},
-	},
-	"required":             []string{"description"},
-	"additionalProperties": false,
-}
-
 func (d *Describer) Group(ctx context.Context, actor string, facts GroupFacts) (string, error) {
-	if !d.limit.Allow(actor, time.Now()) {
-		return "", claude.ErrTooMany
-	}
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	defer cancel()
 	prompt := &strings.Builder{}
 	fmt.Fprintf(prompt, "Title: %s\n", strings.TrimSpace(facts.Title))
 	fmt.Fprintf(prompt, "Rules:\n")
@@ -147,23 +169,7 @@ func (d *Describer) Group(ctx context.Context, actor string, facts GroupFacts) (
 	tally("By role", facts.Roles)
 	tally("Students' grades", facts.Grades)
 	tally("Students' classrooms", facts.Classrooms)
-	if prompt.Len() > maxPrompt {
-		return "", ErrTooLong
-	}
-	var out struct {
-		Description string `json:"description"`
-	}
-	if _, err := claude.JSON(ctx, d.client, anthropic.MessageNewParams{
-		Model:        claude.DescribeModel,
-		MaxTokens:    4000,
-		System:       []anthropic.TextBlockParam{{Text: groupSystem, CacheControl: anthropic.NewCacheControlEphemeralParam()}},
-		Messages:     []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock(prompt.String()))},
-		OutputConfig: anthropic.OutputConfigParam{Effort: claude.DescribeEffort, Format: anthropic.JSONOutputFormatParam{Schema: groupSchema}},
-	}, &out); err != nil {
-		return "", err
-	}
-	slog.InfoContext(ctx, "described group", "title", facts.Title)
-	return strings.TrimSpace(out.Description), nil
+	return d.write(ctx, actor, groupSystem, "the description, one or two sentences", prompt.String())
 }
 
 type ActivityFacts struct {
@@ -180,49 +186,14 @@ Rewrite the notes into a clear, warm description of a few short sentences, as a 
 
 Plain text in paragraphs; no headings, no markdown, no bullet points, no superlatives or marketing language. Return the description alone.`
 
-var activitySchema = map[string]any{
-	"type": "object",
-	"properties": map[string]any{
-		"description": map[string]any{"type": "string", "description": "the description"},
-	},
-	"required":             []string{"description"},
-	"additionalProperties": false,
-}
-
 func (d *Describer) Activity(ctx context.Context, actor string, facts ActivityFacts) (string, error) {
-	if !d.limit.Allow(actor, time.Now()) {
-		return "", claude.ErrTooMany
-	}
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	defer cancel()
-	prompt := &strings.Builder{}
-	line := func(label, value string) {
-		if value = strings.TrimSpace(value); value != "" {
-			fmt.Fprintf(prompt, "%s: %s\n", label, value)
-		}
-	}
-	line("Title", facts.Title)
-	line("Part of", facts.Parent)
-	line("Category", facts.Category)
-	line("When", facts.When)
+	prompt := &factSheet{}
+	prompt.line("Title", facts.Title)
+	prompt.line("Part of", facts.Parent)
+	prompt.line("Category", facts.Category)
+	prompt.line("When", facts.When)
 	fmt.Fprintf(prompt, "Current description:\n%s\n", strings.TrimSpace(facts.Notes))
-	if prompt.Len() > maxPrompt {
-		return "", ErrTooLong
-	}
-	var out struct {
-		Description string `json:"description"`
-	}
-	if _, err := claude.JSON(ctx, d.client, anthropic.MessageNewParams{
-		Model:        claude.DescribeModel,
-		MaxTokens:    4000,
-		System:       []anthropic.TextBlockParam{{Text: activitySystem, CacheControl: anthropic.NewCacheControlEphemeralParam()}},
-		Messages:     []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock(prompt.String()))},
-		OutputConfig: anthropic.OutputConfigParam{Effort: claude.DescribeEffort, Format: anthropic.JSONOutputFormatParam{Schema: activitySchema}},
-	}, &out); err != nil {
-		return "", err
-	}
-	slog.InfoContext(ctx, "described activity", "title", facts.Title)
-	return strings.TrimSpace(out.Description), nil
+	return d.write(ctx, actor, activitySystem, "the description", prompt.String())
 }
 
 type InvitationFacts struct {
@@ -268,54 +239,29 @@ Write to the families, warmly and clearly. Keep every fact, time, name, request 
 Markdown is allowed: **bold**, *italic*, lists starting with "- " or "1. ", headings starting with "## ", and [words](links) the notes give. Keep every heading already in the notes. Keep, unchanged and where they are, every line starting "> [!button]" (a button, whose words and address must stay exactly as written), and every callout starting "> [!note]", "> [!tip]", "> [!important]", "> [!warning]" or "> [!caution]" with the ">" lines under it. Keep every line starting "> [!addon]" or "> [!ticket]" unchanged and where it is. No emoji beyond those already in the notes. Return the page alone.`
 
 func (d *Describer) Invitation(ctx context.Context, actor string, facts InvitationFacts) (string, error) {
-	if !d.limit.Allow(actor, time.Now()) {
-		return "", claude.ErrTooMany
-	}
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	defer cancel()
-	prompt := &strings.Builder{}
-	line := func(label, value string) {
-		if value = strings.TrimSpace(value); value != "" {
-			fmt.Fprintf(prompt, "%s: %s\n", label, value)
-		}
-	}
-	line("Title", facts.Title)
-	line("Subtitle", facts.Subtitle)
-	line("When", facts.When)
-	line("Where", facts.Where)
-	line("Hosted by", facts.Hosts)
-	line("The design's line above the title", facts.Kicker)
+	prompt := &factSheet{}
+	prompt.line("Title", facts.Title)
+	prompt.line("Subtitle", facts.Subtitle)
+	prompt.line("When", facts.When)
+	prompt.line("Where", facts.Where)
+	prompt.line("Hosted by", facts.Hosts)
+	prompt.line("The design's line above the title", facts.Kicker)
 	system, current := invitationSystem, "Current summary"
 	switch facts.Kind {
 	case "page":
 		system, current = pageSystem, "Current text of the page"
-		line("The page's title", facts.Heading)
+		prompt.line("The page's title", facts.Heading)
 	case "mail":
 		system, current = mailSystem, "Current message"
-		line("The email", facts.Heading)
+		prompt.line("The email", facts.Heading)
 	case "party":
 		system, current = partySystem, "Current description"
 	case "celebration_page":
 		system, current = celebrationPageSystem, "Current text of the page"
-		line("The page's title", facts.Heading)
+		prompt.line("The page's title", facts.Heading)
 	}
 	fmt.Fprintf(prompt, "%s:\n%s\n", current, strings.TrimSpace(facts.Notes))
-	if prompt.Len() > maxPrompt {
-		return "", ErrTooLong
-	}
-	var out struct {
-		Description string `json:"description"`
-	}
-	if _, err := claude.JSON(ctx, d.client, anthropic.MessageNewParams{
-		Model:        claude.DescribeModel,
-		MaxTokens:    4000,
-		System:       []anthropic.TextBlockParam{{Text: system, CacheControl: anthropic.NewCacheControlEphemeralParam()}},
-		Messages:     []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock(prompt.String()))},
-		OutputConfig: anthropic.OutputConfigParam{Effort: claude.DescribeEffort, Format: anthropic.JSONOutputFormatParam{Schema: activitySchema}},
-	}, &out); err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(out.Description), nil
+	return d.write(ctx, actor, system, "the description", prompt.String())
 }
 
 func tallyWords(counts map[string]int) string {

@@ -70,15 +70,11 @@ func (m *Model) messageAccess(ctx context.Context, env Env, id string) (messageA
 	if !ok || !groupOpen(group) {
 		return messageAccess{}, nil
 	}
-	query, err := Parse(`(from GROUP @g (where (= id ` + strconv.Quote(id) + `) (runs_list @g)) (columns id))`)
-	if err != nil {
-		return messageAccess{}, err
-	}
-	result := m.Run(ctx, query, env)
+	runs, err := m.runsList(ctx, env, id)
 	return messageAccess{
-		manager: m.runsGroup(id, env.Viewer) || len(result.IDs) != 0,
+		manager: m.runsGroup(id, env.Viewer) || runs,
 		member:  m.effectivelyIn(id, env.Viewer),
-	}, result.Err
+	}, err
 }
 
 func registerMessages(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) {

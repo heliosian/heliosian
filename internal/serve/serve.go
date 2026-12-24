@@ -64,6 +64,13 @@ func JSON[In, Out any](h func(r *http.Request, in In) (Out, error)) http.Handler
 	}
 }
 
+func NoStore(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		h(w, r)
+	}
+}
+
 func Decode(w http.ResponseWriter, r *http.Request, into any) bool {
 	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, bodyLimit)).Decode(into)
 	if err == nil {

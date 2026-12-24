@@ -2,7 +2,6 @@ package db
 
 import (
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -44,24 +43,9 @@ type seatOrder struct {
 }
 
 func (iv *Invitations) RegisterSeatRSVP(mux *http.ServeMux, accounts *auth.Auth) {
-	iv.seats = accounts
+	iv.accounts = accounts
 	const path = "/open/invitation/{key}/seat-rsvp"
-	mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
-		m := iv.s.Model()
-		g, ok := m.publicInvitation(r.PathValue("key"))
-		if !ok || g["rsvp_style"] != "party" {
-			serve.Error(w, r, access.Missing("this invitation does not take party-size RSVPs"))
-			return
-		}
-		w.Header().Set("Cache-Control", "no-store")
-		account := accounts.InvitationAccount(r, g["id"])
-		person, err := m.seatAccountPerson(account)
-		if err != nil {
-			serve.Error(w, r, err)
-			return
-		}
-		serve.Write(w, r, http.StatusOK, m.seatRSVP(g, account, person["id"], accounts.InvitationClient()))
-	})
+	mux.HandleFunc("GET "+path, serve.NoStore(serve.JSON(iv.seats)))
 	mux.HandleFunc("POST "+path+"/sign-in", func(w http.ResponseWriter, r *http.Request) {
 		g, ok := iv.s.Model().publicInvitation(r.PathValue("key"))
 		if !ok || g["rsvp_style"] != "party" {
@@ -70,9 +54,21 @@ func (iv *Invitations) RegisterSeatRSVP(mux *http.ServeMux, accounts *auth.Auth)
 		}
 		accounts.SignInInvitation(w, r, g["id"])
 	})
-	mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
-		iv.submitSeats(w, r, accounts)
-	})
+	mux.HandleFunc("POST "+path, serve.JSON(iv.submitSeats))
+}
+
+func (iv *Invitations) seats(r *http.Request, _ serve.None) (seatRSVP, error) {
+	m := iv.s.Model()
+	g, ok := m.publicInvitation(r.PathValue("key"))
+	if !ok || g["rsvp_style"] != "party" {
+		return seatRSVP{}, access.Missing("this invitation does not take party-size RSVPs")
+	}
+	account := iv.accounts.InvitationAccount(r, g["id"])
+	person, err := m.seatAccountPerson(account)
+	if err != nil {
+		return seatRSVP{}, err
+	}
+	return m.seatRSVP(g, account, person["id"], iv.accounts.InvitationClient()), nil
 }
 
 func (m *Model) seatInvitation(key string, now time.Time) (store.Row, error) {
@@ -211,27 +207,22 @@ func (m *Model) seatDonationOptions(g store.Row) *seatDonation {
 	return &seatDonation{Name: item["name"], About: item["description"], Default: price, Amounts: presets}
 }
 
-func (iv *Invitations) submitSeats(w http.ResponseWriter, r *http.Request, accounts *auth.Auth) {
+func (iv *Invitations) submitSeats(r *http.Request, order seatOrder) (ticketsBought, error) {
 	now := time.Now()
 	m := iv.s.Model()
 	g, err := m.seatInvitation(r.PathValue("key"), now)
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return ticketsBought{}, err
 	}
-	account := accounts.InvitationAccount(r, g["id"])
+	account := iv.accounts.InvitationAccount(r, g["id"])
 	if account.ReadOnly {
-		serve.Error(w, r, access.Forbidden("RSVP is read-only in Spoof Mode"))
-		return
+		return ticketsBought{}, access.Forbidden("RSVP is read-only in Spoof Mode")
 	}
 	if account.Subject == "" {
-		http.Error(w, "sign in to RSVP", http.StatusUnauthorized)
-		return
+		return ticketsBought{}, access.Refuse(http.StatusUnauthorized, "sign in to RSVP")
 	}
-	var order seatOrder
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, queryLimit)).Decode(&order); err != nil || order.Seats == nil || *order.Seats < 0 || *order.Seats > seatLimit || order.Donation < 0 || order.Donation > 100_000_000 {
-		serve.Error(w, r, access.Invalid("choose between 0 and %d seats and a donation amount", seatLimit))
-		return
+	if order.Seats == nil || *order.Seats < 0 || *order.Seats > seatLimit || order.Donation < 0 || order.Donation > 100_000_000 {
+		return ticketsBought{}, access.Invalid("choose between 0 and %d seats and a donation amount", seatLimit)
 	}
 	ask := visitorAnswerAsk{Answer: "yes", seats: order.Seats, donation: order.Donation, account: account}
 	if *order.Seats == 0 {
@@ -239,19 +230,13 @@ func (iv *Invitations) submitSeats(w http.ResponseWriter, r *http.Request, accou
 	}
 	visitor := visitorOrder{Name: account.Name, Email: account.Email, People: []string{account.Name}}
 	address, err := visitor.checked()
-	if err == nil {
-		err = iv.limits.check(address, g, now)
-	}
 	if err != nil {
-		serve.Error(w, r, err)
-		return
+		return ticketsBought{}, err
 	}
-	bought, err := iv.visitorAnswer(r, g["id"], address, ask, visitor.People, now)
-	if err != nil {
-		serve.Error(w, r, err)
-		return
+	if err := iv.limits.check(address, g, now); err != nil {
+		return ticketsBought{}, err
 	}
-	serve.Write(w, r, http.StatusOK, bought)
+	return iv.visitorAnswer(r.Context(), g["id"], address, ask, visitor.People, now)
 }
 
 func (m *Model) checkSeatRSVPChange(c Change) error {
