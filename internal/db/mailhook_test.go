@@ -72,7 +72,7 @@ func TestOnlyTheCommunitysBroadcastsAreFiled(t *testing.T) {
 }
 
 func TestVouchTakesTheForwardingMailboxsSealedResults(t *testing.T) {
-	const mailgun = "Authentication-Results: mxa.mailgun.org; dkim=fail; spf=pass smtp.mailfrom=\"parent+caf_=ask@heliosschool.org\"; arc="
+	const mailgun = "Authentication-Results: mxa.mailgun.org; dkim=fail; spf=pass smtp.mailfrom=\"parent+caf_=ask@heliosschool.org\"; dmarc=fail header.from=elsewhere.example; arc="
 	sealed := func(results string) string {
 		return "ARC-Seal: i=1; a=rsa-sha256; cv=none; d=google.com; s=arc-20260327; b=abc\r\n" +
 			"ARC-Authentication-Results: i=1; mx.google.com; " + results + "\r\n"

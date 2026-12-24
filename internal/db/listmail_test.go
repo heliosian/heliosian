@@ -196,6 +196,7 @@ func TestPostsTheListDoesNotTakeAreDropped(t *testing.T) {
 		"auto-submitted":   {"Auto-Submitted: auto-replied\r\n" + loopPost("Rowan Ashdown <rowan.ashdown@example.org>", "a@example.org", "Accepted: Picnic", ""), "auto-submitted mail", false},
 		"looped":           {"X-Helios-Loop: hummingbirds-parents\r\n" + loopPost("Rowan Ashdown <rowan.ashdown@example.org>", "b@example.org", "Again", ""), "already sent through Helios Loop", false},
 		"unauthenticated":  {strings.Replace(loopPost("Stranger <stranger@example.net>", "c@example.org", "Hi", ""), "dmarc=pass", "dmarc=fail", 1), "", false},
+		"a forged result":  {strings.Replace(loopPost("Rowan Ashdown <rowan.ashdown@example.org>", "f@example.org", "School is closed", ""), "dmarc=pass header.from=example.org", `spf=pass smtp.mailfrom="\"a; dkim=pass header.d=example.org b\"@stranger.example"; dmarc=fail header.from=example.org`, 1), "the sender's address passed neither SPF nor DKIM", false},
 		"not a member":     {loopPost("Stranger <stranger@example.net>", "d@example.org", "Buy now", ""), "only the people on it and its managers may post", true},
 		"a staff outsider": {loopPost("Maya Lindqvist <maya.lindqvist@example.org>", "e@example.org", "Hi all", ""), "only the people on it and its managers may post", true},
 	} {

@@ -3,6 +3,7 @@ package mail
 import (
 	"bytes"
 	netmail "net/mail"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -109,7 +110,10 @@ func Authenticated(lines []HeaderLine) string {
 }
 
 func mailgunResults(lines []HeaderLine) (string, bool) {
-	id, results, _ := strings.Cut(uncommented(Header(lines, "authentication-results")), ";")
+	value := Header(lines, "authentication-results")
+	id, _, _ := strings.Cut(uncommented(value), ";")
+	before, spf := trusted(value)
+	_, results, _ := strings.Cut(before+spf, ";")
 	return results, strings.HasSuffix(strings.ToLower(strings.TrimSpace(id)), ".mailgun.org")
 }
 
@@ -148,7 +152,9 @@ func passes(results, from string) (passed, arc bool) {
 			if _, domain, ok := strings.Cut(value, "@"); ok {
 				value = domain
 			}
-			props[name] = value
+			if _, repeated := props[name]; !repeated {
+				props[name] = value
+			}
 		}
 		switch {
 		case fields[0] == "arc=pass":
@@ -182,10 +188,20 @@ func sealedResults(lines []HeaderLine) string {
 		if l.Name() != "arc-authentication-results" {
 			continue
 		}
-		instance, rest, _ := strings.Cut(uncommented(l.Value()), ";")
+		instance, _, _ := strings.Cut(uncommented(l.Value()), ";")
 		if arcTags(instance)["i"] != strconv.Itoa(newest) {
 			continue
 		}
+		// Google repeats an identity the sender chose in its dkim results, then writes one spf result, and passes reads
+		// none of the dkim ones. A second spf result is the sender's, whichever it is.
+		if len(spfStart.FindAllStringIndex(l.Value(), 2)) > 1 {
+			return ""
+		}
+		before, spf := trusted(l.Value())
+		if spf != "" {
+			return spf
+		}
+		_, rest, _ := strings.Cut(before, ";")
 		_, results, _ := strings.Cut(rest, ";")
 		return results
 	}
@@ -206,6 +222,46 @@ func aligned(domain, from string) bool {
 		return false
 	}
 	return domain == from || strings.HasSuffix(from, "."+domain) || strings.HasSuffix(domain, "."+from)
+}
+
+// The sender chooses the address and greeting the spf results repeat, after the dkim results and before any dmarc one. Every
+// quote, comment and semicolon there has to be the service's own, or the sender could have written results into it.
+const (
+	plainWord  = "[!#-'*-:<-?A-~]+"
+	plainNotes = `(\s+\([^()";]*\))?`
+)
+
+var (
+	spfStart   = regexp.MustCompile(`(?i);\s*spf=`)
+	dmarcStart = regexp.MustCompile(`(?i);\s*dmarc=`)
+	spfResults = regexp.MustCompile(`(?i)^;\s*spf=\w+` + plainNotes + `\s+smtp\.mailfrom=` + quotedOrNot(plainWord+"@"+plainWord) +
+		`(\s*;\s*spf=\w+` + plainNotes + `\s+smtp\.helo=` + quotedOrNot(plainWord) + `)?\s*$`)
+)
+
+func quotedOrNot(value string) string {
+	return `("` + value + `"|` + value + `)`
+}
+
+// trusted answers a results header in two pieces, up to the spf results and from them on, both blank when the sender may
+// have written in it. Its callers read the pieces as they are: looking for spf again could find what was never checked.
+func trusted(value string) (before, spf string) {
+	start := spfStart.FindStringIndex(value)
+	if start == nil {
+		return uncommented(value), ""
+	}
+	before, spf = value[:start[0]], value[start[0]:]
+	chosen := spf
+	if dmarc := dmarcStart.FindAllStringIndex(value, -1); len(dmarc) > 0 {
+		end := dmarc[len(dmarc)-1][0]
+		if end < start[0] {
+			return "", ""
+		}
+		chosen = value[start[0]:end]
+	}
+	if !spfResults.MatchString(chosen) {
+		return "", ""
+	}
+	return uncommented(before), uncommented(spf)
 }
 
 func uncommented(s string) string {

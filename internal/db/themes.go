@@ -364,6 +364,7 @@ func (a *InvitationArt) themePicture(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", mimeType)
+	w.Header().Add("Content-Security-Policy", "sandbox")
 	w.Header().Set("Cache-Control", "no-cache")
 	if r.URL.Query().Get("c") == themePictureToken(a.pics.s.Model(), row) {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")

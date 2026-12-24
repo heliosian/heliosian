@@ -43,6 +43,7 @@ type Column struct {
 	Generated    bool
 	RetainOnHide bool
 	Private      bool
+	Made         bool
 	Description  string
 }
 
@@ -164,6 +165,11 @@ func (c Column) private() Column {
 	return c
 }
 
+func (c Column) made() Column {
+	c.Made = true
+	return c
+}
+
 func (c Column) retainOnHide() Column {
 	c.RetainOnHide = true
 	return c
@@ -235,7 +241,7 @@ var Tables = []Table{
 				v("hidden", "Veracross hides it")).about("Veracross's own privacy setting for the address, already applied to the export; kept only to explain it on the profile."),
 			col("pronouns", Text).about("Their pronouns, as they write them."),
 			ref("pronunciation_original", "CONTENT").private().about("The recording of how their name is said, as uploaded."),
-			ref("pronunciation", "CONTENT").about("The recording of how their name is said, as an AAC M4A, mono, 48 kHz, 64 kbps. Made by the server; blanked when the original changes."),
+			ref("pronunciation", "CONTENT").made().about("The recording of how their name is said, as an AAC M4A, mono, 48 kHz, 64 kbps. Made by the server; blanked when the original changes."),
 			col("facts", Text).about("Their about-me words on the profile."),
 			col("facts_updated", Date).about("When their about-me words last changed."),
 			col("photo_updated", Date).about("When their picture last changed."),
@@ -285,15 +291,15 @@ var Tables = []Table{
 			ref("highlight", "GROUP").about("The event it is a highlight of, shown on the event's Photos page and never as the event's own picture."),
 			col("order", Order).about("Its place among the person's or group's pictures, the first shown, or among the event's highlights."),
 			ref("original", "CONTENT").required().private().about("The picture as uploaded, which can carry location and face tags."),
-			ref("reencode", "CONTENT").about("The original turned upright, its tags dropped, as a JPEG at most 2048 pixels on its long side. Made by the server."),
+			ref("reencode", "CONTENT").made().about("The original turned upright, its tags dropped, as a JPEG at most 2048 pixels on its long side. Made by the server."),
 			col("crop_left", Int).about("The crop box's left edge, in pixels of the re-encode."),
 			col("crop_top", Int).about("The crop box's top edge, in pixels of the re-encode."),
 			col("crop_width", Int).about("The crop box's width, in pixels of the re-encode."),
 			col("crop_height", Int).about("The crop box's height, in pixels of the re-encode."),
-			ref("crop", "CONTENT").about("The re-encode cut to the box. Made by the server."),
-			ref("thumbnail", "CONTENT").about("A small copy of the image. Made by the server."),
+			ref("crop", "CONTENT").made().about("The re-encode cut to the box. Made by the server."),
+			ref("thumbnail", "CONTENT").made().about("A small copy of the image. Made by the server."),
 			{Name: "image", Kind: Ref, Target: "CONTENT", Generated: true, Description: "The picture to show: the crop, else the re-encode."},
-			col("ready", Bool).about("The made pictures match the current original and box. Set by the server; cleared when either changes."),
+			col("ready", Bool).made().about("The made pictures match the current original and box. Set by the server; cleared when either changes."),
 		},
 	},
 	{
@@ -403,11 +409,11 @@ var Tables = []Table{
 			col("description", Text).about("What it is, in words. A category's is what the calendar classifier reads."),
 			col("color", Text).about("A classroom's or grade's color."),
 			ref("flyer_original", "CONTENT").private().about("A poster as uploaded, which can carry location tags."),
-			ref("flyer", "CONTENT").about("The poster to show, whole: the original turned upright, its tags dropped, as a JPEG at most 2048 pixels on its long side. Made by the server; blanked when the original changes."),
+			ref("flyer", "CONTENT").made().about("The poster to show, whole: the original turned upright, its tags dropped, as a JPEG at most 2048 pixels on its long side. Made by the server; blanked when the original changes."),
 			ref("share_picture_original", "CONTENT").private().about("A celebration's, party's or event's own link preview picture, as uploaded, which can carry location tags."),
-			ref("share_picture", "CONTENT").about("The picture a link to a celebration, party or event shows in place of the drawn share card, cropped to fill it: the original turned upright, its tags dropped, at most 2048 pixels on its long side. Made by the server; blanked when the original changes."),
+			ref("share_picture", "CONTENT").made().about("The picture a link to a celebration, party or event shows in place of the drawn share card, cropped to fill it: the original turned upright, its tags dropped, at most 2048 pixels on its long side. Made by the server; blanked when the original changes."),
 			ref("pronunciation_original", "CONTENT").private().about("The recording of how a family's name is said, as uploaded."),
-			ref("pronunciation", "CONTENT").about("The recording of how a family's name is said, as an AAC M4A, mono, 48 kHz, 64 kbps. Made by the server; blanked when the original changes."),
+			ref("pronunciation", "CONTENT").made().about("The recording of how a family's name is said, as an AAC M4A, mono, 48 kHz, 64 kbps. Made by the server; blanked when the original changes."),
 			col("url", URL).about("A page elsewhere that it stands for, so a link is a group like any other."),
 			col("listed", Bool).about("Shown in its app's lists; a group of kind group is also shown in Who? and the pickers."),
 			col("default", Bool).about("A When category the calendar's filter starts with on."),
@@ -469,9 +475,9 @@ var Tables = []Table{
 			col("sales_closed", Bool).about("A celebration whose parties' tickets aren't on sale, or an event whose RSVP box offers nothing to buy, what is on sale still selling elsewhere: nobody buys a place at a party or joins its waitlist while its celebration has it set; or a ticket or add-on that is off sale, which only its event's hosts and whoever holds or was billed for it read. Blank, they are on sale."),
 			col("design", Text).about("An event's own changes to its Gather theme, as JSON: any of card.background, card.ink, card.accent and page.backdrop as #rrggbb colors, fonts.display and fonts.body as stacks a theme already uses, and card.words false when its card picture already carries the words. Blank keeps the theme as it is."),
 			ref("card_picture_original", "CONTENT").private().about("A picture for an event's Gather card, as uploaded, which can carry location tags."),
-			ref("card_picture", "CONTENT").about("The picture that fills an event's Gather card: the original turned upright, its tags dropped, as a JPEG at most 2048 pixels on its long side, or, for an animated GIF, the GIF kept moving, as uploaded when its long side is already at most 1280 pixels and redrawn down to that when larger, with tags other than its loop block dropped. Made by the server; blanked when the original changes."),
+			ref("card_picture", "CONTENT").made().about("The picture that fills an event's Gather card: the original turned upright, its tags dropped, as a JPEG at most 2048 pixels on its long side, or, for an animated GIF, the GIF kept moving, as uploaded when its long side is already at most 1280 pixels and redrawn down to that when larger, with tags other than its loop block dropped. Made by the server; blanked when the original changes."),
 			ref("backdrop_picture_original", "CONTENT").private().about("A picture for the page behind an event's Gather card, as uploaded, which can carry location tags."),
-			ref("backdrop_picture", "CONTENT").about("The picture that fills the page behind an event's Gather card, made from its original as card_picture is."),
+			ref("backdrop_picture", "CONTENT").made().about("The picture that fills the page behind an event's Gather card, made from its original as card_picture is."),
 			col("album", URL).about("Where every photo of an event is: a shared album elsewhere, such as Google Photos, that its Photos page links to beside its highlights; blank for none."),
 			col("priority", Bool).about("An activity the community most needs hands for, marked by an admin."),
 			col("price", Money).about("A party's or ticket's price per place, or an item's, in dollars; with pricing suggested, the amount a buyer starts from, and blank for an item of any amount."),
@@ -647,7 +653,7 @@ var Tables = []Table{
 			col("body", Text).about("What it says, in markdown."),
 			col("background", Text).about("The page's own background color, as #rrggbb; blank for the card's."),
 			ref("picture_original", "CONTENT").private().about("A picture for the page's background, as uploaded, which can carry location tags."),
-			ref("picture", "CONTENT").about("The picture that fills the page's background, made from its original as GROUP.card_picture is; blank for the card's."),
+			ref("picture", "CONTENT").made().about("The picture that fills the page's background, made from its original as GROUP.card_picture is; blank for the card's."),
 		},
 	},
 	{
@@ -726,17 +732,17 @@ var Tables = []Table{
 			col("filename", Text).about("The file name it came with."),
 			col("content_id", Text).about("A mail part's Content-ID, which its parent's HTML refers to."),
 			ref("content", "CONTENT").about("Its bytes."),
-			ref("thumbnail", "CONTENT").about("A small JPEG of its content, when that can be drawn: an image scaled down, or a page's og:image. Made by the server."),
-			col("page_count", Int).about("The number of pages in its PDF, reported by the client uploading page images."),
-			col("rendered", Moment).about("When the client finished uploading an image of every PDF page; blank while that work is incomplete."),
-			col("thumbnailed", Moment).about("When the server finished making its thumbnail, or found nothing to draw; blank while that work is still to do."),
-			ref("message", "MESSAGE").about("The mail it was filed from."),
-			col("summary", Text).about("For mail, one sentence on what it is about, as Heliosian's Inbox shows it under the subject."),
-			col("key_points", Text).about("For mail, its key points, one a line, as Heliosian's Inbox shows them."),
-			col("repeats", Text).about("For mail, each key point that repeats an earlier email's to-do, a line each: the point's number, a colon and the TODO's ID."),
-			col("classified", Text).about("For mail, the revision of the classifier that filed it under its sent_to groups, or that found it came through a list; classified again when the classifier's revision moves past it."),
-			col("digest", Text).about("For mail, the revision of the digest that wrote its summary, key points and to-dos; read again when the digest's revision moves past it."),
-			col("extracted", Moment).about("When the server finished making the nodes read out of its content; blank while that work is still to do."),
+			ref("thumbnail", "CONTENT").made().about("A small JPEG of its content, when that can be drawn: an image scaled down, or a page's og:image. Made by the server."),
+			col("page_count", Int).made().about("The number of pages in its PDF, reported by the client uploading page images."),
+			col("rendered", Moment).made().about("When the client finished uploading an image of every PDF page; blank while that work is incomplete."),
+			col("thumbnailed", Moment).made().about("When the server finished making its thumbnail, or found nothing to draw; blank while that work is still to do."),
+			ref("message", "MESSAGE").made().about("The mail it was filed from."),
+			col("summary", Text).made().about("For mail, one sentence on what it is about, as Heliosian's Inbox shows it under the subject."),
+			col("key_points", Text).made().about("For mail, its key points, one a line, as Heliosian's Inbox shows them."),
+			col("repeats", Text).made().about("For mail, each key point that repeats an earlier email's to-do, a line each: the point's number, a colon and the TODO's ID."),
+			col("classified", Text).made().about("For mail, the revision of the classifier that filed it under its sent_to groups, or that found it came through a list; classified again when the classifier's revision moves past it."),
+			col("digest", Text).made().about("For mail, the revision of the digest that wrote its summary, key points and to-dos; read again when the digest's revision moves past it."),
+			col("extracted", Moment).made().about("When the server finished making the nodes read out of its content; blank while that work is still to do."),
 			col("slug", Text).about("For a wiki page, its own part of its address in place of the one its title gives, after its parents' parts: lowercase letters, digits and single hyphens, at most 40, never shaped like an id, no two pages under the same parent the same."),
 			col("hidden", Bool).about("For a wiki page, kept out of the wiki's lists of pages for all but its author and the wiki's admins; its link still opens it."),
 			{Name: "source", Kind: Ref, Target: "DOCUMENT", Generated: true, Description: "On an extract or a split of a PDF, the document its text was read from: the nearest document above it that is not a split - an attachment, an image, a linked page, an email's body or a shared file. Blank on anything else."},
@@ -1108,7 +1114,7 @@ var Tables = []Table{
 			ref("theme", "THEME").required().about("The theme it belongs to."),
 			col("name", Text).required().about("The file name the design names it by, as uploaded."),
 			ref("original", "CONTENT").private().about("The picture as uploaded, which can carry location tags."),
-			ref("picture", "CONTENT").about("The picture as drawn: the original turned upright, its tags dropped, as a JPEG at most 2048 pixels on its long side, or an animated GIF kept moving as GROUP.card_picture is. Made by the server; blanked when the original changes."),
+			ref("picture", "CONTENT").made().about("The picture as drawn: the original turned upright, its tags dropped, as a JPEG at most 2048 pixels on its long side, or an animated GIF kept moving as GROUP.card_picture is. Made by the server; blanked when the original changes."),
 		},
 	},
 }

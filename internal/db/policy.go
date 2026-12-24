@@ -2397,6 +2397,11 @@ func (m *Model) Authorize(env Env, c Change) error {
 	}
 	r := m.newRun(env)
 	if c.New != nil && !m.superAdmin(env.Viewer) {
+		for _, col := range t.Columns {
+			if col.Made && c.New[col.Name] != "" && c.New[col.Name] != c.Old[col.Name] {
+				return access.Forbidden("only the server writes %s.%s", t.Name, col.Name)
+			}
+		}
 		if c.Table == "GROUP" || c.Table == "ALIAS" {
 			if err := m.authorizeAddress(r, c); err != nil {
 				return err

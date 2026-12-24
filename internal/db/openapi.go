@@ -100,6 +100,9 @@ func cellSchema(c Column) schema {
 		out["x-generated"] = true
 		notes = append(notes, "Generated from the row's other columns, never stored.")
 	}
+	if c.Made {
+		notes = append(notes, "Written by the server or a super admin alone.")
+	}
 	if c.Private {
 		out["x-private"] = true
 		notes = append(notes, "Private: answered in import mode alone.")
