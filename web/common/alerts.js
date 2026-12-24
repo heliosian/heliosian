@@ -387,7 +387,7 @@ function showLate(user, late, admin) {
       return {title: l.name, note, href: birthday + l.path};
     }),
     icon: '<svg viewBox="0 0 24 24">' + lateCake + '</svg>',
-    button: admin ? 'Open Process in Birthday' : 'Open My Jobs in Birthday',
+    button: admin ? 'Open Process in Staff Birthdays' : 'Open My Jobs in Staff Birthdays',
     href: badge.href,
   }));
   fitAlerts();

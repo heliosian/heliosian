@@ -30,7 +30,7 @@ function list(rows, who) {
 
 export function myPage(email) {
   const who = email ? family().find(c => c.email === email) : null;
-  const heading = who ? `${who.name}’s Activities` : 'My Activities';
+  const heading = who ? `${who.name}’s Sign Ups` : 'My Sign Ups';
   setTitle(heading);
   const rows = myRows(who ? who.email : me().email);
   const present = new Set(rows.map(r => r.act.year));

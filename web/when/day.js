@@ -80,7 +80,7 @@ function dayNote(words) {
 function timeline(date) {
   const events = eventsOn(date);
   if (!events.length) {
-    return dayNote('Nothing on the calendar for these classrooms and tags.');
+    return dayNote('Nothing on the calendar for these classrooms and categories.');
   }
   const list = el('div', 'timeline');
   for (const e of events) {

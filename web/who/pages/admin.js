@@ -183,7 +183,7 @@ function imagesPanel() {
   wrap.append(
     staffColorCard(),
     imagesCard('Classroom images & colors', 'Shown in the directory wherever a classroom is listed. A new image goes first and is the one shown.', 'classrooms'),
-    imagesCard('Grade images & colors', 'Shown in Explore by Grade and on each grade’s page. A new image goes first and is the one shown.', 'grades'),
+    imagesCard('Grade images & colors', 'Shown on the Gradebands page’s Grades tab and on each grade’s page. A new image goes first and is the one shown.', 'grades'),
   );
   return wrap;
 }

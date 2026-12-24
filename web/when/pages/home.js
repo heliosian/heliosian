@@ -74,7 +74,7 @@ function upcomingPanel(date) {
       body.append(day);
     }
     if (!any) {
-      body.append(emptyNote('Nothing ahead for these classrooms and tags.'));
+      body.append(emptyNote('Nothing ahead for these classrooms and categories.'));
     }
   };
   paint();
