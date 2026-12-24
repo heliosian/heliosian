@@ -1,6 +1,6 @@
 import {state, page, pagePath, segmentOf, editPath, historyPath, childrenOf, pageCount, hasChildren, trail, under, mine, sidesOf, body, save, remove, placePictures, splitHeader, joinHeader, setHeader, firstSentence, headerFor, listed, setHidden} from './state.js';
 import {card} from '/cardgrid.js';
-import {el, svg, link, button, toast, imageThumb} from '/elements.js';
+import {el, svg, link, button, toast, imageWide} from '/elements.js';
 import {setTitle, setSearch} from '/shell.js';
 import {navigate, load, notFound} from '/router.js';
 import {render} from '/markdown.js';
@@ -344,7 +344,7 @@ function headerEditor(query) {
   let header = '';
   const wrap = el('div', 'detail-hero wiki-header-edit');
   const draw = () => {
-    const picture = header ? imageThumb(tools.urlOf(header), '', 'detail-hero-image') : el('div', 'wiki-header-empty', 'No header image');
+    const picture = header ? imageWide(tools.urlOf(header), '', 'detail-hero-image') : el('div', 'wiki-header-empty', 'No header image');
     const save = async name => {
       header = name;
       draw();

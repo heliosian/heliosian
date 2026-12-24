@@ -1,4 +1,4 @@
-import {el, svg} from '/elements.js';
+import {el, svg, thumbnailOf} from '/elements.js';
 
 const maskedIcons = ['heliosian', 'when'];
 
@@ -37,7 +37,7 @@ export function categoryMarkOf(category) {
     return categoryMark(iconOf(category));
   }
   const img = el('img', 'icon-image');
-  img.src = category.imageUrl;
+  img.src = thumbnailOf(category.imageUrl);
   img.alt = '';
   return img;
 }

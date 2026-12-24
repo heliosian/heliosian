@@ -46,6 +46,10 @@ Last verified: bff8f634
   The server can't tell hidden from never set: Hide hosts blanks the managers group's `visible_to`, and `createInvite` (`web/gather/state.js`) leaves it blank on every new invitation.
   Decide whether new invitations show their hosts, set `visible_to` when they are made, then have `hostedBy` (`internal/db/invitemail.go`) and `eventView` (`internal/db/invitehooks.go`) leave hidden hosts out.
   Source: [Security audit](byre-app://task/tskREubeHOzcCB?server=https://byre-iso.tailcecab.ts.net)
+- Shrink large transparent theme pictures on Gather
+  A parent invited to the event with the cookie theme downloads 3.0 MB on Gather's front page, and 2.3 MB of it is one picture, `cookie-seal.png` (`THEME_PICTURE` row `tpc0m1f0FBRqnc`). The server keeps transparent pictures as PNG at up to 2,048 pixels (`ReencodePicture` in `internal/blob/blob.go`), though a seal is drawn small. Atlantis's sticker is 1.4 MB for the same reason.
+  Either make transparent theme pictures at a smaller size, or replace those two files with smaller ones. Check first how large each is drawn.
+  Source: [Audit of 61ba9fb: Performance Audit](byre-app://task/tskxEg6vMIM9IC?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Loop
 

@@ -1,6 +1,6 @@
 import {state, isAdmin, linkCategories, holdsApps} from './state.js';
 import {categoryMarkOf} from './dom.js';
-import {el, svg, toast, lazyImage} from '/elements.js';
+import {el, svg, toast, lazyImage, thumbnailOf} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {plain} from '/markdown.js';
 import {answerEvent} from '/calendar.js';
@@ -14,7 +14,7 @@ function categoryGlyph(category, className) {
 
 function artwork(link, category, imageClass, initialClass) {
   if (link.imageUrl) {
-    return lazyImage(imageClass, link.imageUrl);
+    return lazyImage(imageClass, thumbnailOf(link.imageUrl));
   }
   const mark = el('div', initialClass + ' is-icon');
   mark.append(categoryMarkOf(category));

@@ -222,7 +222,15 @@ export function thumb(person, className) {
   return imageThumb(person.photoUrl, person.name, className);
 }
 
+export function thumbnailOf(url) {
+  return url.replace(/\/image$/, '/thumbnail');
+}
+
 export function imageThumb(url, title, className) {
+  return imageWide(thumbnailOf(url || ''), title, className);
+}
+
+export function imageWide(url, title, className) {
   if (url) {
     return lazyImage('thumb ' + (className || ''), url);
   }

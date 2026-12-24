@@ -1,5 +1,5 @@
 import {openImageCrop, openPhotoLightbox} from '/crop.js';
-import {el, svg, toast, imageThumb, copyText} from '/elements.js';
+import {el, svg, toast, imageWide, copyText} from '/elements.js';
 
 function heroButton(icon, label, onClick) {
   const node = el('button', 'hero-action');
@@ -13,7 +13,7 @@ function heroButton(icon, label, onClick) {
 
 export function detailHero({imageUrl, title, path, className, stamp, extras = [], edit}) {
   const wrap = el('div', 'detail-hero');
-  const picture = imageThumb(imageUrl, title, 'detail-hero-image ' + (className || ''));
+  const picture = imageWide(imageUrl, title, 'detail-hero-image ' + (className || ''));
   const actions = el('div', 'hero-actions');
   actions.append(heroButton('share', 'Share this page', async () => {
     const url = location.origin + path;

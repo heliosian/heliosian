@@ -1,6 +1,6 @@
 import {state, linkCategories, holdsApps, inGrid, widgetGrid, widgetKey, categoryOf, fraction} from './state.js';
 import {categoryIcons, categoryMark, categoryMarkOf} from './dom.js';
-import {el, svg, toast} from '/elements.js';
+import {el, svg, toast, thumbnailOf} from '/elements.js';
 import {load} from '/router.js';
 import {imageTools} from '/images.js';
 import {createPersonPicker} from '/picker.js';
@@ -468,7 +468,7 @@ function categoryChildren(category) {
     let mark = categoryMarkOf(category);
     if (item.imageUrl) {
       mark = el('img');
-      mark.src = item.imageUrl;
+      mark.src = thumbnailOf(item.imageUrl);
       mark.alt = '';
     }
     const meta = [shownTo(item), item.url.replace(/^https?:\/\//, '')].filter(Boolean).join(' · ');

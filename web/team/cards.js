@@ -1,7 +1,7 @@
 import {state, me, family, whenParts, coChairs, shownVolunteers, descendants, canJoin, mySignUp, signUpOf, rootOf, parentOf, category} from './state.js';
 import {plain} from '/markdown.js';
 import {parseWhen} from '/datecard.js';
-import {el, link, svg, imageThumb, button, badge} from '/elements.js';
+import {el, link, svg, imageThumb, imageWide, button, badge} from '/elements.js';
 import {openSignUp} from './edit.js';
 import {navigate} from '/router.js';
 import {roleTag} from '/people.js';
@@ -222,7 +222,7 @@ export function activityCard(act, opts = {}) {
 function activityCardBody(act, opts) {
   const card = el('div', 'card' + (act.status === 'Hidden' || act.status === 'Pending' ? ' is-muted' : ''));
   const media = link(act.path, 'card-media');
-  media.append(imageThumb(act.imageUrl, act.title, 'card-image ' + categoryClass(act.category)));
+  media.append(imageWide(act.imageUrl, act.title, 'card-image ' + categoryClass(act.category)));
   const stamp = dateBadge(act);
   if (stamp) {
     media.append(stamp);
