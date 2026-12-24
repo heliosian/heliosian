@@ -237,15 +237,16 @@ const PolicySource = `
 (define (sourced @g)
   (exists GROUP_SOURCE (= group @g)))
 
-; @g is the kind of what it sits under, a heading, under a heading the kind of what the heading sits under, an event filed under a category, or a party under a celebration or a heading of one
+; @g is the kind of what it sits under, a heading, under a heading the kind of what the heading sits under, an event filed under a category, or a party under a celebration or a heading of one, but never a celebration, which only Celebrate admins add
 (define (child_kind @g)
-  (or (= @g.kind @g.parent.kind) (= @g.kind "category")
-      (and (= @g.parent.kind "category") (= @g.kind @g.parent.parent.kind))
-      (and (= @g.kind "event") (= @g.parent.kind "category"))
-      (and (= @g.kind "party")
-           (or (= @g.parent.kind "celebration")
-               (and (= @g.parent.kind "category") (= @g.parent.parent.kind "celebration"))))
-      (and (in @g.kind "ticket" "item") (= @g.parent.kind "event"))))
+  (and (!= @g.kind "celebration")
+       (or (= @g.kind @g.parent.kind) (= @g.kind "category")
+           (and (= @g.parent.kind "category") (= @g.kind @g.parent.parent.kind))
+           (and (= @g.kind "event") (= @g.parent.kind "category"))
+           (and (= @g.kind "party")
+                (or (= @g.parent.kind "celebration")
+                    (and (= @g.parent.kind "category") (= @g.parent.parent.kind "celebration"))))
+           (and (in @g.kind "ticket" "item") (= @g.parent.kind "event")))))
 
 ; @e is an event filed under one of When's top-level categories, not one suggested under another event, so its hosts need approval only to list it, which authorizeCalendar asks for
 (define (event_alone @e)
@@ -1542,9 +1543,9 @@ const PolicySource = `
        (blank @new.managed_by) (blank @new.url)
        (or (blank @new.visible_to) (= @new.visible_to @new.parent.visible_to))
        (or (blank @new.members_visible_to) (= @new.members_visible_to @new.parent.members_visible_to))))
-; anyone who sees a group that takes additions adds one under it, live or waiting for its managers as its adding says, seen as it is
+; anyone who sees a group that takes additions adds one under it, live or waiting for its managers as its adding says, seen as it is, but neither a heading nor something an event sells
 (insert GROUP
-  (and (visible @new.parent) (in @new.parent.adding "anyone" "approval") (!= @new.kind "category") (child_kind @new)
+  (and (visible @new.parent) (in @new.parent.adding "anyone" "approval") (not (in @new.kind "category" "ticket" "item")) (child_kind @new)
        (!= @viewer.source "guest") (= @new.added_by @viewer) (blank @new.managed_by) (blank @new.url)
        (= @new.visible_to @new.parent.visible_to) (= @new.members_visible_to @new.parent.members_visible_to)
        (or (and (= @new.parent.adding "anyone") (= @new.status "open")) (= @new.status "pending"))))
@@ -2401,6 +2402,9 @@ func (m *Model) Authorize(env Env, c Change) error {
 			if col.Made && c.New[col.Name] != "" && c.New[col.Name] != c.Old[col.Name] {
 				return access.Forbidden("only the server writes %s.%s", t.Name, col.Name)
 			}
+		}
+		if by := c.New["added_by"]; by != "" && by != c.Old["added_by"] && by != env.Viewer {
+			return access.Forbidden("%s.added_by is whoever adds the row: you, not %s", t.Name, by)
 		}
 		if c.Table == "GROUP" || c.Table == "ALIAS" {
 			if err := m.authorizeAddress(r, c); err != nil {

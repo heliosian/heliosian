@@ -76,8 +76,7 @@ func TestAGuestAddedBackAfterTheirCopyIsWaitingForTheInvitation(t *testing.T) {
 	if pending := h.s.Model().pendingOf(h.event); slices.Contains(pending, coach) {
 		t.Errorf("coach, just sent the invitation, is still waiting for it")
 	}
-	row, _ := h.s.Model().Table("MEMBER").Find(h.event, coach)
-	h.setup([]Edit{{Set: row["id"], Cells: map[string]any{"added": "2099-01-01 00:00:00"}}})
+	h.setup([]Edit{{Set: h.copyOf(coach)["id"], Cells: map[string]any{"created": "2020-01-01 00:00:00"}}})
 	if pending := h.s.Model().pendingOf(h.event); !slices.Contains(pending, coach) {
 		t.Errorf("coach, added back since their copy, isn't waiting for the invitation: %v", pending)
 	}

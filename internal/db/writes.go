@@ -27,6 +27,7 @@ type Edit struct {
 	shown    bool
 	id       string
 	uploaded string
+	at       time.Time
 }
 
 type Batch struct {
@@ -245,6 +246,9 @@ func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label stri
 		if w.server {
 			allowed = unchecked
 		}
+		if !w.server && env.System == "" && !before.superAdmin(env.Viewer) {
+			w.at = env.Now
+		}
 		authorized = 0
 		start := time.Now()
 		id, c, err := stageWrite(s, tx, w, where, done.named, reach, allowed)
@@ -314,6 +318,7 @@ func stageWrite(s *Store, tx *store.Tx[Model], w Edit, where string, names map[s
 				row[c.Name] = c.Default
 			}
 		}
+		m.stampAdded(t, row, w.at)
 		requested := row
 		var membership store.Row
 		if t.Name == "MEMBER" && row["member"] == "yes" {
@@ -424,6 +429,18 @@ func stageWrite(s *Store, tx *store.Tx[Model], w Edit, where string, names map[s
 		return target, c, s.Stage(tx, t.Sheet, store.Delete(t.Name, store.Row{"id": target}))
 	}
 	return "", Change{}, access.Invalid("%s: a write is one of insert with row, set with cells, or delete", where)
+}
+
+func (m *Model) stampAdded(t *Table, row store.Row, at time.Time) {
+	c, ok := t.Column("added")
+	waits := t.Name == "MEMBER" && len(m.Table("GROUP").Referencing("waitlist", row["group"])) > 0
+	if !ok || at.IsZero() || row["added"] == "" && !waits {
+		return
+	}
+	row["added"] = stamp(at)
+	if c.Kind == Date {
+		row["added"] = at.In(School).Format(time.DateOnly)
+	}
 }
 
 func (m *Model) existing(id, where string, whole bool) (*Table, store.Row, error) {

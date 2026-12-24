@@ -365,6 +365,11 @@ func (p *PartyPages) takeTickets(ctx context.Context, order visitorOrder, addres
 			return err
 		}
 		m = p.s.In(tx)
+		for _, person := range []string{buyer, m.visitorPersonAt(address)} {
+			if held, _ := m.Table("MEMBER").Find(g["id"], person); held["member"] == "excluded" {
+				return access.Forbidden("we couldn't give you a ticket; contact the hosts")
+			}
+		}
 		capacity, _ := strconv.Atoi(g["capacity"])
 		sold := m.directMemberCount(g["id"])
 		at := stamp(now)

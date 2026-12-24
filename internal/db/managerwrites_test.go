@@ -279,7 +279,7 @@ func TestJoiningClaimsAnOpenedInvitation(t *testing.T) {
 				}
 			}
 			row, _ := s.Model().Table("MEMBER").Get(opened[0])
-			if row["note"] != "Movie co-chair" || row["added_by"] != viewer || row["added"] != "2026-11-03 12:00" {
+			if row["note"] != "Movie co-chair" || row["added_by"] != viewer || row["added"] != stamp(testNow) {
 				t.Errorf("sign-up metadata: %v", row)
 			}
 		})

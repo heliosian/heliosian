@@ -171,9 +171,11 @@ func (m *Model) currentCopies(group string) map[string]store.Row {
 	if g, _ := m.Table("GROUP").Get(group); g["kind"] == "activity" {
 		return out
 	}
+	now := stamp(time.Now())
 	for person, r := range out {
 		row, ok := m.Table("MEMBER").Find(group, person)
-		if ok && r["created"] < row["added"] {
+		// Every copy sent now is older than a membership added later than now, so asking for a newer one never ends.
+		if ok && r["created"] < row["added"] && row["added"] <= now {
 			delete(out, person)
 		}
 	}
