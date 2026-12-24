@@ -9,6 +9,10 @@ Last verified: bff8f634
   When's event page used to link a Google-sourced event to its Google Calendar event. The link was lost in the data-model migration. The old model built it with `GoogleEventURL(key)`, which turned the event's UID (and, for a repeating event, its instance start) into a `calendar/event?eid=` address.
   Rebuild it from `GROUP_SOURCE.calendar_event` in `buildCalendar` (`web/common/calendar.js`) as the event's `sourceUrl`, and show it in `sourceCard` (`web/when/pages/event.js`) for `source === 'google'`, beside the PDF link that already works.
   Source: [Simplicity audit a96c8b0](byre-app://task/tsk1bTp8aoGjQp?server=https://byre-iso.tailcecab.ts.net)
+- Stop Edit Event discarding classroom and category changes on school events
+  On an event the calendar import brings, Helios When's Edit Event form has a Who tab where an admin can change the classrooms and the category. Saving drops both (`eventForm` in `web/when/eventform.js` calls `editEvent` with `classrooms: null, category: ''`) and still says "Saved over the school's version".
+  Either save those changes or don't offer the tab on these events.
+  Source: [Audit of 4858a78: Consistency Audit](byre-app://task/tskzVyLIQ2wKYN?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Fix the signed-out RSVP email test
@@ -34,11 +38,22 @@ Last verified: bff8f634
   Outside guests of a celebration invitation are linked to Celebrate's `/ext/{token}` (`guestLink`), and Celebrate serves that page. The link is checked in `TestCelebrationInvitationsSendFamiliesToCelebrate`. The page itself is not.
 - Stop ticket purchase for parties that have passed
   Signed-in ticket purchase and joining (the `joins` rule in `internal/db/policy.go`) have no date check, except for parties of a superseded celebration. Guard them, and tighten the signed-out check in `takeTickets` from a day to the party's end time (or its start when it has no end), in school time, as `passed` does for RSVPs.
+- Replace Celebrate's live Ticket Note
+  The production `SETTING` row `setao0tIAGflC1` (app `celebrate`, key `Ticket Note`) says "You'll be invoiced by Helios within a few weeks after signing up." It shows on the ticket form above Continue to Payment and in the tickets email, but people pay by card through Stripe. Helios Ask repeats it too: asked how party tickets are paid for, it promises an invoice until this note changes, whatever its prompt says.
+  Proposed value: "You pay by card when you get your tickets, or from the Pay button in your tickets email. Because this is a fundraiser, we don't offer refunds if you can't make it, but you are welcome to resell your ticket to another family."
+  With that text in the sample data, Ask answered correctly. It is production data, so write it only on Ian's explicit go. The 2027 celebration's sales are closed now, so it matters on the ticket form once they open.
+  Source: [Audit of 4858a78: Consistency Audit](byre-app://task/tskzVyLIQ2wKYN?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Who?
 - Fix the directory's search box focus error
   Who's directory page throws `ReferenceError: input is not defined` at web/who/pages/people.js:189 (`queueMicrotask(() => input.focus())`) on every load, so the search box never takes focus.
   Source: [Upgrade heliosian dependencies](byre-app://task/tskmOPoIsGvriZ?server=https://byre-iso.tailcecab.ts.net)
+
+# Helios Ask
+- Stop Helios Ask answering with a blank reply
+  Ask gets `maxRounds` (8) rounds with Claude per question, the last with no lookups allowed (`Respond` in `internal/ask/claude.go`). When that last round comes back with no words, the person sees an empty answer and no error.
+  Seen with the prompt from before this change: "I made an invitation on Helios Gather. Who sees it on the school calendar, and can I put it there for everyone?" used all eight rounds and returned nothing. Make sure a question that runs out of rounds still gets an answer or a plain message.
+  Source: [Audit of 4858a78: Consistency Audit](byre-app://task/tskzVyLIQ2wKYN?server=https://byre-iso.tailcecab.ts.net)
 
 # Data model
 - Fix the flaky activity-guest restore test

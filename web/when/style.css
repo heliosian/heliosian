@@ -1768,6 +1768,7 @@ body.is-admin #page > :not(.home) { max-width: none; margin: 0; }
 .admin-arrow svg { width: 18px; height: 18px; transform: rotate(90deg); }
 
 .admin-arrow:disabled { opacity: 0.25; cursor: default; }
+.admin-form input:disabled { opacity: 0.55; cursor: default; }
 
 .admin-note { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
 

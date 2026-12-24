@@ -10,9 +10,10 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
     from = edit;
     shift = 0;
   }
+  const fixed = Boolean(edit) && !edit.can.move;
   const wrap = el('div', 'event-form-wrap');
   const form = el('form', 'admin-form');
-  const hint = el('p', 'hint', override ? 'This event comes from the school\u2019s calendar. What you change here is kept over the school\u2019s version through every sync; anything put back the way the school has it follows the school again.' : edit ? 'Change what you need to; the event keeps its place on the calendar.' : 'Shared under your name. You will see who answers it.');
+  const hint = el('p', 'hint', fixed ? 'This event comes from the school\u2019s calendar, which sets its time and place. A title or description you change here is kept over the school\u2019s version through every sync; anything put back the way the school has it follows the school again.' : override ? 'This event comes from the school\u2019s calendar. What you change here is kept over the school\u2019s version through every sync; anything put back the way the school has it follows the school again.' : edit ? 'Change what you need to; the event keeps its place on the calendar.' : 'Shared under your name. You will see who answers it.');
   const tabs = el('div', 'tabs');
   const eventPanel = el('div');
   const tagPanel = el('div');
@@ -151,12 +152,15 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
     }
   });
   const whenRow = el('div', 'admin-when');
-  whenRow.append(field('Starts', startDate), field('At', startTime, 'Leave blank for all day'), field('Ends', endDate, 'Blank means the same day'), field('Until', endTime));
+  whenRow.append(field('Starts', startDate), field('At', startTime, fixed ? '' : 'Leave blank for all day'), field('Ends', endDate, fixed ? '' : 'Blank means the same day'), field('Until', endTime));
   eventPanel.append(whenRow);
   const place = text(from ? from.location : '');
   place.classList.add('event-place');
   addressSuggest(place);
   eventPanel.append(field('Location', place));
+  for (const input of [startDate, startTime, endDate, endTime, place]) {
+    input.disabled = fixed;
+  }
   const source = text('', 'https://…');
   const sourceField = field('More Information or Source', source, admin ? 'Where this came from, or where to read more - a web address links from the event\u2019s page; any other words are shown as written.' : 'A web address with more about it, if there is one.');
   eventPanel.append(sourceField);

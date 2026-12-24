@@ -106,6 +106,11 @@ export async function addEvent(body) {
 
 export async function editEvent(e, body) {
   const cells = eventCells(body);
+  if (!e.can.move) {
+    for (const column of ['start', 'end', 'all_day', 'location']) {
+      delete cells[column];
+    }
+  }
   if (body.category) {
     cells.parent = body.category;
   }

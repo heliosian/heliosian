@@ -97,6 +97,7 @@ export const calendarQueries = {
   everyone: '(from GROUP (where (= id (slug "everyone"))) (columns slug))',
   staff: '(from EFFECTIVE_MEMBER (where (= group (slug "staff")) (= person @viewer)) (columns group))',
   whenAdmin: '(from APP (where (= key "when") (admin_of "when")) (columns key))',
+  whenSuperAdmin: '(from APP (where (= key "when") (super_admin)) (columns key))',
   household: '(from PERSON (where (or (= id @viewer) (in id (household @viewer)))) (columns name_short name_show classroom grade))',
   classrooms: '(from GROUP (where (= kind "classroom")) (order order asc name asc) (include parent) (columns name slug color parent))',
   categories: '(from GROUP (where (= kind "category") (blank parent)) (order order asc name asc) (columns name slug description default))',
@@ -174,6 +175,7 @@ export function buildCalendar(a) {
   const hosted = new Set(a.hosted.result);
   const invitedTo = new Set(rowsOf(a.invites, 'MESSAGE').map(m => m.group));
   const admin = a.whenAdmin.result.length > 0;
+  const superAdmin = a.whenSuperAdmin.result.length > 0;
   const adders = Object.fromEntries(rowsOf(a.adders, 'PERSON').map(p => [p.id, p.name_show]));
   const rows = rowsOf(a.events, 'GROUP');
   const under = by(rows.filter(g => g.kind === 'activity'), 'parent');
@@ -209,7 +211,7 @@ export function buildCalendar(a) {
       me: {answer}, invited: invitedTo.has(g.id), addedBy: g.added_by || '', added: g.added || '',
       passed, myRows, groups: {rsvp_yes: g.rsvp_yes || '', rsvp_no: g.rsvp_no || '', rsvp_maybe: g.maybe === 'Yes' ? g.rsvp_maybe || '' : '', hidden_for: g.hidden_for || '', audience: g.audience || ''},
       audienceRules: (audiences[g.audience] || []).map(r => r.id), photo: photos[g.id] ? photos[g.id][0].id : '', category: top,
-      can: {edit: hosted.has(g.id) || admin, correct: admin, image: hosted.has(g.id) || admin, approve: admin && g.status === 'pending', decline: admin && g.status === 'pending'},
+      can: {edit: hosted.has(g.id) || admin, correct: admin, move: superAdmin || !sources[g.id], image: hosted.has(g.id) || admin, approve: admin && g.status === 'pending', decline: admin && g.status === 'pending'},
     };
     if (e.mine || answer === 'yes') {
       e.tags.push('going');

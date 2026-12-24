@@ -339,7 +339,7 @@ function eventsTool() {
     }
   };
   head.append(button('Add Event', 'plus', 'button', () => openAddEvent(null, 4, paint)));
-  card.append(head, el('p', 'hint', 'The events added by hand, in the Events tab. Change when one is right here; the school\u2019s own events are corrected in the sheet\u2019s Overrides tab.'), filters, list);
+  card.append(head, el('p', 'hint', 'The events added by hand. Change when one is right here. Change a school event with Edit Event on its page; its time and place come from the school\u2019s calendar, and only a super admin can change them.'), filters, list);
   for (const input of [search, category, classroom, fromDate, toDate, pastBox]) {
     input.addEventListener('input', paint);
     input.addEventListener('change', paint);

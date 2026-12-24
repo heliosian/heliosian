@@ -666,7 +666,7 @@ export function openAddTicket(p) {
   const raise = p.capacity ? checkbox('Raise the capacity by one', true, `So this ticket takes none of the ${p.capacity} paid places.`) : null;
   const paidPanel = el('div');
   const invoice = peoplePicker({placeholder: 'Search for an adult\u2026', allow: person => !isStudent(person)});
-  paidPanel.append(field('Invoice', invoice.mount, 'Who pays for it, and is emailed the ticket: the ticket holder, or a student\u2019s parent, unless you pick someone else. Blank, for a guest by name, bills you.'));
+  paidPanel.append(field('Billed to', invoice.mount, 'Who pays for it, and is emailed the ticket: the ticket holder, or a student\u2019s parent, unless you pick someone else. Blank, for a guest by name, bills you.'));
   const billTo = async person => {
     if (!person) {
       invoice.reset();
@@ -685,7 +685,7 @@ export function openAddTicket(p) {
   };
   const show = () => {
     lead.textContent = paid
-      ? `A ticket at the party\u2019s price, ${money(p.price)}, billed to whoever the Invoice picker names.`
+      ? `A ticket at the party\u2019s price, ${money(p.price)}, billed to the person named below.`
       : 'A ticket at no charge - for a helper, a performer, a family you\u2019d like to treat. Nothing is billed.';
     guestOfField.hidden = paid;
     paidPanel.hidden = !paid;
@@ -723,7 +723,7 @@ export function openAddTicket(p) {
         edits.push({set: p.id, cells: {capacity: String(p.capacity + 1)}});
       }
     }
-    await saved(edits, paid ? (billed ? `${person.name} has a ticket, invoiced to ${billed.name_show}` : `${person.name} has a ticket`)
+    await saved(edits, paid ? (billed ? `${person.name} has a ticket, billed to ${billed.name_show}` : `${person.name} has a ticket`)
       : host ? `${person.name} has a free ticket as ${host.name_show}’s guest` : `${person.name} has a free ticket`);
   }, {title: 'Add a ticket', foot: box, beside: raise && raise.wrap, hold: 'Add Ticket', onChoose: billTo, guestExtra: guestOfField});
 }
@@ -1545,7 +1545,7 @@ export function openSettings() {
   const note = textarea(s.ticketNote, 4);
   openModal('Settings', [
     field('Parties intro', intro, 'The line under the parties page heading.'),
-    field('Ticket note', note, 'Shown on the ticket form: how invoicing works, the refund policy.'),
+    field('Ticket note', note, 'Shown on the ticket form: how payment works, the refund policy.'),
   ], {
     submit: () => write([settingEdit('Parties Intro', intro.value.trim()), settingEdit('Ticket Note', note.value.trim())]),
   });
