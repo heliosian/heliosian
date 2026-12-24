@@ -118,6 +118,7 @@ type operand struct {
 	local  bool
 	cheap  bool
 	direct string
+	named  []Column
 	lit    *sexp
 	eval   func(f *frame) value
 }
@@ -127,6 +128,7 @@ type cond struct {
 	cheap    bool
 	probeCol string
 	probe    *operand
+	byName   bool
 	probeSet func(f *frame) *valueSet
 	union    []branch
 }
@@ -833,6 +835,10 @@ func (cx *compiler) compare(s *sexp, op string, sc *scope) (cond, error) {
 			out.probeCol, out.probe = a.direct, &b
 		} else if b.direct != "" && !a.local && indexed(b.t) {
 			out.probeCol, out.probe = b.direct, &a
+		} else if a.named != nil && !b.local {
+			out.probeCol, out.probe, out.byName = a.named[0].Name, rowNamed(a.named, b), true
+		} else if b.named != nil && !a.local {
+			out.probeCol, out.probe, out.byName = b.named[0].Name, rowNamed(b.named, a), true
 		}
 	case "!=":
 		out.eval = func(f *frame) bool {
@@ -862,11 +868,25 @@ func (cx *compiler) compare(s *sexp, op string, sc *scope) (cond, error) {
 	return out, nil
 }
 
+func rowNamed(path []Column, name operand) *operand {
+	return &operand{eval: func(f *frame) value {
+		v := name.eval(f)
+		if v.blank {
+			return blankValue
+		}
+		row, ok := f.run.table(path[0].Target).Distinct(path[1].Name, v.s)
+		if !ok {
+			return blankValue
+		}
+		return value{kind: ID, s: row["id"]}
+	}}
+}
+
 func unionOf(conds []cond) []branch {
 	out := []branch{}
 	for _, c := range conds {
 		switch {
-		case c.probe != nil:
+		case c.probe != nil && !c.byName:
 			out = append(out, branch{col: c.probeCol, value: c.probe})
 		case c.probeSet != nil:
 			out = append(out, branch{col: c.probeCol, set: c.probeSet})
@@ -1428,6 +1448,9 @@ func (cx *compiler) path(s *sexp, sc *scope) (operand, error) {
 	}
 	if local && len(steps) == 1 {
 		out.direct = steps[0].Name
+	}
+	if local && len(steps) == 2 && slices.Contains(table.Distinct, steps[1].Name) {
+		out.named = steps
 	}
 	out.cheap = local && (len(steps) == 0 || (len(steps) == 1 && steps[0].Kind != Ref))
 	at := s.kind == atomAt

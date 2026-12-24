@@ -421,6 +421,60 @@ func TestInAConstantSelectProbes(t *testing.T) {
 	}
 }
 
+func TestAPathToADistinctColumnProbesTheReference(t *testing.T) {
+	m := sample(t).Model()
+	q := mustParse(t, `(from EFFECTIVE_MEMBER (where (= group.slug "Super-Admins")))`)
+	if len(q.scan.probes) != 1 || q.scan.probes[0].col != "group" {
+		t.Fatalf("group.slug probes %v", q.scan.probes)
+	}
+	for _, viewer := range []string{staff, parent, ""} {
+		for _, slug := range []string{"super-admins", "Everyone", "no-such-group"} {
+			probed := ids(runAs(t, m, viewer, `(from EFFECTIVE_MEMBER (where (= group.slug "`+slug+`")))`).Rows(), "id")
+			scanned := ids(runAs(t, m, viewer, `(from EFFECTIVE_MEMBER (where (in group.slug "`+slug+`")))`).Rows(), "id")
+			slices.Sort(probed)
+			slices.Sort(scanned)
+			if !slices.Equal(probed, scanned) || viewer == staff && (len(probed) == 0) != (slug == "no-such-group") {
+				t.Errorf("as %q, members of %s: %v by the probe, %v by the walk", viewer, slug, probed, scanned)
+			}
+		}
+	}
+}
+
+func TestAnOrOfNamesAnswersInTableOrder(t *testing.T) {
+	m := sample(t).Model()
+	want := runAs(t, m, staff, `(from EFFECTIVE_MEMBER (where (in group.slug "super-admins" "everyone")))`).IDs
+	for _, or := range []string{`(= group.slug "super-admins") (= group.slug "everyone")`, `(= group.slug "everyone") (= group.slug "super-admins")`} {
+		if got := runAs(t, m, staff, `(from EFFECTIVE_MEMBER (where (or `+or+`)))`).IDs; len(want) == 0 || !slices.Equal(got, want) {
+			t.Errorf("%s answers in another order than the table's", or)
+		}
+	}
+}
+
+func TestANameIsFoundPastTheSpacesAroundIt(t *testing.T) {
+	s := sample(t)
+	everyone, _ := s.Model().Table("GROUP").Distinct("slug", "everyone")
+	want := runAs(t, s.Model(), staff, `(from EFFECTIVE_MEMBER (where (= group.slug "everyone")))`).IDs
+	apply(t, s, []Edit{{Set: everyone["id"], Cells: map[string]any{"slug": " everyone "}}})
+	if got := runAs(t, s.Model(), staff, `(from EFFECTIVE_MEMBER (where (= group.slug "everyone")))`).IDs; len(want) == 0 || !slices.Equal(got, want) {
+		t.Errorf("%d members of everyone once its slug has spaces around it, want %d", len(got), len(want))
+	}
+}
+
+func TestDecidingASuperAdminsWriteLeavesOtherGroupsUnresolved(t *testing.T) {
+	m := sample(t).Model()
+	day := store.Row{"id": "grp0000000day1", "kind": "day", "name": "Regular Day", "status": "open", "posting": "none", "replying": "none", "start": "2026-10-20"}
+	renamed := maps.Clone(day)
+	renamed["name"] = "Half Day"
+	for _, c := range []Change{{Table: "GROUP", New: day}, {Table: "GROUP", Old: day, New: renamed}, {Table: "GROUP", Old: day}} {
+		if err := m.Authorize(Env{Viewer: staff, Now: testNow}, c); err != nil {
+			t.Fatal(err)
+		}
+		if set := m.derived.sets["EFFECTIVE_MEMBER"]; set != nil && set.by != nil {
+			t.Fatalf("deciding %v worked out every group's effective members", c)
+		}
+	}
+}
+
 func TestDescendantsAreTheGroupsTheViewerManages(t *testing.T) {
 	s := sample(t)
 	made := apply(t, s, []Edit{

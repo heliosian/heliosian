@@ -89,7 +89,7 @@ const PolicySource = `
 
 ; the viewer is in effect a member of super-admins
 (define (super_admin)
-  (exists EFFECTIVE_MEMBER (= group.slug "super-admins") (= person @viewer)))
+  (in @viewer (select EFFECTIVE_MEMBER.person (= group.slug "super-admins"))))
 
 ; @g is not closed, and the viewer manages it, added it while it is pending or, unless it is pending, is an effective member of the group it is visible to
 (define (visible @g)
@@ -1915,7 +1915,7 @@ func compilePolicies(src string) (*policySet, map[string]*define, error) {
 		}
 		actor, _ := splitActor(form.list[2])
 		free := !form.list[2].isList() && form.list[2].kind == atomName && form.list[2].text == "true"
-		into[form.list[1].text] = append(into[form.list[1].text], grant{cond: c, columns: inserted, comment: parsed.comment, gated: head == "read" && actor != nil, free: free})
+		into[form.list[1].text] = append(into[form.list[1].text], grant{cond: c, columns: inserted, comment: parsed.comment, gated: actor != nil, free: free})
 		described.Columns = inserted
 		described.Table, described.Column, described.Condition, described.cond = tableName, column, form.list[2].render(0), c
 		if err := cx.parts(&described, form.list[2], sc); err != nil {
@@ -1931,16 +1931,18 @@ func compilePolicies(src string) (*policySet, map[string]*define, error) {
 			}
 		}
 	}
-	for _, grants := range out.read {
-		slices.SortStableFunc(grants, func(a, b grant) int {
-			switch {
-			case a.gated == b.gated:
-				return 0
-			case a.gated:
-				return -1
-			}
-			return 1
-		})
+	for _, tables := range []map[string][]grant{out.read, out.insert, out.set, out.delete} {
+		for _, grants := range tables {
+			slices.SortStableFunc(grants, func(a, b grant) int {
+				switch {
+				case a.gated == b.gated:
+					return 0
+				case a.gated:
+					return -1
+				}
+				return 1
+			})
+		}
 	}
 	return out, cx.defines, nil
 }
@@ -1993,7 +1995,7 @@ func (cx *compiler) wildcard(form *sexp, d *Clause, out *policySet) error {
 		return err
 	}
 	actor, _ := splitActor(form.list[2])
-	g := grant{cond: c, comment: d.Comment, gated: head == "read" && actor != nil, free: true}
+	g := grant{cond: c, comment: d.Comment, gated: actor != nil, free: true}
 	for _, t := range Tables {
 		switch {
 		case head == "read":

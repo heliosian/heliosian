@@ -358,7 +358,7 @@ func (r *Rows) indexKeys(base *Rows, at []int) error {
 	r.byDistinct = map[string]map[string]int{}
 	for _, k := range t.Distinct {
 		value := func(row store.Row) (string, bool) {
-			v := strings.ToLower(row[k])
+			v := strings.ToLower(strings.TrimSpace(row[k]))
 			return v, v != ""
 		}
 		r.byDistinct[k], err = keyed(prior.byDistinct[k], old, r.rows, at, value, func(row store.Row) error {

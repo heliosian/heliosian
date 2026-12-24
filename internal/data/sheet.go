@@ -219,11 +219,8 @@ func (s *Sheet) Update(app, table string, match, cells map[string]string) error 
 }
 
 func (s *Sheet) SetMany(app, table, keyColumn string, cells map[string]map[string]string) error {
-	g, err := s.read(app, table)
+	g, k, err := s.keyed(app, table, keyColumn, slices.Collect(maps.Keys(cells)))
 	if err != nil {
-		return err
-	}
-	if err := requireColumns(table, g.index, keyColumn); err != nil {
 		return err
 	}
 	for _, c := range cells {
@@ -239,7 +236,6 @@ func (s *Sheet) SetMany(app, table, keyColumn string, cells map[string]map[strin
 	ranges := []*sheets.ValueRange{}
 	seen := map[string]bool{}
 	for i, row := range g.values[1:] {
-		k := g.index[keyColumn]
 		if k >= len(row) {
 			continue
 		}
@@ -274,25 +270,30 @@ func (s *Sheet) Insert(app, table string, rows []map[string]string) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	g, err := s.read(app, table)
+	id, err := s.spreadsheet(app)
 	if err != nil {
 		return err
 	}
+	header, err := s.Header(app, table)
+	if err != nil {
+		return err
+	}
+	index := indexOf(header)
 	values := [][]any{}
 	for _, cells := range rows {
-		if err := requireColumns(table, g.index, slices.Collect(maps.Keys(cells))...); err != nil {
+		if err := requireColumns(table, index, slices.Collect(maps.Keys(cells))...); err != nil {
 			return err
 		}
-		row := g.blankRow()
+		row := blankRow(len(header))
 		for column, value := range cells {
-			row[g.index[column]] = value
+			row[index[column]] = value
 		}
 		values = append(values, row)
 	}
-	return s.writeRows(g.id, table, len(g.values), values)
+	return s.writeRows(id, table, values)
 }
 
-func (s *Sheet) writeRows(id, table string, used int, rows [][]any) error {
+func (s *Sheet) writeRows(id, table string, rows [][]any) error {
 	quoted := quoteTab(table)
 	tab, err := s.tabID(id, table)
 	if err != nil {
@@ -302,25 +303,42 @@ func (s *Sheet) writeRows(id, table string, used int, rows [][]any) error {
 	if err != nil {
 		return err
 	}
-	for _, sh := range meta.Sheets {
-		if sh.Properties.SheetId != tab {
-			continue
-		}
-		if short := int64(used+len(rows)) - sh.Properties.GridProperties.RowCount; short > 0 {
-			_, err := call("grow "+table, s.service.Spreadsheets.BatchUpdate(id, &sheets.BatchUpdateSpreadsheetRequest{
-				Requests: []*sheets.Request{{AppendDimension: &sheets.AppendDimensionRequest{
-					SheetId: tab, Dimension: "ROWS", Length: short + 100,
-				}}},
-			}).Do)
-			if err != nil {
-				return err
-			}
+	at := slices.IndexFunc(meta.Sheets, func(sh *sheets.Sheet) bool { return sh.Properties.SheetId == tab })
+	if at < 0 {
+		return fmt.Errorf("spreadsheet has no tab %q", table)
+	}
+	grid := meta.Sheets[at].Properties.GridProperties.RowCount
+	used, err := s.lastRow(id, table, grid)
+	if err != nil {
+		return err
+	}
+	if short := used + int64(len(rows)) - grid; short > 0 {
+		_, err := call("grow "+table, s.service.Spreadsheets.BatchUpdate(id, &sheets.BatchUpdateSpreadsheetRequest{
+			Requests: []*sheets.Request{{AppendDimension: &sheets.AppendDimensionRequest{
+				SheetId: tab, Dimension: "ROWS", Length: short + 100,
+			}}},
+		}).Do)
+		if err != nil {
+			return err
 		}
 	}
 	_, err = call("append "+table, s.service.Spreadsheets.Values.Update(id, fmt.Sprintf("%s!A%d", quoted, used+1), &sheets.ValueRange{
 		Values: rows,
 	}).ValueInputOption("RAW").Do)
 	return err
+}
+
+func (s *Sheet) lastRow(id, table string, grid int64) (int64, error) {
+	for span := int64(1000); ; span *= 10 {
+		from := max(1, grid-span+1)
+		resp, err := call("tail "+table, s.service.Spreadsheets.Values.Get(id, fmt.Sprintf("%s!%d:%d", quoteTab(table), from, grid)).Do)
+		if err != nil {
+			return 0, err
+		}
+		if len(resp.Values) > 0 || from == 1 {
+			return from - 1 + int64(len(resp.Values)), nil
+		}
+	}
 }
 
 func deleteRetried(table string, once func(retry bool) error) error {
@@ -386,11 +404,8 @@ func (s *Sheet) DeleteMany(app, table, keyColumn string, keys []string) error {
 }
 
 func (s *Sheet) deleteManyOnce(app, table, keyColumn string, keys []string, retry bool) error {
-	g, err := s.read(app, table)
+	g, k, err := s.keyed(app, table, keyColumn, keys)
 	if err != nil {
-		return err
-	}
-	if err := requireColumns(table, g.index, keyColumn); err != nil {
 		return err
 	}
 	tab, err := s.tabID(g.id, table)
@@ -403,7 +418,6 @@ func (s *Sheet) deleteManyOnce(app, table, keyColumn string, keys []string, retr
 	}
 	seen := map[string]bool{}
 	requests := []*sheets.Request{}
-	k := g.index[keyColumn]
 	// Descending, so deleting a row never shifts one still queued behind it.
 	for i := len(g.values) - 1; i >= 1; i-- {
 		if k >= len(g.values[i]) {
@@ -533,6 +547,38 @@ func (s *Sheet) read(app, table string) (*grid, error) {
 	return &grid{id: id, values: resp.Values, index: indexOf(header)}, nil
 }
 
+// The key column alone, but for a blank key, whose rows are told apart from empty ones only by their other cells.
+func (s *Sheet) keyed(app, table, keyColumn string, keys []string) (*grid, int, error) {
+	if slices.ContainsFunc(keys, func(key string) bool { return Key(key) == "" }) {
+		g, err := s.read(app, table)
+		if err != nil {
+			return nil, 0, err
+		}
+		return g, g.index[keyColumn], requireColumns(table, g.index, keyColumn)
+	}
+	id, err := s.spreadsheet(app)
+	if err != nil {
+		return nil, 0, err
+	}
+	header, err := s.Header(app, table)
+	if err != nil {
+		return nil, 0, err
+	}
+	index := indexOf(header)
+	if err := requireColumns(table, index, keyColumn); err != nil {
+		return nil, 0, err
+	}
+	letter := columnName(index[keyColumn])
+	resp, err := call("column "+table, s.service.Spreadsheets.Values.Get(id, fmt.Sprintf("%s!%s:%s", quoteTab(table), letter, letter)).Do)
+	if err != nil {
+		return nil, 0, fmt.Errorf("read %s of tab %s: %w", keyColumn, table, err)
+	}
+	if len(resp.Values) == 0 {
+		return nil, 0, fmt.Errorf("table %s has no header row", table)
+	}
+	return &grid{id: id, values: resp.Values, index: index}, 0, nil
+}
+
 func requireColumns(table string, index map[string]int, columns ...string) error {
 	for _, column := range columns {
 		if _, ok := index[column]; !ok {
@@ -542,9 +588,9 @@ func requireColumns(table string, index map[string]int, columns ...string) error
 	return nil
 }
 
-func (g *grid) blankRow() []any {
+func blankRow(width int) []any {
 	row := []any{}
-	for range g.values[0] {
+	for range width {
 		row = append(row, "")
 	}
 	return row

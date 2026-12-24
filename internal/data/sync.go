@@ -64,7 +64,7 @@ func (s *Sheet) Sync(app, table string, header []string, rows []map[string]strin
 		seen[key] = true
 		n, ok := position[key]
 		if !ok {
-			out := g.blankRow()
+			out := blankRow(len(g.values[0]))
 			for _, name := range header {
 				out[g.index[name]] = strings.TrimSpace(row[name])
 			}
@@ -107,7 +107,7 @@ func (s *Sheet) Sync(app, table string, header []string, rows []map[string]strin
 		}
 	}
 	if len(appends) > 0 {
-		if err := s.writeRows(g.id, table, len(g.values), appends); err != nil {
+		if err := s.writeRows(g.id, table, appends); err != nil {
 			return nil, fmt.Errorf("add rows to %s: %w", table, err)
 		}
 	}
