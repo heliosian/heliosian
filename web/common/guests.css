@@ -81,11 +81,15 @@
 
 .rsvp-mini-choice { --tone: var(--muted); display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; white-space: nowrap; border: 1.5px solid color-mix(in srgb, var(--tone) 45%, transparent); border-radius: 999px; background: var(--glass-soft, #fff); font: inherit; font-size: 12.5px; font-weight: 600; color: var(--tone); cursor: pointer; }
 
-.rsvp-mini-yes { --tone: #2f9e6a; }
+.rsvp-mini-yes { --tone: var(--yes-text, #2f9e6a); }
+
+.rsvp-mini-yes.is-on { --tone: #2f9e6a; }
 
 .rsvp-mini-maybe { --tone: var(--amber); }
 
-.rsvp-mini-no { --tone: var(--no-fill, #b3261e); }
+.rsvp-mini-no { --tone: var(--no-text, #b3261e); }
+
+.rsvp-mini-no.is-on { --tone: var(--no-fill, #b3261e); }
 
 .rsvp-mini-choice svg { width: 13px; height: 13px; }
 
@@ -289,7 +293,7 @@
 
 .guests-plain-mark.is-none { background: var(--glass-mid, var(--input)); color: var(--muted); }
 
-.guests-plain-warn { display: inline-flex; color: #b3261e; }
+.guests-plain-warn { display: inline-flex; color: var(--no-text, #b3261e); }
 
 .guests-plain-warn svg { width: 16px; height: 16px; }
 

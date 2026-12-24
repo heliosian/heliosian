@@ -1108,7 +1108,7 @@ function guestCounts(e, view, refresh) {
     ...(view.maybe || c.maybe ? [{icon: 'clock', label: 'Maybe', count: c.maybe, tone: 'maybe', expand: listOf(r => r.answer === 'maybe')}] : []),
     {icon: 'ban', label: 'No', count: c.no, tone: 'no', expand: listOf(r => r.answer === 'no')},
     {icon: 'reply', label: 'No reply yet', count: view.list.filter(waiting).length, tone: 'waiting', expand: listOf(waiting)},
-    {icon: 'clock', label: 'Unsent (Pending)', count: view.list.filter(unsent).length, tone: 'pending', expand: listOf(unsent)},
+    {icon: 'clock', label: 'Pending (Unsent)', count: view.list.filter(unsent).length, tone: 'pending', expand: listOf(unsent)},
   ];
   if (view.sent) {
     items.push({icon: 'eye', label: 'Opened', count: view.list.filter(r => r.opened).length, tone: 'opened', expand: listOf(r => r.opened)});

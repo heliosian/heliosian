@@ -275,7 +275,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .delivery-toggle.open svg { transform: rotate(180deg); }
 
-.delivery-count.is-delivered { color: #24763c; }
+.delivery-count.is-delivered { color: var(--green-tint-ink, #24763c); }
 
 .delivery-count.is-failed { color: var(--alert); }
 

@@ -274,7 +274,7 @@ main {
   gap: 6px 10px;
 }
 
-.label .need { color: #b8500a; }
+.label .need { color: var(--orange-tint-ink, #b8500a); }
 
 .row-title { font-weight: 700; font-size: 15px; margin: 2px 0; }
 
@@ -421,7 +421,7 @@ a.fact-value { color: var(--brand); }
 .step-num {
   width: 38px; height: 38px; border-radius: 50%; position: relative;
   display: flex; align-items: center; justify-content: center;
-  background: #cfe3e6; color: var(--brand); font-weight: 700; font-size: 15px;
+  background: var(--teal-tint-bg, #cfe3e6); color: var(--brand); font-weight: 700; font-size: 15px;
 }
 
 .step-num svg { width: 20px; height: 20px; stroke-width: 3; }

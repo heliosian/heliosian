@@ -988,7 +988,7 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 
 .field > span > small { font-weight: 400; color: var(--muted); }
 
-.side-need { color: #a95f1b; font-weight: 600; margin-top: 8px; }
+.side-need { color: var(--wait-ink, #a95f1b); font-weight: 600; margin-top: 8px; }
 
 
 /* The question whoever runs it is asked in place of the ask for a co-chair,

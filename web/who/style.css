@@ -1183,7 +1183,7 @@ main {
   align-items: center;
   gap: 10px;
   border: 0;
-  background: #e8f5f2;
+  background: var(--wash, #e8f5f2);
   border-radius: 12px;
   padding: 11px 14px;
   font: inherit;
@@ -1194,7 +1194,7 @@ main {
 }
 
 .gv-greeting-add:hover {
-  background: #ddefeb;
+  background: var(--glass-strong, #ddefeb);
 }
 
 .gv-greeting-add-icon {
@@ -1257,7 +1257,7 @@ main {
 .gv-new-greeting-preview {
   font-size: 15px;
   color: var(--ink);
-  background: #f6f7f8;
+  background: var(--wash, #f6f7f8);
   border-radius: 10px;
   padding: 10px 12px;
 }
@@ -2556,7 +2556,7 @@ a.list-row:hover {
 }
 
 .media-status.error {
-  color: #b3261e;
+  color: var(--danger-ink, #b3261e);
 }
 
 .pronounce-label {

@@ -407,7 +407,7 @@ main {
 
 .row-text { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
 
-.row-pending { font-size: 13px; color: #a95f1b; font-weight: 600; margin-top: 4px; }
+.row-pending { font-size: 13px; color: var(--wait-ink, #a95f1b); font-weight: 600; margin-top: 4px; }
 
 .row-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 
@@ -1147,8 +1147,6 @@ body.is-themed .app-shell .themed-panel .page-head-switch { color: var(--paper-i
 .themed-panel .button.button-secondary { color: var(--ink); }
 
 .themed-panel option { background: var(--card); color: var(--ink); }
-
-.themed-panel .rsvp-mini-no:not(.is-on) { --tone: var(--no-text); }
 
 .themed-panel .tickets-addon:has(input:checked) .tickets-addon-check, .themed-panel .ticket-mark { color: var(--paper-solid); }
 

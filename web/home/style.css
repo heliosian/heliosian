@@ -1119,7 +1119,7 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #e3f0ef;
+  background: var(--wash, #e3f0ef);
   color: var(--brand);
 }
 

@@ -32,7 +32,7 @@
 
 .question-status:empty { display: none; }
 
-.question-saved { display: inline-flex; align-items: center; gap: 4px; color: #2e7d4f; font-weight: 600; animation: question-saved 2.4s ease forwards; }
+.question-saved { display: inline-flex; align-items: center; gap: 4px; color: var(--yes-text, #2e7d4f); font-weight: 600; animation: question-saved 2.4s ease forwards; }
 
 .question-saved svg { width: 14px; height: 14px; }
 
