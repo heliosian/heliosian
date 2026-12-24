@@ -59,6 +59,10 @@ Last verified: bff8f634
   Proposed value: "You pay by card when you get your tickets, or from the Pay button in your tickets email. Because this is a fundraiser, we don't offer refunds if you can't make it, but you are welcome to resell your ticket to another family."
   With that text in the sample data, Ask answered correctly. It is production data, so write it only on Ian's explicit go. The 2027 celebration's sales are closed now, so it matters on the ticket form once they open.
   Source: [Audit of 4858a78: Consistency Audit](byre-app://task/tskzVyLIQ2wKYN?server=https://byre-iso.tailcecab.ts.net)
+- Show when a party or activity is cancelled, and stop sign-ups to it
+  Celebrate and HCA-Team show an approved party or activity that was later cancelled as Open: `statusOf` in `web/celebrate/state.js` and `web/team/state.js` has no word for cancelled. The server also still accepts a free sign-up to a cancelled party (`joins` in `internal/db/policy.go` doesn't look at `status`), which reproduces on the sample data.
+  Mark it Cancelled in both apps, and refuse new sign-ups and ticket purchases for it.
+  Source: [Audit of e2364d5: Security Audit](byre-app://task/tskbG55vmEa6vR?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Who?
 - Fix the directory's search box focus error
@@ -79,5 +83,9 @@ Last verified: bff8f634
 - Fix the flaky activity-guest restore test
   Fix the flaky `TestActivityBringersRestoreTheirOwnSentGuests` in `internal/db/activityguests_test.go`: run together with the other activity-guest tests, it fails about one batch in three on main, with "restoring a guest changed their commitment or invitation".
   Source: [Simplicity audit cc7d774](byre-app://task/tskeApYP0a6csd?server=https://byre-iso.tailcecab.ts.net)
+- Limit Heliosian audience rules to groups the admin can see
+  A Heliosian admin can add a rule to a front-page audience group that names any group by its ID, such as a private event, and then read who is in it (`insert RULE` under Home admins in `internal/db/policy.go`). It reproduces on the sample data. It needs a Heliosian admin who knows the ID.
+  Loop's rules already ask that the author sees the members of each group a rule names. Ask the same here, still allowing the plain and admins groups a Heliosian admin may read, and cover `target`, `within` and `under`.
+  Source: [Audit of e2364d5: Security Audit](byre-app://task/tskbG55vmEa6vR?server=https://byre-iso.tailcecab.ts.net)
 
 # Issues

@@ -599,7 +599,18 @@ func (iv *Invitations) guestMail(ctx context.Context, m *Model, env Env, actor a
 	}
 	_, err = serverBuildFor(ctx, iv.s, actor, invitationsJob, func(m *Model, w *pendingWrites) error {
 		if ask.Kind == "cancel" {
-			w.add(Edit{Set: g["id"], Cells: map[string]any{"status": "cancelled"}})
+			cells := map[string]any{"status": "cancelled"}
+			if now, _ := m.Table("GROUP").Get(g["id"]); now["status"] == "pending" {
+				cells["listed"] = false
+				alone, err := m.passes(ctx, serverEnv(invitationsJob, env.Now), "GROUP", g["id"], "(event_alone @row)")
+				if err != nil {
+					return err
+				}
+				if !alone {
+					cells["visible_to"] = ""
+				}
+			}
+			w.add(Edit{Set: g["id"], Cells: cells})
 		}
 		if len(people) == 0 {
 			return nil

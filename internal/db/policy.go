@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"heliosian/internal/access"
+	"heliosian/internal/cells"
 	"heliosian/internal/store"
 	"heliosian/internal/trace"
 )
@@ -64,10 +65,6 @@ const PolicySource = `
 (define (party_waitlist @g)
   (exists GROUP (= kind "party") (= waitlist @g)))
 
-; every group @p has a membership row in
-(define (groups_of @p)
-  (select MEMBER.group (= person @p)))
-
 ; the viewer is a super admin, or in effect a member of the app's admins group
 (define (admin_of app)
   (or (super_admin)
@@ -112,12 +109,13 @@ const PolicySource = `
   (and (shown_members @g)
        (or (not (past_celebration_party @g)) (manages @g) (runs_celebration @g))))
 
-; @p is the viewer, a guest in one of the viewer's groups, in a group whose members are shown to the viewer, a past celebration's party included since a guest's record doesn't say which, or billed for a group the viewer manages, or anyone else not hidden and active; the consent step has already removed everyone unconsented
+; @p is the viewer, a guest in the viewer's household, brought by it, whose place it pays for, in a group whose members are shown to the viewer, a past celebration's party included since a guest's record doesn't say which, or billed for a group the viewer manages, or anyone else not hidden and active; the consent step has already removed everyone unconsented
 (define (person_visible @p)
   (or (= @p @viewer)
       (and (= @p.source "guest")
-           (or (exists MEMBER (in group (groups_of @viewer)) (= person @p))
-               (exists MEMBER (= person @p) (shown_members group))
+           (or (self_or_household @p)
+               (exists MEMBER (= person @p) (or (self_or_household guest_of) (shown_members group)))
+               (exists PAYMENT (= for @p) (self_or_household person))
                (exists PAYMENT (= person @p) (manages group))))
       (and (!= @p.source "guest") (not @p.hidden) (blank @p.deactivated))))
 
@@ -225,6 +223,12 @@ const PolicySource = `
                 (runs_celebration @g))
            (runs_celebration_invitation @g))))
 
+; @g manages a group besides itself, and the viewer runs every one it manages, the unsubscribed group of one they run included
+(define (runs_all_managed @g)
+  (and (exists GROUP @s (= managed_by @g) (!= id @g) (runs_list @s))
+       (not (exists GROUP @s (= managed_by @g) (!= id @g) (not (runs_list @s))
+              (not (exists GROUP @l (= unsubscribed @s) (runs_list @l)))))))
+
 ; @g is the leads group of a group of kind k
 (define (leads_for @g k)
   (exists GROUP (= leads @g) (= kind k)))
@@ -242,6 +246,10 @@ const PolicySource = `
            (or (= @g.parent.kind "celebration")
                (and (= @g.parent.kind "category") (= @g.parent.parent.kind "celebration"))))
       (and (in @g.kind "ticket" "item") (= @g.parent.kind "event"))))
+
+; @e is an event filed under one of When's top-level categories, not one suggested under another event, so its hosts need approval only to list it, which authorizeCalendar asks for
+(define (event_alone @e)
+  (and (= @e.kind "event") (= @e.parent.kind "category") (blank @e.parent.parent)))
 
 ; @p is a party whose celebration has its tickets on sale
 (define (on_sale @p)
@@ -1352,19 +1360,23 @@ const PolicySource = `
 (set GROUP.posting (runs_list @old))
 ; a mail list's managers say who may reply to its posts
 (set GROUP.replying (runs_list @old))
-; a mail list's managers show it to its managers alone, its own members, or everyone
+; a mail list's managers show it to its managers alone, its own members, or everyone, but what was cancelled, perhaps while it waited for approval, is shown again only by whoever runs what it sits under
 (set GROUP.visible_to
   (and (runs_list @old)
-       (or (blank @new.visible_to) (= @new.visible_to @old.id) (= @new.visible_to (slug "everyone")))))
+       (or (blank @new.visible_to)
+           (and (or (= @new.visible_to @old.id) (= @new.visible_to (slug "everyone")))
+                (or (!= @old.status "cancelled") (blank @old.parent) (event_alone @old) (runs_list @old.parent))))))
 ; a mail list's managers show who is on it to its managers alone, its own members, or everyone
 (set GROUP.members_visible_to
   (and (runs_list @old)
        (or (blank @new.members_visible_to) (= @new.members_visible_to @old.id)
            (= @new.members_visible_to (slug "everyone")))))
-; a group's managers close it, open it again or say it happened, and whoever runs what it sits under approves it
+; a group's managers close it, open it again or say it happened, and whoever runs what it sits under approves it, and opens it again once closed or cancelled, but for what sits under nothing and an event on its own
 (set GROUP.status
   (and (runs_list @old) (in @new.status "open" "closed" "done")
-       (or (!= @old.status "pending") (runs_list @old.parent))))
+       (or (runs_list @old.parent)
+           (and (!= @old.status "pending")
+                (or (in @old.status "open" "done") (= @new.status "closed") (blank @old.parent) (event_alone @old))))))
 ; a group's managers say when it starts, unless the calendar import brings it
 (set GROUP.start (and (runs_list @old) (not (sourced @old))))
 ; a group's managers say when it ends, unless the calendar import brings it
@@ -1522,8 +1534,8 @@ const PolicySource = `
        (or (blank @new.members_visible_to) (= @new.members_visible_to @new.parent.visible_to))))
 ; a group's managers place it among the groups beside it
 (set GROUP.order (runs_list @old))
-; a group's managers move it under another group they run
-(set GROUP.parent (and (runs_list @old) (not (blank @new.parent)) (runs_list @new.parent)))
+; a group's managers move it under another group they run that takes its kind, so nothing waiting for approval is taken somewhere its hosts approve it themselves
+(set GROUP.parent (and (runs_list @old) (not (blank @new.parent)) (runs_list @new.parent) (child_kind @new)))
 ; a group's managers add a group or heading under it, live, seen as it is or by its managers alone
 (insert GROUP
   (and (runs_list @new.parent) (child_kind @new) (= @new.status "open") (= @new.added_by @viewer)
@@ -1551,8 +1563,8 @@ const PolicySource = `
 (set GROUP.listed (and (= @old.kind "event") (runs_list @old) (or (not @new.listed) (= @new.status "pending"))))
 ; an event's hosts send it for approval as they put it on the calendar
 (set GROUP.status (and (= @old.kind "event") (runs_list @old) (= @new.status "pending") @new.listed (not @old.listed)))
-; an event's hosts open one waiting for approval as they take it off the calendar
-(set GROUP.status (and (= @old.kind "event") (runs_list @old) (= @old.status "pending") (= @new.status "open") (not @new.listed)))
+; the hosts of an event on its own open one waiting for approval as they take it off the calendar
+(set GROUP.status (and (event_alone @old) (runs_list @old) (= @old.status "pending") (= @new.status "open") (not @new.listed)))
 ; an event's hosts name the group under it of those it is for
 (set GROUP.audience (and (= @old.kind "event") (runs_list @old) (= @new.audience.parent @old.id)))
 ; a group's managers remove one under it that holds no one and nothing
@@ -1560,14 +1572,14 @@ const PolicySource = `
   (and (not (blank @old.parent)) (runs_list @old.parent)
        (not (exists GROUP (= parent @old))) (not (exists MEMBER (= group @old))) (not (exists RULE (= group @old)))
        (not (exists PAYMENT (= group @old)))))
-; whoever runs a group runs the plain group that manages it: makes someone a co-chair, or stops them being one
+; whoever runs every group a plain group manages runs that group too: makes someone a co-chair, or stops them being one
 (insert MEMBER
   (and (blank @new.invited) (= @new.group.kind "group") (not (role_group @new.group)) (= @new.member "yes")
-       (exists GROUP @s (= managed_by @new.group) (!= id @new.group) (runs_list @s))))
+       (runs_all_managed @new.group)))
 ; and takes someone out of it
 (delete MEMBER
   (and (= @old.group.kind "group") (not (role_group @old.group))
-       (exists GROUP @s (= managed_by @old.group) (!= id @old.group) (runs_list @s))))
+       (runs_all_managed @old.group)))
 ; a group's managers give it a plain group of its own to manage it, one managing nothing else
 (set GROUP.managed_by
   (and (runs_list @old) (= @new.managed_by.kind "group") (not (role_group @new.managed_by))
@@ -1793,6 +1805,8 @@ var (
 	policies     *policySet
 	definitions  map[string]*define
 	membersKnown cond
+	runsList     cond
+	whenAdmin    cond
 )
 
 func init() {
@@ -1801,13 +1815,19 @@ func init() {
 		panic("db: policies: " + err.Error())
 	}
 	policies, definitions = p, d
-	tree, err := readSexp("(or (sees_members @row) (runs_list @row))")
-	if err != nil {
-		panic("db: policies: " + err.Error())
-	}
 	group, _ := Lookup("GROUP")
-	if membersKnown, err = newCompiler(true).cond(tree, &scope{table: group, name: "row"}); err != nil {
-		panic("db: policies: " + err.Error())
+	for src, into := range map[string]*cond{
+		"(or (sees_members @row) (runs_list @row))": &membersKnown,
+		"(runs_list @row)":                          &runsList,
+		`(admin_of "when")`:                         &whenAdmin,
+	} {
+		tree, err := readSexp(src)
+		if err != nil {
+			panic("db: policies: " + err.Error())
+		}
+		if *into, err = newCompiler(true).cond(tree, &scope{table: group, name: "row"}); err != nil {
+			panic("db: policies: " + err.Error())
+		}
 	}
 }
 
@@ -2289,6 +2309,57 @@ func (m *Model) authorizeServingGroups(viewer string, c Change) error {
 	return nil
 }
 
+func (r *run) groupHolds(c cond, g store.Row) bool {
+	t, _ := Lookup("GROUP")
+	return c.eval(&frame{table: t, row: g, name: "row", run: r})
+}
+
+var reservedAddresses = []string{"abuse", "admin", "administrator", "hostmaster", "noreply", "no-reply", "postmaster", "root", unsubscribeLocal, "webmaster"}
+
+func (m *Model) authorizeAddress(r *run, c Change) error {
+	column, named := "slug", c.New["id"]
+	if c.Table == "ALIAS" {
+		column, named = "alias", c.New["target"]
+	}
+	address := cells.NormalizePretty(c.New[column])
+	if address == "" || address == cells.NormalizePretty(c.Old[column]) {
+		return nil
+	}
+	if slices.Contains(reservedAddresses, address) {
+		return access.Forbidden("%s is an address mail systems keep for themselves", address)
+	}
+	groups := m.Table("GROUP")
+	holder, _ := groups.Distinct("slug", address)
+	if c.Table == "GROUP" {
+		alias, _ := m.Table("ALIAS").Find(address)
+		holder, _ = groups.Get(alias["target"])
+	}
+	if holder != nil && holder["id"] != named && !r.groupHolds(runsList, holder) {
+		return access.Forbidden("%s is already another group's address", address)
+	}
+	return nil
+}
+
+func onCalendar(g store.Row) bool {
+	return g["kind"] == "event" && g["listed"] == "Yes" && g["status"] != "pending" && g["status"] != "closed"
+}
+
+func (m *Model) authorizeCalendar(r *run, c Change) error {
+	if !onCalendar(c.New) || onCalendar(c.Old) || r.groupHolds(whenAdmin, c.New) {
+		return nil
+	}
+	groups := m.Table("GROUP")
+	parent, _ := groups.Get(c.New["parent"])
+	top := parent
+	for top["kind"] == "category" {
+		top, _ = groups.Get(top["parent"])
+	}
+	if onCalendar(top) || top == nil && parent != nil && (parent["adding"] == "anyone" || r.groupHolds(runsList, parent)) {
+		return nil
+	}
+	return access.Forbidden("an event goes on the calendar once a When admin approves it: list it as pending")
+}
+
 func (m *Model) Authorize(env Env, c Change) error {
 	t, ok := Lookup(c.Table)
 	if !ok || t.Generated && (c.Old == nil || c.New != nil) {
@@ -2325,6 +2396,18 @@ func (m *Model) Authorize(env Env, c Change) error {
 		}
 	}
 	r := m.newRun(env)
+	if c.New != nil && !m.superAdmin(env.Viewer) {
+		if c.Table == "GROUP" || c.Table == "ALIAS" {
+			if err := m.authorizeAddress(r, c); err != nil {
+				return err
+			}
+		}
+		if c.Table == "GROUP" {
+			if err := m.authorizeCalendar(r, c); err != nil {
+				return err
+			}
+		}
+	}
 	old := &frame{table: t, row: c.Old, name: "old", run: r}
 	changed := &frame{table: t, row: c.New, name: "new", outer: old, run: r}
 	switch {
@@ -2336,7 +2419,7 @@ func (m *Model) Authorize(env Env, c Change) error {
 		if c.Table == "GROUP" && !m.superAdmin(env.Viewer) {
 			for _, column := range []string{"eligible", "notify", "guests_invited_by"} {
 				named, ok := m.Table("GROUP").Get(c.New[column])
-				if ok && !membersKnown.eval(&frame{table: t, row: named, name: "row", run: r}) {
+				if ok && !r.groupHolds(membersKnown, named) {
 					return access.Forbidden("you may name only a group whose members you see as GROUP.%s", column)
 				}
 			}
