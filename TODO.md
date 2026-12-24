@@ -43,6 +43,10 @@ Last verified: bff8f634
   Outside guests of a celebration invitation are linked to Celebrate's `/ext/{token}` (`guestLink`), and Celebrate serves that page. The link is checked in `TestCelebrationInvitationsSendFamiliesToCelebrate`. The page itself is not.
 - Stop ticket purchase for parties that have passed
   Signed-in ticket purchase and joining (the `joins` rule in `internal/db/policy.go`) have no date check, except for parties of a superseded celebration. Guard them, and tighten the signed-out check in `takeTickets` from a day to the party's end time (or its start when it has no end), in school time, as `passed` does for RSVPs.
+- Explain a repeat ticket request from a signed-out visitor
+  On Celebrate, a signed-out visitor who asks for more tickets to the same party with the same name and email is refused with the raw error "MEMBER: two rows have the same group=…; person=…". `takeTickets` in `internal/db/celebratevisitors.go` makes the buyer a ticket holder again although they already hold one.
+  Either give them the extra tickets for the other people named, or say plainly that they already have a ticket.
+  Source: [Audit of 4161d93: Simplicity Audit](byre-app://task/tskULXEtDUmeLT?server=https://byre-iso.tailcecab.ts.net)
 - Replace Celebrate's live Ticket Note
   The production `SETTING` row `setao0tIAGflC1` (app `celebrate`, key `Ticket Note`) says "You'll be invoiced by Helios within a few weeks after signing up." It shows on the ticket form above Continue to Payment and in the tickets email, but people pay by card through Stripe. Helios Ask repeats it too: asked how party tickets are paid for, it promises an invoice until this note changes, whatever its prompt says.
   Proposed value: "You pay by card when you get your tickets, or from the Pay button in your tickets email. Because this is a fundraiser, we don't offer refunds if you can't make it, but you are welcome to resell your ticket to another family."
@@ -61,6 +65,10 @@ Last verified: bff8f634
   Source: [Audit of 4858a78: Consistency Audit](byre-app://task/tskzVyLIQ2wKYN?server=https://byre-iso.tailcecab.ts.net)
 
 # Data model
+- Let a host remove a guest whose answer a hidden person recorded
+  If someone recorded a guest's Yes or No and was later hidden, a host who removes that guest is refused with "remove guest[0]: no MEMBER …". Main does the same.
+  `stageGuestRemoval` in `internal/db/guest_writes.go` clears the answers as the host's own write, which can't see a row naming a hidden person. Making the clearing the server's write would fix it, but would also skip the check that stops answers changing after the event has passed, so keep that check.
+  Source: [Audit of 4161d93: Simplicity Audit](byre-app://task/tskULXEtDUmeLT?server=https://byre-iso.tailcecab.ts.net)
 - Fix the flaky activity-guest restore test
   Fix the flaky `TestActivityBringersRestoreTheirOwnSentGuests` in `internal/db/activityguests_test.go`: run together with the other activity-guest tests, it fails about one batch in three on main, with "restoring a guest changed their commitment or invitation".
   Source: [Simplicity audit cc7d774](byre-app://task/tskeApYP0a6csd?server=https://byre-iso.tailcecab.ts.net)

@@ -132,7 +132,7 @@ func (f *Feedback) file(w http.ResponseWriter, r *http.Request, app, appName str
 		"time_zone": clipText(in.Timezone, 80), "errors": strings.Join(clipErrors(in.Errors), "\n"),
 		"status": "new", "added_by": env.Viewer, "added": stamp(now),
 	}
-	ids, err := Write(r.Context(), f.s, access.System(feedbackActor), Env{System: feedbackActor, Now: now}, Batch{Batch: []Edit{{Insert: "REPORT", Row: row}}})
+	ids, err := serverWrite(r.Context(), f.s, feedbackActor, []Edit{{Insert: "REPORT", Row: row}})
 	if err != nil {
 		slog.ErrorContext(r.Context(), "feedback: saving failed", "error", err, "kind", in.Kind, "summary", summary, "details", in.Details)
 		http.Error(w, "we couldn't take the report just now; please try again in a moment", http.StatusServiceUnavailable)
@@ -170,15 +170,13 @@ func (f *Feedback) keepScreenshot(id string, shot screenshot) error {
 	if err != nil {
 		return err
 	}
-	_, err = f.s.Transact(ctx, access.System(feedbackActor), func(tx *store.Tx[Model]) error {
-		w := &pendingWrites{}
-		content, err := w.content(f.s.In(tx), kept)
+	_, err = serverBuild(ctx, f.s, feedbackActor, func(m *Model, w *pendingWrites) error {
+		content, err := w.content(m, kept)
 		if err != nil {
 			return err
 		}
 		w.add(Edit{Set: id, Cells: map[string]any{"screenshot": content}})
-		_, err = stageEdits(f.s, tx, Env{System: feedbackActor}, w.edits, feedbackActor, true)
-		return err
+		return nil
 	})
 	return err
 }

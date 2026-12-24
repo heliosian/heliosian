@@ -23,7 +23,7 @@ func registerSubscription(mux *http.ServeMux, s *Store, tokens auth.Tokens) {
 			edits = m.resubscribeEdits(g, env.Viewer)
 		}
 		if len(edits) > 0 {
-			if _, err := Write(ctx, s, access.System(mailerSystem), Env{System: mailerSystem, Now: env.Now}, Batch{Batch: edits}); err != nil {
+			if _, err := serverWrite(ctx, s, mailerSystem, edits); err != nil {
 				return written{}, err
 			}
 		}

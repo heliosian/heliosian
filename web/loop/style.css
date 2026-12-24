@@ -214,10 +214,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .address-aliases:hover .address-aliases-tip, .address-aliases:focus-within .address-aliases-tip { opacity: 1; visibility: visible; }
 .address-aliases-head { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
 
-.rule-list { margin: 0; padding-left: 20px; }
-
-.rule-list li { margin: 4px 0; }
-
 .group-overview { margin-bottom: 16px; }
 .group-page .infobanner-wrap { padding-top: 0; margin-bottom: 20px; }
 .member-tools { display: flex; align-items: flex-start; gap: 10px; }
@@ -293,16 +289,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
   .message-email { margin-inline-start: 0; }
   .delivery-toggle { gap: 4px; padding-inline: 6px; }
 }
-
-.attempt-list { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: 12.5px; }
-
-.attempt { display: flex; flex-wrap: wrap; gap: 0 8px; }
-
-.attempt-event { font-weight: 600; }
-
-.attempt-when, .attempt-detail { color: var(--muted); }
-
-.attempt-detail { flex-basis: 100%; overflow-wrap: anywhere; }
 
 .thumb { flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--input); }
 

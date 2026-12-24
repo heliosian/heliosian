@@ -63,10 +63,7 @@ func registerThemeDesign(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 		}
 		design, _ := json.Marshal(e.design)
 		named, _ := pictureNames(e.design)
-		whole := m.whole(env)
-		var ids []string
-		_, err = s.Transact(r.Context(), actor, func(tx *store.Tx[Model]) error {
-			m := s.In(tx)
+		ids, err := commitEdits(r.Context(), s, actor, env, "theme", func(m *Model, w *pendingWrites) error {
 			src, found := m.Table("THEME").Get(e.theme)
 			if !found || !m.newRun(env).idReadable(e.theme) {
 				return access.Missing("no theme %s", e.theme)
@@ -80,16 +77,15 @@ func registerThemeDesign(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 					return access.Invalid("the design names %s; add the picture", name)
 				}
 			}
-			wr := &pendingWrites{}
 			cells := map[string]any{"name": e.name, "blurb": e.blurb, "design": string(design)}
 			theme := src["id"]
 			if e.copy {
 				cells["key"], cells["added_by"] = freeThemeKey(m, src["key"], env.Viewer), env.Viewer
-				theme = wr.add(Edit{Insert: "THEME", Row: cells})
+				theme = w.add(Edit{Insert: "THEME", Row: cells})
 				for _, name := range named {
 					if _, fresh := kept[name]; !fresh && old[name] != nil {
 						pic := old[name]
-						wr.server(Edit{Insert: "THEME_PICTURE", Row: map[string]any{"theme": theme, "name": name, "original": pic["original"], "picture": pic["picture"]}})
+						w.server(Edit{Insert: "THEME_PICTURE", Row: map[string]any{"theme": theme, "name": name, "original": pic["original"], "picture": pic["picture"]}})
 					}
 				}
 				if e.event != "" {
@@ -103,7 +99,7 @@ func registerThemeDesign(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 							drawn[col] = theme
 						}
 					}
-					wr.add(Edit{Set: e.event, Cells: drawn})
+					w.add(Edit{Set: e.event, Cells: drawn})
 				}
 			} else {
 				admin, err := m.gatherAdmin(r.Context(), env)
@@ -113,29 +109,27 @@ func registerThemeDesign(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 				if !admin {
 					return access.Forbidden("only Gather's admins save over a theme; save a copy of your own")
 				}
-				wr.add(Edit{Set: theme, Cells: cells})
+				w.add(Edit{Set: theme, Cells: cells})
 				for name, pic := range old {
 					if !slices.Contains(named, name) {
-						wr.add(Edit{Delete: pic["id"]})
+						w.add(Edit{Delete: pic["id"]})
 					}
 				}
 			}
 			for name, b := range kept {
-				content, err := wr.content(m, b)
+				content, err := w.content(m, b)
 				if err != nil {
 					return err
 				}
 				if pic := old[name]; pic != nil && !e.copy {
 					if pic["original"] != content {
-						wr.add(Edit{Set: pic["id"], Cells: map[string]any{"original": content}, uploaded: content})
+						w.add(Edit{Set: pic["id"], Cells: map[string]any{"original": content}, uploaded: content})
 					}
 					continue
 				}
-				wr.add(Edit{Insert: "THEME_PICTURE", Row: map[string]any{"theme": theme, "name": name, "original": content}, uploaded: content})
+				w.add(Edit{Insert: "THEME_PICTURE", Row: map[string]any{"theme": theme, "name": name, "original": content}, uploaded: content})
 			}
-			written, err := stageEdits(s, tx, env, wr.edits, "theme", whole)
-			ids = written
-			return err
+			return nil
 		})
 		if err != nil {
 			return stored{}, err

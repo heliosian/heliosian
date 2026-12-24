@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"time"
 
-	"heliosian/internal/access"
 	"heliosian/internal/cells"
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
@@ -106,7 +105,7 @@ func (iv *Invitations) autoRemind(ctx context.Context) {
 			iv.queueAutoReminder(ctx, m, g, people, now)
 		}
 		if people := m.resendsDue(g, now); len(people) > 0 {
-			if _, err := iv.write(ctx, access.System(invitationsJob), invitationEdits(g["id"], "", "resend", people, now)); err != nil {
+			if _, err := serverWrite(ctx, iv.s, invitationsJob, invitationEdits(g["id"], "", "resend", people, now)); err != nil {
 				slog.ErrorContext(ctx, "invitations: resend not queued", "group", g["id"], "error", err)
 				continue
 			}
@@ -122,19 +121,20 @@ func (iv *Invitations) queueAutoReminder(ctx context.Context, m *Model, g store.
 		when += ", " + hours
 	}
 	text := fmt.Sprintf("We haven't heard from you yet about %s on %s. Open the invitation to let the hosts know whether you can come.", g["name"], when)
-	ref, stored, err := iv.storeText(ctx, m, text)
+	words, err := iv.keepWords(ctx, m, text)
 	if err != nil {
 		slog.ErrorContext(ctx, "invitations: reminder words not stored", "group", g["id"], "error", err)
 		return
 	}
-	created := stamp(now)
-	edits := append(stored, Edit{Insert: "MESSAGE", As: "mail", Row: map[string]any{
-		"direction": "out", "kind": "reminder", "group": g["id"], "subject": "Reminder: please RSVP", "content": ref, "created": created,
-	}})
-	for _, p := range people {
-		edits = append(edits, Edit{Insert: "RECIPIENT", Row: map[string]any{"message": "@mail", "person": p, "created": created}})
-	}
-	if _, err := iv.write(ctx, access.System(invitationsJob), edits); err != nil {
+	_, err = serverBuild(ctx, iv.s, invitationsJob, func(m *Model, w *pendingWrites) error {
+		content, err := w.content(m, words)
+		if err != nil {
+			return err
+		}
+		w.edits = append(w.edits, queuedMail(map[string]any{"kind": "reminder", "group": g["id"], "subject": "Reminder: please RSVP", "content": content}, people, now)...)
+		return nil
+	})
+	if err != nil {
 		slog.ErrorContext(ctx, "invitations: reminder not queued", "group", g["id"], "error", err)
 		return
 	}

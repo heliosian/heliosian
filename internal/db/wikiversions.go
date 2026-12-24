@@ -130,7 +130,7 @@ func keepWikiVersions(s *Store, tx *store.Tx[Model], env Env) error {
 	if len(w.edits) == 0 {
 		return nil
 	}
-	_, err = stageEdits(s, tx, env, w.edits, "wiki history", true)
+	_, err = stageEdits(s, tx, serverEnv("wiki history", env.Now), w.edits, "wiki history")
 	return err
 }
 

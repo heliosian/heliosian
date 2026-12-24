@@ -4,8 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"time"
-
-	"heliosian/internal/access"
 )
 
 const celebrationJob = "celebration closing"
@@ -40,7 +38,7 @@ func closePassedCelebrations(ctx context.Context, s *Store, now time.Time) {
 	for _, id := range ids {
 		edits = append(edits, Edit{Set: id, Cells: map[string]any{"adding": ""}})
 	}
-	if _, err := Write(ctx, s, access.System(celebrationJob), Env{System: celebrationJob, Now: now}, Batch{Batch: edits}); err != nil {
+	if _, err := serverWrite(ctx, s, celebrationJob, edits); err != nil {
 		slog.Error("celebrations: stop taking parties", "error", err)
 		return
 	}

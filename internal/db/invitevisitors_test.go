@@ -106,11 +106,16 @@ func TestCheckoutHoldLookupsAreScopedToTheInvitation(t *testing.T) {
 	})[0]
 	pick := ticketPick{Type: ticket, Amount: "0"}
 	now := time.Now()
-	if held, err := h.iv.heldForFree(t.Context(), gala, []ticketPick{pick, pick}, now); err != nil || held[ticket] != 1 || lookups.Load() != 1 {
+	heldForFree := func(event string, picks ...ticketPick) (map[string]int, error) {
+		hold := h.iv.config.Checkout.hold()
+		defer hold.release()
+		return hold.heldForFree(t.Context(), event, picks, now)
+	}
+	if held, err := heldForFree(gala, pick, pick); err != nil || held[ticket] != 1 || lookups.Load() != 1 {
 		t.Fatalf("the gala counts %v with %d Stripe lookups: %v", held, lookups.Load(), err)
 	}
 	picnic := h.s.Model().slugGroup("fall-picnic")
-	if held, err := h.iv.heldForFree(t.Context(), picnic, []ticketPick{pick}, now); err != nil || len(held) != 0 || lookups.Load() != 1 {
+	if held, err := heldForFree(picnic, pick); err != nil || len(held) != 0 || lookups.Load() != 1 {
 		t.Fatalf("the picnic counts %v with %d total Stripe lookups: %v", held, lookups.Load(), err)
 	}
 	order := visitorAnswerAsk{Name: "Sam Rivera", Email: "sam@example.com", Answer: "yes", Tickets: []visitorTicket{{Type: ticket, Amount: "0"}}}
@@ -130,7 +135,7 @@ func TestCheckoutHoldLookupsAreScopedToTheInvitation(t *testing.T) {
 			apply(t, h.s, []Edit{{Set: group, Cells: map[string]any{"sales_closed": false}}})
 			continue
 		}
-		held, err := h.iv.heldForFree(t.Context(), gala, []ticketPick{pick}, now)
+		held, err := heldForFree(gala, pick)
 		if err != nil {
 			t.Fatal(err)
 		}

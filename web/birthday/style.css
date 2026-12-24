@@ -756,14 +756,6 @@ a.trow[data-stage="stage-complete"]::before { background: #3aaa5c; }
 
 .table-foot span { margin-right: 10px; }
 
-.page-arrow { width: 34px; height: 34px; border-radius: 8px; border: 0; background: transparent; color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-
-.page-arrow:hover { background: var(--input); }
-
-.page-arrow:disabled { opacity: 0.35; cursor: default; }
-
-.page-arrow svg { width: 18px; height: 18px; }
-
 /* The newsletter list: one row per issue, its day on a badge, the people in it
    as small faces, the next issue ringed and past ones quiet. */
 .issue { display: flex; align-items: center; gap: 16px; padding: 12px 16px 12px 14px; border-top: 1px solid var(--line); text-decoration: none; color: inherit; position: relative; }
@@ -1015,11 +1007,6 @@ a.trow[data-stage="stage-complete"]::before { background: #3aaa5c; }
 .pick-ask { font-size: 13px; color: var(--muted-strong, var(--muted)); }
 
 .pick-actions { display: flex; justify-content: flex-start; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
-
-/* The team card in Admin Tools: one group per role. */
-.admin .team-group { margin-top: 18px; }
-
-.admin .team-group h3 { margin: 0 0 4px; font-size: 16px; }
 
 /* The newcomer's question. */
 .join-blurb p { margin: 10px 0; line-height: 1.5; }

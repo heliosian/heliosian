@@ -124,9 +124,8 @@ func saveWiki(ctx context.Context, s *Store, pics *Pictures, actor access.Actor,
 		}
 	}
 	named := wikiNamed(page)
-	var id string
-	_, err = s.Transact(ctx, actor, func(tx *store.Tx[Model]) error {
-		m := s.In(tx)
+	at := 0
+	ids, err := commitEdits(ctx, s, actor, env, wikiWhere, func(m *Model, w *pendingWrites) error {
 		if err := m.wikiParentFits(page.Document, page.Parent); err != nil {
 			return err
 		}
@@ -135,7 +134,6 @@ func saveWiki(ctx context.Context, s *Store, pics *Pictures, actor access.Actor,
 				return access.Invalid("a picture on this page is another page's; insert it again here")
 			}
 		}
-		w := &pendingWrites{}
 		contentID, err := w.content(m, main)
 		if err != nil {
 			return err
@@ -163,18 +161,10 @@ func saveWiki(ctx context.Context, s *Store, pics *Pictures, actor access.Actor,
 			}
 		}
 		edit.uploaded = contentID
-		at := len(w.edits)
+		at = len(w.edits)
 		written := w.add(edit)
-		commit := func() error {
-			ids, err := stageEdits(s, tx, env, w.edits, wikiWhere, false)
-			if err != nil {
-				return err
-			}
-			id = ids[at]
-			return nil
-		}
 		if page.Sides == nil {
-			return commit()
+			return nil
 		}
 		existing := map[string]store.Row{}
 		if page.Document != "" {
@@ -210,12 +200,12 @@ func saveWiki(ctx context.Context, s *Store, pics *Pictures, actor access.Actor,
 		for _, gone := range slices.Sorted(maps.Keys(existing)) {
 			w.add(Edit{Delete: gone})
 		}
-		return commit()
+		return nil
 	})
 	if err != nil {
 		return "", "", err
 	}
-	return id, main.hash, nil
+	return ids[at], main.hash, nil
 }
 
 func (m *Model) wikiParentFits(document, parent string) error {

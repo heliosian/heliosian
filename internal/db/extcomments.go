@@ -45,7 +45,7 @@ func (m *Model) notesFor(g store.Row, person string) []extNote {
 }
 
 func (iv *Invitations) extComment(w http.ResponseWriter, r *http.Request) {
-	c, err := iv.extCopy(r)
+	c, err := iv.extWriting(r)
 	if err != nil {
 		serve.Error(w, r, err)
 		return

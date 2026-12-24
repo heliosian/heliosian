@@ -40,7 +40,7 @@ func stageGuestBuyer(s *Store, tx *store.Tx[Model], env Env, address, name, labe
 	if row, ok := s.In(tx).Table("PERSON_EMAIL").Find(address, "Yes"); ok {
 		return row["person"], nil
 	}
-	ids, err := stageEdits(s, tx, env, guestPersonEdits("buyer", name, address, false), label, true)
+	ids, err := stageEdits(s, tx, env, guestPersonEdits("buyer", name, address, false), label)
 	if err != nil {
 		return "", err
 	}
@@ -108,7 +108,7 @@ func stageGuestRemoval(s *Store, tx *store.Tx[Model], env Env, g store.Row, pers
 		edits = m.clearAnswerEdits(g, person)
 	}
 	edits = append(edits, edit)
-	return stageEdits(s, tx, env, edits, "remove guest", m.whole(env))
+	return stageEdits(s, tx, env, edits, "remove guest")
 }
 
 func (m *Model) onOthersLists(ctx context.Context, env Env, person string) (bool, error) {
@@ -140,9 +140,7 @@ func (iv *Invitations) changeGuestEmail(ctx context.Context, _ *Model, env Env, 
 	if !mail.IsAddress(address) {
 		return sentAnswer{}, access.Invalid("%q is not an address", ask.Email)
 	}
-	var written []string
-	_, err := iv.s.Transact(ctx, actor, func(tx *store.Tx[Model]) error {
-		m := iv.s.In(tx)
+	written, err := serverBuildFor(ctx, iv.s, actor, invitationsJob, func(m *Model, w *pendingWrites) error {
 		g, err := m.guestList(ctx, env, ask.Group)
 		if err != nil {
 			return err
@@ -172,8 +170,8 @@ func (iv *Invitations) changeGuestEmail(ctx context.Context, _ *Model, env Env, 
 				edit = Edit{Set: row["id"], Cells: map[string]any{"address": address}}
 			}
 		}
-		written, err = stageEdits(iv.s, tx, Env{System: invitationsJob, Now: env.Now}, []Edit{edit}, "change guest email", m.whole(env))
-		return err
+		w.add(edit)
+		return nil
 	})
 	return sentAnswer{Result: written}, err
 }

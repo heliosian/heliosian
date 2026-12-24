@@ -71,6 +71,32 @@ func (m *Model) newGuestEdits(event store.Row, as, name, buyer, at string, child
 	return append(edits, answered...), nil
 }
 
+func ticketEnv(buyer string, now time.Time) Env {
+	env := serverEnv(ticketSystem, now)
+	env.Viewer = buyer
+	return env
+}
+
+func commitTickets(ctx context.Context, s *Store, buyer string, now time.Time, build func(*Model, *pendingWrites) error) ([]string, error) {
+	return commitEdits(ctx, s, access.System(ticketSystem), ticketEnv(buyer, now), "tickets", build)
+}
+
+func stageOrder(s *Store, tx *store.Tx[Model], event store.Row, buyer string, order ticketOrder, held map[string]int, now time.Time) ([]string, error) {
+	edits, paid, err := s.In(tx).ticketEdits(event, buyer, order, stamp(now), held)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := stageEdits(s, tx, ticketEnv(buyer, now), edits, "tickets")
+	if err != nil {
+		return nil, err
+	}
+	payments := []string{}
+	for _, i := range paid {
+		payments = append(payments, ids[i])
+	}
+	return payments, nil
+}
+
 type rsvpGuest struct {
 	Event   string        `json:"event"`
 	Name    string        `json:"name"`
@@ -115,17 +141,13 @@ func (iv *Invitations) addRSVPGuest(ctx context.Context, m *Model, env Env, _ ac
 		return none, err
 	}
 	now := time.Now()
-	_, err := iv.s.Transact(ctx, access.System(ticketSystem), func(tx *store.Tx[Model]) error {
-		m := iv.s.In(tx)
+	_, err := commitTickets(ctx, iv.s, env.Viewer, now, func(m *Model, w *pendingWrites) error {
 		g, ok := m.Table("GROUP").Get(ask.Event)
 		if !ok {
 			return access.Missing("no event %s", ask.Event)
 		}
-		edits, err := m.rsvpGuestEdits(g, env.Viewer, ask, now)
-		if err != nil {
-			return err
-		}
-		_, err = stageEdits(iv.s, tx, Env{System: ticketSystem, Viewer: env.Viewer, Now: now}, edits, "tickets", true)
+		var err error
+		w.edits, err = m.rsvpGuestEdits(g, env.Viewer, ask, now)
 		return err
 	})
 	if err != nil {
@@ -503,8 +525,8 @@ func (m *Model) ticketRoom(t store.Row, taking, cents int, held map[string]int) 
 	return nil
 }
 
-func (iv *Invitations) heldForFree(ctx context.Context, event string, picks []ticketPick, now time.Time) (map[string]int, error) {
-	m := iv.s.Model()
+func (h placeHold) heldForFree(ctx context.Context, event string, picks []ticketPick, now time.Time) (map[string]int, error) {
+	m := h.s.Model()
 	held := map[string]int{}
 	if g, _ := m.Table("GROUP").Get(event); takingOrders(g, now) != nil {
 		return held, nil
@@ -520,7 +542,7 @@ func (iv *Invitations) heldForFree(ctx context.Context, event string, picks []ti
 		if cents, err := paidCents(t, pick.Amount); err != nil || cents > 0 {
 			continue
 		}
-		n, err := iv.config.Checkout.inCheckout(ctx, m, t["id"], nil)
+		n, err := h.inCheckout(ctx, m, t["id"], nil)
 		if err != nil {
 			return nil, err
 		}
@@ -567,9 +589,8 @@ func (iv *Invitations) changeTicket(ctx context.Context, m *Model, env Env, _ ac
 	if err := iv.mayBuy(ctx, m, env, ask.Event); err != nil {
 		return none, err
 	}
-	checkout := iv.config.Checkout
-	checkout.places.Lock()
-	defer checkout.places.Unlock()
+	hold := iv.config.Checkout.hold()
+	defer hold.release()
 	if g, _ := iv.s.Model().Table("GROUP").Get(ask.Event); passed(g, time.Now()) {
 		return none, access.Forbidden("this event has happened")
 	}
@@ -584,27 +605,23 @@ func (iv *Invitations) changeTicket(ctx context.Context, m *Model, env Env, _ ac
 		}
 	}
 	now := time.Now()
-	held, err := iv.heldForFree(ctx, ask.Event, []ticketPick{{Type: ask.Type, Amount: ask.Amount}}, now)
+	held, err := hold.heldForFree(ctx, ask.Event, []ticketPick{{Type: ask.Type, Amount: ask.Amount}}, now)
 	if err != nil {
 		return none, err
 	}
 	if edits, err := iv.s.Model().changeEdits(ask, env.Viewer, picks, held, now); err != nil || len(edits) == 0 {
 		return none, err
 	}
-	if err := checkout.closeCheckouts(ctx, picks); err != nil {
+	if err := hold.closeCheckouts(ctx, picks); err != nil {
 		return none, err
 	}
-	_, err = iv.s.Transact(ctx, access.System(ticketSystem), func(tx *store.Tx[Model]) error {
-		m := iv.s.In(tx)
+	_, err = commitTickets(ctx, iv.s, env.Viewer, now, func(m *Model, w *pendingWrites) error {
 		picks := m.tentativePicks(ask.Event, ask.Person)
 		if len(picks) == 0 {
 			return access.Refuse(http.StatusConflict, "that ticket has just been paid")
 		}
-		edits, err := m.changeEdits(ask, env.Viewer, picks, held, now)
-		if err != nil {
-			return err
-		}
-		_, err = stageEdits(iv.s, tx, Env{System: ticketSystem, Viewer: env.Viewer, Now: now}, edits, "tickets", true)
+		var err error
+		w.edits, err = m.changeEdits(ask, env.Viewer, picks, held, now)
 		return err
 	})
 	if err != nil {
@@ -664,24 +681,17 @@ func (iv *Invitations) closeStopped(ctx context.Context) {
 }
 
 func (iv *Invitations) closeStoppedCheckout(ctx context.Context, payment string) error {
-	checkout := iv.config.Checkout
-	checkout.places.Lock()
-	defer checkout.places.Unlock()
+	hold := iv.config.Checkout.hold()
+	defer hold.release()
 	m := iv.s.Model()
 	row, ok := m.Table("PAYMENT").Get(payment)
 	if !ok || row["stripe_checkout"] == "" || !m.salesStopped(row) {
 		return nil
 	}
-	session, err := checkout.config.Stripe.Get(ctx, row["stripe_checkout"])
-	if err != nil || session.Status == "complete" {
+	if closed, err := hold.closeCheckout(ctx, row["stripe_checkout"]); err != nil || !closed {
 		return err
 	}
-	if session.Status == "open" {
-		if _, err := checkout.config.Stripe.Expire(ctx, session.ID); err != nil {
-			return err
-		}
-	}
-	_, err = Write(ctx, iv.s, access.System(stripeSystem), Env{System: stripeSystem, Now: time.Now()}, Batch{Batch: []Edit{{Set: payment, Cells: map[string]any{"stripe_checkout": ""}}}})
+	_, err := serverWrite(ctx, iv.s, stripeSystem, []Edit{{Set: payment, Cells: map[string]any{"stripe_checkout": ""}}})
 	return err
 }
 
@@ -698,24 +708,20 @@ func (iv *Invitations) dropDeclined(ctx context.Context) {
 }
 
 func (iv *Invitations) dropDeclinedPick(ctx context.Context, payment string) error {
-	checkout := iv.config.Checkout
-	checkout.places.Lock()
-	defer checkout.places.Unlock()
+	hold := iv.config.Checkout.hold()
+	defer hold.release()
 	row, ok := iv.s.Model().Table("PAYMENT").Get(payment)
 	if !ok {
 		return nil
 	}
-	if err := checkout.closeCheckouts(ctx, []store.Row{row}); err != nil {
+	if err := hold.closeCheckouts(ctx, []store.Row{row}); err != nil {
 		return err
 	}
-	_, err := iv.s.Transact(ctx, access.System(ticketSystem), func(tx *store.Tx[Model]) error {
-		m := iv.s.In(tx)
-		p, ok := m.Table("PAYMENT").Get(payment)
-		if !ok || !m.tentative(p) || !m.declined(p) {
-			return nil
+	_, err := serverBuild(ctx, iv.s, ticketSystem, func(m *Model, w *pendingWrites) error {
+		if p, ok := m.Table("PAYMENT").Get(payment); ok && m.tentative(p) && m.declined(p) {
+			w.edits = m.dropPicks([]store.Row{p}, "")
 		}
-		_, err := stageEdits(iv.s, tx, Env{System: ticketSystem, Now: time.Now()}, m.dropPicks([]store.Row{p}, ""), "tickets", true)
-		return err
+		return nil
 	})
 	return err
 }
@@ -789,40 +795,29 @@ func (iv *Invitations) buyTickets(ctx context.Context, m *Model, env Env, actor 
 }
 
 func (iv *Invitations) sell(ctx context.Context, event, buyer string, order ticketOrder, now time.Time) (ticketsBought, error) {
-	var bought ticketsBought
 	var payments []string
-	iv.config.Checkout.places.Lock()
-	defer iv.config.Checkout.places.Unlock()
-	held, err := iv.heldForFree(ctx, event, order.Tickets, now)
+	hold := iv.config.Checkout.hold()
+	defer hold.release()
+	held, err := hold.heldForFree(ctx, event, order.Tickets, now)
 	if err != nil {
 		return ticketsBought{}, err
 	}
 	_, err = iv.s.Transact(ctx, access.System(ticketSystem), func(tx *store.Tx[Model]) error {
-		m := iv.s.In(tx)
-		g, ok := m.Table("GROUP").Get(event)
+		g, ok := iv.s.In(tx).Table("GROUP").Get(event)
 		if !ok {
 			return access.Forbidden("that event isn't taking tickets")
 		}
 		if err := takingOrders(g, now); err != nil {
 			return err
 		}
-		edits, paid, err := m.ticketEdits(g, buyer, order, stamp(now), held)
-		if err != nil {
-			return err
-		}
-		ids, err := stageEdits(iv.s, tx, Env{System: ticketSystem, Viewer: buyer, Now: now}, edits, "tickets", true)
-		if err != nil {
-			return err
-		}
-		for _, i := range paid {
-			payments = append(payments, ids[i])
-		}
-		bought.Tickets = len(order.Tickets)
-		return nil
+		var err error
+		payments, err = stageOrder(iv.s, tx, g, buyer, order, held, now)
+		return err
 	})
 	if err != nil {
 		return ticketsBought{}, err
 	}
+	bought := ticketsBought{Tickets: len(order.Tickets)}
 	if due := append(slices.Clone(payments), order.Owed...); len(due) > 0 {
 		bought.Pay = PayPath(iv.config.PayKey, due)
 	}

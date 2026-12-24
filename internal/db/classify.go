@@ -14,7 +14,6 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
-	"heliosian/internal/access"
 	"heliosian/internal/blob"
 	"heliosian/internal/claude"
 	"heliosian/internal/store"
@@ -222,13 +221,11 @@ func (c *Classifier) classify(id string) (string, error) {
 
 // A nil sentTo is mail that came through a list: its groups are the list's, so only its revision is written.
 func (c *Classifier) file(id string, sentTo []string) error {
-	_, err := c.s.Transact(context.Background(), access.System(classifyActor), func(tx *store.Tx[Model]) error {
-		m := c.s.In(tx)
+	_, err := serverBuild(context.Background(), c.s, classifyActor, func(m *Model, w *pendingWrites) error {
 		row, ok := m.Table("DOCUMENT").Get(id)
 		if !ok || !classifiable(row) {
 			return nil
 		}
-		w := &pendingWrites{}
 		w.add(Edit{Set: id, Cells: map[string]any{"classified": ClassifyRevision}})
 		if sentTo != nil {
 			held := []string{}
@@ -247,30 +244,23 @@ func (c *Classifier) file(id string, sentTo []string) error {
 				}
 			}
 		}
-		_, err := stageEdits(c.s, tx, Env{System: classifyActor}, w.edits, classifyActor, true)
-		return err
+		return nil
 	})
 	return err
 }
 
 func (c *Classifier) discard(id string) error {
-	_, err := c.s.Transact(context.Background(), access.System(classifyActor), func(tx *store.Tx[Model]) error {
-		docs := c.s.In(tx).Table("DOCUMENT")
-		order := []string{}
+	_, err := serverBuild(context.Background(), c.s, classifyActor, func(m *Model, w *pendingWrites) error {
+		docs := m.Table("DOCUMENT")
 		var walk func(string)
 		walk = func(node string) {
 			for _, child := range docs.Referencing("parent", node) {
 				walk(child["id"])
 			}
-			order = append(order, node)
-		}
-		walk(id)
-		w := &pendingWrites{}
-		for _, node := range order {
 			w.add(Edit{Delete: node})
 		}
-		_, err := stageEdits(c.s, tx, Env{System: classifyActor}, w.edits, classifyActor, true)
-		return err
+		walk(id)
+		return nil
 	})
 	return err
 }

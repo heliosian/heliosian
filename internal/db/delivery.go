@@ -8,10 +8,10 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
-	"heliosian/internal/access"
 	"heliosian/internal/mail"
 )
 
@@ -32,18 +32,13 @@ func (d *Deliveries) Register(mux *http.ServeMux) {
 }
 
 func (m *Model) sendShared(ctx context.Context, s *Store, sender *mail.Mailgun, system, group, kind string, people []string, msg mail.Message) error {
-	created := stamp(time.Now())
-	edits := []Edit{{Insert: "MESSAGE", As: "m", Row: map[string]any{"direction": "out", "kind": kind, "group": group, "subject": msg.Subject, "created": created}}}
-	seen := map[string]bool{}
+	to := []string{}
 	for _, p := range people {
-		if seen[p] || m.addressOf(p) == "" {
-			continue
+		if !slices.Contains(to, p) && m.addressOf(p) != "" {
+			to = append(to, p)
 		}
-		seen[p] = true
-		edits = append(edits, Edit{Insert: "RECIPIENT", Row: map[string]any{"message": "@m", "person": p, "created": created}})
 	}
-	env := Env{System: system, Now: time.Now()}
-	ids, err := Write(ctx, s, access.System(system), env, Batch{Batch: edits})
+	ids, err := serverWrite(ctx, s, system, queuedMail(map[string]any{"kind": kind, "group": group, "subject": msg.Subject}, to, time.Now()))
 	if err != nil {
 		return fmt.Errorf("record mail: %w", err)
 	}
@@ -64,7 +59,7 @@ func (m *Model) sendShared(ctx context.Context, s *Store, sender *mail.Mailgun, 
 		}
 		sent = append(sent, Edit{Set: id, Cells: map[string]any{"sent": stamp(time.Now())}})
 	}
-	if _, err := Write(ctx, s, access.System(system), env, Batch{Batch: sent}); err != nil {
+	if _, err := serverWrite(ctx, s, system, sent); err != nil {
 		return fmt.Errorf("record sends: %w", err)
 	}
 	return nil
@@ -151,7 +146,7 @@ func (d *Deliveries) flush() {
 			return
 		}
 		d.mu.Unlock()
-		if _, err := Write(context.Background(), d.s, access.System(mailerSystem), Env{System: mailerSystem, Now: time.Now()}, Batch{Batch: edits}); err != nil {
+		if _, err := serverWrite(context.Background(), d.s, mailerSystem, edits); err != nil {
 			slog.Error("deliveries: not recorded", "edits", len(edits), "error", err)
 		}
 	}

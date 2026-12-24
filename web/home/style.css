@@ -922,83 +922,12 @@ main {
 
 .category-calendar-lock { font-size: 12px; opacity: 0.7; }
 
-.category-calendar-make { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--brand); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-
-.category-calendar-make:hover { border-color: var(--brand); }
-
-.category-calendar-make svg { width: 13px; height: 13px; color: #e8a33d; fill: currentColor; }
-
-.category-more {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--brand);
-  text-decoration: none;
-}
-
-.category-more:hover { text-decoration: underline; }
-
-.category-more svg { width: 16px; height: 16px; }
-
 /* Upcoming Events - the portal's next few, as cards with a date stamp. */
 
-/* The event cards sit in the chips' slots, each with a card of an accent
-   peeking out behind it, the accents cycling the way the chips' do; the
-   gap gives the peeks room. */
-.event-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 40px 52px;
-}
 
-.event-grid > :nth-child(5n+1) { --accent: #1f8080; }
-.event-grid > :nth-child(5n+2) { --accent: #d05540; }
-.event-grid > :nth-child(5n+3) { --accent: #6c7d03; }
-.event-grid > :nth-child(5n+4) { --accent: #17807c; }
-.event-grid > :nth-child(5n+5) { --accent: #7a5fae; }
-
-.event-open {
-  display: block;
-  flex: 1;
-  color: inherit;
-  text-decoration: none;
-}
-
-.event-actions {
-  display: flex;
-  gap: 8px;
-  padding: 0 14px 14px;
-}
-
-/* Two buttons of one size, halving the row. */
-.event-actions .button {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 36px;
-  justify-content: center;
-  padding: 0 8px;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.event-actions svg { width: 17px; height: 17px; flex-shrink: 0; }
 
 /* Yes and No share one slot, the one given filled. */
 .event-rsvp { flex: 1 1 0; min-width: 0; display: flex; gap: 6px; }
-
-/* The party's invite: a quiet link in the buttons' place, with its icon. */
-.event-invite { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-
-.event-invite:hover span { text-decoration: underline; }
-
-.event-invite svg { width: 16px; height: 16px; }
-
-.event-invite.is-sent { color: var(--muted); font-weight: 500; }
-
-.rail-rsvp .event-invite { color: #fff; min-height: 28px; font-size: 12px; }
 
 /* What the viewer said, once they have: a quiet line in the buttons' place. */
 .event-said { display: flex; align-items: center; gap: 4px; min-height: 36px; font-size: 13px; color: var(--muted); }
@@ -1015,27 +944,7 @@ main {
 
 .event-rsvp .button { flex: 1 1 0; }
 
-/* The household's part in the event, above the buttons: one line, the
-   names with a dot between each. */
-.event-people { display: flex; flex-direction: column; gap: 3px; padding: 0 14px 12px; font-size: 13px; line-height: 1.5; color: var(--brand); text-decoration: none; }
 
-.event-people-row { display: flex; align-items: flex-start; gap: 7px; }
-
-a.event-people:hover .event-person { text-decoration: underline; }
-
-.event-people svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 2px; }
-
-.event-people-names { min-width: 0; }
-
-.event-people-sep { margin: 0 4px; color: var(--muted); font-size: 10px; vertical-align: 1px; }
-
-
-.event-person { font-weight: 600; }
-
-.event-person-note { margin-left: 4px; color: var(--muted); }
-
-/* The household's row starts flush with the roles above it. */
-.event-person-note.event-people-family { margin-left: 0; }
 
 .event-body { padding: 20px 14px 12px; }
 
@@ -1045,20 +954,6 @@ a.event-people:hover .event-person { text-decoration: underline; }
   color: var(--brand);
   line-height: 1.25;
 }
-
-.event-when {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 8px;
-  font-size: 14px;
-  line-height: 1.3;
-  color: var(--muted-strong, #6b7576);
-}
-
-.event-when > svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--brand); }
-
-.event-when-lines { display: flex; flex-direction: column; }
 
 .category-empty {
   padding: 18px;
@@ -1307,8 +1202,6 @@ a.event-people:hover .event-person { text-decoration: underline; }
 
 .app-person-name { font-weight: 600; }
 
-.app-person-email { flex: 1; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
 .app-people-add { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 
 .app-people-add > div { flex: 1; }
@@ -1508,19 +1401,6 @@ a.event-people:hover .event-person { text-decoration: underline; }
 
 .emoji-library .emoji-group { margin: 12px 0 4px; }
 
-
-.emoji-library-row button {
-  width: 40px;
-  height: 40px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: none;
-  font-size: 24px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.emoji-library-row button:hover { background: var(--input); border-color: var(--line); }
 
 .modal-page { max-width: 860px; }
 
@@ -1816,8 +1696,6 @@ a.event-people:hover .event-person { text-decoration: underline; }
   .category-title { font-size: 26px; }
   /* The "see all" link drops under the title rather than squeezing it. */
   .category-head { flex-wrap: wrap; }
-
-.category-more { flex-basis: 100%; margin-left: 42px; }
 
   .hero-lead { font-size: 15px; }
 }

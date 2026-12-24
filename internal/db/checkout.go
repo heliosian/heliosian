@@ -63,6 +63,19 @@ func payToken(key []byte, token string) ([]string, bool) {
 	return strings.Split(ids, ","), true
 }
 
+type placeHold struct {
+	*Checkout
+}
+
+func (c *Checkout) hold() placeHold {
+	c.places.Lock()
+	return placeHold{c}
+}
+
+func (h placeHold) release() {
+	h.places.Unlock()
+}
+
 func (c *Checkout) RegisterAPI(api *http.ServeMux, tokens auth.Tokens) {
 	api.HandleFunc("POST /api/do/checkout", modelAction(c.s, tokens, func(ctx context.Context, m *Model, env Env, _ access.Actor, ask struct {
 		Payments []string `json:"payments"`
@@ -173,8 +186,8 @@ func (c *Checkout) pay(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *Checkout) open(ctx context.Context, ids []string, back, link string) (string, error) {
-	c.places.Lock()
-	defer c.places.Unlock()
+	hold := c.hold()
+	defer hold.release()
 	m := c.s.Model()
 	owed := m.owedRows(ids)
 	opened := []string{}
@@ -203,7 +216,7 @@ func (c *Checkout) open(ctx context.Context, ids []string, back, link string) (s
 	if len(owed) == 0 {
 		return back, nil
 	}
-	payable, limited, err := c.payable(ctx, m, owed)
+	payable, limited, err := hold.payable(ctx, m, owed)
 	if err != nil {
 		return "", err
 	}
@@ -247,14 +260,14 @@ func (c *Checkout) open(ctx context.Context, ids []string, back, link string) (s
 	for _, id := range paying {
 		edits = append(edits, Edit{Set: id, Cells: map[string]any{"stripe_checkout": session.ID}})
 	}
-	if _, err := Write(ctx, c.s, access.System(stripeSystem), Env{System: stripeSystem, Now: time.Now()}, Batch{Batch: edits}); err != nil {
+	if _, err := serverWrite(ctx, c.s, stripeSystem, edits); err != nil {
 		return "", err
 	}
 	slog.InfoContext(ctx, "checkout: opened", "session", session.ID, "payments", len(paying))
 	return session.URL, nil
 }
 
-func (c *Checkout) payable(ctx context.Context, m *Model, owed []store.Row) (out []store.Row, limited bool, err error) {
+func (h placeHold) payable(ctx context.Context, m *Model, owed []store.Row) (out []store.Row, limited bool, err error) {
 	asked := map[string]bool{}
 	for _, row := range owed {
 		asked[row["id"]] = true
@@ -278,7 +291,7 @@ func (c *Checkout) payable(ctx context.Context, m *Model, owed []store.Row) (out
 			continue
 		}
 		if _, counted := left[g["id"]]; !counted {
-			held, err := c.inCheckout(ctx, m, g["id"], asked)
+			held, err := h.inCheckout(ctx, m, g["id"], asked)
 			if err != nil {
 				return nil, false, err
 			}
@@ -293,7 +306,7 @@ func (c *Checkout) payable(ctx context.Context, m *Model, owed []store.Row) (out
 	return out, limited, nil
 }
 
-func (c *Checkout) inCheckout(ctx context.Context, m *Model, ticket string, except map[string]bool) (int, error) {
+func (h placeHold) inCheckout(ctx context.Context, m *Model, ticket string, except map[string]bool) (int, error) {
 	holding := map[string]bool{}
 	held := 0
 	for _, row := range m.Table("PAYMENT").Referencing("group", ticket) {
@@ -303,7 +316,7 @@ func (c *Checkout) inCheckout(ctx context.Context, m *Model, ticket string, exce
 		}
 		live, asked := holding[id]
 		if !asked {
-			session, err := c.config.Stripe.Get(ctx, id)
+			session, err := h.config.Stripe.Get(ctx, id)
 			if err != nil {
 				return 0, err
 			}
@@ -317,23 +330,28 @@ func (c *Checkout) inCheckout(ctx context.Context, m *Model, ticket string, exce
 	return held, nil
 }
 
-// The caller holds places, so no new checkout opens between closing these and cancelling their payments.
-func (c *Checkout) closeCheckouts(ctx context.Context, rows []store.Row) error {
+func (h placeHold) closeCheckout(ctx context.Context, id string) (closed bool, err error) {
+	session, err := h.config.Stripe.Get(ctx, id)
+	if err != nil || session.Status == "complete" {
+		return false, err
+	}
+	if session.Status == "open" {
+		_, err = h.config.Stripe.Expire(ctx, session.ID)
+	}
+	return err == nil, err
+}
+
+func (h placeHold) closeCheckouts(ctx context.Context, rows []store.Row) error {
 	for _, row := range rows {
 		if row["stripe_checkout"] == "" {
 			continue
 		}
-		session, err := c.config.Stripe.Get(ctx, row["stripe_checkout"])
+		closed, err := h.closeCheckout(ctx, row["stripe_checkout"])
 		if err != nil {
 			return err
 		}
-		switch session.Status {
-		case "complete":
+		if !closed {
 			return access.Refuse(http.StatusConflict, "a payment for that ticket has gone through or is processing, so it can't be changed")
-		case "open":
-			if _, err := c.config.Stripe.Expire(ctx, session.ID); err != nil {
-				return err
-			}
 		}
 	}
 	return nil
@@ -437,7 +455,7 @@ func (c *Checkout) settle(ctx context.Context, e stripe.Event) error {
 	if len(edits) == 0 {
 		return nil
 	}
-	if _, err := Write(ctx, c.s, access.System(stripeSystem), Env{System: stripeSystem, Now: time.Now()}, Batch{Batch: edits}); err != nil {
+	if _, err := serverWrite(ctx, c.s, stripeSystem, edits); err != nil {
 		return err
 	}
 	slog.InfoContext(ctx, "checkout: marked paid", "event", e.ID, "type", e.Type, "payments", len(edits))

@@ -126,7 +126,7 @@ func (t *Thumbnailer) make(doc store.Row) (bool, error) {
 			}
 			thumb, _ := m.Table("CONTENT").Get(other["thumbnail"])
 			kept := madeBytes{hash: thumb["hash"], mime: thumb["mime"]}
-			return true, setThumbnail(ctx, t.s, access.System(thumbnailActor), Env{System: thumbnailActor}, doc, kept, true)
+			return true, setThumbnail(ctx, t.s, access.System(thumbnailActor), serverEnv(thumbnailActor, time.Now()), doc, kept)
 		}
 	}
 	raw, mimeType, err := m.contentBytes(ctx, t.bucket, doc["content"])
@@ -137,10 +137,10 @@ func (t *Thumbnailer) make(doc store.Row) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return thumb != nil, saveThumbnail(ctx, t.s, t.bucket, access.System(thumbnailActor), Env{System: thumbnailActor}, doc, thumb, true)
+	return thumb != nil, saveThumbnail(ctx, t.s, t.bucket, access.System(thumbnailActor), serverEnv(thumbnailActor, time.Now()), doc, thumb)
 }
 
-func saveThumbnail(ctx context.Context, s *Store, bucket *blob.Bucket, actor access.Actor, env Env, doc store.Row, thumb []byte, whole bool) error {
+func saveThumbnail(ctx context.Context, s *Store, bucket *blob.Bucket, actor access.Actor, env Env, doc store.Row, thumb []byte) error {
 	var kept madeBytes
 	if thumb != nil {
 		var err error
@@ -148,17 +148,15 @@ func saveThumbnail(ctx context.Context, s *Store, bucket *blob.Bucket, actor acc
 			return err
 		}
 	}
-	return setThumbnail(ctx, s, actor, env, doc, kept, whole)
+	return setThumbnail(ctx, s, actor, env, doc, kept)
 }
 
-func setThumbnail(ctx context.Context, s *Store, actor access.Actor, env Env, doc store.Row, kept madeBytes, whole bool) error {
-	_, err := s.Transact(ctx, actor, func(tx *store.Tx[Model]) error {
-		m := s.In(tx)
+func setThumbnail(ctx context.Context, s *Store, actor access.Actor, env Env, doc store.Row, kept madeBytes) error {
+	_, err := commitEdits(ctx, s, actor, env, thumbnailActor, func(m *Model, w *pendingWrites) error {
 		now, ok := m.Table("DOCUMENT").Get(doc["id"])
 		if !ok || now["content"] != doc["content"] || (now["thumbnailed"] != "" && (now["thumbnail"] != "" || kept.hash == "")) {
 			return nil
 		}
-		w := &pendingWrites{}
 		set := map[string]any{"thumbnailed": stamp(time.Now())}
 		if kept.hash != "" {
 			id, err := w.content(m, kept)
@@ -168,8 +166,7 @@ func setThumbnail(ctx context.Context, s *Store, actor access.Actor, env Env, do
 			set["thumbnail"] = id
 		}
 		w.add(Edit{Set: doc["id"], Cells: set})
-		_, err := stageEdits(s, tx, env, w.edits, thumbnailActor, whole)
-		return err
+		return nil
 	})
 	return err
 }

@@ -95,7 +95,7 @@ func TestGuestRemovalAndInvitationOpensShareTheTransaction(t *testing.T) {
 					_, err := h.s.Transact(t.Context(), access.Actor{Email: maya}, func(tx *store.Tx[Model]) error {
 						var err error
 						if first == "open" {
-							_, err = stageEdits(h.s, tx, Env{Viewer: parent, Now: testNow}, []Edit{open}, "open", false)
+							_, err = stageEdits(h.s, tx, Env{Viewer: parent, Now: testNow}, []Edit{open}, "open")
 						} else {
 							_, err = stageGuestRemoval(h.s, tx, Env{Viewer: staff, Now: testNow}, h.group(), parent)
 						}

@@ -46,8 +46,19 @@ func (iv *Invitations) extCopy(r *http.Request) (extCopy, error) {
 	return extCopy{recipient: rcp, group: g, person: rcp["person"]}, nil
 }
 
-func (iv *Invitations) extAnswering(r *http.Request) (extCopy, error) {
+func (iv *Invitations) extWriting(r *http.Request) (extCopy, error) {
 	c, err := iv.extCopy(r)
+	if err != nil {
+		return c, err
+	}
+	if _, shown := iv.s.Model().Shown("PERSON").Get(c.person); !shown {
+		return extCopy{}, access.Missing("that invitation is not here")
+	}
+	return c, nil
+}
+
+func (iv *Invitations) extAnswering(r *http.Request) (extCopy, error) {
+	c, err := iv.extWriting(r)
 	if err != nil {
 		return c, err
 	}
@@ -482,7 +493,7 @@ func (iv *Invitations) extRemoveGuest(w http.ResponseWriter, r *http.Request) {
 		if !ok || row["guest_of"] != recipient["person"] {
 			return access.Missing("no guest of yours %s", body.Key)
 		}
-		if _, err := stageEdits(iv.s, tx, Env{System: invitationsJob, Now: time.Now()}, m.clearAnswerEdits(g, body.Key), "remove guest answers", true); err != nil {
+		if _, err := stageEdits(iv.s, tx, serverEnv(invitationsJob, time.Now()), m.clearAnswerEdits(g, body.Key), "remove guest answers"); err != nil {
 			return err
 		}
 		_, err := stageGuestRemoval(iv.s, tx, Env{Viewer: recipient["person"], Now: time.Now()}, g, body.Key)

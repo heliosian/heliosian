@@ -269,7 +269,10 @@ func cropBox(row store.Row) (image.Rectangle, bool, error) {
 	return image.Rect(n[0], n[1], n[0]+n[2], n[1]+n[3]), true, nil
 }
 
-const contentFolder = "content/"
+const (
+	picturesActor = "pictures"
+	contentFolder = "content/"
+)
 
 type madeBytes struct {
 	hash, mime string
@@ -285,12 +288,12 @@ func (b madeBytes) row() store.Row {
 	return store.Row{"hash": b.hash, "blob": contentFolder + b.hash, "mime": b.mime, "size": strconv.Itoa(b.size)}
 }
 
-func (b madeBytes) insert(as string) Edit {
+func (b madeBytes) insert() Edit {
 	row := map[string]any{}
 	for k, v := range b.row() {
 		row[k] = v
 	}
-	return Edit{Insert: "CONTENT", As: as, Row: row}
+	return Edit{Insert: "CONTENT", Row: row}
 }
 
 func keepBytes(ctx context.Context, m *Model, bucket *blob.Bucket, mimeType string, content []byte) (madeBytes, error) {
@@ -411,13 +414,11 @@ func (p *Pictures) storeMade(ctx context.Context, made madeColumn, id string, ro
 	if err != nil {
 		return err
 	}
-	_, err = p.s.Transact(ctx, access.System("pictures"), func(tx *store.Tx[Model]) error {
-		m := p.s.In(tx)
+	_, err = serverBuild(ctx, p.s, picturesActor, func(m *Model, w *pendingWrites) error {
 		now, ok := m.Table(made.table).Get(id)
 		if !ok || now[made.original] != row[made.original] {
 			return nil
 		}
-		w := &pendingWrites{}
 		held, err := w.content(m, kept)
 		if err != nil {
 			return err
@@ -426,8 +427,7 @@ func (p *Pictures) storeMade(ctx context.Context, made madeColumn, id string, ro
 			return nil
 		}
 		w.add(Edit{Set: id, Cells: map[string]any{made.made: held}})
-		_, err = stageEdits(p.s, tx, Env{System: "pictures"}, w.edits, "pictures", true)
-		return err
+		return nil
 	})
 	return err
 }
@@ -466,13 +466,11 @@ func (p *Pictures) makePhoto(ctx context.Context, id string, row store.Row) erro
 	if want["thumbnail"], err = keepBytes(ctx, m, p.bucket, "image/jpeg", thumb); err != nil {
 		return err
 	}
-	_, err = p.s.Transact(ctx, access.System("pictures"), func(tx *store.Tx[Model]) error {
-		m := p.s.In(tx)
+	_, err = serverBuild(ctx, p.s, picturesActor, func(m *Model, w *pendingWrites) error {
 		now, ok := m.Table("PHOTO").Get(id)
 		if !ok || slices.ContainsFunc(photoInputs, func(col string) bool { return now[col] != row[col] }) {
 			return nil
 		}
-		w := &pendingWrites{}
 		set := map[string]any{}
 		for _, col := range photoOutputs {
 			v := ""
@@ -493,8 +491,7 @@ func (p *Pictures) makePhoto(ctx context.Context, id string, row store.Row) erro
 			return nil
 		}
 		w.add(Edit{Set: id, Cells: set})
-		_, err := stageEdits(p.s, tx, Env{System: "pictures"}, w.edits, "pictures", true)
-		return err
+		return nil
 	})
 	return err
 }

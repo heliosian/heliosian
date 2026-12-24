@@ -6,7 +6,6 @@ import (
 	"slices"
 	"sync"
 
-	"heliosian/internal/access"
 	"heliosian/internal/blob"
 	"heliosian/internal/store"
 	"heliosian/internal/workload"
@@ -114,21 +113,17 @@ func (st *Stock) wait(ctx context.Context, id string) error {
 
 func (st *Stock) remember(ctx context.Context, writes []*stockWrite) error {
 	for chunk := range slices.Chunk(writes, stockBatch) {
-		_, err := st.s.Transact(ctx, access.System(stockActor), func(tx *store.Tx[Model]) error {
-			edits := []Edit{}
-			for _, w := range chunk {
-				row := map[string]any{}
-				for col, v := range w.hit.row(w.id) {
-					if col != "id" {
-						row[col] = v
-					}
+		edits := []Edit{}
+		for _, w := range chunk {
+			row := map[string]any{}
+			for col, v := range w.hit.row(w.id) {
+				if col != "id" {
+					row[col] = v
 				}
-				edits = append(edits, Edit{Insert: "STOCK", Row: row, id: w.id})
 			}
-			_, err := stageEdits(st.s, tx, Env{System: stockActor}, edits, stockActor, true)
-			return err
-		})
-		if err != nil {
+			edits = append(edits, Edit{Insert: "STOCK", Row: row, id: w.id})
+		}
+		if _, err := serverWrite(ctx, st.s, stockActor, edits); err != nil {
 			return err
 		}
 		st.finish(chunk, nil)
@@ -203,29 +198,24 @@ func (st *Stock) fetch(ctx context.Context, id, column string, row store.Row, fe
 	if err != nil {
 		return "", err
 	}
-	held := ""
-	_, err = st.s.Transact(ctx, access.System(stockActor), func(tx *store.Tx[Model]) error {
-		m := st.s.In(tx)
+	_, err = serverBuild(ctx, st.s, stockActor, func(m *Model, w *pendingWrites) error {
 		now, ok := m.Table("STOCK").Get(id)
 		if !ok {
 			return blob.ErrNotFound
 		}
 		if now[column] != "" {
-			held = now[column]
 			return nil
 		}
-		w := &pendingWrites{}
 		content, err := w.content(m, kept)
 		if err != nil {
 			return err
 		}
 		w.add(Edit{Set: id, Cells: map[string]any{column: content}})
-		if _, err := stageEdits(st.s, tx, Env{System: stockActor}, w.edits, stockActor, true); err != nil {
-			return err
-		}
-		now, _ = st.s.In(tx).Table("STOCK").Get(id)
-		held = now[column]
 		return nil
 	})
-	return held, err
+	if err != nil {
+		return "", err
+	}
+	stored, _ := st.Row(id)
+	return stored[column], nil
 }

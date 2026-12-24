@@ -17,7 +17,6 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
-	"heliosian/internal/access"
 	"heliosian/internal/blob"
 	"heliosian/internal/cells"
 	"heliosian/internal/claude"
@@ -344,8 +343,7 @@ func (d *Digest) read(id string) error {
 }
 
 func (d *Digest) write(id, summary string, points []string, repeated map[int]string, toDos []digestToDo) error {
-	_, err := d.s.Transact(context.Background(), access.System(digestActor), func(tx *store.Tx[Model]) error {
-		m := d.s.In(tx)
+	_, err := serverBuild(context.Background(), d.s, digestActor, func(m *Model, w *pendingWrites) error {
 		if _, ok := m.Table("DOCUMENT").Get(id); !ok {
 			return nil
 		}
@@ -355,7 +353,6 @@ func (d *Digest) write(id, summary string, points []string, repeated map[int]str
 				repeats = append(repeats, strconv.Itoa(point)+": "+repeated[point])
 			}
 		}
-		w := &pendingWrites{}
 		w.add(Edit{Set: id, Cells: map[string]any{"summary": summary, "key_points": strings.Join(points, "\n"), "repeats": strings.Join(repeats, "\n"), "digest": DigestRevision}})
 		held := map[string]store.Row{}
 		for _, t := range m.Table("TODO").Referencing("document", id) {
@@ -379,8 +376,7 @@ func (d *Digest) write(id, summary string, points []string, repeated map[int]str
 		for _, old := range held {
 			w.add(Edit{Delete: old["id"]})
 		}
-		_, err := stageEdits(d.s, tx, Env{System: digestActor}, w.edits, digestActor, true)
-		return err
+		return nil
 	})
 	return err
 }

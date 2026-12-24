@@ -71,7 +71,7 @@ func (l *ListMailer) Start() {
 }
 
 func (l *ListMailer) write(ctx context.Context, edits ...Edit) ([]string, error) {
-	return Write(ctx, l.s, access.System(mailerSystem), Env{System: mailerSystem, Now: time.Now()}, Batch{Batch: edits})
+	return serverWrite(ctx, l.s, mailerSystem, edits)
 }
 
 func (l *ListMailer) enqueue(id string) {
@@ -242,32 +242,33 @@ func (l *ListMailer) received(ctx context.Context, raw []byte, lists []string) e
 	if len(fresh) == 0 {
 		return nil
 	}
-	edits := []Edit{}
-	ref := content["id"]
-	if !found {
-		if _, err := keepBytes(ctx, m, l.pics.bucket, made.mime, raw); err != nil {
-			return fmt.Errorf("store the post: %w", err)
-		}
-		edits = append(edits, made.insert("content"))
-		ref = "@content"
+	kept, err := keepBytes(ctx, m, l.pics.bucket, made.mime, raw)
+	if err != nil {
+		return fmt.Errorf("store the post: %w", err)
 	}
 	lines, _ := mail.SplitMessage(raw)
 	from := strings.ToLower(mail.AddressOf(mail.Header(lines, "from")))
 	at := stamp(time.Now())
-	for _, g := range fresh {
-		row := map[string]any{"direction": "in", "kind": "post", "group": g, "content": ref, "created": at, "state": postReceived, "subject": decodeHeader(mail.Header(lines, "subject"))}
-		if from != "" {
-			row["from_address"] = from
+	ids, err := serverBuild(ctx, l.s, mailerSystem, func(m *Model, w *pendingWrites) error {
+		content, err := w.content(m, kept)
+		if err != nil {
+			return err
 		}
-		if person := m.personAt(from); person != "" {
-			row["from_person"] = person
+		for _, g := range fresh {
+			row := map[string]any{"direction": "in", "kind": "post", "group": g, "content": content, "created": at, "state": postReceived, "subject": decodeHeader(mail.Header(lines, "subject"))}
+			if from != "" {
+				row["from_address"] = from
+			}
+			if person := m.personAt(from); person != "" {
+				row["from_person"] = person
+			}
+			if id := messageID(lines); id != "" {
+				row["header_id"] = id
+			}
+			w.add(Edit{Insert: "MESSAGE", Row: row})
 		}
-		if id := messageID(lines); id != "" {
-			row["header_id"] = id
-		}
-		edits = append(edits, Edit{Insert: "MESSAGE", Row: row})
-	}
-	ids, err := l.write(ctx, edits...)
+		return nil
+	})
 	if err != nil {
 		return fmt.Errorf("record the post: %w", err)
 	}
@@ -340,14 +341,13 @@ func (l *ListMailer) forward(ctx context.Context, id string) {
 		fail("rewrite", err)
 		return
 	}
-	created := stamp(time.Now())
-	out := map[string]any{"direction": "out", "kind": "post", "group": g["id"], "parent": id, "created": created}
+	out := map[string]any{"kind": "post", "group": g["id"], "parent": id}
 	for _, column := range []string{"subject", "header_id", "from_person"} {
 		if post[column] != "" {
 			out[column] = post[column]
 		}
 	}
-	queued, addresses, failures := []Edit{{Insert: "MESSAGE", As: "out", Row: out}}, []string{}, []string{}
+	people, addresses, failures := []string{}, []string{}, []string{}
 	members := slices.DeleteFunc(slices.Clone(m.effectiveRows(g["id"])), func(member store.Row) bool { return m.unsubscribed(g, member["person"]) })
 	for _, member := range members {
 		address := m.addressOf(member["person"])
@@ -356,9 +356,9 @@ func (l *ListMailer) forward(ctx context.Context, id string) {
 			continue
 		}
 		addresses = append(addresses, address)
-		queued = append(queued, Edit{Insert: "RECIPIENT", Row: map[string]any{"message": "@out", "person": member["person"], "created": created}})
+		people = append(people, member["person"])
 	}
-	ids, err := l.write(ctx, queued...)
+	ids, err := l.write(ctx, queuedMail(out, people, time.Now())...)
 	if err != nil {
 		fail("record", err)
 		return

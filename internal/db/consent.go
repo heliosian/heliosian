@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"heliosian/internal/access"
 	"heliosian/internal/data"
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
@@ -263,8 +262,7 @@ func (c *Consent) apply() {
 	if len(writes) == 0 {
 		return
 	}
-	env := Env{System: "consent", Whole: true, Now: time.Now()}
-	if _, err := Write(context.Background(), c.s, access.System(env.System), env, Batch{Batch: writes}); err != nil {
+	if _, err := serverWrite(context.Background(), c.s, "consent", writes); err != nil {
 		slog.Error("write consent", "people", len(writes), "error", err)
 		return
 	}

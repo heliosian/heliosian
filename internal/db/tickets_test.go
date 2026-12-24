@@ -673,7 +673,9 @@ func TestNobodyPaysForAPickOfWhatIsOffSale(t *testing.T) {
 		t.Fatalf("owed %v", owed)
 	}
 	payable := func() int {
-		out, _, err := h.checkout.payable(t.Context(), h.s.Model(), h.s.Model().owedRows([]string{owed[0]["id"], owed[1]["id"]}))
+		hold := h.checkout.hold()
+		defer hold.release()
+		out, _, err := hold.payable(t.Context(), h.s.Model(), h.s.Model().owedRows([]string{owed[0]["id"], owed[1]["id"]}))
 		if err != nil {
 			t.Fatal(err)
 		}

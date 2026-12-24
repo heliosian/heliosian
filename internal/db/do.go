@@ -25,6 +25,7 @@ const (
 	fileLimit       = 200 << 20
 	formMemory      = 32 << 20
 	thumbnailUpload = 20 << 20
+	mailSystem      = "mail"
 )
 
 type stored struct {
@@ -195,7 +196,7 @@ func registerDo(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens
 		if err != nil {
 			return stored{}, access.Invalid("the picture: %v", err)
 		}
-		if err := saveThumbnail(r.Context(), s, pics.bucket, actor, env, doc, thumb, m.whole(env)); err != nil {
+		if err := saveThumbnail(r.Context(), s, pics.bucket, actor, env, doc, thumb); err != nil {
 			return stored{}, err
 		}
 		slog.InfoContext(r.Context(), "added a thumbnail", "viewer", env.Viewer, "document", id, "bytes", len(thumb))
@@ -244,16 +245,13 @@ func storeFetched(r *http.Request, s *Store, pics *Pictures, actor access.Actor,
 	if err != nil {
 		return fetchedAnswer{}, err
 	}
-	whole := m.whole(env)
-	_, err = s.Transact(r.Context(), actor, func(tx *store.Tx[Model]) error {
-		w := &pendingWrites{}
-		held, err := w.content(s.In(tx), kept)
+	_, err = commitEdits(r.Context(), s, actor, env, "fetched", func(m *Model, w *pendingWrites) error {
+		held, err := w.content(m, kept)
 		if err != nil {
 			return err
 		}
 		w.add(Edit{Set: id, Cells: map[string]any{"fetch": "", "content": held}})
-		_, err = stageEdits(s, tx, env, w.edits, "fetched", whole)
-		return err
+		return nil
 	})
 	if err != nil {
 		return fetchedAnswer{}, err
@@ -305,45 +303,60 @@ func storeRoot(ctx context.Context, s *Store, pics *Pictures, actor access.Actor
 			return "", "", access.Invalid("supersedes must name a root of the same kind as the imported file")
 		}
 	}
-	existing, found := m.Table("CONTENT").Find(hash, mimeType)
-	if found {
-		for _, row := range m.Table("DOCUMENT").Referencing("content", existing["id"]) {
-			if row["parent"] != "" || row["kind"] != root["kind"] || (mimeType != "message/rfc822" && row["url"] != root["url"]) {
-				continue
-			}
-			return row["id"], hash, addSentTo(ctx, s, actor, env, row["id"], sentTo, supersedes)
-		}
-	}
-	edits := []Edit{}
-	root["content"] = existing["id"]
-	if !found {
+	if _, found := m.Table("CONTENT").Find(hash, mimeType); !found {
 		if err := m.Authorize(env, Change{Table: "CONTENT", New: made.row()}); err != nil {
 			return "", "", err
 		}
-		if _, err := keepBytes(ctx, m, pics.bucket, mimeType, content); err != nil {
-			return "", "", err
-		}
-		edits = append(edits, made.insert("content"))
-		root["content"] = "@content"
 	}
-	edits = append(edits, Edit{Insert: "DOCUMENT", As: "document", Row: root})
-	at := len(edits) - 1
-	for _, group := range sentTo {
-		edits = append(edits, Edit{Insert: "DOCUMENT_GROUP", Row: map[string]any{"document": "@document", "group": group, "relation": "sent_to"}})
-	}
-	if supersedes != "" {
-		edits = append(edits, Edit{Set: supersedes, Cells: map[string]any{"superseded_by": "@document"}})
-	}
-	ids, err := Write(ctx, s, actor, env, Batch{Batch: edits})
+	kept, err := keepBytes(ctx, m, pics.bucket, mimeType, content)
 	if err != nil {
 		return "", "", err
 	}
-	return ids[at], hash, nil
+	stored, at := "", 0
+	ids, err := commitEdits(ctx, s, actor, env, "batch", func(m *Model, w *pendingWrites) error {
+		if stored = m.storedRoot(made, root); stored != "" {
+			w.edits = m.sentToEdits(stored, sentTo, supersedes)
+			return nil
+		}
+		var err error
+		if root["content"], err = w.content(m, kept); err != nil {
+			return err
+		}
+		at = len(w.edits)
+		document := w.add(Edit{Insert: "DOCUMENT", Row: root})
+		for _, group := range sentTo {
+			w.add(Edit{Insert: "DOCUMENT_GROUP", Row: map[string]any{"document": document, "group": group, "relation": "sent_to"}})
+		}
+		if supersedes != "" {
+			w.add(Edit{Set: supersedes, Cells: map[string]any{"superseded_by": document}})
+		}
+		return nil
+	})
+	if err != nil {
+		return "", "", err
+	}
+	if stored == "" {
+		stored = ids[at]
+	}
+	return stored, hash, nil
 }
 
-func addSentTo(ctx context.Context, s *Store, actor access.Actor, env Env, document string, sentTo []string, supersedes string) error {
+func (m *Model) storedRoot(made madeBytes, root map[string]any) string {
+	content, ok := m.Table("CONTENT").Find(made.hash, made.mime)
+	if !ok {
+		return ""
+	}
+	for _, row := range m.Table("DOCUMENT").Referencing("content", content["id"]) {
+		if row["parent"] == "" && row["kind"] == root["kind"] && (made.mime == mailType || row["url"] == root["url"]) {
+			return row["id"]
+		}
+	}
+	return ""
+}
+
+func (m *Model) sentToEdits(document string, sentTo []string, supersedes string) []Edit {
 	held := map[string]bool{}
-	for _, group := range s.Model().sentTo(document) {
+	for _, group := range m.sentTo(document) {
 		held[group] = true
 	}
 	edits := []Edit{}
@@ -353,17 +366,13 @@ func addSentTo(ctx context.Context, s *Store, actor access.Actor, env Env, docum
 		}
 	}
 	if supersedes != "" && supersedes != document {
-		previous, _ := s.Model().Table("DOCUMENT").Get(document)
+		previous, _ := m.Table("DOCUMENT").Get(document)
 		if previous["superseded_by"] == supersedes {
 			edits = append(edits, Edit{Set: document, Cells: map[string]any{"superseded_by": ""}})
 		}
 		edits = append(edits, Edit{Set: supersedes, Cells: map[string]any{"superseded_by": document}})
 	}
-	if len(edits) == 0 {
-		return nil
-	}
-	_, err := Write(ctx, s, actor, env, Batch{Batch: edits})
-	return err
+	return edits
 }
 
 func FileMail(ctx context.Context, s *Store, pics *Pictures, raw []byte) (string, error) {
@@ -375,7 +384,7 @@ func FileMail(ctx context.Context, s *Store, pics *Pictures, raw []byte) (string
 	if err != nil {
 		return "", err
 	}
-	env := Env{System: "mail", Now: time.Now()}
+	actor, env := access.System(mailSystem), Env{System: mailSystem, Now: time.Now()}
 	sender, err := senderOf(raw)
 	if err != nil {
 		return "", err
@@ -386,9 +395,13 @@ func FileMail(ctx context.Context, s *Store, pics *Pictures, raw []byte) (string
 	}
 	if copied != "" {
 		slog.InfoContext(ctx, "filed mail: a copy of mail already filed", "document", copied, "groups", len(sentTo))
-		return copied, addSentTo(ctx, s, access.System(env.System), env, copied, sentTo, "")
+		_, err := commitEdits(ctx, s, actor, env, "batch", func(m *Model, w *pendingWrites) error {
+			w.edits = m.sentToEdits(copied, sentTo, "")
+			return nil
+		})
+		return copied, err
 	}
-	document, hash, err := storeRoot(ctx, s, pics, access.System(env.System), env, raw, "message/rfc822", root, sentTo, "")
+	document, hash, err := storeRoot(ctx, s, pics, actor, env, raw, mailType, root, sentTo, "")
 	if err != nil {
 		return "", err
 	}
@@ -468,37 +481,27 @@ func (m *Model) pagePhoto(document string, up upload) (string, string, bool) {
 }
 
 func writeUpload(ctx context.Context, s *Store, pics *Pictures, actor access.Actor, env Env, up upload, edit func(content string) Edit) ([]string, string, error) {
-	attach := func(content string) Edit {
-		e := edit(content)
-		e.uploaded = content
-		return e
-	}
+	var kept madeBytes
 	if up.held != "" {
 		row, _ := s.Model().Table("CONTENT").Get(up.held)
-		ids, err := Write(ctx, s, actor, env, Batch{Batch: []Edit{attach(up.held)}})
-		return ids, row["hash"], err
+		kept = madeBytes{hash: row["hash"], mime: row["mime"]}
+	} else {
+		var err error
+		if kept, err = keepBytes(ctx, s.Model(), pics.bucket, up.mimeType, up.content); err != nil {
+			return nil, "", err
+		}
 	}
-	kept, err := keepBytes(ctx, s.Model(), pics.bucket, up.mimeType, up.content)
-	if err != nil {
-		return nil, "", err
-	}
-	whole := s.Model().whole(env)
-	var ids []string
-	_, err = s.Transact(ctx, actor, func(tx *store.Tx[Model]) error {
-		w := &pendingWrites{}
-		content, err := w.content(s.In(tx), kept)
+	ids, err := commitEdits(ctx, s, actor, env, "batch", func(m *Model, w *pendingWrites) error {
+		content, err := w.content(m, kept)
 		if err != nil {
 			return err
 		}
-		w.add(attach(content))
-		written, err := stageEdits(s, tx, env, w.edits, "batch", whole)
-		ids = written
-		return err
+		e := edit(content)
+		e.uploaded = content
+		w.add(e)
+		return nil
 	})
-	if err != nil {
-		return nil, "", err
-	}
-	return ids, kept.hash, nil
+	return ids, kept.hash, err
 }
 
 func setAction(s *Store, pics *Pictures, tokens auth.Tokens, what string, cellOf func(*http.Request) (cellKey, error), read func(*http.Request, *Model) (upload, error)) http.HandlerFunc {

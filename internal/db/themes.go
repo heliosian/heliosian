@@ -674,11 +674,7 @@ func registerThemeUpload(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 			}
 		}
 		design, _ := json.Marshal(t.design)
-		whole := m.whole(env)
-		var ids []string
-		_, err = s.Transact(r.Context(), actor, func(tx *store.Tx[Model]) error {
-			m := s.In(tx)
-			wr := &pendingWrites{}
+		ids, err := commitEdits(r.Context(), s, actor, env, "theme", func(m *Model, w *pendingWrites) error {
 			cells := map[string]any{"name": t.name, "blurb": t.blurb, "design": string(design)}
 			theme := ""
 			old := map[string]store.Row{}
@@ -693,35 +689,33 @@ func registerThemeUpload(mux *http.ServeMux, s *Store, pics *Pictures, tokens au
 				}
 			}
 			if found {
-				theme = wr.add(Edit{Set: row["id"], Cells: cells})
+				theme = w.add(Edit{Set: row["id"], Cells: cells})
 				for _, pic := range m.Table("THEME_PICTURE").Referencing("theme", row["id"]) {
 					old[pic["name"]] = pic
 				}
 			} else {
 				cells["key"], cells["added_by"] = t.key, env.Viewer
-				theme = wr.add(Edit{Insert: "THEME", Row: cells})
+				theme = w.add(Edit{Insert: "THEME", Row: cells})
 			}
 			for name, b := range kept {
-				content, err := wr.content(m, b)
+				content, err := w.content(m, b)
 				if err != nil {
 					return err
 				}
 				if pic, found := old[name]; found {
 					if pic["original"] != content {
-						wr.add(Edit{Set: pic["id"], Cells: map[string]any{"original": content}, uploaded: content})
+						w.add(Edit{Set: pic["id"], Cells: map[string]any{"original": content}, uploaded: content})
 					}
 					continue
 				}
-				wr.add(Edit{Insert: "THEME_PICTURE", Row: map[string]any{"theme": theme, "name": name, "original": content}, uploaded: content})
+				w.add(Edit{Insert: "THEME_PICTURE", Row: map[string]any{"theme": theme, "name": name, "original": content}, uploaded: content})
 			}
 			for name, pic := range old {
 				if _, found := kept[name]; !found {
-					wr.add(Edit{Delete: pic["id"]})
+					w.add(Edit{Delete: pic["id"]})
 				}
 			}
-			written, err := stageEdits(s, tx, env, wr.edits, "theme", whole)
-			ids = written
-			return err
+			return nil
 		})
 		if err != nil {
 			return stored{}, err

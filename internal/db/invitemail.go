@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"heliosian/internal/access"
 	"heliosian/internal/cells"
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
@@ -85,7 +84,7 @@ func (iv *Invitations) run() {
 }
 
 func (iv *Invitations) pass(ctx context.Context) {
-	iv.giveAnswerGroups(ctx)
+	iv.fillAnswerGroups(ctx)
 	iv.dropDeclined(ctx)
 	iv.closeStopped(ctx)
 	iv.autoInvite(ctx)
@@ -93,16 +92,21 @@ func (iv *Invitations) pass(ctx context.Context) {
 	iv.sendQueued(ctx)
 }
 
-func (iv *Invitations) giveAnswerGroups(ctx context.Context) {
+func (iv *Invitations) giveAnswerGroups(ctx context.Context, group string) ([]string, error) {
+	return serverBuild(ctx, iv.s, invitationsJob, func(m *Model, w *pendingWrites) error {
+		if g, ok := m.Table("GROUP").Get(group); ok {
+			w.edits = answerGroupEdits(g)
+		}
+		return nil
+	})
+}
+
+func (iv *Invitations) fillAnswerGroups(ctx context.Context) {
 	for _, g := range iv.s.Model().Table("GROUP").All() {
-		if g["kind"] != "event" {
+		if g["kind"] != "event" || len(answerGroupEdits(g)) == 0 {
 			continue
 		}
-		edits := answerGroupEdits(g)
-		if len(edits) == 0 {
-			continue
-		}
-		if _, err := iv.writeGuests(ctx, access.System(invitationsJob), edits, g["id"], "", nil, nil, 0); err != nil {
+		if _, err := iv.giveAnswerGroups(ctx, g["id"]); err != nil {
 			slog.ErrorContext(ctx, "invitations: answer groups not made", "group", g["id"], "error", err)
 			continue
 		}
@@ -117,16 +121,25 @@ func (iv *Invitations) autoInvite(ctx context.Context) {
 		if g["auto_invite"] != "Yes" || !slices.Contains(guestListKinds, g["kind"]) || g["status"] != "open" || m.ended(g, now) {
 			continue
 		}
-		pending := m.pendingOf(g["id"])
-		if len(pending) == 0 {
+		if len(m.pendingOf(g["id"])) == 0 {
 			continue
 		}
-		edits := append(answerGroupEdits(g), invitationEdits(g["id"], "", "invitation", pending, now)...)
-		if _, err := iv.writeGuests(ctx, access.System(invitationsJob), edits, g["id"], "", pending, nil, 0); err != nil {
+		invited := 0
+		_, err := serverBuild(ctx, iv.s, invitationsJob, func(m *Model, w *pendingWrites) error {
+			g, ok := m.Table("GROUP").Get(g["id"])
+			pending := m.pendingOf(g["id"])
+			if !ok || len(pending) == 0 {
+				return nil
+			}
+			invited = len(pending)
+			w.edits = append(answerGroupEdits(g), invitationEdits(g["id"], "", "invitation", pending, now)...)
+			return nil
+		})
+		if err != nil {
 			slog.ErrorContext(ctx, "invitations: auto-invite not recorded", "group", g["id"], "error", err)
 			continue
 		}
-		slog.InfoContext(ctx, "invitations: newcomers invited", "group", g["id"], "people", len(pending))
+		slog.InfoContext(ctx, "invitations: newcomers invited", "group", g["id"], "people", invited)
 	}
 }
 
@@ -138,7 +151,7 @@ func (iv *Invitations) sendQueued(ctx context.Context) {
 		if len(edits) == 0 {
 			return true
 		}
-		if _, err := iv.write(ctx, access.System(invitationsJob), edits); err != nil {
+		if _, err := serverWrite(ctx, iv.s, invitationsJob, edits); err != nil {
 			slog.ErrorContext(ctx, "invitations: sends not recorded", "copies", len(edits), "error", err)
 			return false
 		}
@@ -164,14 +177,17 @@ func (iv *Invitations) sendQueued(ctx context.Context) {
 				continue
 			}
 			now := time.Now()
+			_, shown := current.Shown("PERSON").Get(r["person"])
 			var cells map[string]any
 			switch {
 			case current.keptOff(g, r["person"]) && !(msg["kind"] == "update" && g["status"] == "cancelled" && current.copiesOf(g["id"])[r["person"]]["sent"] != ""):
 				cells = map[string]any{"failed": stamp(now), "detail": "the person was taken off the guest list before it went"}
 			case g["status"] == "closed" || (g["status"] == "cancelled" && (msg["kind"] == "invitation" || msg["kind"] == "reminder")):
 				cells = map[string]any{"failed": stamp(now), "detail": "the event was closed or cancelled before it went"}
-			case current.ended(g, now) && g["status"] != "cancelled" && msg["kind"] != "thanks":
+			case current.ended(g, now) && (g["status"] != "cancelled" || !shown) && msg["kind"] != "thanks":
 				cells = map[string]any{"failed": stamp(now), "detail": "the event had passed before it went"}
+			case !shown:
+				continue
 			default:
 				var err error
 				cells, err = iv.sendCopy(ctx, current, g, msg, r)

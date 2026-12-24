@@ -111,7 +111,6 @@ func (iv *Invitations) give(ctx context.Context, key, address, name string, pick
 	var event, buyer string
 	var payments []string
 	_, err := iv.s.Transact(ctx, access.System(visitorReplies), func(tx *store.Tx[Model]) error {
-		payments = nil
 		m := iv.s.In(tx)
 		g, err := m.visitorRSVPEvent(key, now)
 		if err != nil {
@@ -124,26 +123,15 @@ func (iv *Invitations) give(ctx context.Context, key, address, name string, pick
 			return err
 		}
 		event = g["id"]
-		buyer, err = stageGuestBuyer(iv.s, tx, Env{System: visitorReplies, Now: now}, address, name, "visitor support")
+		buyer, err = stageGuestBuyer(iv.s, tx, serverEnv(visitorReplies, now), address, name, "visitor support")
 		if err != nil {
 			return err
 		}
-		m = iv.s.In(tx)
-		edits, paid, err := m.ticketEdits(g, buyer, ticketOrder{Event: g["id"], Items: picks}, stamp(now), nil)
-		if err != nil {
-			return err
-		}
-		if len(paid) == 0 {
+		payments, err = stageOrder(iv.s, tx, g, buyer, ticketOrder{Event: g["id"], Items: picks}, nil, now)
+		if err == nil && len(payments) == 0 {
 			return access.Invalid("choose something to give")
 		}
-		ids, err := stageEdits(iv.s, tx, Env{System: ticketSystem, Viewer: buyer, Now: now}, edits, "tickets", true)
-		if err != nil {
-			return err
-		}
-		for _, i := range paid {
-			payments = append(payments, ids[i])
-		}
-		return nil
+		return err
 	})
 	if err != nil {
 		return ticketsBought{}, err
@@ -308,8 +296,8 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 	}
 	var held map[string]int
 	if ask.ordering() {
-		iv.config.Checkout.places.Lock()
-		defer iv.config.Checkout.places.Unlock()
+		hold := iv.config.Checkout.hold()
+		defer hold.release()
 		g, err := iv.s.Model().visitorRSVPEvent(key, now)
 		if err != nil {
 			return ticketsBought{}, err
@@ -321,7 +309,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 				picks = append(picks, ticketPick{Type: t.Type, Amount: t.Amount})
 			}
 		}
-		if held, err = iv.heldForFree(r.Context(), g["id"], picks, now); err != nil {
+		if held, err = hold.heldForFree(r.Context(), g["id"], picks, now); err != nil {
 			return ticketsBought{}, err
 		}
 	}
@@ -330,7 +318,6 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 	var taken int
 	var retry bool
 	_, err = iv.s.Transact(r.Context(), access.System(visitorReplies), func(tx *store.Tx[Model]) error {
-		event, buyer, payments, notes, taken, retry = "", "", nil, nil, 0, false
 		m := iv.s.In(tx)
 		g, err := m.visitorRSVPEvent(key, now)
 		if err != nil {
@@ -461,7 +448,7 @@ func (iv *Invitations) visitorAnswer(r *http.Request, key, address string, ask v
 			edits = append(edits, guestFamilyEdits([]string{person})...)
 		}
 		edits = append(edits, replies...)
-		written, err := stageEdits(iv.s, tx, Env{System: visitorReplies, Now: now}, edits, "visitor rsvp", true)
+		written, err := stageEdits(iv.s, tx, serverEnv(visitorReplies, now), edits, "visitor rsvp")
 		if err != nil || !ordering {
 			return err
 		}
@@ -570,18 +557,11 @@ func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer strin
 	if len(order.Tickets)+len(order.Items) == 0 {
 		return payments, 0, notes, nil
 	}
-	edits, paid, err := m.ticketEdits(g, buyer, order, stamp(now), held)
+	due, err := stageOrder(iv.s, tx, g, buyer, order, held, now)
 	if err != nil {
 		return nil, 0, nil, err
 	}
-	written, err := stageEdits(iv.s, tx, Env{System: ticketSystem, Viewer: buyer, Now: now}, edits, "tickets", true)
-	if err != nil {
-		return nil, 0, nil, err
-	}
-	for _, i := range paid {
-		payments = append(payments, written[i])
-	}
-	return payments, len(order.Tickets), notes, nil
+	return append(payments, due...), len(order.Tickets), notes, nil
 }
 
 func (m *Model) visitorReplyEdits(g store.Row, replies []extReply, people map[string]string, familyID *string, by, at string) ([]Edit, error) {

@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"time"
 
-	"heliosian/internal/access"
 	"heliosian/internal/geocode"
 	"heliosian/internal/parallel"
 )
@@ -87,8 +86,7 @@ func (g *geocoder) run() {
 		if len(edits) == 0 {
 			continue
 		}
-		env := Env{System: "geocoder", Now: time.Now()}
-		if _, err := Write(context.Background(), g.s, access.System(env.System), env, Batch{Batch: edits}); err != nil {
+		if _, err := serverWrite(context.Background(), g.s, "geocoder", edits); err != nil {
 			slog.Error("geocode: record", "placed", placed, "removed", len(gone), "error", err)
 			for _, address := range addresses {
 				g.failed[address] = true

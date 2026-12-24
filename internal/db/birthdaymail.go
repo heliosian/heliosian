@@ -13,7 +13,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"heliosian/internal/access"
 	"heliosian/internal/data"
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
@@ -151,18 +150,14 @@ func (m *Model) recipientOf(message string) string {
 }
 
 func birthdayCopy(kind, record, person, subject string, now time.Time) []Edit {
-	created := stamp(now)
-	return []Edit{
-		{Insert: "MESSAGE", As: "m", Row: map[string]any{"direction": "out", "kind": kind, "about": record, "subject": subject, "created": created}},
-		{Insert: "RECIPIENT", Row: map[string]any{"message": "@m", "person": person, "created": created}},
-	}
+	return queuedMail(map[string]any{"kind": kind, "about": record, "subject": subject}, []string{person}, now)
 }
 
 func (bm *BirthdayMailer) write(ctx context.Context, edits []Edit) error {
 	if len(edits) == 0 {
 		return nil
 	}
-	_, err := Write(ctx, bm.s, access.System(birthdayJob), Env{System: birthdayJob, Now: time.Now()}, Batch{Batch: edits})
+	_, err := serverWrite(ctx, bm.s, birthdayJob, edits)
 	return err
 }
 
@@ -240,7 +235,7 @@ func (bm *BirthdayMailer) sendQueued(ctx context.Context) {
 		if msg["direction"] != "out" || (msg["kind"] != "calendar" && msg["kind"] != "reminder") || !strings.HasPrefix(msg["about"], BirthdayYearPrefix) {
 			continue
 		}
-		for _, r := range m.Table("RECIPIENT").Referencing("message", msg["id"]) {
+		for _, r := range m.Shown("RECIPIENT").Referencing("message", msg["id"]) {
 			if r["sent"] != "" || r["failed"] != "" {
 				continue
 			}

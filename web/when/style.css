@@ -200,21 +200,6 @@ button { font: inherit; }
 
 .app-nav a.nav-sub .nav-sub-locked svg { width: 13px; height: 13px; }
 
-/* The viewer's own events under My Events: the date small before the
-   title, and a mark at the end - a clock for a reply owed, a star for one
-   they host, a check for one they said yes to. */
-.app-nav a.nav-sub-event .nav-sub-date { flex-shrink: 0; width: 46px; font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, 0.55); }
-
-.app-nav a.nav-sub .nav-sub-mark { display: inline-flex; color: inherit; opacity: 0.8; }
-
-.app-nav a.nav-sub .nav-sub-mark svg { width: 13px; height: 13px; }
-
-.app-nav a.nav-sub .nav-sub-mark.is-clock { color: #f2c46d; opacity: 1; }
-
-.app-nav a.nav-sub .nav-sub-mark.is-check { color: #8fe0b6; opacity: 1; }
-
-.app-nav a.nav-sub-more { font-size: 12.5px; color: rgba(255, 255, 255, 0.55); }
-
 /* My Events, the page: a group per standing, each a grid of cards. */
 .mine-group { margin: 12px 0 28px; }
 
@@ -338,18 +323,6 @@ button { font: inherit; }
 
 .mini-day.is-on .mini-dot { background: #fff; }
 
-.sidebar .rsvp-rail { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.14); }
-
-.sidebar .rsvp-rail-title, .sidebar .rsvp-rail-name { color: #fff; }
-
-.sidebar .rsvp-rail-head, .sidebar .rsvp-rail-date, .sidebar .rsvp-rail-more { color: rgba(255, 255, 255, 0.62); }
-
-.sidebar .rsvp-rail-head.is-waiting { color: #f2c46d; }
-
-.sidebar .rsvp-rail-head.is-going { color: #8fe0b6; }
-
-.sidebar .rsvp-rail-row:hover { background: rgba(255, 255, 255, 0.14); }
-
 .day-card { position: relative; padding: 16px 16px 18px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
 
 .day-card-art { position: absolute; top: 4px; right: 6px; width: 118px; height: auto; pointer-events: none; }
@@ -437,11 +410,6 @@ summary.plan-fold-head { cursor: pointer; }
 .timeline-row:hover .timeline-title { text-decoration: underline; }
 
 .timeline-place { font-size: 13px; color: var(--muted); }
-
-/* The filters, on the calendar page above the month: a card that folds to
-   one line, and open, two rows of the same shape - a label, its pills, and
-   the chips. The drawer draws the same two rows plain on a phone. */
-.rail-filters { display: flex; flex-direction: column; gap: 16px; }
 
 /* The saved calendar the page is showing, named over the filters. */
 .calendar-headline { display: flex; align-items: center; gap: 10px; margin: 2px 0 14px; color: var(--brand); }
@@ -609,8 +577,6 @@ summary.plan-fold-head { cursor: pointer; }
 
 .filters-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 0 18px 14px; }
 
-.drawer-filters .filters-foot { padding: 6px 0 0; }
-
 /* The chevron points down to unfold and up to fold. */
 .filters-chevron { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--lift-ink, var(--muted)); cursor: pointer; }
 
@@ -671,8 +637,6 @@ summary.plan-fold-head { cursor: pointer; }
 
 .filter-chip.has-hidden { border-color: var(--amber); box-shadow: 0 0 0 2px rgba(232, 163, 61, 0.35); }
 
-.filter-reset { margin: 0 0 0 auto; padding: 4px 6px; font-size: 13px; }
-
 /* The list under the search box (`searchmenu.css`), its rows as the calendar
    draws them: a bar in the event's color, the date, the title and its line;
    one the filters keep off the page is faded and says so. */
@@ -731,8 +695,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .drawer-head .icon-button { margin-left: auto; }
 
 .drawer-nav { padding: 0; }
-
-.drawer-filters { padding: 12px 20px; }
 
 .drawer-user { margin-top: auto; padding: 16px 20px 0; border-top: 1px solid var(--line); }
 
@@ -855,8 +817,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .plan-rooms { font-size: 13px; font-weight: 600; color: var(--lift-ink, var(--muted)); }
 
-.plan-note { font-size: 13.5px; color: var(--muted); }
-
 .blocks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 
 /* One part of the day: an icon in a tinted circle, the name, the hours. */
@@ -919,8 +879,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .event-pill.is-mine::before { content: "✓ "; }
 .event-pill.is-mine:hover { background: var(--amber); border-color: var(--amber); color: #fff; }
-
-.side-card-linked.is-mine { border-color: var(--amber); background: var(--early-wash); }
 
 /* The household's part in a linked event: a line per person. */
 .room-dots { display: inline-flex; gap: 4px; flex-shrink: 0; }
@@ -1077,9 +1035,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .event-visibility-note { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
 
-/* The event form's picture: the categories' control, larger. */
-.event-image-row .admin-image-pick { width: 120px; height: 68px; }
-
 .admin-pending-head { margin: 4px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #8a5a00; }
 
 .admin-event.is-pending { border: 1.5px dashed var(--amber); background: var(--maybe-wash, #fff8e8); }
@@ -1182,10 +1137,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .invite-said.is-no strong { color: var(--no-text, #b3261e); }
 
-.invite-who { flex: 1 1 auto; min-width: 0; }
-
-.invite-name { font-size: 14.5px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
 /* Edit's foot for a hand-added event's hosts: Delete before anyone is
    sent the invitation, Cancel after. */
 .editor-danger { display: flex; justify-content: flex-end; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
@@ -1200,89 +1151,11 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .event-form-wrap > form[hidden] { display: none; }
 
-.guests-group-info { display: inline-flex; color: var(--muted); }
-
-.guests-group-info svg { width: 15px; height: 15px; }
-
 .guests-plain-mark { width: 22px; height: 22px; flex-shrink: 0; }
 
 .guests-plain-mark svg { width: 12px; height: 12px; }
 
-.guests-counts { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
 
-.guests-count { display: inline-flex; align-items: baseline; gap: 2px; padding: 4px 10px; border: 0; border-radius: 999px; background: var(--input); font: inherit; font-size: 12.5px; color: var(--muted); }
-
-button.guests-count { cursor: pointer; }
-
-button.guests-count:hover { filter: brightness(0.96); }
-
-.guests-count strong { font-size: 14px; color: var(--ink); }
-
-.guests-count.is-yes { background: var(--yes-wash, #e3f3ea); color: var(--yes-text, #1d6b48); }
-
-.guests-count.is-yes strong { color: var(--yes-text, #1d6b48); }
-
-.guests-count.is-maybe { background: var(--maybe-wash, #fff8e8); color: var(--maybe-text, #7a5a00); }
-
-.guests-count.is-maybe strong { color: var(--maybe-text, #7a5a00); }
-
-.guests-count.is-no { background: var(--glass, #f1f1f1); }
-
-.guests-count.is-waiting { background: var(--hollow, #fff); border: 1px dashed var(--dash-line, var(--line)); }
-
-.guests-count.is-pending { background: var(--maybe-wash, #fff8e8); border: 1px dashed var(--amber); color: var(--maybe-text, #7a5a00); font: inherit; font-size: 12.5px; cursor: pointer; }
-
-.guests-count.is-pending strong { color: var(--maybe-text, #7a5a00); }
-
-.guests-count.is-pending:hover { background: var(--maybe-wash, #fff1d1); }
-
-.guests-count.is-ticket { background: var(--accent-wash, #eef6f5); color: var(--ticket-text, var(--brand)); }
-
-.guests-count.is-ticket strong { color: var(--ticket-text, var(--brand)); }
-
-.email-edit-input { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-
-.guests-chip-edit { margin-left: 4px; padding: 0 0 0 6px; border: 0; border-left: 1px solid color-mix(in srgb, var(--no-text, #b3261e) 35%, transparent); background: none; font: inherit; font-size: 11.5px; font-weight: 700; color: var(--no-text, #b3261e); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-
-.guests-foot { display: flex; gap: 8px; margin-top: 6px; }
-
-.picker-rule { margin-top: 6px; }
-
-.picker-auto { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; margin: 12px 0 4px; font-size: 14px; font-weight: 600; }
-
-.picker-auto input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-
-.picker-auto small { grid-column: 2; font-size: 12.5px; font-weight: 400; color: var(--muted); line-height: 1.4; }
-
-.settings-adders { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 4px 0 10px; }
-
-.settings-adders .link-button { margin-top: 0; padding: 4px 0; }
-
-.settings-flyer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-.settings-flyer .link-button { padding-left: 0; cursor: pointer; }
-
-.settings-flyer input { display: none; }
-
-.settings-flyer-note { font-size: 13px; color: var(--muted); }
-
-.cohost-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-
-.cohost-chips .picker-note { margin: 0; }
-
-.cohost-pick { display: flex; gap: 8px; align-items: flex-start; }
-
-/* The invitation as it stands, under the counts: its message, its
-   settings in a line, and Edit invite. */
-.invite-details { padding: 0 0 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
-
-.invite-details .admin-when { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-
-.invite-details .field input[type=date], .invite-details .field input[type=time], .invite-details .field textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--field); box-sizing: border-box; }
-
-.guests-group-auto { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
-
-.guests-group-auto input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 
 .rsvp-links { display: flex; gap: 14px; }
 
@@ -1454,8 +1327,6 @@ button.guests-count:hover { filter: brightness(0.96); }
 
 .detail-title { font-family: Montserrat, Roboto, sans-serif; font-size: 32px; font-weight: 700; margin: 0 0 6px; color: var(--brand); line-height: 1.15; }
 
-.detail-when { margin: 0 0 16px; font-size: 16px; font-weight: 600; color: var(--muted); }
-
 .detail-side { display: flex; flex-direction: column; gap: 16px; }
 
 
@@ -1475,8 +1346,6 @@ button.guests-count:hover { filter: brightness(0.96); }
 
 .pick-chip.is-on.is-none { background: var(--accent-wash, #eef6f5); border-color: var(--accent); color: var(--ticket-text, var(--brand)); }
 
-.message-to { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-
 .rsvps-head.is-yes { color: var(--yes-text, #1d6b48); }
 
 .rsvps-head.is-maybe { color: var(--maybe-text, #b8860b); }
@@ -1487,23 +1356,8 @@ button.guests-count:hover { filter: brightness(0.96); }
 
 .rsvps-head { margin: 10px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 
-/* The admins' part of the source card, set off under a rule. */
-.side-admin { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--wash-line, #c5dad7); }
-
-.side-admin.is-alone { margin-top: 0; padding-top: 0; border-top: 0; }
-
-.side-admin-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
-
-.side-keywords { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
-
-.side-keyword { padding: 2px 8px; border-radius: 999px; background: var(--wash, #fff); border: 1px solid var(--wash-line, #c5dad7); font-size: 12px; color: var(--ink); }
-
-.side-keywords-edit { width: 100%; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; background: var(--field); }
-
 /* The links in a side card sit flush with its words. */
 .side-row-body .link-button { display: inline-flex; margin-right: 6px; padding-left: 0; }
-
-.side-card-linked { border-color: var(--brand); }
 
 .side-row { display: flex; gap: 12px; }
 
@@ -1623,55 +1477,14 @@ body.is-admin #page > :not(.home) { max-width: none; margin: 0; }
 
 .admin-when { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 12px; }
 
-.admin-repeat { margin: 14px 0; }
 
-.admin-repeat .field-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-
-.admin-repeat-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; }
-
-.admin-repeat-line input { width: 64px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--field); }
-
-.admin-repeat small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
-
-/* The categories tool. The categories are
-   cards, one per group: a head with the name (a box only while renaming),
-   how many it holds, Rename, arrows to move the group and a chevron to
-   fold it; and a row per category - a handle to drag it, its name, its
-   description (a box on focus), whether it starts on, where it goes, and
-   arrows to move it. */
-.admin-head { justify-content: flex-start; align-items: center; gap: 16px; }
 
 .admin-tool { margin-top: 0; }
 
 .admin-tool-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 6px; }
 
 
-.admin-groups { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
 
-.admin-group { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-
-.admin-group-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; background: #f4f8f8; }
-
-.admin-group.is-open .admin-group-head { border-bottom: 1px solid var(--line); }
-
-.admin-group-head.is-over { background: #dcebe9; }
-
-.admin-group-head > svg { width: 22px; height: 22px; flex-shrink: 0; color: var(--brand); }
-
-/* The name reads as a heading until Rename makes it a box. */
-.admin-group-name { field-sizing: content; width: auto; min-width: 100px; max-width: 320px; padding: 6px 8px; margin-left: -8px; border: 1px solid transparent; border-radius: 8px; font-family: Montserrat, Roboto, sans-serif; font-size: 18px; font-weight: 700; color: var(--brand); background: none; }
-
-.admin-group-name:not([readonly]) { background: var(--field); border-color: var(--brand); }
-
-.admin-group-name::placeholder { color: var(--muted); }
-
-.admin-count { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 12.5px; color: var(--muted); white-space: nowrap; }
-
-.admin-rename { margin-left: auto; }
-
-.admin-fold svg { transform: rotate(90deg); transition: transform 0.15s; }
-
-.admin-group.is-open .admin-fold svg { transform: rotate(-90deg); }
 
 .admin-list { display: flex; flex-direction: column; }
 
@@ -1762,12 +1575,6 @@ body.is-admin #page > :not(.home) { max-width: none; margin: 0; }
 
 .admin-select:focus { outline: none; border-color: var(--brand); }
 
-/* The arrows: up and down as the strip's back and forward, turned. */
-.admin-arrow { width: 30px; height: 30px; flex-shrink: 0; }
-
-.admin-arrow svg { width: 18px; height: 18px; transform: rotate(90deg); }
-
-.admin-arrow:disabled { opacity: 0.25; cursor: default; }
 .admin-form input:disabled { opacity: 0.55; cursor: default; }
 
 .admin-note { margin: 12px 0 0; font-size: 13px; color: var(--muted); }

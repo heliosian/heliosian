@@ -18,7 +18,6 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
-	"heliosian/internal/access"
 	"heliosian/internal/blob"
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
@@ -265,13 +264,11 @@ func (x *Extractor) extract(id string) (int, error) {
 		}
 	}
 	orders := store.Order(make([]string, len(children)))
-	_, err := x.s.Transact(ctx, access.System(extractActor), func(tx *store.Tx[Model]) error {
-		m := x.s.In(tx)
+	_, err := serverBuild(ctx, x.s, extractActor, func(m *Model, w *pendingWrites) error {
 		now, ok := m.Table("DOCUMENT").Get(id)
 		if !ok || now["extracted"] != "" {
 			return nil
 		}
-		w := &pendingWrites{}
 		for i, child := range children {
 			row := map[string]any{"parent": id, "relation": child.relation, "order": orders[i]}
 			if child.body != nil {
@@ -302,8 +299,7 @@ func (x *Extractor) extract(id string) (int, error) {
 			w.add(Edit{Insert: "DOCUMENT", Row: row})
 		}
 		w.add(Edit{Set: id, Cells: map[string]any{"extracted": stamp(time.Now())}})
-		_, err := stageEdits(x.s, tx, Env{System: extractActor}, w.edits, extractActor, true)
-		return err
+		return nil
 	})
 	return len(children), err
 }

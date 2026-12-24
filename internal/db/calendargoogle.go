@@ -22,7 +22,6 @@ import (
 	gcal "google.golang.org/api/calendar/v3"
 	"google.golang.org/api/googleapi"
 
-	"heliosian/internal/access"
 	"heliosian/internal/blob"
 	"heliosian/internal/cells"
 	"heliosian/internal/claude"
@@ -35,6 +34,7 @@ const (
 	renewWithin      = 2 * time.Hour
 	channelLife      = 7 * 24 * time.Hour
 	excludedObject   = "calendar/excluded.json"
+	calendarJob      = "calendar"
 	feedFields       = googleapi.Field("nextPageToken,items(iCalUID,recurringEventId,originalStartTime,start,end,summary,location,description,status)")
 )
 
@@ -357,8 +357,7 @@ func (w *CalendarWatcher) sync(ctx context.Context) error {
 	if len(edits) == 0 {
 		return nil
 	}
-	env := Env{System: "calendar", Whole: true, Now: time.Now()}
-	if _, err := Write(ctx, w.s, access.System(env.System), env, Batch{Batch: edits}); err != nil {
+	if _, err := serverWrite(ctx, w.s, calendarJob, edits); err != nil {
 		return fmt.Errorf("write the calendar: %w", err)
 	}
 	slog.InfoContext(ctx, "calendar import: written", "edits", len(edits))
@@ -440,11 +439,10 @@ func (w *CalendarWatcher) ensureCounselingCategory(ctx context.Context) error {
 	if everyone == "" {
 		return fmt.Errorf("no everyone group")
 	}
-	env := Env{System: "calendar", Whole: true, Now: time.Now()}
-	_, err := Write(ctx, w.s, access.System(env.System), env, Batch{Batch: []Edit{{Insert: "GROUP", Row: map[string]any{
+	_, err := serverWrite(ctx, w.s, calendarJob, []Edit{{Insert: "GROUP", Row: map[string]any{
 		"kind": "category", "name": CounselingCategory, "slug": counselingSlug, "default": true,
 		"description": "High school admissions, counseling, family presentations and deadlines for grades 5–8.",
 		"status":      "open", "visible_to": everyone,
-	}}}})
+	}}})
 	return err
 }

@@ -12,7 +12,6 @@ import (
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
 	"heliosian/internal/blob"
-	"heliosian/internal/store"
 )
 
 func registerPDFPages(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) {
@@ -55,8 +54,7 @@ func registerPDFPages(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.
 		if err != nil {
 			return stored{}, err
 		}
-		_, err = s.Transact(r.Context(), actor, func(tx *store.Tx[Model]) error {
-			m := s.In(tx)
+		_, err = commitEdits(r.Context(), s, actor, env, "pdf page", func(m *Model, w *pendingWrites) error {
 			if !m.whole(env) {
 				return access.Forbidden("upload pdf pages in import mode")
 			}
@@ -93,20 +91,18 @@ func registerPDFPages(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.
 				return access.Invalid("the pdf's pages are already complete")
 			}
 			at := stamp(time.Now())
-			writes := &pendingWrites{}
-			content, err := writes.content(m, kept)
+			content, err := w.content(m, kept)
 			if err != nil {
 				return err
 			}
 			number := strconv.Itoa(page)
-			writes.add(Edit{Insert: "DOCUMENT", Row: map[string]any{"parent": id, "relation": "page", "content": content, "first_page": number, "last_page": number, "name": spanName(page, page, total), "order": fmt.Sprintf("%020d1", page), "extracted": at}})
+			w.add(Edit{Insert: "DOCUMENT", Row: map[string]any{"parent": id, "relation": "page", "content": content, "first_page": number, "last_page": number, "name": spanName(page, page, total), "order": fmt.Sprintf("%020d1", page), "extracted": at}})
 			set := map[string]any{"page_count": count}
 			if page == total {
 				set["rendered"] = at
 			}
-			writes.add(Edit{Set: id, Cells: set})
-			_, err = stageEdits(s, tx, env, writes.edits, "pdf page", true)
-			return err
+			w.add(Edit{Set: id, Cells: set})
+			return nil
 		})
 		if err != nil {
 			return stored{}, err

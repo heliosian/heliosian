@@ -87,15 +87,18 @@ func (iv *Invitations) write(ctx context.Context, actor access.Actor, edits []Ed
 	if len(edits) == 0 {
 		return nil, nil
 	}
-	return Write(ctx, iv.s, actor, Env{System: invitationsJob, Now: time.Now()}, Batch{Batch: edits})
+	return serverBuildFor(ctx, iv.s, actor, invitationsJob, func(_ *Model, w *pendingWrites) error {
+		w.edits = edits
+		return nil
+	})
 }
 
 func (iv *Invitations) writeGuests(ctx context.Context, actor access.Actor, edits []Edit, group, from string, sending, again []string, counted int) ([]string, error) {
 	if len(edits) == 0 {
 		return nil, nil
 	}
-	env := Env{System: invitationsJob, Now: time.Now()}
-	return writeChecked(ctx, iv.s, actor, env, Batch{Batch: edits}, func(m *Model) error {
+	now := time.Now()
+	return serverBuildFor(ctx, iv.s, actor, invitationsJob, func(m *Model, w *pendingWrites) error {
 		g, _ := m.Table("GROUP").Get(group)
 		if g["kind"] == "activity" {
 			for _, edit := range edits {
@@ -107,14 +110,14 @@ func (iv *Invitations) writeGuests(ctx context.Context, actor access.Actor, edit
 				if !adds {
 					continue
 				}
-				allowed, err := m.guestsMayInvite(ctx, g, from, env.Now)
+				allowed, err := m.guestsMayInvite(ctx, g, from, now)
 				if err != nil {
 					return err
 				}
 				if allowed {
 					break
 				}
-				allowed, err = m.passes(ctx, Env{Viewer: from, Now: env.Now}, "GROUP", group, "(runs_list @row)")
+				allowed, err = m.passes(ctx, Env{Viewer: from, Now: now}, "GROUP", group, "(runs_list @row)")
 				if err != nil {
 					return err
 				}
@@ -137,7 +140,7 @@ func (iv *Invitations) writeGuests(ctx context.Context, actor access.Actor, edit
 				if row["member"] != "excluded" && row["invited"] != "excluded" {
 					continue
 				}
-				runs, err := m.passes(ctx, Env{Viewer: from, Now: env.Now}, "GROUP", group, "(runs_list @row)")
+				runs, err := m.passes(ctx, Env{Viewer: from, Now: now}, "GROUP", group, "(runs_list @row)")
 				if err != nil {
 					return err
 				}
@@ -158,8 +161,11 @@ func (iv *Invitations) writeGuests(ctx context.Context, actor access.Actor, edit
 			named[p] = true
 		}
 		if counted > 0 {
-			return m.mayInvite(group, from, counted)
+			if err := m.mayInvite(group, from, counted); err != nil {
+				return err
+			}
 		}
+		w.edits = edits
 		return nil
 	})
 }
@@ -169,6 +175,7 @@ func guestMembership(g store.Row, viewer string, edit Edit) Edit {
 		edit.viewer = viewer
 	}
 	if g["kind"] == "activity" {
+		edit.shown = true
 		switch {
 		case edit.Insert == "MEMBER":
 			delete(edit.Row, "member")
@@ -382,18 +389,25 @@ func (m *Model) mayInvite(group, from string, more int) error {
 }
 
 func invitationEdits(group, from, kind string, people []string, at time.Time) []Edit {
-	created := stamp(at)
-	msg := map[string]any{"direction": "out", "kind": kind, "group": group, "created": created}
+	msg := map[string]any{"kind": kind, "group": group}
 	if from != "" {
 		msg["from_person"] = from
 	}
-	edits := []Edit{{Insert: "MESSAGE", As: "invitation", Row: msg}}
-	for _, p := range people {
-		row := map[string]any{"message": "@invitation", "person": p, "created": created}
-		if kind == "skip" {
-			row["sent"] = created
+	edits := queuedMail(msg, people, at)
+	if kind == "skip" {
+		for _, copy := range edits[1:] {
+			copy.Row["sent"] = copy.Row["created"]
 		}
-		edits = append(edits, Edit{Insert: "RECIPIENT", Row: row})
+	}
+	return edits
+}
+
+func queuedMail(msg map[string]any, people []string, at time.Time) []Edit {
+	created := stamp(at)
+	msg["direction"], msg["created"] = "out", created
+	edits := []Edit{{Insert: "MESSAGE", As: "mail", Row: msg}}
+	for _, p := range people {
+		edits = append(edits, Edit{Insert: "RECIPIENT", Row: map[string]any{"message": "@mail", "person": p, "created": created}})
 	}
 	return edits
 }
@@ -502,16 +516,12 @@ type guestMailAsk struct {
 
 var guestMailKinds = map[string]string{"reminder": "reminder", "message": "post", "update": "update", "cancel": "update", "thanks": "thanks"}
 
-func (iv *Invitations) storeText(ctx context.Context, m *Model, text string) (string, []Edit, error) {
-	raw := []byte(text)
-	made := madeOf(raw, "text/plain")
-	if row, ok := m.Table("CONTENT").Find(made.hash, made.mime); ok {
-		return row["id"], nil, nil
+func (iv *Invitations) keepWords(ctx context.Context, m *Model, text string) (madeBytes, error) {
+	kept, err := keepBytes(ctx, m, iv.pics.bucket, "text/plain", []byte(text))
+	if err != nil {
+		return madeBytes{}, fmt.Errorf("store the words: %w", err)
 	}
-	if _, err := keepBytes(ctx, m, iv.pics.bucket, made.mime, raw); err != nil {
-		return "", nil, fmt.Errorf("store the words: %w", err)
-	}
-	return "@words", []Edit{made.insert("words")}, nil
+	return kept, nil
 }
 
 func (iv *Invitations) guestMail(ctx context.Context, m *Model, env Env, actor access.Actor, ask guestMailAsk) (sentAnswer, error) {
@@ -543,10 +553,6 @@ func (iv *Invitations) guestMail(ctx context.Context, m *Model, env Env, actor a
 			return sentAnswer{}, access.Invalid("a thank-you note goes once the event has begun")
 		}
 	}
-	edits := []Edit{}
-	if ask.Kind == "cancel" {
-		edits = append(edits, Edit{Set: g["id"], Cells: map[string]any{"status": "cancelled"}})
-	}
 	people := []string{}
 	for _, p := range slices.Sorted(maps.Keys(m.copiesOf(g["id"]))) {
 		if ask.Kind != "cancel" && m.keptOff(g, p) {
@@ -570,30 +576,41 @@ func (iv *Invitations) guestMail(ctx context.Context, m *Model, env Env, actor a
 	if ask.Kind == "cancel" && !ask.Notify {
 		people = nil
 	}
-	if len(people) > 0 {
-		created := stamp(env.Now)
-		msg := map[string]any{"direction": "out", "kind": kind, "group": g["id"], "from_person": env.Viewer, "created": created}
+	var words madeBytes
+	if len(people) > 0 && text != "" {
+		if words, err = iv.keepWords(ctx, m, text); err != nil {
+			return sentAnswer{}, err
+		}
+	}
+	_, err = serverBuildFor(ctx, iv.s, actor, invitationsJob, func(m *Model, w *pendingWrites) error {
+		if ask.Kind == "cancel" {
+			w.add(Edit{Set: g["id"], Cells: map[string]any{"status": "cancelled"}})
+		}
+		if len(people) == 0 {
+			return nil
+		}
+		msg := map[string]any{"kind": kind, "group": g["id"], "from_person": env.Viewer}
 		if s := strings.TrimSpace(ask.Subject); s != "" {
 			msg["subject"] = s
 		}
 		if text != "" {
-			ref, stored, err := iv.storeText(ctx, m, text)
-			if err != nil {
-				return sentAnswer{}, err
+			var err error
+			if msg["content"], err = w.content(m, words); err != nil {
+				return err
 			}
-			edits = append(edits, stored...)
-			msg["content"] = ref
 		}
-		edits = append(edits, Edit{Insert: "MESSAGE", As: "mail", Row: msg})
-		for _, p := range people {
-			edits = append(edits, Edit{Insert: "RECIPIENT", Row: map[string]any{"message": "@mail", "person": p, "created": created}})
-		}
-	}
-	if _, err := iv.write(ctx, actor, edits); err != nil {
+		w.edits = append(w.edits, queuedMail(msg, people, env.Now)...)
+		return nil
+	})
+	if err != nil {
 		return sentAnswer{}, err
 	}
-	slog.InfoContext(ctx, "invitations: guest list mailed", "viewer", env.Viewer, "group", g["id"], "kind", ask.Kind, "people", len(people))
-	return sentAnswer{Result: []string{}, Sent: len(people)}, nil
+	going := slices.DeleteFunc(people, func(p string) bool {
+		_, shown := m.Shown("PERSON").Get(p)
+		return !shown
+	})
+	slog.InfoContext(ctx, "invitations: guest list mailed", "viewer", env.Viewer, "group", g["id"], "kind", ask.Kind, "people", len(going))
+	return sentAnswer{Result: []string{}, Sent: len(going)}, nil
 }
 
 type answerGroupsAsk struct {
@@ -611,7 +628,7 @@ func (iv *Invitations) makeAnswerGroups(ctx context.Context, m *Model, env Env, 
 	if err != nil {
 		return answerGroupsAnswer{}, err
 	}
-	if _, err := iv.writeGuests(ctx, access.System(invitationsJob), answerGroupEdits(g), g["id"], "", nil, nil, 0); err != nil {
+	if _, err := iv.giveAnswerGroups(ctx, g["id"]); err != nil {
 		return answerGroupsAnswer{}, err
 	}
 	g, _ = iv.s.Model().Table("GROUP").Get(ask.Group)

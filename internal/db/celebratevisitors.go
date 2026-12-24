@@ -370,7 +370,8 @@ func (p *PartyPages) takeTickets(r *http.Request, order visitorOrder, address st
 		if Ended(g, now) {
 			return access.Forbidden("this party has happened")
 		}
-		buyer, err := stageGuestBuyer(p.s, tx, Env{System: visitorSystem, Now: now}, address, order.Name, "visitor")
+		env := serverEnv(visitorSystem, now)
+		buyer, err := stageGuestBuyer(p.s, tx, env, address, order.Name, "visitor")
 		if err != nil {
 			return err
 		}
@@ -411,7 +412,8 @@ func (p *PartyPages) takeTickets(r *http.Request, order visitorOrder, address st
 			edits = append(edits, Edit{Insert: "MEMBER", Row: row})
 			taken.Waiting++
 		}
-		ids, err := stageEdits(p.s, tx, Env{System: visitorSystem, Viewer: buyer, Now: now}, edits, "visitor tickets", true)
+		env.Viewer = buyer
+		ids, err := stageEdits(p.s, tx, env, edits, "visitor tickets")
 		if err != nil {
 			return err
 		}

@@ -18,7 +18,6 @@ import (
 	"syscall"
 	"time"
 
-	"heliosian/internal/access"
 	"heliosian/internal/blob"
 	"heliosian/internal/store"
 )
@@ -368,10 +367,10 @@ func retryAfter(header string) time.Duration {
 	return min(max(wait, time.Second), fetchLongest)
 }
 
-func (f *Fetcher) still(tx *store.Tx[Model], ids []string) []string {
+func (m *Model) stillToFetch(ids []string) []string {
 	out := []string{}
 	for _, id := range ids {
-		if now, ok := f.s.In(tx).Table("DOCUMENT").Get(id); ok && now["content"] == "" && now["fetch"] == "" {
+		if now, ok := m.Table("DOCUMENT").Get(id); ok && now["content"] == "" && now["fetch"] == "" {
 			out = append(out, id)
 		}
 	}
@@ -379,13 +378,11 @@ func (f *Fetcher) still(tx *store.Tx[Model], ids []string) []string {
 }
 
 func (f *Fetcher) stop(ctx context.Context, ids []string, why string) error {
-	_, err := f.s.Transact(ctx, access.System(fetchActor), func(tx *store.Tx[Model]) error {
-		w := &pendingWrites{}
-		for _, id := range f.still(tx, ids) {
+	_, err := serverBuild(ctx, f.s, fetchActor, func(m *Model, w *pendingWrites) error {
+		for _, id := range m.stillToFetch(ids) {
 			w.add(Edit{Set: id, Cells: map[string]any{"fetch": why}})
 		}
-		_, err := stageEdits(f.s, tx, Env{System: fetchActor}, w.edits, fetchActor, true)
-		return err
+		return nil
 	})
 	return err
 }
@@ -395,21 +392,19 @@ func (f *Fetcher) keep(ctx context.Context, ids []string, got fetched) error {
 	if err != nil {
 		return err
 	}
-	_, err = f.s.Transact(ctx, access.System(fetchActor), func(tx *store.Tx[Model]) error {
-		open := f.still(tx, ids)
+	_, err = serverBuild(ctx, f.s, fetchActor, func(m *Model, w *pendingWrites) error {
+		open := m.stillToFetch(ids)
 		if len(open) == 0 {
 			return nil
 		}
-		w := &pendingWrites{}
-		content, err := w.content(f.s.In(tx), kept)
+		content, err := w.content(m, kept)
 		if err != nil {
 			return err
 		}
 		for _, id := range open {
 			w.add(Edit{Set: id, Cells: map[string]any{"content": content}})
 		}
-		_, err = stageEdits(f.s, tx, Env{System: fetchActor}, w.edits, fetchActor, true)
-		return err
+		return nil
 	})
 	return err
 }

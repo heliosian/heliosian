@@ -24,6 +24,7 @@ type Edit struct {
 	Delete   string         `json:"delete,omitempty"`
 	server   bool
 	viewer   string
+	shown    bool
 	id       string
 	uploaded string
 }
@@ -100,11 +101,32 @@ func resolve(text string, names map[string]string) (string, error) {
 }
 
 func Write(ctx context.Context, s *Store, actor access.Actor, env Env, b Batch) ([]string, error) {
-	return writeChecked(ctx, s, actor, env, b, nil)
+	return commitEdits(ctx, s, actor, env, "batch", func(_ *Model, w *pendingWrites) error {
+		w.edits = b.Batch
+		return nil
+	})
 }
 
-func writeChecked(ctx context.Context, s *Store, actor access.Actor, env Env, b Batch, check func(*Model) error) ([]string, error) {
-	whole := s.Model().whole(env)
+func serverEnv(system string, now time.Time) Env {
+	return Env{System: system, Whole: true, Now: now}
+}
+
+func serverWrite(ctx context.Context, s *Store, system string, edits []Edit) ([]string, error) {
+	return serverBuild(ctx, s, system, func(_ *Model, w *pendingWrites) error {
+		w.edits = edits
+		return nil
+	})
+}
+
+func serverBuild(ctx context.Context, s *Store, system string, build func(*Model, *pendingWrites) error) ([]string, error) {
+	return serverBuildFor(ctx, s, access.System(system), system, build)
+}
+
+func serverBuildFor(ctx context.Context, s *Store, actor access.Actor, system string, build func(*Model, *pendingWrites) error) ([]string, error) {
+	return commitEdits(ctx, s, actor, serverEnv(system, time.Now()), system, build)
+}
+
+func commitEdits(ctx context.Context, s *Store, actor access.Actor, env Env, label string, build func(*Model, *pendingWrites) error) ([]string, error) {
 	span := trace.From(ctx)
 	waiting := span.Start("lock")
 	var written []string
@@ -112,12 +134,11 @@ func writeChecked(ctx context.Context, s *Store, actor access.Actor, env Env, b 
 	_, err := s.Transact(ctx, actor, func(tx *store.Tx[Model]) error {
 		waiting.End()
 		defer func() { committing = span.Start("commit") }()
-		if check != nil {
-			if err := check(s.In(tx)); err != nil {
-				return err
-			}
+		w := &pendingWrites{}
+		if err := build(s.In(tx), w); err != nil {
+			return err
 		}
-		ids, err := stageEdits(s, tx, env, b.Batch, "batch", whole)
+		ids, err := stageEdits(s, tx, env, w.edits, label)
 		written = ids
 		return err
 	})
@@ -167,12 +188,13 @@ func (w *pendingWrites) content(m *Model, b madeBytes) (string, error) {
 	if !b.written {
 		return "", fmt.Errorf("the content row for %s was swept while its bytes were being stored again; try again", b.hash)
 	}
-	id := w.server(b.insert(""))
+	id := w.server(b.insert())
 	w.contents[key] = id
 	return id, nil
 }
 
-func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label string, whole bool) ([]string, error) {
+func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label string) ([]string, error) {
+	whole := s.In(tx).whole(env)
 	span := trace.From(tx.Context())
 	authorizing, staging, firing, checking := span.Tally("authorize"), span.Tally("stage"), span.Tally("fire"), span.Tally("check")
 	var authorized time.Duration
@@ -193,9 +215,10 @@ func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label stri
 		if err != nil {
 			return nil, err
 		}
-		authEnv := env
+		authEnv, reach := env, whole && !w.shown
 		if w.viewer != "" {
 			authEnv.System, authEnv.Viewer = "", w.viewer
+			reach = before.whole(authEnv)
 		}
 		allowed := func(m *Model, c Change) error {
 			start := time.Now()
@@ -212,7 +235,7 @@ func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label stri
 		}
 		authorized = 0
 		start := time.Now()
-		id, c, err := stageWrite(s, tx, w, where, names, whole, allowed)
+		id, c, err := stageWrite(s, tx, w, where, names, reach, allowed)
 		staging.Add(time.Since(start) - authorized)
 		if err != nil {
 			return nil, err

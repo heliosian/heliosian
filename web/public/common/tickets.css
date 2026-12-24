@@ -58,8 +58,6 @@
 
 .tickets-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 
-.tickets-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-
 .tickets-type, .tickets-guest, .tickets-amount { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; }
 
 .tickets-guest { flex: 1; min-width: 120px; }

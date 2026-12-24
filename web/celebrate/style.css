@@ -458,64 +458,9 @@ main {
 
 .detail-subtitle { margin: 0 0 14px; font-size: 17px; font-weight: 600; color: var(--subtitle); }
 
-/* The need-to-know callout, in HCA-Team's highlight card. */
-.highlight-card { display: flex; align-items: flex-start; gap: 18px; padding: 20px 24px; margin: 18px 0 20px; background: var(--hollow, #fbf7e6); border-radius: 16px; }
 
-.highlight-icon { font-size: 40px; line-height: 1; flex-shrink: 0; margin-top: 2px; }
 
-.highlight-body { min-width: 0; }
 
-.highlight-headline { font-size: 20px; font-weight: 700; color: var(--brand); margin-bottom: 6px; }
-
-.highlight-text { margin: 0; font-size: 15px; line-height: 1.5; }
-
-/* The callout's editor in the full form: a boxed section, tinted as the
-   callout is, so it reads as one thing apart from the fields around it. */
-.callout-field { margin: 4px 0 8px; }
-
-.callout-editor { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; background: var(--wash, #fbf7e6); border: 1px solid #efe4b8; border-radius: 12px; }
-
-.callout-editor .form-lead { margin: 0; }
-
-.callout-editor .field { margin: 0; }
-
-.callout-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-
-.callout-editor-title { font-size: 15px; font-weight: 700; color: var(--brand); }
-
-.note-head-inputs { display: flex; gap: 8px; }
-
-.note-head-inputs input { min-width: 0; }
-
-.note-head-inputs .note-emoji-input { flex: 0 0 64px; width: 64px; text-align: center; font-size: 20px; }
-
-/* The emoji field's caret drops a grid of the usual choices; the input
-   stays free for anything else. The grid overhangs the form, so the field
-   itself is the anchor. */
-.emoji-pick { position: relative; display: flex; align-items: stretch; flex: 0 0 auto; }
-
-.emoji-pick .note-emoji-input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-
-.emoji-pick-caret { display: flex; align-items: center; padding: 0 6px; border: 1px solid var(--line); border-left: 0; border-radius: 0 8px 8px 0; background: var(--input); color: var(--brand); cursor: pointer; }
-
-.emoji-pick-caret svg { width: 16px; height: 16px; }
-
-.emoji-pick-menu {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 6px);
-  display: grid;
-  grid-template-columns: repeat(6, 40px);
-  gap: 2px;
-  padding: 8px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  z-index: 6;
-}
-
-.emoji-pick-menu.is-up { top: auto; bottom: calc(100% + 6px); }
 
 .emoji-pick-item { width: 40px; height: 40px; border: 0; border-radius: 8px; background: none; font-size: 22px; line-height: 1; cursor: pointer; }
 
@@ -606,8 +551,6 @@ main {
 .my-ticket { padding: 8px 0; }
 
 .my-ticket + .my-ticket { border-top: 1px solid var(--line); }
-
-.need-to-know { font-weight: 700; font-style: italic; margin: 0 0 20px; }
 
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 26px 0 12px; }
 
@@ -913,30 +856,7 @@ body.is-admin main { background-image: none; }
 
 .admin-row-name { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 
-.email-fix-past { display: inline-flex; align-items: center; gap: 8px; margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
-
-.email-fix-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
-
-.email-fix-row:first-child { border-top: 0; }
-
-.email-fix-who { flex: 1; min-width: 0; }
-
-.email-fix-name { font-weight: 600; }
-
-.email-fix-email { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-
-.email-fix-uses { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-
-.email-fix-use { padding: 2px 10px; border-radius: 999px; background: var(--input); color: var(--ink); font-size: 12px; text-decoration: none; }
-
-.email-fix-use:hover { text-decoration: underline; }
-
-.email-fix-use.is-past { opacity: 0.6; }
-
-.email-fix-moved-head { margin: 20px 0 4px; font-size: 15px; }
-
 @media (max-width: 600px) {
-  .email-fix-row { flex-direction: column; align-items: stretch; }
   .tix-price { flex-direction: column; align-items: stretch; }
   .tix-counts { grid-template-columns: 1fr; }
   .tix-counts > .field + .field { padding-left: 0; border-left: 0; }
