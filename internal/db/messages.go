@@ -31,7 +31,7 @@ func (m *Model) messageArchives(env Env) []messageArchive {
 	effective, _ := Lookup("EFFECTIVE_MEMBER")
 	person, _ := effective.Column("person")
 	archives := []messageArchive{}
-	for _, member := range m.generated(effective).by[person.Name][indexKey(person, env.Viewer)] {
+	for _, member := range m.generatedBy(effective, person.Name, indexKey(person, env.Viewer)) {
 		group, ok := m.Table("GROUP").Get(member["group"])
 		if !ok || !groupOpen(group) || read.readable(groups, group) {
 			continue

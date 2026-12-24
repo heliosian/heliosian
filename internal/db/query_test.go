@@ -819,6 +819,26 @@ func TestGroupCyclesAreRefused(t *testing.T) {
 	}
 }
 
+func TestAGroupTakenInByAnUnchangedRuleIsRefused(t *testing.T) {
+	s := sample(t)
+	ids := apply(t, s, []Edit{
+		{Insert: "GROUP", As: "event", Row: map[string]any{"kind": "event", "name": "Fair", "status": "open", "posting": "none", "replying": "none"}},
+		{Insert: "GROUP", As: "audience", Row: map[string]any{"kind": "group", "name": "Fair Audience", "parent": "@event", "status": "open", "posting": "none", "replying": "none"}},
+		{Insert: "GROUP", As: "list", Row: map[string]any{"kind": "group", "name": "Fair Everyone", "status": "open", "posting": "none", "replying": "none"}},
+		{Set: "@event", Cells: map[string]any{"audience": "@audience"}},
+		{Insert: "RULE", Row: map[string]any{"group": "@audience", "order": "a", "target": "@event", "under": "Yes"}},
+		{Insert: "RULE", Row: map[string]any{"group": "@list", "order": "a", "target": "@event", "under": "Yes"}},
+	})
+	for name, edit := range map[string]Edit{
+		"no longer the event's audience": {Set: ids[0], Cells: map[string]any{"audience": ""}},
+		"put under the event":            {Set: ids[2], Cells: map[string]any{"parent": ids[0]}},
+	} {
+		if _, err := applyErr(s, []Edit{edit}); err == nil || !strings.Contains(err.Error(), "takes in its own members") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestEffectiveDropsDeactivated(t *testing.T) {
 	s := sample(t)
 	apply(t, s, []Edit{{Set: "per00000000003", Cells: map[string]any{"deactivated": "2026-09-30 08:00"}}})

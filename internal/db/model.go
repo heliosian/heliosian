@@ -687,8 +687,14 @@ func checkRuleProperties(_, groups Sheet) error {
 	return nil
 }
 
-func checkGroupCycles(_, groups Sheet) error {
+// A group put under another, or no longer serving the one it is under, is newly among the groups an under rule takes in.
+func takesInMore(was, is store.Row) bool {
+	return was["parent"] != is["parent"] || slices.ContainsFunc(servingColumns, func(c string) bool { return was[c] != "" && was[c] != is[c] })
+}
+
+func checkGroupCycles(prior, groups Sheet) error {
 	rows := groups["GROUP"]
+	changed := rows.changedSince(prior["GROUP"])
 	named := func(id string) string {
 		if i, ok := rows.byID[id]; ok && rows.rows[i]["name"] != "" {
 			return id + " (" + rows.rows[i]["name"] + ")"
@@ -696,7 +702,8 @@ func checkGroupCycles(_, groups Sheet) error {
 		return id
 	}
 	done := map[string]bool{}
-	for _, g := range rows.rows {
+	for _, at := range changed {
+		g := rows.rows[at]
 		path := []string{}
 		on := map[string]bool{}
 		for id := g["id"]; id != "" && !done[id]; {
@@ -718,6 +725,13 @@ func checkGroupCycles(_, groups Sheet) error {
 		for _, id := range path {
 			done[id] = true
 		}
+	}
+	regrouped := func(at int) bool {
+		was, ok := prior["GROUP"].Get(rows.rows[at]["id"])
+		return ok && takesInMore(was, rows.rows[at])
+	}
+	if prior["RULE"] == groups["RULE"] && !slices.ContainsFunc(changed, regrouped) {
+		return nil
 	}
 	view := wholeView(rows)
 	edges := map[string][]string{}

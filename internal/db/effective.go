@@ -60,11 +60,10 @@ func (d *derived) carry(was, is map[string]*View) *derived {
 	out := newDerived()
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	for group, e := range d.byGroup {
-		if !slices.ContainsFunc(keys, func(k readKey) bool { return e.reads[k] }) {
-			out.byGroup[group] = e
-		}
-	}
+	out.byGroup = maps.Clone(d.byGroup)
+	maps.DeleteFunc(out.byGroup, func(_ string, e effectiveEntry) bool {
+		return slices.ContainsFunc(keys, func(k readKey) bool { return e.reads[k] })
+	})
 	for name, set := range d.sets {
 		if !stale[name] && (name != "EFFECTIVE_MEMBER" || len(changed) == 0) {
 			out.sets[name] = set
@@ -138,7 +137,13 @@ func viewChanges(a, b *View, each func(old, new store.Row)) {
 		}
 		return
 	}
+	kept := func(i int) bool {
+		return i < len(a.rows.rows) && i < len(b.rows.rows) && sameRow(a.rows.rows[i], b.rows.rows[i])
+	}
 	for i, row := range b.rows.rows {
+		if kept(i) && (a.shown[i] == nil) == (b.shown[i] == nil) {
+			continue
+		}
 		j, ok := a.rows.byID[row["id"]]
 		if !ok {
 			each(nil, row)
@@ -148,7 +153,10 @@ func viewChanges(a, b *View, each func(old, new store.Row)) {
 			each(a.rows.rows[j], row)
 		}
 	}
-	for _, row := range a.rows.rows {
+	for i, row := range a.rows.rows {
+		if kept(i) {
+			continue
+		}
 		if _, ok := b.rows.byID[row["id"]]; !ok {
 			each(row, nil)
 		}
@@ -242,6 +250,13 @@ func (m *Model) generated(t *Table) *generatedSet {
 	return set
 }
 
+func (m *Model) generatedBy(t *Table, column, key string) []store.Row {
+	set := m.generated(t)
+	set.mu.Lock()
+	defer set.mu.Unlock()
+	return set.index(t, column)[key]
+}
+
 func (m *Model) generatedCache(t *Table) *generatedSet {
 	version := m.index.current()
 	m.derived.mu.Lock()
@@ -264,6 +279,7 @@ func (m *Model) warmGenerated(t *Table, s *Store) {
 		if set.by == nil {
 			set.build(m, t)
 		}
+		set.index(t, "person")
 		return nil
 	}); err != nil {
 		slog.Error("warm memberships", "error", err)
@@ -285,7 +301,7 @@ func StartWarmer(s *Store) {
 func (m *Model) searchRow(id string) (store.Row, bool) {
 	t, _ := Lookup("SEARCH")
 	c, _ := t.Column("id")
-	rows := m.generated(t).by["id"][indexKey(c, id)]
+	rows := m.generatedBy(t, "id", indexKey(c, id))
 	if len(rows) == 0 {
 		return nil, false
 	}
@@ -304,17 +320,21 @@ func (set *generatedSet) build(m *Model, t *Table) {
 		panic("db: no builder for " + t.Name)
 	}
 	set.by = map[string]map[string][]store.Row{}
-	for _, c := range t.Columns {
-		if c.Kind != ID && c.Kind != Ref && c.Kind != Enum {
-			continue
-		}
-		index := map[string][]store.Row{}
-		for _, row := range set.rows {
-			key := indexKey(c, row[c.Name])
-			index[key] = append(index[key], row)
-		}
-		set.by[c.Name] = index
+}
+
+func (set *generatedSet) index(t *Table, column string) map[string][]store.Row {
+	index, ok := set.by[column]
+	if ok {
+		return index
 	}
+	c, _ := t.Column(column)
+	index = map[string][]store.Row{}
+	for _, row := range set.rows {
+		key := indexKey(c, row[column])
+		index[key] = append(index[key], row)
+	}
+	set.by[column] = index
+	return index
 }
 
 func (m *Model) effectiveAll() []store.Row {

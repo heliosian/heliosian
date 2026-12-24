@@ -529,7 +529,7 @@ func (s *scan) indexed(f *frame, col, v string) []store.Row {
 		if s.table.Name == "EFFECTIVE_MEMBER" && col == "group" {
 			return m.effectiveRows(v)
 		}
-		return m.generated(s.table).by[col][v]
+		return m.generatedBy(s.table, col, v)
 	}
 	rows := f.run.table(s.table.Name)
 	if col == "id" {
