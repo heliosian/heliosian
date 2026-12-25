@@ -97,8 +97,13 @@ func (f *Feedback) file(w http.ResponseWriter, r *http.Request, app, appName str
 		http.Error(w, "that's more than a report can carry; a screenshot can be 10 MB at most", http.StatusRequestEntityTooLarge)
 		return
 	}
+	report := []byte(r.FormValue("report"))
+	if err := serve.Fits(report); err != nil {
+		serve.Error(w, r, err)
+		return
+	}
 	var in feedbackSubmission
-	if err := json.Unmarshal([]byte(r.FormValue("report")), &in); err != nil {
+	if err := json.Unmarshal(report, &in); err != nil {
 		http.Error(w, "bad request body", http.StatusBadRequest)
 		return
 	}
@@ -138,9 +143,9 @@ func (f *Feedback) file(w http.ResponseWriter, r *http.Request, app, appName str
 		http.Error(w, "we couldn't take the report right now; please try again in a moment", http.StatusServiceUnavailable)
 		return
 	}
-	report := done.id("@report")
-	slog.InfoContext(r.Context(), "feedback: saved", "id", report, "kind", in.Kind, "summary", summary, "screenshot", len(shot.content))
-	go f.finish(report, appName, actor.Email, shot)
+	id := done.id("@report")
+	slog.InfoContext(r.Context(), "feedback: saved", "id", id, "kind", in.Kind, "summary", summary, "screenshot", len(shot.content))
+	go f.finish(id, appName, actor.Email, shot)
 	w.WriteHeader(http.StatusNoContent)
 }
 

@@ -3,7 +3,6 @@ package db
 import (
 	"context"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"maps"
 	"math/big"
@@ -36,6 +35,7 @@ type Env struct {
 	System string
 	Whole  bool
 	Now    time.Time
+	use    *use
 }
 
 type Result struct {
@@ -43,6 +43,7 @@ type Result struct {
 	IDs       []string
 	Resources map[string]map[string]store.Row
 	Err       error
+	repeat    bool
 }
 
 func (r Result) Rows() []store.Row {
@@ -87,12 +88,13 @@ type run struct {
 	span    *trace.Span
 	visited int
 	held    int
-	limited bool
+	counted int
+	kept    int
+	use     *use
 }
 
 const (
 	queryVisits   = 10_000_000
-	queryHolds    = 256 << 20
 	maxConditions = 10_000
 )
 
@@ -105,7 +107,7 @@ func (r *run) spend(n int) bool {
 	default:
 	}
 	r.visited += n
-	if r.limited && r.visited > queryVisits {
+	if r.use != nil && r.visited > queryVisits {
 		r.cancel(fmt.Errorf("the query visits more than %d rows; narrow it with a where that names the rows it needs", queryVisits))
 		return false
 	}
@@ -116,9 +118,16 @@ func (r *run) spend(n int) bool {
 // values it sorts them by.
 func (r *run) hold(bytes int) {
 	r.held += bytes
-	if r.limited && r.held > queryHolds {
-		r.cancel(errors.New("the query holds too much at once; narrow it with a where that names the rows it needs, or ask for fewer columns"))
+	if r.use != nil && r.held-r.counted >= holdStep {
+		r.count(r.held)
 	}
+}
+
+func (r *run) count(held int) {
+	if err := r.use.add(held - r.counted); err != nil {
+		r.cancel(err)
+	}
+	r.counted = held
 }
 
 func (r *run) remember(key string, v any) {
@@ -291,7 +300,9 @@ func (cx *compiler) query(tree *sexp) (*Query, error) {
 				if err != nil {
 					return nil, err
 				}
-				q.columns = append(q.columns, c)
+				if !slices.ContainsFunc(q.columns, func(held Column) bool { return held.Name == c.Name }) {
+					q.columns = append(q.columns, c)
+				}
 			}
 		default:
 			return nil, part.errorf("a query's parts are where, order, limit, include and columns")
@@ -581,7 +592,12 @@ func (s *scan) each(f *frame, fn func(inner *frame) bool) {
 	if !f.run.spend(1) {
 		return
 	}
-	for _, row := range s.candidates(f) {
+	rows := s.candidates(f)
+	if s.probeSet != nil || s.union != nil {
+		f.run.hold(listedHolds * len(rows))
+		defer f.run.hold(-listedHolds * len(rows))
+	}
+	for _, row := range rows {
 		if !f.run.spend(1) {
 			return
 		}
@@ -1211,11 +1227,14 @@ func (cx *compiler) selectSet(s *sexp, sc *scope, x typ) (func(f *frame) *valueS
 			}
 		}
 		return remembered(f, inner, func() *valueSet {
-			out := newValueSet(exact)
+			out, filled := newValueSet(exact), 0
 			inner.each(f, func(g *frame) bool {
-				out.add(g.run.cell(inner.guarded, t, g.row, c))
+				size := out.add(g.run.cell(inner.guarded, t, g.row, c))
+				g.run.hold(size)
+				filled += size
 				return true
 			})
+			f.run.hold(-filled)
 			return out
 		})
 	}, ct, len(inner.outer) == 0, nil
@@ -1628,16 +1647,30 @@ func (m *Model) RunAll(ctx context.Context, qs []*Query, env Env) []Result {
 	r := m.newRun(env)
 	r.ctx, r.cancel = context.WithCancelCause(ctx)
 	defer r.cancel(nil)
-	r.limited = r.system == ""
+	if r.system == "" {
+		r.use = env.use
+		if r.use == nil {
+			var done func()
+			r.use, done = m.services.allowances.use(env.Viewer)
+			defer done()
+		}
+	}
 	for _, q := range qs {
 		for _, s := range q.selects {
 			r.fusable[s.inner.table.Name] = append(r.fusable[s.inner.table.Name], s)
 		}
 	}
+	each := runHolds
+	if trace.From(ctx) != nil {
+		each += traceHolds
+	}
+	r.kept += each * len(qs)
+	r.hold(each * len(qs))
 	out := []Result{}
 	for _, q := range qs {
 		key := guardKey(q.scan.guarded) + q.String()
 		if held, ok := r.queries[key]; ok && r.ctx.Err() == nil {
+			held.repeat = true
 			out = append(out, held)
 			continue
 		}
@@ -1647,6 +1680,9 @@ func (m *Model) RunAll(ctx context.Context, qs []*Query, env Env) []Result {
 		}
 		r.queries[key] = result
 		out = append(out, result)
+	}
+	if r.use != nil {
+		r.count(r.kept)
 	}
 	return out
 }

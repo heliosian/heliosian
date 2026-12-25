@@ -50,16 +50,18 @@ func (s *Server) addTools() {
 
 func (s *Server) write(ctx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
 	email := req.Extra.TokenInfo.UserID
-	viewer := s.deps.Data.Model().SignedIn(email)
+	m := s.deps.Data.Model()
+	viewer := m.SignedIn(email)
 	if viewer == "" {
 		return failed(fmt.Errorf("%s is not in the directory", email)), nil
 	}
-	batch, err := db.ParseBatch(req.Params.Arguments)
+	env := db.Env{Viewer: viewer, Now: s.deps.Tokens.Now()}
+	batch, err := m.ReadBatch(env, req.Params.Arguments)
 	if err != nil {
 		return failed(err), nil
 	}
 	start := time.Now()
-	ids, err := db.Write(ctx, s.deps.Data, access.Actor{Email: email}, db.Env{Viewer: viewer, Now: s.deps.Tokens.Now()}, batch)
+	ids, err := db.Write(ctx, s.deps.Data, access.Actor{Email: email}, env, batch)
 	slog.InfoContext(ctx, "mcp: write", "viewer", viewer, "writes", len(batch.Batch), "took", time.Since(start), "error", err)
 	if err != nil {
 		return failed(err), nil

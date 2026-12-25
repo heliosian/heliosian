@@ -33,6 +33,14 @@ type services struct {
 	inboxes    [inboxCount]*inbox
 	writes     atomic.Uint64
 	thumbnails thumbnailAttempts
+	themes     sync.Mutex
+	allowances allowances
+}
+
+// A tiny zip can unpack to a theme's whole limit, so one theme is unpacked and kept at a time.
+func (sv *services) oneTheme() func() {
+	sv.themes.Lock()
+	return sv.themes.Unlock
 }
 
 type heldWrite struct {

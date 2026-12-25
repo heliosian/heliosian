@@ -59,19 +59,19 @@ func vouch(lines []mail.HeaderLine, channel string, newsletter bool) string {
 
 func RegisterMailHook(mux *http.ServeMux, s *Store, pics *Pictures, signingKey string) {
 	mux.HandleFunc("POST /hooks/mail/mime", func(w http.ResponseWriter, r *http.Request) {
-		fields, ok := mail.Notification(w, r, signingKey)
+		in, ok := mail.Notification(w, r, signingKey)
 		if !ok {
 			return
 		}
-		raw := []byte(fields["body-mime"])
+		raw := []byte(in.Message)
 		if len(raw) == 0 {
-			slog.WarnContext(r.Context(), "mail hook: inbound call carries no body-mime", "from", fields["from"], "subject", fields["subject"])
+			slog.WarnContext(r.Context(), "mail hook: inbound call carries no body-mime", "from", in.From, "subject", in.Subject)
 			w.WriteHeader(http.StatusOK)
 			return
 		}
 		msg, err := netmail.ReadMessage(bytes.NewReader(raw))
 		if err != nil {
-			slog.WarnContext(r.Context(), "mail hook: mail not readable", "from", fields["from"], "subject", fields["subject"], "error", err)
+			slog.WarnContext(r.Context(), "mail hook: mail not readable", "from", in.From, "subject", in.Subject, "error", err)
 			w.WriteHeader(http.StatusOK)
 			return
 		}

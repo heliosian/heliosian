@@ -434,7 +434,7 @@ func TestServeQueryRefuses(t *testing.T) {
 		{"application/json", `{"from": "PERSON"}`, "query is an object", http.StatusBadRequest},
 		{"application/json", `(from PERSON)`, "not JSON", http.StatusBadRequest},
 		{"", `(from PERSON)`, "application/json", http.StatusUnsupportedMediaType},
-		{"text/plain", "(from PERSON " + strings.Repeat(" ", queryLimit) + ")", "too large", http.StatusRequestEntityTooLarge},
+		{"text/plain", "(from PERSON " + strings.Repeat(" ", QueryLimit) + ")", "too large", http.StatusRequestEntityTooLarge},
 	} {
 		code, _, body := ask(t, s, c.kind, "rowan.ashdown@example.org", c.query)
 		if code != c.code || !strings.Contains(body, c.want) {

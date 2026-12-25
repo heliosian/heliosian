@@ -22,6 +22,7 @@ import (
 
 const (
 	photoLimit      = 30 << 20
+	themeLimit      = 30 << 20
 	fileLimit       = 200 << 20
 	formMemory      = 32 << 20
 	thumbnailUpload = 20 << 20

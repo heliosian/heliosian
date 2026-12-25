@@ -2174,6 +2174,7 @@ func (r *run) readable(t *Table, row store.Row) bool {
 	}
 	ok := r.check(t.Name, policies.read[t.Name], &frame{table: t, row: row, name: "row", run: r})
 	r.rows[key] = ok
+	r.hold(readableHolds)
 	return ok
 }
 
@@ -2191,6 +2192,7 @@ func (r *run) columnReadable(t *Table, row store.Row, c Column) bool {
 	}
 	held := r.check(t.Name+" columns", policies.read[t.Name+"."+c.Name], &frame{table: t, row: row, name: "row", run: r})
 	r.columns[key] = held
+	r.hold(readableHolds)
 	return held
 }
 
@@ -2263,7 +2265,9 @@ func (r *run) redact(t *Table, row store.Row, columns []Column) store.Row {
 			out[c.Name] = v
 		}
 	}
-	r.hold(256 + 64*len(out))
+	size := rowHolds(len(out))
+	r.kept += size
+	r.hold(size)
 	return out
 }
 

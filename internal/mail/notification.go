@@ -26,6 +26,15 @@ type signature struct {
 	Signature string `json:"signature"`
 }
 
+type Received struct {
+	signature
+	Recipient string `json:"recipient"`
+	Sender    string `json:"sender"`
+	From      string `json:"from"`
+	Subject   string `json:"subject"`
+	Message   string `json:"body-mime"`
+}
+
 type DeliveryEvent struct {
 	Event     string            `json:"event"`
 	Timestamp float64           `json:"timestamp"`
@@ -39,16 +48,16 @@ type DeliveryEvent struct {
 	} `json:"delivery-status"`
 }
 
-func Notification(w http.ResponseWriter, r *http.Request, key string) (map[string]string, bool) {
-	fields, err := notificationFields(w, r)
+func Notification(w http.ResponseWriter, r *http.Request, key string) (Received, bool) {
+	in, err := received(w, r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
-		return nil, false
+		return Received{}, false
 	}
-	if !signed(w, r, key, signature{Timestamp: fields["timestamp"], Token: fields["token"], Signature: fields["signature"]}) {
-		return nil, false
+	if !signed(w, r, key, in.signature) {
+		return Received{}, false
 	}
-	return fields, true
+	return in, true
 }
 
 func Delivery(w http.ResponseWriter, r *http.Request, key string) (DeliveryEvent, bool) {
@@ -71,34 +80,31 @@ func Delivery(w http.ResponseWriter, r *http.Request, key string) (DeliveryEvent
 	return call.Data, true
 }
 
-func notificationFields(w http.ResponseWriter, r *http.Request) (map[string]string, error) {
+// The signature is inside the call, so anyone's is read this far: only the fields used are kept, never whatever else it holds.
+func received(w http.ResponseWriter, r *http.Request) (Received, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxNotification)
-	fields := map[string]string{}
+	var in Received
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-		var raw map[string]any
-		if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
-			return nil, err
-		}
-		for k, v := range raw {
-			if s, ok := v.(string); ok {
-				fields[strings.ToLower(k)] = s
-			}
-		}
-		return fields, nil
+		err := json.NewDecoder(r.Body).Decode(&in)
+		return in, err
 	}
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		if err := r.ParseMultipartForm(maxNotification); err != nil {
-			return nil, err
+			return Received{}, err
 		}
 	} else if err := r.ParseForm(); err != nil {
-		return nil, err
+		return Received{}, err
+	}
+	fields := map[string]*string{
+		"timestamp": &in.Timestamp, "token": &in.Token, "signature": &in.Signature,
+		"recipient": &in.Recipient, "sender": &in.Sender, "from": &in.From, "subject": &in.Subject, "body-mime": &in.Message,
 	}
 	for k, v := range r.Form {
-		if len(v) > 0 {
-			fields[strings.ToLower(k)] = v[0]
+		if into := fields[strings.ToLower(k)]; into != nil && len(v) > 0 {
+			*into = v[0]
 		}
 	}
-	return fields, nil
+	return in, nil
 }
 
 func signed(w http.ResponseWriter, r *http.Request, key string, sig signature) bool {

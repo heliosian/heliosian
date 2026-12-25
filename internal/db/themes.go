@@ -193,6 +193,9 @@ func standardDesign(over map[string]any) error {
 }
 
 func storedDesign(raw string) (map[string]any, error) {
+	if err := serve.Fits([]byte(raw)); err != nil {
+		return nil, err
+	}
 	d := map[string]any{}
 	if err := json.Unmarshal([]byte(raw), &d); err != nil {
 		return nil, fmt.Errorf("design is not a JSON object: %v", err)
@@ -420,7 +423,7 @@ func unzipped(name string, content []byte, used *uint64) ([]droppedFile, error) 
 		return nil, access.Invalid("could not open %s: %v", name, err)
 	}
 	out := []droppedFile{}
-	limit := uint64(fileLimit)
+	limit := uint64(themeLimit)
 	for _, f := range z.File {
 		base := path.Base(f.Name)
 		if f.FileInfo().IsDir() || strings.HasPrefix(f.Name, "__MACOSX/") || strings.HasPrefix(base, ".") {
@@ -449,7 +452,7 @@ func unzipped(name string, content []byte, used *uint64) ([]droppedFile, error) 
 func droppedFiles(r *http.Request) ([]droppedFile, error) {
 	out := []droppedFile{}
 	var used uint64
-	limit := uint64(fileLimit)
+	limit := uint64(themeLimit)
 	for _, header := range r.MultipartForm.File["file"] {
 		f, err := header.Open()
 		if err != nil {
@@ -621,7 +624,7 @@ func (t *themeUpload) withPictures(files []droppedFile, kept []string) error {
 	if err != nil {
 		return err
 	}
-	if n := len([]rune(string(whole))); n > store.CellLimit {
+	if n := utf8.RuneCount(whole); n > store.CellLimit {
 		return access.Invalid("the design is %d characters long, even with its pictures moved into files; a theme's design holds at most %d - make its inline drawings smaller, or save them as PNG files beside theme.json", n, store.CellLimit)
 	}
 	named, _ := pictureNames(t.design)
@@ -669,7 +672,8 @@ func (m *Model) gatherAdmin(ctx context.Context, env Env) (bool, error) {
 }
 
 func registerThemeUpload(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) {
-	mux.HandleFunc("POST /api/do/theme", formAction(s, tokens, fileLimit, "the theme", func(r *http.Request, m *Model, env Env, actor access.Actor) (stored, error) {
+	mux.HandleFunc("POST /api/do/theme", formAction(s, tokens, themeLimit, "the theme", func(r *http.Request, m *Model, env Env, actor access.Actor) (stored, error) {
+		defer m.services.oneTheme()()
 		t, err := readThemeUpload(r)
 		if err != nil {
 			return stored{}, err

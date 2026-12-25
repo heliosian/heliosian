@@ -291,6 +291,9 @@ func readContext(raw json.RawMessage, links *links) ([]anthropic.BetaMessagePara
 	if len(raw) == 0 {
 		return history, nil
 	}
+	if err := serve.Fits(raw); err != nil {
+		return nil, err
+	}
 	var generic any
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()

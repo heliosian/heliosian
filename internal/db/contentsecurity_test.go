@@ -61,7 +61,7 @@ func TestContentReferencesAreCheckedOnUpdates(t *testing.T) {
 			t.Errorf("attaching private bytes to %s: %v", id, err)
 		}
 	}
-	if _, err := ParseBatch([]byte(`{"batch":[{"set":"` + parent + `","cells":{"pronunciation_original":"` + private + `"},"uploaded":"` + private + `"}]}`)); err == nil {
+	if _, err := parseBatch([]byte(`{"batch":[{"set":"` + parent + `","cells":{"pronunciation_original":"` + private + `"},"uploaded":"` + private + `"}]}`)); err == nil {
 		t.Fatal("a client supplied its own upload attestation")
 	}
 }

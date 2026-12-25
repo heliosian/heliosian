@@ -108,9 +108,9 @@ var query = define("helios_query", "Querying the data", "Run a query in Helios's
 	if err != nil {
 		return nil, err
 	}
-	res := c.m.Run(c.ctx, q, c.env)
-	if res.Err != nil {
-		return nil, res.Err
+	res, err := c.answer(q)
+	if err != nil {
+		return nil, err
 	}
 	return c.shape(res, q), nil
 })
@@ -124,9 +124,9 @@ var queryJSON = define("helios_query_json", "Querying the data", "Run a query ov
 	if err != nil {
 		return nil, err
 	}
-	res := c.m.Run(c.ctx, q, c.env)
-	if res.Err != nil {
-		return nil, res.Err
+	res, err := c.answer(q)
+	if err != nil {
+		return nil, err
 	}
 	return c.shape(res, q), nil
 })

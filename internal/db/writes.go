@@ -11,6 +11,7 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/cells"
+	"heliosian/internal/serve"
 	"heliosian/internal/store"
 	"heliosian/internal/trace"
 )
@@ -35,7 +36,16 @@ type Batch struct {
 	Batch []Edit `json:"batch"`
 }
 
-func ParseBatch(raw []byte) (Batch, error) {
+func (m *Model) ReadBatch(env Env, raw []byte) (Batch, error) {
+	if !m.superAdmin(env.Viewer) {
+		if err := serve.Fits(raw); err != nil {
+			return Batch{}, err
+		}
+	}
+	return parseBatch(raw)
+}
+
+func parseBatch(raw []byte) (Batch, error) {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
 	d.DisallowUnknownFields()

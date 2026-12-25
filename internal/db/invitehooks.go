@@ -235,7 +235,9 @@ func (m *Model) guestsMayInvite(ctx context.Context, g store.Row, person string,
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	r := m.newRun(Env{Viewer: person, Now: now})
-	r.ctx, r.cancel, r.limited = ctx, cancel, true
+	used, done := m.services.allowances.use(person)
+	defer done()
+	r.ctx, r.cancel, r.use = ctx, cancel, used
 	ok := rule.eval(&frame{table: group, row: g, name: "row", run: r})
 	if err := context.Cause(ctx); err != nil {
 		return false, err
@@ -537,19 +539,19 @@ func (m *Model) replyRecipient(tag string) (store.Row, bool) {
 }
 
 func (iv *Invitations) replies(w http.ResponseWriter, r *http.Request) {
-	fields, ok := mail.Notification(w, r, iv.config.SigningKey)
+	in, ok := mail.Notification(w, r, iv.config.SigningKey)
 	if !ok {
 		return
 	}
-	tag, ok := iv.replyTag(fields["recipient"])
+	tag, ok := iv.replyTag(in.Recipient)
 	if !ok {
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	raw := []byte(fields["body-mime"])
+	raw := []byte(in.Message)
 	reply, err := mail.ParseReply(raw)
 	if err != nil {
-		slog.InfoContext(r.Context(), "invitations: mail received is not a reply", "from", fields["from"], "subject", fields["subject"], "error", err)
+		slog.InfoContext(r.Context(), "invitations: mail received is not a reply", "from", in.From, "subject", in.Subject, "error", err)
 		w.WriteHeader(http.StatusOK)
 		return
 	}

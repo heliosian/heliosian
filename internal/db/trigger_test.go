@@ -29,7 +29,7 @@ func TestSchoolGroupsFollowThePerson(t *testing.T) {
 	var written []string
 	write := func(raw string) error {
 		t.Helper()
-		b, err := ParseBatch([]byte(raw))
+		b, err := parseBatch([]byte(raw))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -84,7 +84,7 @@ func TestFamilyNameFollowsItsMembers(t *testing.T) {
 	s := sample(t)
 	write := func(raw string) []string {
 		t.Helper()
-		b, err := ParseBatch([]byte(raw))
+		b, err := parseBatch([]byte(raw))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -137,7 +137,7 @@ func TestFamilyNameTriggersSkipUnrelatedEdits(t *testing.T) {
 
 func TestFamilyNameTriggersKeepRelevantChanges(t *testing.T) {
 	s := sample(t)
-	b, err := ParseBatch([]byte(`{"batch": [{"set": "grp00000000020", "cells": {"name": "Stale Family"}}]}`))
+	b, err := parseBatch([]byte(`{"batch": [{"set": "grp00000000020", "cells": {"name": "Stale Family"}}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestFamilyNameTriggersKeepRelevantChanges(t *testing.T) {
 
 func TestACommittedTriggerSeesWhatAStagedTriggerWrote(t *testing.T) {
 	s := sample(t)
-	b, err := ParseBatch([]byte(`{"batch": [{"set": "per00000000001", "cells": {"name_long_override": "Juni Chang-Ashdown"}}]}`))
+	b, err := parseBatch([]byte(`{"batch": [{"set": "per00000000001", "cells": {"name_long_override": "Juni Chang-Ashdown"}}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestASentPostIsFiledAsMail(t *testing.T) {
 	s := sample(t)
 	write := func(raw string) []string {
 		t.Helper()
-		b, err := ParseBatch([]byte(raw))
+		b, err := parseBatch([]byte(raw))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -290,7 +290,7 @@ func TestServingGroupsAreRenamedWithTheirGroup(t *testing.T) {
 	s := sample(t)
 	write := func(raw string) {
 		t.Helper()
-		b, err := ParseBatch([]byte(raw))
+		b, err := parseBatch([]byte(raw))
 		if err != nil {
 			t.Fatal(err)
 		}

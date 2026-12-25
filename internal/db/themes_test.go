@@ -669,7 +669,7 @@ func TestThemeArchivesShareOneExpandedBudget(t *testing.T) {
 	if err != nil || len(small) != 2 {
 		t.Fatalf("two small archives: %d files, %v", len(small), err)
 	}
-	n := fileLimit/2 + 1
+	n := themeLimit/2 + 1
 	one := zerosZip(t, "a.txt", n)
 	var used uint64
 	got, err := unzipped("one.zip", one, &used)
@@ -683,6 +683,19 @@ func TestThemeArchivesShareOneExpandedBudget(t *testing.T) {
 	}))
 	if err == nil || !strings.Contains(err.Error(), "more than a theme's worth of files") {
 		t.Fatalf("two archives over the budget together: %v", err)
+	}
+}
+
+func TestATinyZipOfAHugeDesignIsRefusedUnread(t *testing.T) {
+	s := sample(t)
+	huge := []byte(`{"key":"x","name":"x","card":[` + strings.Repeat("{},", 5<<20) + `{}]}`)
+	raw := zipOf(t, map[string][]byte{"theme.json": huge})
+	if len(raw) > 100<<10 {
+		t.Fatalf("the zip is %d bytes", len(raw))
+	}
+	rec := dropTheme(t, s, newPictures(s), s.Model().addressOf(parent), map[string][]byte{"theme.zip": raw})
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "more than 50000 values") {
+		t.Errorf("answers %d %.200s", rec.Code, rec.Body)
 	}
 }
 

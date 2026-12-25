@@ -2,6 +2,7 @@ package db
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,7 +25,6 @@ import (
 )
 
 const (
-	queryLimit = 256 << 10
 	batchLimit = 16 << 20
 )
 
@@ -231,8 +231,14 @@ func Register(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) 
 		if !ok {
 			return
 		}
-		kind, raw, ok := body(w, r, queryLimit)
+		kind, raw, ok := body(w, r, QueryLimit)
 		if !ok {
+			return
+		}
+		env, done, err := m.Reading(env, len(raw))
+		defer done()
+		if err != nil {
+			serve.Error(w, r, access.Invalid("%v", err))
 			return
 		}
 		_, parsing := trace.Start(ctx, "parse")
@@ -243,6 +249,7 @@ func Register(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) 
 				return
 			}
 			out := answerAll{Now: env.Now.Format(cells.StampFormat), Results: map[string][]string{}, Resources: map[string]map[string]store.Row{}}
+			copied := 0
 			for i, result := range m.RunAll(ctx, qs, env) {
 				slog.InfoContext(r.Context(), "query", "viewer", env.Viewer, "system", env.System, "name", names[i], "query", qs[i].tree.flat())
 				if result.Err != nil {
@@ -253,17 +260,26 @@ func Register(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) 
 					return
 				}
 				out.Results[names[i]] = result.IDs
+				if result.repeat {
+					continue
+				}
 				for table, rows := range result.Resources {
-					for _, row := range rows {
+					for id, row := range rows {
+						if out.Resources[table][id] != nil {
+							copied += rowHolds(len(row))
+						}
 						merge(out.Resources, table, row)
 					}
 				}
+			}
+			if err := cmp.Or(env.use.add(copied), env.Sending(out.Resources, slices.Collect(maps.Values(out.Results))...)); err != nil {
+				serve.Error(w, r, access.Invalid("%v", err))
+				return
 			}
 			respond(ctx, w, r, root, out)
 			return
 		}
 		var q *Query
-		var err error
 		if kind == "text/plain" {
 			q, err = Parse(string(raw))
 		} else {
@@ -281,6 +297,10 @@ func Register(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) 
 				return
 			}
 			serve.Error(w, r, access.Invalid("%v", result.Err))
+			return
+		}
+		if err := env.Sending(result.Resources, result.IDs); err != nil {
+			serve.Error(w, r, access.Invalid("%v", err))
 			return
 		}
 		out := answer{
@@ -304,7 +324,7 @@ func Register(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) 
 			http.Error(w, "a write is an application/json batch", http.StatusUnsupportedMediaType)
 			return
 		}
-		b, err := ParseBatch(raw)
+		b, err := s.Model().ReadBatch(env, raw)
 		if err != nil {
 			serve.Error(w, r, access.Invalid("%v", err))
 			return

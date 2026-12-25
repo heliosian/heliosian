@@ -50,7 +50,8 @@ func readThemeEdit(r *http.Request, m *Model) (themeEdit, error) {
 }
 
 func registerThemeDesign(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens) {
-	mux.HandleFunc("POST /api/do/theme-design", formAction(s, tokens, fileLimit, "the theme", func(r *http.Request, m *Model, env Env, actor access.Actor) (stored, error) {
+	mux.HandleFunc("POST /api/do/theme-design", formAction(s, tokens, themeLimit, "the theme", func(r *http.Request, m *Model, env Env, actor access.Actor) (stored, error) {
+		defer m.services.oneTheme()()
 		e, err := readThemeEdit(r, m)
 		if err != nil {
 			return stored{}, err

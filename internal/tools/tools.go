@@ -71,7 +71,15 @@ func (s *Set) Run(ctx context.Context, m *db.Model, viewer, name string, input j
 	if len(bytes.TrimSpace(input)) == 0 {
 		input = json.RawMessage(`{}`)
 	}
-	c := &call{ctx: ctx, m: m, env: db.Env{Viewer: viewer, Now: s.deps.Now()}, deps: s.deps, links: map[string]string{}}
+	if len(input) > db.QueryLimit {
+		return Answer{}, fmt.Errorf("the input is %d bytes, past the %d a tool reads", len(input), db.QueryLimit)
+	}
+	env, done, err := m.Reading(db.Env{Viewer: viewer, Now: s.deps.Now()}, len(input))
+	defer done()
+	if err != nil {
+		return Answer{}, err
+	}
+	c := &call{ctx: ctx, m: m, env: env, deps: s.deps, links: map[string]string{}}
 	start := time.Now()
 	out, err := t.run(c, input)
 	slog.InfoContext(ctx, "tools: run", "tool", name, "viewer", viewer, "took", time.Since(start).Round(time.Millisecond), "error", err)
@@ -153,8 +161,16 @@ func (c *call) run(q tree) (db.Result, *db.Query, error) {
 	if err != nil {
 		return db.Result{}, nil, fmt.Errorf("a built-in query was refused: %w", err)
 	}
-	res := c.m.Run(c.ctx, query, c.env)
-	return res, query, res.Err
+	res, err := c.answer(query)
+	return res, query, err
+}
+
+func (c *call) answer(q *db.Query) (db.Result, error) {
+	res := c.m.Run(c.ctx, q, c.env)
+	if res.Err != nil {
+		return res, res.Err
+	}
+	return res, c.env.Sending(res.Resources, res.IDs)
 }
 
 func (c *call) rows(q tree) ([]store.Row, db.Result, error) {
@@ -188,16 +204,8 @@ func (c *call) note(href, id string) {
 }
 
 func (c *call) compact(table string, row store.Row) store.Row {
-	out := store.Row{}
-	for k, v := range row {
-		if v != "" {
-			out[k] = v
-		}
-	}
-	if href := c.href(table, row); href != "" {
-		out["href"] = href
-	}
-	return out
+	c.href(table, row)
+	return row
 }
 
 func title(row store.Row) string {

@@ -184,19 +184,19 @@ func (m *Model) postOf(group, content string) bool {
 }
 
 func (l *ListMailer) inbound(w http.ResponseWriter, r *http.Request) {
-	fields, ok := mail.Notification(w, r, l.mail.SigningKey)
+	in, ok := mail.Notification(w, r, l.mail.SigningKey)
 	if !ok {
 		return
 	}
 	m := l.s.Model()
 	lists := []string{}
-	for _, recipient := range strings.Split(fields["recipient"], ",") {
+	for _, recipient := range strings.Split(in.Recipient, ",") {
 		local, domain, _ := strings.Cut(strings.ToLower(mail.AddressOf(recipient)), "@")
 		if domain != LoopDomain {
 			continue
 		}
 		if local == unsubscribeLocal {
-			l.unsubscribeByMail(r.Context(), fields["subject"], fields["sender"])
+			l.unsubscribeByMail(r.Context(), in.Subject, in.Sender)
 			continue
 		}
 		g := m.mailList(local)
@@ -208,14 +208,14 @@ func (l *ListMailer) inbound(w http.ResponseWriter, r *http.Request) {
 			lists = append(lists, g["id"])
 		}
 	}
-	raw := []byte(fields["body-mime"])
+	raw := []byte(in.Message)
 	if len(raw) == 0 {
-		slog.WarnContext(r.Context(), "list mail: inbound call carries no body-mime", "recipient", fields["recipient"])
+		slog.WarnContext(r.Context(), "list mail: inbound call carries no body-mime", "recipient", in.Recipient)
 		w.WriteHeader(http.StatusOK)
 		return
 	}
 	if err := l.received(r.Context(), raw, lists); err != nil {
-		slog.ErrorContext(r.Context(), "list mail: post not recorded", "recipient", fields["recipient"], "error", err)
+		slog.ErrorContext(r.Context(), "list mail: post not recorded", "recipient", in.Recipient, "error", err)
 		http.Error(w, "not recorded", http.StatusInternalServerError)
 		return
 	}
