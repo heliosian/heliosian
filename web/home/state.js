@@ -73,7 +73,7 @@ export function eventCard(e) {
     id: e.id, title: e.title, path: e.whenHref, start: e.start.slice(0, 10), startAt: e.start, endAt: e.end || e.start, allDay: e.allDay,
     dates: e.dates, link: linked ? e.link : '', linkApp: linked ? (e.source === 'celebrate' ? 'celebrate' : 'team') : '',
     call: linked ? e.call || '' : '', mine: linked ? e.mine || '' : '', availability: linked ? e.availability || '' : '',
-    answer: e.me.answer || '', going: e.going || '', invited: Boolean(e.invited), hosted: Boolean(e.hosted), cancelled: Boolean(e.cancelled),
+    answer: e.me.answer || '', going: e.going || '', waiting: e.waiting, hosted: e.hosted,
     event: e,
   };
 }
@@ -274,7 +274,6 @@ export async function loadModel() {
   const mail = mailModel(data, today);
   const photo = rowsOf(data.homePhoto, 'PHOTO')[0];
   const name = cal.me.name_show || cal.email;
-  const upcoming = cal.events.filter(e => e.dates[e.dates.length - 1] >= today);
   state.model = {
     user: {id: cal.me.id, email: cal.email, name, initial: (name || '?')[0].toUpperCase(), photoUrl: photo ? `/api/blob/${photo.id}/thumbnail` : ''},
     admin: data.homeAdmin.result.length > 0,
@@ -297,8 +296,8 @@ export async function loadModel() {
     events: cal.events,
     dayTypes: cal.dayTypes,
     parties: partiesWidget(data, a.tree.resources.GROUP),
-    waiting: upcoming.filter(e => !e.hosted && e.invited && !e.me.answer && !e.cancelled).sort((x, y) => x.start.localeCompare(y.start)).map(e => ({title: e.title, start: e.start, path: e.whenHref})),
-    team: teamWidget(data, `${today} 00:00`),
+    waiting: cal.events.filter(e => e.waiting).map(e => ({title: e.title, start: e.start, path: e.whenHref})),
+    team: teamWidget(data, today),
     school: mail.school,
     todos: mail.todos,
     birthday: birthdayLists(work),

@@ -1,9 +1,10 @@
-import {state, me, money, whenLine, celebration, categoriesOf, parties, party, celebrationLabel} from '../state.js';
+import {state, me, whenLine, celebration, categoriesOf, parties, party, celebrationLabel} from '../state.js';
 import {write} from '/batch.js';
 import {el, button, report} from '/elements.js';
 import {openCelebration, openCategory, openSettings, openCelebrationPage, pageList} from '../edit.js';
 import {load} from '/router.js';
 import {movedKey} from '/order.js';
+import {dollars} from '/addons.js';
 import {adminPage as buildAdminPage, adminsCard, groupMembers} from '/admin.js';
 import {openModal} from '/modal.js';
 import {field} from '/form.js';
@@ -188,7 +189,7 @@ function paymentsCard() {
       && (status.value === 'all' || (x.status || '') === status.value)
       && (!q || [x.payerName, x.payerEmail, x.forName, x.stripe_checkout, x.stripe_invoice, label(x)].some(v => (v || '').toLowerCase().includes(q))));
     const sum = which => list.filter(x => (x.status || '') === which).reduce((n, x) => n + (Number(x.amount) || 0), 0);
-    totals.append(el('div', 'invoice-total', `${list.length} ${list.length === 1 ? 'payment' : 'payments'} · ${money(sum('paid'))} paid · ${money(sum('requested'))} invoiced · ${money(sum(''))} owed · ${money(sum('cancelled'))} cancelled`));
+    totals.append(el('div', 'invoice-total', `${list.length} ${list.length === 1 ? 'payment' : 'payments'} · ${dollars(sum('paid'))} paid · ${dollars(sum('requested'))} invoiced · ${dollars(sum(''))} owed · ${dollars(sum('cancelled'))} cancelled`));
     const byPayer = new Map();
     for (const x of list) {
       if (!byPayer.has(x.person)) {
@@ -205,7 +206,7 @@ function paymentsCard() {
       const head = el('div', 'invoice-head');
       const owed = items.filter(x => x.status !== 'cancelled').reduce((n, x) => n + (Number(x.amount) || 0), 0);
       head.append(el('span', 'invoice-name', first.payerName || first.payerEmail), el('span', 'invoice-email', `${first.payerEmail} · ${items.length} ${items.length === 1 ? 'row' : 'rows'}`));
-      head.append(el('span', 'invoice-sum', money(owed)));
+      head.append(el('span', 'invoice-sum', dollars(owed)));
       table.append(head);
       for (const x of items.sort((a, b) => (a.added || '').localeCompare(b.added || ''))) {
         const row = el('div', 'invoice-row invoice-ledger-row');
@@ -228,7 +229,7 @@ function paymentsCard() {
         const number = el('span', 'invoice-number', stripeId || (x.status ? '' : 'not paid yet'));
         number.title = stripeId;
         row.append(el('span', 'invoice-date', (x.added || '').slice(0, 10)), el('span', 'invoice-party', label(x)), el('span', 'invoice-who', x.forName || ''),
-          el('span', 'invoice-price', money(Number(x.amount) || 0)), number, set,
+          el('span', 'invoice-price', dollars(x.amount)), number, set,
           button('', 'people', 'edit-icon', () => openPayer(x)));
         table.append(row);
       }

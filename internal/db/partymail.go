@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 
 	"heliosian/internal/mail"
 	"heliosian/internal/store"
@@ -82,18 +81,6 @@ func (m *Model) Setting(app, key string) string {
 		}
 	}
 	return ""
-}
-
-func dollarsOf(cents int) string {
-	return strconv.FormatFloat(float64(cents)/100, 'f', -1, 64)
-}
-
-func centsOf(cell string) int {
-	f, err := strconv.ParseFloat(strings.TrimSpace(cell), 64)
-	if err != nil {
-		return 0
-	}
-	return int(f*100 + 0.5)
 }
 
 func (mm *MembershipMailer) partyLetter(m *Model, g store.Row) mail.Letter {
@@ -214,10 +201,10 @@ func (mm *MembershipMailer) tickets(ctx context.Context, m *Model, g store.Row, 
 	}
 	l.Rows = [][2]string{{"Tickets", m.names(holders)}}
 	if billed {
-		l.Rows = append(l.Rows, [2]string{"Total", fmt.Sprintf("$%s (%d × $%s)", dollarsOf(total), len(holders), g["price"])}, [2]string{"Billed to", m.nameOf(payer)})
+		l.Rows = append(l.Rows, [2]string{"Total", fmt.Sprintf("%s (%d × %s)", dollars(total), len(holders), dollars(centsOf(g["price"])))}, [2]string{"Billed to", m.nameOf(payer)})
 		l.Footnote = m.Setting("celebrate", "Ticket Note")
 		if len(owed) > 0 {
-			l.Pay = "Pay $" + dollarsOf(due)
+			l.Pay = "Pay " + dollars(due)
 			l.PayLink = mm.config.Origin("celebrate") + PayPath(mm.config.PayKey, owed)
 		}
 	} else {

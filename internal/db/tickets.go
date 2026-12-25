@@ -373,15 +373,6 @@ func variablePrice(g store.Row) bool {
 	return g["pricing"] == "suggested" || (g["kind"] == "item" && g["price"] == "")
 }
 
-func amountCents(text string) (int, bool) {
-	clean := strings.NewReplacer("$", "", ",", "", " ", "").Replace(strings.TrimSpace(text))
-	f, err := strconv.ParseFloat(clean, 64)
-	if err != nil || f < 0 || f > 1e6 {
-		return 0, false
-	}
-	return int(f*100 + 0.5), true
-}
-
 func paidCents(g store.Row, amount string) (int, error) {
 	cents := centsOf(g["price"])
 	if variablePrice(g) && strings.TrimSpace(amount) != "" {
@@ -454,7 +445,7 @@ func (m *Model) ticketEdits(w *pendingWrites, event store.Row, buyer string, ord
 			return nil, err
 		}
 		if cents > 0 {
-			paid = append(paid, w.add(Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": holder, "group": t["id"], "amount": dollarsOf(cents), "added": at}}))
+			paid = append(paid, w.add(Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": holder, "group": t["id"], "amount": amountCell(cents), "added": at}}))
 		}
 		w.add(ticketMember(t["id"], holder, buyer, at, household))
 	}
@@ -481,7 +472,7 @@ func (m *Model) ticketEdits(w *pendingWrites, event store.Row, buyer string, ord
 		}
 		for range count {
 			if cents > 0 {
-				paid = append(paid, w.add(Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "group": it["id"], "amount": dollarsOf(cents), "added": at}}))
+				paid = append(paid, w.add(Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "group": it["id"], "amount": amountCell(cents), "added": at}}))
 			}
 		}
 	}
@@ -655,7 +646,7 @@ func (m *Model) changeEdits(ask ticketChange, buyer string, picks []store.Row, h
 	edits := m.dropPicks(picks, t["id"])
 	at := stamp(now)
 	if cents > 0 {
-		edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": ask.Person, "group": t["id"], "amount": dollarsOf(cents), "added": at}})
+		edits = append(edits, Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": ask.Person, "group": t["id"], "amount": amountCell(cents), "added": at}})
 	}
 	if _, kept := m.Table("MEMBER").Find(t["id"], ask.Person); !kept {
 		edits = append(edits, ticketMember(t["id"], ask.Person, buyer, at, m.householdOf(buyer)))
@@ -849,7 +840,7 @@ func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row,
 		}
 		if row["for"] == "" {
 			it, _ := m.Table("GROUP").Get(row["group"])
-			lines = append(lines, fmt.Sprintf("%s · $%s", it["name"], row["amount"]))
+			lines = append(lines, fmt.Sprintf("%s · %s", it["name"], dollars(centsOf(row["amount"]))))
 		}
 	}
 	l := iv.letter(g, iv.config.Origin(eventApp(g))+g["path"])
@@ -859,8 +850,8 @@ func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row,
 	l.Rows = [][2]string{{"Tickets", strings.Join(lines, "\n")}}
 	l.Button = "Open the invitation"
 	if total > 0 {
-		l.Rows = append(l.Rows, [2]string{"Total", "$" + dollarsOf(total)})
-		l.Pay = "Pay $" + dollarsOf(total)
+		l.Rows = append(l.Rows, [2]string{"Total", dollars(total)})
+		l.Pay = "Pay " + dollars(total)
 		l.PayLink = iv.config.Origin("celebrate") + PayPath(iv.config.PayKey, payments)
 		l.Footnote = "If you've already paid, Stripe has emailed your receipt and there's nothing more to do."
 	}

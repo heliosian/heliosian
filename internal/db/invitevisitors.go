@@ -430,7 +430,7 @@ func (iv *Invitations) visitorAnswer(ctx context.Context, key, address string, a
 					return nil
 				}
 			}
-			ask.Items = []itemPick{{Item: item["id"], Amount: dollarsOf(ask.donation)}}
+			ask.Items = []itemPick{{Item: item["id"], Amount: amountCell(ask.donation)}}
 		}
 		payments, taken, notes, err = iv.stageVisitorOrder(tx, event, buyer, ask, ids, typed, held, now)
 		return err
@@ -477,7 +477,7 @@ func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer strin
 			if len(picks) != 1 || picks[0]["group"] != t.Type || picks[0]["person"] != buyer {
 				notes = append(notes, fmt.Sprintf("%s already has a ticket, so we didn’t add another.", typed[t.Person]))
 			} else if cents, ok := amountCents(t.Amount); t.Amount != "" && !(ok && cents == centsOf(picks[0]["amount"])) {
-				notes = append(notes, fmt.Sprintf("%s already has this ticket, unpaid, at $%s, and we didn’t change the amount. You can pay it from the link in your tickets email.", typed[t.Person], picks[0]["amount"]))
+				notes = append(notes, fmt.Sprintf("%s already has this ticket, unpaid, at %s, and we didn’t change the amount. You can pay it from the link in your tickets email.", typed[t.Person], dollars(centsOf(picks[0]["amount"]))))
 			} else {
 				payments = append(payments, picks[0]["id"])
 			}

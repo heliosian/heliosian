@@ -4,6 +4,7 @@ import {hoverMenu, hoverClick} from '/appswitch.js';
 import {appOrigin} from '/origins.js';
 import {noteError} from '/feedback.js';
 import {birthdayWork} from '/birthdays.js';
+import {waitingQuery} from '/waiting.js';
 
 const alertBuilds = new WeakMap();
 
@@ -267,9 +268,7 @@ export function initAlerts() {
     return;
   }
   Promise.all([queries({
-    waiting: `(from GROUP @e (where (= kind "event") (not (in status "closed" "cancelled")) (or (>= start today) (>= end today)) (not (manages @e))
-      (in id (select MESSAGE.group (= kind "invitation") (in id (select RECIPIENT.message (or (= person @viewer) (in person (household @viewer)))))))
-      (not (exists MEMBER (= person @viewer) (or (= group @e.rsvp_yes) (= group @e.rsvp_no) (= group @e.hidden_for))))) (order start asc) (columns name start all_day when_href))`,
+    waiting: waitingQuery,
     events: '(from GROUP @g (where (= kind "event") (= status "pending") (admin_of "when")) (columns name start href))',
     activities: '(from GROUP @g (where (= kind "activity") (= status "pending") (runs_list @g)) (columns name start team_href))',
     parties: '(from GROUP @g (where (= kind "party") (= status "pending") (exists GROUP @u (= id @g.parent) (runs_list @u))) (columns name start celebrate_href))',

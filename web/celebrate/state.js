@@ -10,6 +10,7 @@ import {invitationColumns, gatherInvitation, inviteOf, lookThemes, pageOf, guest
 import {loadSales} from '/tickets.js';
 import {loadThemes, lookFrom} from '/themes.js';
 import {gradebandsOf} from '/gradebands.js';
+import {dollars} from '/addons.js';
 
 const linkedInvitation = `${gatherInvitation} (in id (select GROUP.invitation (= kind "celebration") (!= status "closed")))`;
 
@@ -698,21 +699,17 @@ export function whenLine(p) {
   return [w.day, w.time].filter(Boolean).join(' · ');
 }
 
-export function money(n) {
-  return Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`;
-}
-
 export function priceLine(p) {
   if (!p.price) {
     return 'Free';
   }
   if (!p.unit) {
-    return money(p.price);
+    return dollars(p.price);
   }
   if (/^\d|\bper\b/i.test(p.unit)) {
-    return `${money(p.price)} · ${p.unit}`;
+    return `${dollars(p.price)} · ${p.unit}`;
   }
-  return `${money(p.price)} per ${p.unit.toLowerCase()}`;
+  return `${dollars(p.price)} per ${p.unit.toLowerCase()}`;
 }
 
 export function availabilityLabel(availability) {

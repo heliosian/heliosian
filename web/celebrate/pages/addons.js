@@ -1,7 +1,7 @@
 import {el, svg, toast, button, leaveFor} from '/elements.js';
 import {api, visitor} from '/api.js';
 import {signIn} from '/shell.js';
-import {addonRow, centsOf, money, amountOk, ticketLabel} from '/addons.js';
+import {addonRow, centsOf, money, dollars, amountOk, ticketLabel} from '/addons.js';
 import {sellable, loadSales, standing, tentative, owedButton} from '/tickets.js';
 
 async function signedOut(inv) {
@@ -162,7 +162,7 @@ function paint(box, inv, refs, d) {
   for (const p of mine.filter(x => !x.for)) {
     const item = (d.addons || d.items).find(i => i.id === p.group);
     if (item) {
-      box.append(el('div', 'tickets-slot-held', `You gave: ${item.name} · ${money(centsOf(p.amount))} · ${standing(p)}`));
+      box.append(el('div', 'tickets-slot-held', `You gave: ${item.name} · ${dollars(p.amount)} · ${standing(p)}`));
     }
   }
   const owed = mine.filter(p => tentative(p) && !d.soldOut.has(p.group) && (types.some(t => t.id === p.group) || items.some(i => i.id === p.group)));

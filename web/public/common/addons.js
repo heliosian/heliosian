@@ -19,6 +19,10 @@ export function money(cents) {
   return '$' + (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100));
 }
 
+export function dollars(amount) {
+  return money(centsOf(amount) || 0);
+}
+
 export const amountOk = value => !value.trim() || /^\$?\s*(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(value.trim());
 
 export function ticketLabel(ticket) {

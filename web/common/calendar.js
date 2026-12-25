@@ -4,6 +4,7 @@ import {api} from '/api.js';
 import {addDays, eventPassed, schoolInstant, utcStamp} from '/days.js';
 import {andList} from '/andlist.js';
 import {keyBetween} from '/order.js';
+import {waitingQuery} from '/waiting.js';
 
 export const eventKinds = '(in kind "event" "party" "activity")';
 
@@ -69,16 +70,16 @@ export function linkedCall(availability) {
   return callWords[availability] || '';
 }
 
-function mineWords(e) {
-  const names = andList(e.mineWho) === 'You' ? '' : andList(e.mineWho);
-  if (e.mine === 'waitlisted') {
-    return names ? `${names} ${e.mineWho.length > 1 ? 'are' : 'is'} waitlisted` : 'Waitlisted';
+export function mineWords({source, mine, mineWho}) {
+  const names = andList(mineWho) === 'You' ? '' : andList(mineWho);
+  if (mine === 'waitlisted') {
+    return names ? `${names} ${mineWho.length > 1 ? 'are' : 'is'} waitlisted` : 'Waitlisted';
   }
-  if (e.mine !== 'going') {
+  if (mine !== 'going') {
     return '';
   }
-  if (e.source === 'celebrate') {
-    if (e.mineWho.length > 1) {
+  if (source === 'celebrate') {
+    if (mineWho.length > 1) {
       return names + ' have tickets';
     }
     return names ? names + ' has a ticket' : 'You have a ticket';
@@ -118,7 +119,7 @@ export const calendarQueries = {
   hosted: `(from GROUP @g (where (in id (descendants (select GROUP.id (in managed_by (select EFFECTIVE_MEMBER.group (= person @viewer)))))) ${eventKinds} (manages @g)) (columns kind))`,
   adders: `(from PERSON (where (in id (select GROUP.added_by ${eventKinds}))) (columns name_show))`,
   saved: '(from SAVED_SEARCH (where (= person @viewer)) (order order asc) (columns name emoji order default token search condition))',
-  invites: '(from MESSAGE @m (where (= kind "invitation") (in id (select RECIPIENT.message (or (= person @viewer) (in person (household @viewer)))))) (columns group))',
+  waiting: waitingQuery,
 };
 
 export function buildCalendar(a) {
@@ -169,7 +170,7 @@ export function buildCalendar(a) {
   const mine = by(rowsOf(a.mine, 'MEMBER'), 'group');
   const myWaitlists = new Set(rowsOf(a.myWaitlists, 'MEMBER').map(m => m.group));
   const hosted = new Set(a.hosted.result);
-  const invitedTo = new Set(rowsOf(a.invites, 'MESSAGE').map(m => m.group));
+  const waitsForReply = new Set(a.waiting.result);
   const admin = a.whenAdmin.result.length > 0;
   const superAdmin = a.whenSuperAdmin.result.length > 0;
   const adders = Object.fromEntries(rowsOf(a.adders, 'PERSON').map(p => [p.id, p.name_show]));
@@ -203,7 +204,7 @@ export function buildCalendar(a) {
       mine: holders.length ? 'going' : waiting.length ? 'waitlisted' : '', mineWho: (holders.length ? holders : waiting).map(nameOf),
       hasWaitlistRequest: myWaitlists.has(g.waitlist),
       going: going.length ? andList(going.map(nameOf)) + (going.length > 1 || going[0] === me.id ? ' are going' : ' is going') : '',
-      me: {answer}, invited: invitedTo.has(g.id), addedBy: g.added_by || '', added: g.added || '',
+      me: {answer}, waiting: waitsForReply.has(g.id), addedBy: g.added_by || '', added: g.added || '',
       passed, myRows, groups: {rsvp_yes: g.rsvp_yes || '', rsvp_no: g.rsvp_no || '', rsvp_maybe: g.maybe === 'Yes' ? g.rsvp_maybe || '' : '', hidden_for: g.hidden_for || '', audience: g.audience || ''},
       audienceRules: (audiences[g.audience] || []).map(r => r.id), photo: photos[g.id] ? photos[g.id][0].id : '', category: top,
       can: {edit: hosted.has(g.id) || admin, correct: admin, move: superAdmin || !sources[g.id], image: hosted.has(g.id) || admin, approve: admin && g.status === 'pending', decline: admin && g.status === 'pending'},

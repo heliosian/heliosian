@@ -67,6 +67,11 @@ Last verified: bff8f634
   Helios When's Going filter misses events that someone with no family in the directory said Yes to, so one filed under a category that is off by default never shows on their calendar. Reproduced on the sample data with Theo Marchetti. In production 62 staff have no family, and people with none have given 7 Yes answers.
   The `going` and `waitlisted` rules in `internal/db/policy.go` look only at `(household @viewer)`, which is empty for them; `self_or_household` includes the person. The rules' text is also part of the Query page's Claude prompt, so changing it means trying that prompt again.
   Source: [Audit of 5c7e48d: Consistency Audit](byre-app://task/tskYRx8JjtwCck?server=https://byre-iso.tailcecab.ts.net)
+- Stop one badly marked date blanking Helios When
+  An event, party or activity whose start is a date alone, without the all-day mark, leaves When's calendar and My Events pages blank for anyone whose calendar shows it ("Invalid time value" from `timeLine` in `web/when/state.js`). Reproduced on the sample data, on main too.
+  No page can save such a row, and all 196 dates without a time in production are marked. A direct write through the API or Helios MCP can.
+  The mark (`GROUP.all_day`) repeats what the start already says. Either work it out from the start everywhere and drop the column, or have the server set it. Dropping it changes the production sheet and the permission rules, whose text is also part of the Query page's Claude prompt.
+  Source: [Simplicity audit 391e5f9](byre-app://task/tskbhOcjPO7ZY3?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Try a real Google Photos pick on the live Gather
@@ -131,6 +136,10 @@ Last verified: bff8f634
 - Stop Edit celebration linking an invitation another celebration already uses
   Add a celebration refuses an invitation that is already a celebration. Edit celebration's Invitation menu still lists every Gather invitation (`openCelebration` in `web/celebrate/edit.js`), so an admin can point two celebrations at one invitation there, and the write API allows it too. Found by reading the code, not tried. A check on the server when `GROUP.invitation` is set would cover both.
   Source: [Audit of 80e1a3b: Consistency Audit](byre-app://task/tskrjBodHVxQcU?server=https://byre-iso.tailcecab.ts.net)
+- Agree whose party tickets count as yours
+  Heliosian's home page and Celebrate count a ticket as yours if you bought it for a guest or added the person. Helios When counts only tickets held by you or your family. So after buying only a guest's ticket, the home page says "You have a ticket" and When says "Get tickets". The wider rule also tells a host who gave someone a ticket that they have one. Found by reading the code.
+  Pick one rule, then build the home page's party list from the calendar it already loads (`partiesWidget` in `web/home/parties.js`, `buildCalendar` in `web/common/calendar.js`), which would drop five queries.
+  Source: [Simplicity audit 391e5f9](byre-app://task/tskbhOcjPO7ZY3?server=https://byre-iso.tailcecab.ts.net)
 
 # HCA-Team
 - Keep the whole week in view on HCA-Team's Calendar on a computer

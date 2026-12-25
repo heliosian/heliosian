@@ -553,7 +553,7 @@ export function myEvents() {
   return {
     hosted: upcoming.filter(e => e.hosted && !pending(e)),
     pending: upcoming.filter(pending),
-    waiting: upcoming.filter(e => !e.hosted && e.invited && !answerOf(e)),
+    waiting: state.model.events.filter(e => e.waiting),
     going: upcoming.filter(e => !e.hosted && answerOf(e) === 'yes'),
   };
 }

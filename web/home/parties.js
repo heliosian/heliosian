@@ -1,6 +1,5 @@
 import {rowsOf} from '/rail.js';
-import {availabilityOf, partySalesClosed, ticketAvailability, linkedCall} from '/calendar.js';
-import {andList} from '/andlist.js';
+import {availabilityOf, partySalesClosed, ticketAvailability, linkedCall, mineWords} from '/calendar.js';
 
 const upcoming = '(= kind "party") (not (in status "closed" "pending")) (not (blank visible_to)) (not (blank start)) (or (>= start today) (>= end today))';
 
@@ -11,26 +10,6 @@ export const partyQueries = {
   partyHousehold: '(from PERSON (where (in id (household @viewer))) (columns name_short))',
   partyPhotos: `(from PHOTO (where ready (in group (select GROUP.id ${upcoming}))) (order order asc) (columns group))`,
 };
-
-function mineWords(mine, who) {
-  const names = andList(who) === 'You' ? '' : andList(who);
-  if (mine === 'waitlisted') {
-    if (names) {
-      return `${names} ${who.length > 1 ? 'are' : 'is'} waitlisted`;
-    }
-    return 'Waitlisted';
-  }
-  if (mine === 'going') {
-    if (who.length > 1) {
-      return names + ' have tickets';
-    }
-    if (names) {
-      return names + ' has a ticket';
-    }
-    return 'You have a ticket';
-  }
-  return '';
-}
 
 export function partiesWidget(data, groups) {
   const viewer = data.partyViewer.result[0];
@@ -61,7 +40,7 @@ export function partiesWidget(data, groups) {
     return {
       id: g.id, title: g.name, link: g.celebrate_href, start: g.start.slice(0, 10), startAt: g.start, endAt: g.end || g.start,
       image: picture[g.id] ? `/api/blob/${picture[g.id]}/image` : '', imageApp: 'celebrate',
-      availability, mine, call: mineWords(mine, mine === 'going' ? going : waiting) || linkedCall(ticketStatus),
+      availability, mine, call: mineWords({source: 'celebrate', mine, mineWho: going.length ? going : waiting}) || linkedCall(ticketStatus),
     };
   });
 }

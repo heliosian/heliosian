@@ -3,7 +3,7 @@ import {api} from '/api.js';
 import {el, svg, button, toast, attempt, leaveFor} from '/elements.js';
 import {lookWords} from '/themes.js';
 import {personQuestions, questionField, replyKey} from '/questionfields.js';
-import {addonRow, agesFit, likelyTicket, centsOf, money, amountOk, ticketLabel} from '/addons.js';
+import {addonRow, agesFit, likelyTicket, centsOf, money, dollars, amountOk, ticketLabel} from '/addons.js';
 
 const household = '(or (= person @viewer) (in person (household @viewer)))';
 
@@ -119,7 +119,7 @@ function paint(box, inv, loaded, slots, details, changed) {
   const typeOf = id => d.types.find(t => t.id === id);
   const heldType = id => typeOf(id) || d.retired.find(t => t.id === id);
   const itemOf = id => d.addons.find(t => t.id === id);
-  const gave = () => d.extras.map(x => el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${standing(x)}`));
+  const gave = () => d.extras.map(x => el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${dollars(x.amount)} · ${standing(x)}`));
   for (const node of slots.values()) {
     node.replaceChildren();
   }

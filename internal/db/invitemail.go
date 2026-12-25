@@ -850,13 +850,15 @@ func (iv *Invitations) tellSales(ctx context.Context, changes []delivery) {
 			continue
 		}
 		s := saleOf(g["parent"], c.New["person"])
-		s.cents += centsOf(c.New["amount"])
+		cents := centsOf(c.New["amount"])
+		s.cents += cents
+		paid := dollars(cents)
 		if g["kind"] == "ticket" {
-			s.tickets = append(s.tickets, fmt.Sprintf("%s · %s · $%s", m.placeName(c.New["for"]), g["name"], c.New["amount"]))
+			s.tickets = append(s.tickets, fmt.Sprintf("%s · %s · %s", m.placeName(c.New["for"]), g["name"], paid))
 			continue
 		}
 		s.giftNames = append(s.giftNames, g["name"])
-		s.gifts = append(s.gifts, fmt.Sprintf("%s · $%s", g["name"], c.New["amount"]))
+		s.gifts = append(s.gifts, fmt.Sprintf("%s · %s", g["name"], paid))
 	}
 	for _, key := range order {
 		g, ok := m.Table("GROUP").Get(key.event)
@@ -865,7 +867,7 @@ func (iv *Invitations) tellSales(ctx context.Context, changes []delivery) {
 			continue
 		}
 		s := sales[key]
-		who, total := m.nameOf(key.buyer), "$"+dollarsOf(s.cents)
+		who, total := m.nameOf(key.buyer), dollars(s.cents)
 		l := iv.letter(g, iv.linkFor(m, g, to[0], ""))
 		var subject string
 		count := fmt.Sprintf("%d tickets", len(s.tickets))

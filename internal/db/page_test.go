@@ -88,13 +88,6 @@ func TestTheRailAndDirectoryQueriesAreTheShippedOnes(t *testing.T) {
 	if walkHostedChecks < 500 || shippedHostedChecks*10 > walkHostedChecks {
 		t.Errorf("shipped hosted read-checked GROUP %d times, the walk %d", shippedHostedChecks, walkHostedChecks)
 	}
-	invitesQ, err := Parse(cal["invites"])
-	if err != nil {
-		t.Fatalf("invites: %v", err)
-	}
-	if invitesQ.scan.probeCol != "id" || invitesQ.scan.probeSet == nil {
-		t.Errorf("invites probes %q, want id", invitesQ.scan.probeCol)
-	}
 	rail := readSource(t, "../../web/common/rail.js")
 	railBind := map[string]string{}
 	bindConsts(t, railBind, rail)
@@ -257,23 +250,64 @@ func TestHomeRemindersFollowARepeatingMailsAudience(t *testing.T) {
 }
 
 func TestAlertsQueriesProbe(t *testing.T) {
-	src := readSource(t, "../../web/common/alerts.js")
-	bind := map[string]string{}
-	qs := jsObject(t, bind, src, "queries({", "")
-	q, err := Parse(qs["waiting"])
-	if err != nil {
-		t.Fatalf("waiting: %v", err)
-	}
+	shipped := waitingQuery(t)
+	q := mustParse(t, shipped)
 	if q.scan.probeCol != "id" || q.scan.probeSet == nil {
 		t.Errorf("waiting does not probe id set, got col %q probeSet=%v", q.scan.probeCol, q.scan.probeSet != nil)
 	}
 	wide := scaleStore(t).Model()
-	walkWaiting := `(from GROUP @e (where (= kind "event") (not (in status "closed" "cancelled")) (or (>= start today) (>= end today)) (not (manages @e)) (exists MESSAGE @m (= kind "invitation") (= group @e) (exists RECIPIENT (= message @m) (or (= person @viewer) (in person (household @viewer))))) (not (exists MEMBER (= person @viewer) (or (= group @e.rsvp_yes) (= group @e.rsvp_no) (= group @e.hidden_for))))) (order start asc) (columns name start all_day when_href))`
+	walkWaiting := `(from GROUP @e (where (in kind "event" "party" "activity") (not (in status "closed" "cancelled")) (or (>= start today) (>= end today)) (not (manages @e)) (exists MESSAGE @m (= kind "invitation") (= group @e) (exists RECIPIENT (= message @m) (or (= person @viewer) (in person (household @viewer))))) (not (exists MEMBER (= person @viewer) (or (= group @e.rsvp_yes) (= group @e.rsvp_no) (= group @e.rsvp_maybe) (= group @e.hidden_for))))) (order start asc) (columns name start all_day when_href))`
 	walkChecks := groupReadChecks(t, wide, scaleViewer, walkWaiting)
-	probedChecks := groupReadChecks(t, wide, scaleViewer, qs["waiting"])
+	probedChecks := groupReadChecks(t, wide, scaleViewer, shipped)
 	t.Logf("alerts waiting GROUP checks: walk %d, probed %d", walkChecks, probedChecks)
 	if walkChecks < 500 || probedChecks*10 > walkChecks {
 		t.Errorf("shipped waiting read-checked GROUP %d times, the walk %d", probedChecks, walkChecks)
+	}
+}
+
+func TestAnInvitationWaitsUntilItIsAnsweredOrCancelled(t *testing.T) {
+	const theo = "grp00000009001"
+	waits := func(s *Store) bool {
+		return slices.Contains(ids(as(t, s, parent, waitingQuery(t)), "id"), theo)
+	}
+	invited := func() *Store {
+		s := sample(t)
+		for _, column := range []string{"rsvp_yes", "rsvp_no"} {
+			g, _ := s.Model().Table("GROUP").Get(theo)
+			if row, ok := s.Model().Table("MEMBER").Find(g[column], parent); ok {
+				apply(t, s, []Edit{{Delete: row["id"]}})
+			}
+		}
+		apply(t, s, []Edit{{Set: theo, Cells: map[string]any{"maybe": true}}})
+		apply(t, s, invitationEdits(theo, staff, "invitation", []string{parent}, testNow))
+		if !waits(s) {
+			t.Fatal("an unanswered invitation does not wait")
+		}
+		return s
+	}
+	for _, column := range []string{"rsvp_yes", "rsvp_no", "rsvp_maybe", "hidden_for"} {
+		s := invited()
+		g, _ := s.Model().Table("GROUP").Get(theo)
+		if g[column] == "" {
+			apply(t, s, []Edit{{Insert: "GROUP", As: "made", Row: map[string]any{"kind": "group", "status": "open"}}, {Set: theo, Cells: map[string]any{column: "@made"}}})
+			g, _ = s.Model().Table("GROUP").Get(theo)
+		}
+		apply(t, s, []Edit{{Insert: "MEMBER", Row: map[string]any{"group": g[column], "person": parent, "member": "yes"}}})
+		if waits(s) {
+			t.Errorf("the invitation still waits after an answer in %s", column)
+		}
+	}
+	s := invited()
+	const guest = "per00000020001"
+	for name, thing := range map[string]string{"party": "grp00000000521", "activity": "grp00000000512"} {
+		apply(t, s, invitationEdits(thing, staff, "invitation", []string{guest}, testNow))
+		if !slices.Contains(ids(as(t, s, guest, waitingQuery(t)), "id"), thing) {
+			t.Errorf("an unanswered invitation to a %s does not wait", name)
+		}
+	}
+	apply(t, s, []Edit{{Set: theo, Cells: map[string]any{"status": "cancelled"}}})
+	if waits(s) {
+		t.Error("the invitation still waits after the event was cancelled")
 	}
 }
 
@@ -311,10 +345,17 @@ func photoReadChecks(t *testing.T, m *Model, viewer, src string) (int, int) {
 	return spanCount(root, "PHOTO"), spanCount(root, "GROUP")
 }
 
+func waitingQuery(t *testing.T) string {
+	t.Helper()
+	bind := map[string]string{}
+	bindConsts(t, bind, readSource(t, "../../web/common/waiting.js"))
+	return bind["waitingQuery"]
+}
+
 func calendarQueries(t *testing.T) map[string]string {
 	t.Helper()
 	src := readSource(t, "../../web/common/calendar.js")
-	bind := map[string]string{}
+	bind := map[string]string{"waitingQuery": waitingQuery(t)}
 	bindConsts(t, bind, src)
 	out := jsObject(t, bind, src, "export const calendarQueries = {", "")
 	if out["places"] == "" {
@@ -495,6 +536,9 @@ func parseStringExpr(src string, i int, bind map[string]string) (string, int, er
 	saw := false
 	for i < len(src) {
 		if src[i] != '\'' && src[i] != '"' && src[i] != '`' {
+			if name, next, ok := jsIdent(src, i); ok && !saw && bind[name] != "" {
+				return bind[name], next, nil
+			}
 			if !saw {
 				return "", i, errNotString
 			}

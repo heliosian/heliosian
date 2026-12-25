@@ -1,5 +1,5 @@
 import {parseWhen, sameDay} from '/datecard.js';
-import {formatDate, formatMoment, today} from '/days.js';
+import {formatDate, formatMoment, schoolYear, today} from '/days.js';
 import {queries, rowsOf, by} from '/rail.js';
 import {groupFormerlyAt} from '/groupaddress.js';
 import {directory, emailOf, photoOf} from '/directory.js';
@@ -14,13 +14,6 @@ const addingWords = {anyone: ADDING.yes, approval: ADDING.approval, managers: AD
 
 export function addingValue(words) {
   return Object.keys(addingWords).find(k => addingWords[k] === words) || 'managers';
-}
-
-function schoolYears() {
-  const [year, month] = today().split('-').map(Number);
-  const start = month >= 7 ? year : year - 1;
-  const span = y => `${y} - ${y + 1}`;
-  return {current: span(start), last: span(start - 1), next: span(start + 1)};
 }
 
 function statusOf(g) {
@@ -189,7 +182,7 @@ export async function loadModel() {
     user: {id: viewer.id, email: emailOf(viewer), name: viewer.name_show, initial: (viewer.name_show || '?')[0].toUpperCase(), photoUrl: photoOf(viewer), family},
     admin,
     everyone: answers.everyone.result[0] || '',
-    years: schoolYears(),
+    years: {current: schoolYear(today()), last: schoolYear(today(), -1), next: schoolYear(today(), 1)},
     settings: {intro: settings['Intro'] || '', expenseFormUrl: settings['Expense Form URL'] || ''},
     settingRows: rowsOf(answers.settings, 'SETTING'),
     rules: rowsOf(answers.rules, 'RULE'),

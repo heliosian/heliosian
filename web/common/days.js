@@ -66,6 +66,12 @@ export function monthOf(day) {
   return day.slice(0, 7);
 }
 
+export function schoolYear(day, later = 0) {
+  const [year, month] = day.split('-').map(Number);
+  const start = (month >= 7 ? year : year - 1) + later;
+  return `${start} - ${start + 1}`;
+}
+
 export function lastOfMonth(month) {
   const first = parseDate(month + '-01');
   return formatDate(new Date(first.getFullYear(), first.getMonth() + 1, 0));

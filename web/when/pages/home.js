@@ -60,7 +60,7 @@ function upcomingPanel(date) {
   };
   const paint = () => {
     body.replaceChildren();
-    const waiting = myEvents().waiting.filter(e => !e.cancelled).sort((a, b) => a.start.localeCompare(b.start));
+    const waiting = myEvents().waiting;
     if (waiting.length) {
       body.append(rsvpPanel(waiting.map(e => ({title: e.title, start: e.start, path: e.path})), ''));
     }

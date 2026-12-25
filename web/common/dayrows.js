@@ -40,7 +40,7 @@ function answered(event, alongside) {
 }
 
 function action(event) {
-  if (event.invited && !event.hosted && !event.cancelled && !event.answer) {
+  if (event.waiting) {
     const pill = link(event.path, 'wg-pill is-rsvp', 'RSVP');
     pill.title = 'You’re invited - answer on its page';
     return pill;

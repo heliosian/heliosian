@@ -1,4 +1,4 @@
-import {state, me, household, billable, admits, inAudience, audienceWords, ticketFor, money, currentCelebration, partyPath, partiesPath, party, celebration, category, categoriesOf, celebrationLabel, celebrationPath, celebrationPagePath, whenLine, menuEntry, menuList, menuArranged, footList, buttonPrefix} from './state.js';
+import {state, me, household, billable, admits, inAudience, audienceWords, ticketFor, currentCelebration, partyPath, partiesPath, party, celebration, category, categoriesOf, celebrationLabel, celebrationPath, celebrationPagePath, whenLine, menuEntry, menuList, menuArranged, footList, buttonPrefix} from './state.js';
 import {queries, rowsOf} from '/rail.js';
 import {write, guestEdits, managersEdits} from '/batch.js';
 import {addressSuggest} from '/address.js';
@@ -19,6 +19,7 @@ import {field, text, textarea, select, fillSelect, checkbox, segmented, whenPick
 import {themeUpload, postTheme} from '/themeupload.js';
 import {themeOf} from '/themes.js';
 import {dataGrid} from '/datagrid.js';
+import {dollars} from '/addons.js';
 import {familyDropdown} from '/rules.js';
 import {gatherInvitation, mineOrHousehold, invitationRow, dayWords} from '/invitation.js';
 import {writeWithAI} from '/aiwrite.js';
@@ -131,7 +132,7 @@ function openVisitorBuy(p) {
   const people = () => [...rows.querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean);
   const paint = () => {
     const n = Math.max(people().length, 1);
-    total.replaceChildren(el('strong', '', p.price ? `${n} × ${money(p.price)} = ${money(n * p.price)}` : 'Free'),
+    total.replaceChildren(el('strong', '', p.price ? `${n} × ${dollars(p.price)} = ${dollars(n * p.price)}` : 'Free'),
       el('small', '', !p.price ? 'Nothing is billed.' : waiting ? 'Nobody is billed until the hosts give you a place.' : 'Next, you pay by card on Stripe’s secure page.'));
   };
   const addRow = value => {
@@ -303,7 +304,7 @@ export function openBuy(p) {
     const names = [...chosen].map(email => (household().find(h => h.email === email) || {}).name || email)
       .concat(added.map(a => a.name));
     total.append(el('span', 'buy-total-names', names.join(', ')));
-    total.append(el('span', 'buy-total-sum', `${n} ${n === 1 ? 'ticket' : 'tickets'}` + (p.price ? ` × ${money(p.price)} = ${money(n * p.price)}` : ' · Free')));
+    total.append(el('span', 'buy-total-sum', `${n} ${n === 1 ? 'ticket' : 'tickets'}` + (p.price ? ` × ${dollars(p.price)} = ${dollars(n * p.price)}` : ' · Free')));
     const room = p.remaining;
     if (!editor && p.capacity && n > room) {
       const over = n - room;
@@ -380,7 +381,7 @@ export function openWaitlist(p) {
   fields.push(el('p', 'form-lead', `${p.title} is full. Say how many tickets your family would like and the hosts will give them as places open up${p.price ? ' - nothing is billed until then, and you' : '. You'}\u2019ll get a note when it happens.`));
   const quantity = text(have ? have.quantity || 1 : 1, {type: 'number', min: 1, max: 20, step: 1, required: true});
   const qWrap = el('div', 'field-unit');
-  qWrap.append(quantity, el('span', 'field-unit-label', p.price ? `at ${money(p.price)} each, if a place opens up` : 'free, if a place opens up'));
+  qWrap.append(quantity, el('span', 'field-unit-label', p.price ? `at ${dollars(p.price)} each, if a place opens up` : 'free, if a place opens up'));
   fields.push(field('How many tickets?', qWrap, `This party is for ${audienceWords(p)}.`, true));
   const note = textarea('', 2);
   if (!have) {
@@ -562,7 +563,7 @@ export async function givePlace(p, a) {
   const n = a.quantity || 1;
   const payer = a.addedById || a.person;
   const places = n === 1 ? 'a ticket' : n + ' tickets';
-  const billed = p.price ? `, billed to ${a.addedBy || a.name} at ${money(p.price)} each` : '';
+  const billed = p.price ? `, billed to ${a.addedBy || a.name} at ${dollars(p.price)} each` : '';
   if (!confirm(`Give ${a.name} ${places} to ${p.title}${billed}? They come off the waitlist and are emailed their tickets.`)) {
     return;
   }
@@ -602,7 +603,7 @@ export function openAddTicket(p) {
   };
   const show = () => {
     lead.textContent = paid
-      ? `A ticket at the party\u2019s price, ${money(p.price)}, billed to the person named below.`
+      ? `A ticket at the party\u2019s price, ${dollars(p.price)}, billed to the person named below.`
       : 'A ticket at no charge - for a helper, a performer, a family you\u2019d like to treat. Nothing is billed.';
     guestOfField.hidden = paid;
     paidPanel.hidden = !paid;
@@ -611,7 +612,7 @@ export function openAddTicket(p) {
     }
   };
   if (p.price) {
-    const kind = segmented([{label: `Paid \u00b7 ${money(p.price)}`, value: 'paid'}, {label: 'Free', value: 'free'}], 'paid', v => {
+    const kind = segmented([{label: `Paid \u00b7 ${dollars(p.price)}`, value: 'paid'}, {label: 'Free', value: 'free'}], 'paid', v => {
       paid = v === 'paid';
       show();
     });
@@ -661,7 +662,7 @@ function ticketForm(p, a) {
   };
   fact('Party', p.title);
   fact('Billed to', a.purchaserName ? `${a.purchaserName} (${a.purchaser})` : a.purchaser);
-  fact('Price', a.price ? money(a.price) : 'Free');
+  fact('Price', a.price ? dollars(a.price) : 'Free');
   fact('Taken', a.added);
   fact('Added by', a.addedBy);
   if (a.status === 'Waitlist') {
@@ -1034,7 +1035,7 @@ function ticketFields(p, saleSwitches) {
   function paintSummary() {
     const per = unit.value.trim() || 'ticket';
     const cost = Number(price.value || 0);
-    const line = price.value === '' ? `$… per ${per}` : cost ? `${money(cost)} per ${per}` : 'Free';
+    const line = price.value === '' ? `$… per ${per}` : cost ? `${dollars(cost)} per ${per}` : 'Free';
     const room = Number(capacity.value || 0);
     const least = Number(minimum.value || 0);
     const a = adults.input.checked;
@@ -1494,7 +1495,7 @@ function insertLines(body, kind, lines) {
 async function insertPageSales(body, c) {
   const a = await queries({sold: `(from GROUP (where (= parent ${JSON.stringify(c.inv.id)}) (in kind "ticket" "item") (= status "open")) (order order asc) (columns kind name price sales_closed))`});
   const picks = rowsOf(a.sold, 'GROUP').sort((x, y) => (x.kind === 'item') - (y.kind === 'item')).map(sold => ({
-    sold, check: checkbox(sold.name, false, [sold.kind === 'ticket' ? 'Ticket' : 'Add-on', sold.price ? `$${sold.price}` : '', sold.sales_closed === 'Yes' ? 'Off sale: it won’t show until you turn it on.' : ''].filter(Boolean).join(' · ')),
+    sold, check: checkbox(sold.name, false, [sold.kind === 'ticket' ? 'Ticket' : 'Add-on', sold.price ? dollars(sold.price) : '', sold.sales_closed === 'Yes' ? 'Off sale: it won’t show until you turn it on.' : ''].filter(Boolean).join(' · ')),
   }));
   const status = el('small', 'describe-status');
   const form = el('div');

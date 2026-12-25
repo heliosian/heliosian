@@ -606,7 +606,7 @@ func TestHostsHearOfTicketSales(t *testing.T) {
 	}
 	if rec, _ := h.buy(rowan, map[string]any{
 		"tickets": []map[string]any{{"type": ts.adult, "person": parent}, {"type": ts.childcare, "person": student}},
-		"items":   []map[string]any{{"item": ts.donation, "amount": "10"}},
+		"items":   []map[string]any{{"item": ts.donation, "amount": "12.50"}},
 	}); rec.Code != http.StatusOK {
 		t.Fatalf("buying answered %d %s", rec.Code, rec.Body)
 	}
@@ -620,10 +620,10 @@ func TestHostsHearOfTicketSales(t *testing.T) {
 		t.Fatal(err)
 	}
 	sold := heard(1)[0]
-	if !strings.HasSuffix(sold.Subject, "bought 2 tickets: $105") {
+	if !strings.HasSuffix(sold.Subject, "bought 2 tickets: $107.50") {
 		t.Errorf("the sale's subject is %q", sold.Subject)
 	}
-	for _, want := range []string{"Adult · $75", "Childcare · $20", "Donation · $10"} {
+	for _, want := range []string{"Adult · $75", "Childcare · $20", "Donation · $12.50"} {
 		if !strings.Contains(sold.Text, want) {
 			t.Errorf("the sale's mail lacks %q: %s", want, sold.Text)
 		}

@@ -4,7 +4,7 @@ import {write} from '/batch.js';
 import {keyBetween, movedKey} from '/order.js';
 import {popup} from '/modal.js';
 import {field, text, textarea, checkbox, segmented} from '/form.js';
-import {amountOk, centsOf} from '/addons.js';
+import {amountOk, centsOf, money, dollars} from '/addons.js';
 import {tentative} from '/tickets.js';
 import {lookWords} from '/themes.js';
 import {load as reload} from '/router.js';
@@ -25,7 +25,7 @@ function priceWords(g) {
   if (!g.price) {
     return g.kind === 'ticket' && g.pricing !== 'suggested' ? 'Free' : 'Any amount';
   }
-  return g.pricing === 'suggested' ? `$${g.price}+` : `$${g.price}`;
+  return g.pricing === 'suggested' ? `${dollars(g.price)}+` : dollars(g.price);
 }
 
 function blank(cells) {
@@ -134,18 +134,18 @@ export function openTicketsWindow(inv) {
       head.append(svg('groups'), el('span', '', words || 'None held yet'));
       box.append(head);
       for (const h of mine) {
-        const state = !h.pay ? 'free' : `$${h.pay.amount} · ${h.pay.status === 'paid' ? 'paid' : 'not paid yet'}`;
+        const state = !h.pay ? 'free' : `${dollars(h.pay.amount)} · ${h.pay.status === 'paid' ? 'paid' : 'not paid yet'}`;
         box.append(el('div', 'tickets-window-holder', `${h.name} · ${state}`));
       }
       return box;
     }
     const mine = payments.filter(p => p.group === g.id);
-    const paid = mine.filter(p => p.status === 'paid').reduce((n, p) => n + Number(p.amount || 0), 0);
-    const total = mine.reduce((n, p) => n + Number(p.amount || 0), 0);
-    head.append(svg('groups'), el('span', '', mine.length ? `${mine.length} sold · $${total} · $${paid} paid` : 'None sold yet'));
+    const paid = mine.filter(p => p.status === 'paid');
+    const sum = list => money(list.reduce((n, p) => n + centsOf(p.amount), 0));
+    head.append(svg('groups'), el('span', '', mine.length ? `${mine.length} sold · ${sum(mine)} · ${sum(paid)} paid` : 'None sold yet'));
     box.append(head);
     for (const p of mine) {
-      box.append(el('div', 'tickets-window-holder', `${p.giver} · $${p.amount} · ${p.status === 'paid' ? 'paid' : 'not paid yet'}`));
+      box.append(el('div', 'tickets-window-holder', `${p.giver} · ${dollars(p.amount)} · ${p.status === 'paid' ? 'paid' : 'not paid yet'}`));
     }
     return box;
   };

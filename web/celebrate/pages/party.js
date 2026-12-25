@@ -1,4 +1,4 @@
-import {state, canApprove, mayTake, whenParts, priceLine, money, partyCalendarLink, partyPath, myTickets} from '../state.js';
+import {state, canApprove, mayTake, whenParts, priceLine, partyCalendarLink, partyPath, myTickets} from '../state.js';
 import {el, link, svg, button} from '/elements.js';
 import {render as markdown} from '/markdown.js';
 import {listPath, themedPage} from '../chrome.js';
@@ -12,6 +12,7 @@ import {dateCard, parseWhen} from '/datecard.js';
 import {render} from '/router.js';
 import {visitor} from '/api.js';
 import {andList} from '/andlist.js';
+import {dollars} from '/addons.js';
 import {offSaleWords, ticketAvailability} from '/calendar.js';
 import {personTile, personCard, peopleRow} from '/people.js';
 import {personRow} from '/personrow.js';
@@ -100,9 +101,9 @@ function myTicketsSection(p) {
   if (p.owed.length) {
     const due = p.owed.reduce((n, x) => n + x.amount, 0);
     const box = el('div', 'buy-total ticket-owed');
-    box.append(el('span', 'buy-total-sum', `You owe ${money(due)} for ${p.owed.length} ${p.owed.length === 1 ? 'ticket' : 'tickets'}`),
+    box.append(el('span', 'buy-total-sum', `You owe ${dollars(due)} for ${p.owed.length} ${p.owed.length === 1 ? 'ticket' : 'tickets'}`),
       el('span', 'buy-total-hint', 'Your tickets are held. Pay whenever you’re ready.'),
-      button(`Pay ${money(due)}`, 'ticket', 'button button-small', () => payOwed(p)));
+      button(`Pay ${dollars(due)}`, 'ticket', 'button button-small', () => payOwed(p)));
     section.append(box);
   }
   const list = el('div', 'my-ticket-list');
@@ -110,7 +111,7 @@ function myTicketsSection(p) {
     list.append(personRow(a, {
       className: 'my-ticket',
       open: true,
-      lines: [a.price ? `Ticket · ${money(a.price)}${paidWords[a.paid] || ''}` : 'Free ticket'],
+      lines: [a.price ? `Ticket · ${dollars(a.price)}${paidWords[a.paid] || ''}` : 'Free ticket'],
       after: p.availability !== 'past' && a.can.reassign ? [button('Reassign', 'people', 'link-button', () => openReassign(p, a))] : [],
     }));
   }

@@ -1,6 +1,7 @@
-import {state, canApprove, hostedParties, pendingParties, parties, shownCelebration, partyPath, whenLine, money, canHost} from '../state.js';
+import {state, canApprove, hostedParties, pendingParties, parties, shownCelebration, partyPath, whenLine, canHost} from '../state.js';
 import {el, link, button, imageThumb, svg} from '/elements.js';
 import {tabStrip} from '/tabs.js';
+import {dollars} from '/addons.js';
 import {hostingShown, themedPage, pageHeadMain, siteName} from '../chrome.js';
 import {setTitle, setSearch, renderChrome} from '/shell.js';
 import {openParty, setPartyStatus} from '../edit.js';
@@ -27,7 +28,7 @@ function hostRow(p) {
   if (p.waiting) {
     counts.push(`${p.waiting} waiting`);
   }
-  counts.push(`${money(p.raised)} raised`);
+  counts.push(`${dollars(p.raised)} raised`);
   body.append(el('div', 'row-text', counts.join(' · ')));
   if (p.status === 'Pending') {
     body.append(el('div', 'row-pending', 'Waiting for an admin to approve this party.'));

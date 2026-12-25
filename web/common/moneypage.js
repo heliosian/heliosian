@@ -1,7 +1,7 @@
 import {el} from '/elements.js';
 import {queries, rowsOf} from '/rail.js';
 import {segmented} from '/form.js';
-import {centsOf, money} from '/addons.js';
+import {centsOf, money, dollars} from '/addons.js';
 
 const kinds = [['donation', 'Donations'], ['ticket', 'Ticket sales'], ['party', 'Party tickets']];
 
@@ -47,7 +47,7 @@ function paymentRow(r) {
   const row = el('div', 'money-row');
   const words = el('div', 'money-words');
   words.append(el('div', 'money-who', r.who), el('div', 'money-what', [r.what, r.buyer, r.added.slice(0, 10)].filter(Boolean).join(' · ')));
-  row.append(words, el('strong', 'money-amount', money(centsOf(r.amount) || 0)));
+  row.append(words, el('strong', 'money-amount', dollars(r.amount)));
   return row;
 }
 
