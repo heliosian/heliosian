@@ -331,10 +331,12 @@ func (a *InvitationArt) RegisterThemes(mux *http.ServeMux) {
 func (a *InvitationArt) themes(w http.ResponseWriter, r *http.Request) {
 	m := a.pics.s.Model()
 	out := []shownTheme{}
+	seen := map[string]bool{"": true}
 	for _, id := range strings.Split(r.URL.Query().Get("ids"), ",") {
-		if id == "" {
+		if seen[id] {
 			continue
 		}
+		seen[id] = true
 		d, err := themeDesign(m, id)
 		if err != nil {
 			serve.Error(w, r, access.Missing("no theme %s", id))

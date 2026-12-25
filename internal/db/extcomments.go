@@ -56,6 +56,9 @@ func (iv *Invitations) extComment(r *http.Request, ask extCommentAsk) (serve.Non
 		if c.group["kind"] != "event" {
 			return access.Forbidden("notes to the hosts are for events")
 		}
+		if err := iv.notes.check(c.person, c.group, time.Now()); err != nil {
+			return err
+		}
 		w.add(Edit{Insert: "COMMENT", Row: map[string]any{"group": c.group["id"], "person": c.person, "text": text, "added": stamp(time.Now())}})
 		return nil
 	})

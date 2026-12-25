@@ -59,6 +59,10 @@ Last verified: bff8f634
 - Use the theme's own answer words on the Guest list card
   On an invitation whose theme sets its own words, the guest table uses them ("Still orbiting") but the Guest list card says Yes, Maybe, No and No response. The theme editor also still labels that setting "No answer yet". Seen on the sample spring-gala invitation.
   Source: [Consistency audit 61ba9fb](byre-app://task/tskSa1DNRI3R1y?server=https://byre-iso.tailcecab.ts.net)
+- Stop a guest's link flooding hosts with answer emails
+  An outside guest's link (`/open/ext/{token}`) can send endless answer emails to hosts who turned on answer notices, with the guest's own words in the subject, because a guest they bring can be given any name. On the sample data, a guest named with an insult and a web address had their answer flipped 20 times, and the host got 20 emails with that name in the subject. `tellHosts` in `internal/db/invitemail.go` sends one for every answer.
+  A plain hourly limit isn't the fix, because it hides real cancellations: at 5 an hour, a party of five that answers yes and then no within the hour sends the host five Yes emails and never says they cancelled. Whatever bounds the mail has to leave the host with each person's latest answer.
+  Source: [Audit of 80e1a3b: Security Audit](byre-app://task/tskvHjRFbQrRTc?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Loop
 

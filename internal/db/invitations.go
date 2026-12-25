@@ -44,12 +44,13 @@ type Invitations struct {
 	in       *inbox
 	kick     wake
 	limits   visitorLimits
+	notes    visitorLimits
 	started  atomic.Bool
 	accounts *auth.Auth
 }
 
 func RegisterInvitations(mux, api *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens, config InvitationConfig) *Invitations {
-	iv := &Invitations{s: s, pics: pics, config: config, in: s.Model().services.inbox(inviteInbox), kick: newWake(), limits: newVisitorLimits()}
+	iv := &Invitations{s: s, pics: pics, config: config, in: s.Model().services.inbox(inviteInbox), kick: newWake(), limits: newVisitorLimits(), notes: newVisitorLimits()}
 	api.HandleFunc("POST /api/do/invite", modelAction(s, tokens, iv.invite))
 	api.HandleFunc("POST /api/do/guest-mail", modelAction(s, tokens, iv.guestMail))
 	api.HandleFunc("POST /api/do/add-guests", modelAction(s, tokens, iv.addGuests))
