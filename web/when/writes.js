@@ -73,7 +73,7 @@ function audienceEdits(event, classrooms, audience) {
 
 function eventCells(body) {
   return {
-    name: body.title, start: body.start, end: body.end || body.start, all_day: !body.start.includes(' '),
+    name: body.title, start: body.start, end: body.end || body.start,
     location: body.location, description: [body.description, moreInformation(body.source)].filter(Boolean).join('\n\n'),
   };
 }
@@ -107,7 +107,7 @@ export async function addEvent(body) {
 export async function editEvent(e, body) {
   const cells = eventCells(body);
   if (!e.can.move) {
-    for (const column of ['start', 'end', 'all_day', 'location']) {
+    for (const column of ['start', 'end', 'location']) {
       delete cells[column];
     }
   }
@@ -138,7 +138,7 @@ export async function setStatus(e, status) {
 }
 
 export async function moveEvent(e, start, end) {
-  await write([{set: e.id, cells: {start, end: end || start, all_day: !start.includes(' ')}}]);
+  await write([{set: e.id, cells: {start, end: end || start}}]);
 }
 
 export async function setPicture(e, name) {

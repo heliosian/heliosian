@@ -145,7 +145,7 @@ func TestASavedSearchsFeedIsItsEvents(t *testing.T) {
 			}
 		}
 	}
-	apply(t, s, []Edit{{Set: "grp00000000040", Cells: map[string]any{"all_day": true}}})
+	apply(t, s, []Edit{{Set: "grp00000000040", Cells: map[string]any{"start": "2026-10-10", "end": "2026-10-10"}}})
 	text := fetch("fed00000000002").Body.String()
 	if !strings.Contains(text, "DTSTART;VALUE=DATE:20261010") || !strings.Contains(text, "DTEND;VALUE=DATE:20261011") {
 		t.Fatalf("an all-day event's feed reads %s", text)
@@ -294,5 +294,25 @@ func TestMyHeliosianFollowsTheHousehold(t *testing.T) {
 	apply(t, s, strangers)
 	if after := visits(); before == 0 || after > before {
 		t.Errorf("My Heliosian visits %d rows, and %d once there are 20 more people and groups", before, after)
+	}
+}
+
+func TestSomeoneWithNoFamilyIsTheirOwnHousehold(t *testing.T) {
+	const (
+		teacher = "per00000020007"
+		ice     = "grp00000009111"
+	)
+	s := sample(t)
+	m := s.Model()
+	if len(m.familiesOf(teacher)) != 0 {
+		t.Fatal("the teacher has a family")
+	}
+	if got := ids(as(t, s, teacher, `(from PERSON (where (in id (household @viewer))))`), "id"); !slices.Equal(got, []string{teacher}) {
+		t.Errorf("the teacher's household is %v", got)
+	}
+	g, _ := m.Table("GROUP").Get(ice)
+	apply(t, s, []Edit{{Insert: "MEMBER", Row: map[string]any{"group": g["rsvp_yes"], "person": teacher, "member": "yes"}}})
+	if got := ids(as(t, s, teacher, `(from GROUP @e (where (= kind "event") (going @e)))`), "id"); !slices.Contains(got, ice) {
+		t.Errorf("the teacher said yes to Night on Ice and is going to %v", got)
 	}
 }

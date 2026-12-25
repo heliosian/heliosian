@@ -674,7 +674,7 @@ func (m *Model) addGuests(ctx context.Context, w *pendingWrites, env Env, ask ad
 			return 0, 0, access.Forbidden("only the hosts add people to this guest list")
 		}
 		if ask.GuestOf != "" {
-			family, err := m.passes(ctx, env, "PERSON", ask.GuestOf, "(self_or_household @row)")
+			family, err := m.passes(ctx, env, "PERSON", ask.GuestOf, "(in @row (household @viewer))")
 			if err != nil {
 				return 0, 0, err
 			}
@@ -751,7 +751,7 @@ func (m *Model) addGuests(ctx context.Context, w *pendingWrites, env Env, ask ad
 				restore := row["member"] == "excluded" && runs
 				ownGuest := row["member"] != "excluded" && row["guest_of"] == env.Viewer
 				if g["kind"] != "activity" && row["member"] == "cancelled" {
-					own, err := m.passes(ctx, env, "PERSON", p, "(self_or_household @row)")
+					own, err := m.passes(ctx, env, "PERSON", p, "(in @row (household @viewer))")
 					if err != nil {
 						return 0, 0, err
 					}

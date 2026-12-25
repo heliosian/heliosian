@@ -6,17 +6,11 @@ const upcoming = '(= kind "party") (not (in status "closed" "pending")) (not (bl
 export const partyQueries = {
   parties: `(from GROUP (where ${upcoming}) (order start asc) (columns name slug start end status join capacity waitlist visible_to celebrate_href parent))`,
   partyTickets: `(from MEMBER (where (= member "yes") (or (in group (select GROUP.id ${upcoming})) (in group (select GROUP.waitlist ${upcoming})))) (columns group person guest_of added_by))`,
-  partyViewer: '(from PERSON (where (= id @viewer)) (columns name_short))',
-  partyHousehold: '(from PERSON (where (in id (household @viewer))) (columns name_short))',
   partyPhotos: `(from PHOTO (where ready (in group (select GROUP.id ${upcoming}))) (order order asc) (columns group))`,
 };
 
-export function partiesWidget(data, groups) {
-  const viewer = data.partyViewer.result[0];
-  const first = {};
-  for (const p of [...rowsOf(data.partyHousehold, 'PERSON'), ...rowsOf(data.partyViewer, 'PERSON')]) {
-    first[p.id] = p.id === viewer ? 'You' : p.name_short;
-  }
+export function partiesWidget(data, groups, {me, household}) {
+  const first = Object.fromEntries(household.map(p => [p.id, p.id === me.id ? 'You' : p.name_short]));
   const holderOf = m => [m.person, m.guest_of, m.added_by].find(id => id && first[id]) || '';
   const members = {};
   for (const m of rowsOf(data.partyTickets, 'MEMBER')) {

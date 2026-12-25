@@ -555,7 +555,7 @@ func TestAnOrOfProbesProbesEachBranch(t *testing.T) {
 		src    string
 		probes bool
 	}{
-		{`(from MEMBER (where (= member "yes") (or (= person @viewer) (in person (household @viewer)))) (columns group person))`, true},
+		{`(from MEMBER (where (= member "yes") (or (in person (household @viewer)) (= guest_of @viewer))) (columns group person guest_of))`, true},
 		{`(from MEMBER (where (= member "yes") (or (in group (select WIDGET.visible_to)) (in group (select APP.visible_to)) (in group (select GROUP.visible_to (in parent (select WIDGET.group)))))) (columns group person))`, true},
 		{`(from DOCUMENT_GROUP (where (= relation "sent_to") (or (in document (select DOCUMENT.id (= kind "mail") (blank parent) (>= published "2000-01-01"))) (in document (select TODO.document @t (exists TODO_MARK (= todo @t) (= person @viewer)))))) (columns document group))`, true},
 		{`(from MEMBER (where (or (in group (select GROUP.id (= kind "party"))) (in group (select GROUP.waitlist (= kind "party"))))))`, true},

@@ -140,6 +140,10 @@ func TestCheck(t *testing.T) {
 			t.Errorf("Check accepted %s=%q", column, bad)
 		}
 	}
+	good["added"] = "2026-09-24 "
+	if err := member.Check(good); err == nil {
+		t.Error("Check accepted a date with a space after it")
+	}
 }
 
 func TestCheckRefs(t *testing.T) {

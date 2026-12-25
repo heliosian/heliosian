@@ -288,7 +288,7 @@ func invitationCells(event store.Row) map[string]string {
 		place = event["location"]
 	}
 	return map[string]string{
-		"name": event["name"], "subtitle": event["subtitle"], "start": event["start"], "end": event["end"], "all_day": event["all_day"],
+		"name": event["name"], "subtitle": event["subtitle"], "start": event["start"], "end": event["end"],
 		"location": place, "address_override": event["location"],
 	}
 }

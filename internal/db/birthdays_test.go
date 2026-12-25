@@ -56,7 +56,7 @@ func TestABirthdayFollowsTheIssuesAndSettings(t *testing.T) {
 	if b := birthdayOf(t, s, parent, "per00000020003", "2026"); b["newsletter"] != "grp00000000729" || b["ask_by"] != "2026-10-08" {
 		t.Fatalf("Nalini before: %v", b)
 	}
-	made := apply(t, s, []Edit{{Insert: "GROUP", Row: map[string]any{"kind": "group", "parent": "grp00000000710", "name": "Helios Weekly Newsletter", "status": "open", "listed": false, "visible_to": "grp00000000004", "posting": "members", "replying": "members", "start": "2026-10-20", "all_day": true}}})
+	made := apply(t, s, []Edit{{Insert: "GROUP", Row: map[string]any{"kind": "group", "parent": "grp00000000710", "name": "Helios Weekly Newsletter", "status": "open", "listed": false, "visible_to": "grp00000000004", "posting": "members", "replying": "members", "start": "2026-10-20"}}})
 	if b := birthdayOf(t, s, parent, "per00000020003", "2026"); b["newsletter"] != made[0] || b["ask_by"] != "2026-10-12" {
 		t.Fatalf("Nalini after an issue on 2026-10-20: %v", b)
 	}

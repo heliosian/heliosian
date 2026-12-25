@@ -563,7 +563,7 @@ func TestInvitationMailClaimsACalendarInviteOnlyWhenOneIsAttached(t *testing.T) 
 		t.Run(fmt.Sprintf("dated=%t", dated), func(t *testing.T) {
 			iv, _, recorder, group := queuedInvitations(t, parent)
 			if !dated {
-				apply(t, iv.s, []Edit{{Set: group, Cells: map[string]any{"start": "", "end": "", "all_day": ""}}})
+				apply(t, iv.s, []Edit{{Set: group, Cells: map[string]any{"start": "", "end": ""}}})
 			}
 			iv.sendQueued(context.Background())
 			messages := recorder.Messages()

@@ -18,7 +18,6 @@ import {appOrigin} from '/origins.js';
 import {lookWords, lookFrom} from '/themes.js';
 
 export const invitationColumns = '(columns name subtitle managed_by start end all_day location place description theme envelope seal liner design card_picture backdrop_picture hosted_by path slug status rsvp_style rsvp_yes rsvp_no rsvp_maybe maybe visible_to members_visible_to when_href album join eligible)';
-export const mineOrHousehold = '(or (= person @viewer) (in person (household @viewer)))';
 export const gatherInvitation = '(= kind "event") (not (blank theme))';
 
 export async function invitationRow(key) {
@@ -93,15 +92,15 @@ export function askDetails(inv) {
   const answerGroups = `(or (in group (select GROUP.rsvp_yes (= id ${id}))) (in group (select GROUP.rsvp_no (= id ${id}))) (in group (select GROUP.rsvp_maybe (= id ${id}))))`;
   return queries({
     hosts: `(from PERSON (where (in id (select EFFECTIVE_MEMBER.person (in group (select GROUP.managed_by (= id ${id})))))) (order name_sort asc) (columns name_show))`,
-    people: `(from PERSON (where (or (= id @viewer) (in id (household @viewer)))) (order name_sort asc) (columns name_show name_short child))`,
-    photos: `(from PHOTO (where ready ${mineOrHousehold}) (order order asc) (columns person))`,
-    invited: `(from PERSON (where (or (= id @viewer) (in id (household @viewer))) (in id (select EFFECTIVE_MEMBER.person (= group ${id})))) (columns name_short))`,
-    answers: `(from MEMBER (where ${answerGroups} ${mineOrHousehold}) (columns group person))`,
+    people: `(from PERSON (where (in id (household @viewer))) (order name_sort asc) (columns name_show name_short child))`,
+    photos: `(from PHOTO (where ready (in person (household @viewer))) (order order asc) (columns person))`,
+    invited: `(from PERSON (where (in id (household @viewer)) (in id (select EFFECTIVE_MEMBER.person (= group ${id})))) (columns name_short))`,
+    answers: `(from MEMBER (where ${answerGroups} (in person (household @viewer))) (columns group person))`,
     mine: `(from MEMBER (where (= group ${id}) (= person @viewer)) (columns opened))`,
     guests: `(from EFFECTIVE_MEMBER (where (= group ${id})) (columns person))`,
     tally: `(from MEMBER (where ${answerGroups}) (columns group))`,
     ...questionQueries(inv.id),
-    students: `(from PERSON (where (or (= id @viewer) (in id (household @viewer))) (student id)) (columns name_show))`,
+    students: `(from PERSON (where (in id (household @viewer)) (student id)) (columns name_show))`,
     repliers: `(from PERSON (where (in id (select ANSWER.person (in question (select QUESTION.id (= group ${id})))))) (columns name_show))`,
     families: `(from GROUP (where (in id (select ANSWER.family (in question (select QUESTION.id (= group ${id})))))) (columns name))`,
   });

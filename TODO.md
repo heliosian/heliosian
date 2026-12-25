@@ -14,6 +14,9 @@ Last verified: bff8f634
 - Speed up the list of groups in the rule editor
   Opening the rules on an email list or guest list shows "Loading the groups…" for about half a second for a parent (520 ms on production, Dec 25). `ruleChoices` in `web/common/listrules.js` asks for every group whose members the person may see. On a copy of production's data, most of that time went on two rules in `internal/db/policy.go`, run on each of thousands of groups: `implementation_only`, which hides groups that only serve another one, and `sees_members`.
   Source: [Performance audit 5c7e48d](byre-app://task/tskNrvYuptwgxZ?server=https://byre-iso.tailcecab.ts.net)
+- Tell people to reload a page that is older than the server
+  When a page loaded before a deploy has a request refused because the server has changed, the person isn't told to reload. For example, tapping Yes on a Helios When event page left open across the Simplicity audit of 9f18ec57 saves the answer, but the calendar reload after it fails and the page shows neither the answer nor an error.
+  Source: [Simplicity audit 9f18ec5](byre-app://task/tskywOFRkz1bcM?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Staff Birthdays
 - Don't offer last year's charity once it isn't allowed
@@ -67,15 +70,6 @@ Last verified: bff8f634
   A cancelled event stays under My Events, Attending for guests who said Yes, with nothing there saying it was cancelled. Reproduced on the sample data (`myEvents` in `web/when/state.js`). By reading the code, the month and the saved calendars' feeds don't leave it out either (`matchingQuery` in `web/common/calendar.js`, `internal/db/savedsearch.go`).
   Either mark it cancelled in each place or leave it out.
   Source: [Audit of 5c7e48d: Consistency Audit](byre-app://task/tskYRx8JjtwCck?server=https://byre-iso.tailcecab.ts.net)
-- Count a Yes from someone with no family as going
-  Helios When's Going filter misses events that someone with no family in the directory said Yes to, so one filed under a category that is off by default never shows on their calendar. Reproduced on the sample data with Theo Marchetti. In production 62 staff have no family, and people with none have given 7 Yes answers.
-  The `going` and `waitlisted` rules in `internal/db/policy.go` look only at `(household @viewer)`, which is empty for them; `self_or_household` includes the person. The rules' text is also part of the Query page's Claude prompt, so changing it means trying that prompt again.
-  Source: [Audit of 5c7e48d: Consistency Audit](byre-app://task/tskYRx8JjtwCck?server=https://byre-iso.tailcecab.ts.net)
-- Stop one badly marked date blanking Helios When
-  An event, party or activity whose start is a date alone, without the all-day mark, leaves When's calendar and My Events pages blank for anyone whose calendar shows it ("Invalid time value" from `timeLine` in `web/when/state.js`). Reproduced on the sample data, on main too.
-  No page can save such a row, and all 196 dates without a time in production are marked. A direct write through the API or Helios MCP can.
-  The mark (`GROUP.all_day`) repeats what the start already says. Either work it out from the start everywhere and drop the column, or have the server set it. Dropping it changes the production sheet and the permission rules, whose text is also part of the Query page's Claude prompt.
-  Source: [Simplicity audit 391e5f9](byre-app://task/tskbhOcjPO7ZY3?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Try a real Google Photos pick on the live Gather
@@ -209,15 +203,15 @@ Last verified: bff8f634
   3. The calendar import would stop with "no role group" if the everyone, parents or staff list is renamed (`NewVocabulary` in `internal/db/calendar.go`). Found by reading the code.
   Either follow past addresses there too, or don't let these lists be renamed. The permission rules' text is also part of the Query page's Claude prompt, so changing it means trying that prompt again.
   Source: [Simplicity audit 00079d8](byre-app://task/tskexAnaGmAOXF?server=https://byre-iso.tailcecab.ts.net)
+- Delete the leftover all_day columns from the production sheet
+  `GROUP.all_day` is now worked out from the start, and `GROUP_SOURCE.all_day` is gone. The server ignores both columns in the production groups spreadsheet, but someone looking at the sheet can still see and edit them. Delete them once this change is live. It writes production data, so it needs Ian's explicit go. The unused `RECIPIENT.provider_id` column, already in this file, could go at the same time.
+  Rolling back past this commit needs those columns, so delete them only once a rollback is off the table.
+  Source: [Simplicity audit 9f18ec5](byre-app://task/tskywOFRkz1bcM?server=https://byre-iso.tailcecab.ts.net)
 - Delete the unused provider_id column
   Nothing writes `RECIPIENT.provider_id`, and no production row has a value in it. Take it out of `internal/db/schema.go`, the `RECIPIENT` rule in `internal/db/policy.go` and the sample data. The production sheet's column has to go at the same time, which needs Ian's explicit go.
   Source: [Simplicity audit 00079d8](byre-app://task/tskexAnaGmAOXF?server=https://byre-iso.tailcecab.ts.net)
 - Stop the stock preview test failing at random
   `TestAPreviewThatBreaksItsReaderCanBeAskedForAgain` (`internal/db/stock_async_test.go`) fails about 2 times in 60 with "no such object", on main too. Its sample picture has no `url`, so the background save is refused ("STOCK: url is required"), and the picture is probably dropped before the second request. Give it a `url`, then run it a few hundred times.
-  Source: [Simplicity audit 5c7e48d](byre-app://task/tskykt0Cf8lGhy?server=https://byre-iso.tailcecab.ts.net)
-- Stop taking outside guests' answers to past parties and activities
-  On the page for a guest from outside (`/ext/{token}`), a past party or activity says "This event has passed" above working Yes and No buttons, and the server saves the answer. Seen on the sample data, before and after the simplicity audit of 5c7e48de.
-  Stop offering and accepting answers there, as events do. `takesAnswers` in `internal/db/invitehooks.go` decides both, and lets every kind but `event` through whatever its date.
   Source: [Simplicity audit 5c7e48d](byre-app://task/tskykt0Cf8lGhy?server=https://byre-iso.tailcecab.ts.net)
 - Stop a failed list email going out again after a restart
   When sending a Helios Loop email fails for hundreds of people at once, such as while Mailgun is down, the list of failures can pass the 50,000 characters a cell takes. The save is then refused, so the email stays marked as not sent on, and the next restart sends it to everyone again, including those who already got it. At about 160 characters for each failure, roughly 310 failures are enough, and the largest lists have over 500 people. Found by reading the code, not reproduced.

@@ -240,18 +240,18 @@ var parties = define("helios_parties", "Looking at the parties", "The fun(d)rais
 		if err != nil {
 			return nil, err
 		}
-		household := map[string]bool{c.env.Viewer: true}
-		mine, _, err := c.rows(scan("PERSON", where(tree{"in", path("id"), tree{"household", path("@viewer")}})))
+		people, _, err := c.rows(scan("PERSON", where(tree{"in", path("id"), viewerHousehold})))
 		if err != nil {
 			return nil, err
 		}
-		for _, p := range mine {
-			household[p["id"]] = true
+		mine := map[string]bool{}
+		for _, p := range people {
+			mine[p["id"]] = true
 		}
 		for _, m := range held {
 			name := title(mres.Resources["PERSON"][m["person"]])
 			tickets[m["group"]] = append(tickets[m["group"]], name)
-			if household[m["person"]] {
+			if mine[m["person"]] {
 				ours[m["group"]] = append(ours[m["group"]], name)
 			}
 		}

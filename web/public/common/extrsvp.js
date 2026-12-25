@@ -160,5 +160,5 @@ function notesPanel(view, send, load) {
 }
 
 export function rsvpPanels(view, words, send, load) {
-  return [...(view.takesAnswers ? [rsvpPanel(view, words, send, load)] : []), ...(view.takesNotes ? [notesPanel(view, send, load)] : [])];
+  return [...(view.past ? [] : [rsvpPanel(view, words, send, load)]), ...(view.takesNotes ? [notesPanel(view, send, load)] : [])];
 }

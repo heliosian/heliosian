@@ -58,10 +58,6 @@ func (c extCopy) mayWrite() error {
 	return nil
 }
 
-func takesAnswers(g store.Row, now time.Time) bool {
-	return g["kind"] != "event" || !passed(g, now)
-}
-
 func (c extCopy) mayAnswer() error {
 	if err := c.mayWrite(); err != nil {
 		return err
@@ -69,7 +65,7 @@ func (c extCopy) mayAnswer() error {
 	if c.group["rsvp_style"] == "party" {
 		return access.Forbidden("use the RSVP on the invitation")
 	}
-	if !takesAnswers(c.group, time.Now()) {
+	if passed(c.group, time.Now()) {
 		return access.Forbidden("this event has passed")
 	}
 	return nil
@@ -101,47 +97,46 @@ type extPerson struct {
 }
 
 type extView struct {
-	Title        string        `json:"title"`
-	Day          string        `json:"day"`
-	Start        string        `json:"start,omitempty"`
-	End          string        `json:"end,omitempty"`
-	Hours        string        `json:"hours,omitempty"`
-	Location     string        `json:"location,omitempty"`
-	Place        string        `json:"place,omitempty"`
-	Description  string        `json:"description,omitempty"`
-	Hosts        []string      `json:"hosts"`
-	Name         string        `json:"name"`
-	Key          string        `json:"key"`
-	Kid          bool          `json:"kid,omitempty"`
-	Answer       string        `json:"answer,omitempty"`
-	Guests       bool          `json:"guests"`
-	Brought      []extPerson   `json:"brought"`
-	Family       []extPerson   `json:"family"`
-	Past         bool          `json:"past,omitempty"`
-	Cancelled    bool          `json:"cancelled,omitempty"`
-	Flyer        string        `json:"flyer,omitempty"`
-	Theme        string        `json:"theme,omitempty"`
-	Envelope     string        `json:"envelope,omitempty"`
-	Seal         string        `json:"seal,omitempty"`
-	Liner        string        `json:"liner,omitempty"`
-	Design       string        `json:"design,omitempty"`
-	CardPicture  string        `json:"cardPicture,omitempty"`
-	Backdrop     string        `json:"backdrop,omitempty"`
-	HostedBy     string        `json:"hostedBy,omitempty"`
-	Subtitle     string        `json:"subtitle,omitempty"`
-	Maybe        bool          `json:"maybe,omitempty"`
-	Calendar     string        `json:"calendar,omitempty"`
-	Pages        []extPage     `json:"pages"`
-	TakesAnswers bool          `json:"takesAnswers,omitempty"`
-	TakesNotes   bool          `json:"takesNotes,omitempty"`
-	Notes        []extNote     `json:"notes"`
-	Questions    []extQuestion `json:"questions"`
-	Sold         []extSold     `json:"sold,omitempty"`
-	SeatRSVP     string        `json:"seatRsvp,omitempty"`
-	SignIn       bool          `json:"signIn,omitempty"`
-	SeatPreview  *seatRSVP     `json:"seatPreview,omitempty"`
-	Replies      []extReply    `json:"replies"`
-	FamilyGroup  *extFamily    `json:"familyGroup,omitempty"`
+	Title       string        `json:"title"`
+	Day         string        `json:"day"`
+	Start       string        `json:"start,omitempty"`
+	End         string        `json:"end,omitempty"`
+	Hours       string        `json:"hours,omitempty"`
+	Location    string        `json:"location,omitempty"`
+	Place       string        `json:"place,omitempty"`
+	Description string        `json:"description,omitempty"`
+	Hosts       []string      `json:"hosts"`
+	Name        string        `json:"name"`
+	Key         string        `json:"key"`
+	Kid         bool          `json:"kid,omitempty"`
+	Answer      string        `json:"answer,omitempty"`
+	Guests      bool          `json:"guests"`
+	Brought     []extPerson   `json:"brought"`
+	Family      []extPerson   `json:"family"`
+	Past        bool          `json:"past,omitempty"`
+	Cancelled   bool          `json:"cancelled,omitempty"`
+	Flyer       string        `json:"flyer,omitempty"`
+	Theme       string        `json:"theme,omitempty"`
+	Envelope    string        `json:"envelope,omitempty"`
+	Seal        string        `json:"seal,omitempty"`
+	Liner       string        `json:"liner,omitempty"`
+	Design      string        `json:"design,omitempty"`
+	CardPicture string        `json:"cardPicture,omitempty"`
+	Backdrop    string        `json:"backdrop,omitempty"`
+	HostedBy    string        `json:"hostedBy,omitempty"`
+	Subtitle    string        `json:"subtitle,omitempty"`
+	Maybe       bool          `json:"maybe,omitempty"`
+	Calendar    string        `json:"calendar,omitempty"`
+	Pages       []extPage     `json:"pages"`
+	TakesNotes  bool          `json:"takesNotes,omitempty"`
+	Notes       []extNote     `json:"notes"`
+	Questions   []extQuestion `json:"questions"`
+	Sold        []extSold     `json:"sold,omitempty"`
+	SeatRSVP    string        `json:"seatRsvp,omitempty"`
+	SignIn      bool          `json:"signIn,omitempty"`
+	SeatPreview *seatRSVP     `json:"seatPreview,omitempty"`
+	Replies     []extReply    `json:"replies"`
+	FamilyGroup *extFamily    `json:"familyGroup,omitempty"`
 }
 
 func (iv *Invitations) outsideContent(w http.ResponseWriter, r *http.Request, m *Model, content string) {
@@ -313,7 +308,7 @@ func (m *Model) eventView(g store.Row, now time.Time, picture func(part string) 
 		Past: passed(g, now), Cancelled: g["status"] == "cancelled", Theme: g["theme"], Envelope: g["envelope"], Maybe: g["maybe"] == "Yes",
 		Seal: g["seal"], Liner: g["liner"], Design: g["design"], HostedBy: g["hosted_by"], Subtitle: g["subtitle"], Start: g["start"], End: g["end"],
 	}
-	view.TakesAnswers, view.TakesNotes = takesAnswers(g, now), takesNotes(g)
+	view.TakesNotes = takesNotes(g)
 	if g["hosted_by"] == "" {
 		view.Hosts = m.namesOf(m.hostsOf(g))
 	}
@@ -601,7 +596,7 @@ func (iv *Invitations) replies(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case !ok || g["rsvp_style"] == "party":
 			return nil
-		case !takesAnswers(g, time.Now()):
+		case passed(g, time.Now()):
 			log.InfoContext(r.Context(), "invitations: reply after the event")
 			return nil
 		case m.keptOff(g, person):

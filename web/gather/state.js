@@ -5,7 +5,7 @@ import {loadThemes, forgetThemes} from '/themes.js';
 import {keyBetween, movedKey} from '/order.js';
 import {postTheme} from '/themeupload.js';
 import {upload, madeUrlNow} from '/images.js';
-import {invitationColumns as columns, mineOrHousehold, gatherInvitation, invitationRow, inviteOf, lookThemes, answerAs, fetchPages} from '/invitation.js';
+import {invitationColumns as columns, gatherInvitation, invitationRow, inviteOf, lookThemes, answerAs, fetchPages} from '/invitation.js';
 
 export const state = {model: null, pages: {}, highlights: {}};
 
@@ -59,7 +59,7 @@ export async function loadModel() {
     email: '(from PERSON_EMAIL (where (= person @viewer) primary) (columns address))',
     photo: '(from PHOTO (where (= person @viewer) ready) (order order asc) (columns person))',
     hosting: `(from GROUP @g (where ${gatherInvitation} (!= status "closed") ${hostedByMe}) (order start asc) ${columns})`,
-    invited: `(from GROUP @g (where ${gatherInvitation} (in status "open" "cancelled") (not ${hostedByMe}) (in id (select EFFECTIVE_MEMBER.group ${mineOrHousehold}))) (order start asc) ${columns})`,
+    invited: `(from GROUP @g (where ${gatherInvitation} (in status "open" "cancelled") (not ${hostedByMe}) (in id (select EFFECTIVE_MEMBER.group (in person (household @viewer))))) (order start asc) ${columns})`,
     misc: '(from GROUP (where (= kind "category") (= slug "misc")) (columns name))',
     everyone: '(from GROUP (where (= slug "everyone")) (columns name))',
     classrooms: '(from GROUP (where (= kind "classroom")) (order order asc) (columns name color parent))',
@@ -234,7 +234,7 @@ export async function removePage(page) {
 
 function inviteCells(body) {
   return {
-    name: body.name, subtitle: body.subtitle, start: body.start, end: body.end || body.start, all_day: Boolean(body.start) && !body.start.includes(' '),
+    name: body.name, subtitle: body.subtitle, start: body.start, end: body.end || body.start,
     location: body.location, place: body.place, description: body.description, theme: body.theme, envelope: body.envelope, seal: body.seal, liner: body.liner,
     design: Object.keys(body.design).length ? JSON.stringify(body.design) : '', hosted_by: body.hostedBy,
   };

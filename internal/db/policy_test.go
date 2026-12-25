@@ -815,7 +815,7 @@ func TestClientsGetThePolicyLanguage(t *testing.T) {
 		return out
 	}
 	for call, body := range map[string]string{
-		`(from MEMBER (where (in person (household @viewer))))`: `(from MEMBER (where (in person (select MEMBER.person (in group (select MEMBER.group (= person @viewer) (= member "yes") (= group.kind "family"))) (= member "yes")))))`,
+		`(from MEMBER (where (in person (household @viewer))))`: `(from MEMBER (where (in person (select PERSON.id (or (= id @viewer) (in id (select MEMBER.person (in group (select MEMBER.group (= person @viewer) (= member "yes") (= group.kind "family"))) (= member "yes"))))))))`,
 		`(from GROUP @g (where (manages @g)))`:                  `(from GROUP @g (where (exists EFFECTIVE_MEMBER @e (= person @viewer) (exists GROUP (= managed_by @e.group) (in id (ancestors @g))))))`,
 		`(from PERSON @row (where (person_visible @row)))`:      `(from PERSON @row (where (or (= @row @viewer) (and (= @row.source "guest") (exists MEMBER (in group (select MEMBER.group (= person @viewer))) (= person @row))) (and (!= @row.source "guest") (not @row.hidden) (blank @row.deactivated)))))`,
 	} {

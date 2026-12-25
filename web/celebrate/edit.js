@@ -21,7 +21,7 @@ import {themeOf} from '/themes.js';
 import {dataGrid} from '/datagrid.js';
 import {dollars} from '/addons.js';
 import {familyDropdown} from '/rules.js';
-import {gatherInvitation, mineOrHousehold, invitationRow, dayWords} from '/invitation.js';
+import {gatherInvitation, invitationRow, dayWords} from '/invitation.js';
 import {writeWithAI} from '/aiwrite.js';
 import {textTools, calloutPick, indentLists} from '/texttools.js';
 import {sitePath} from '/markdown.js';
@@ -752,10 +752,6 @@ function eligibleOf(t) {
   return '';
 }
 
-function whenCells(f) {
-  return {start: f.start, end: f.end, all_day: Boolean(f.start) && f.start.length === 10};
-}
-
 function ticketCells(t) {
   if (!t.adults && !t.students) {
     throw new Error('Let adults, students, or both hold a ticket.');
@@ -821,7 +817,7 @@ async function hostParty(f, t, curates) {
   const hidden = curates && f.status === 'Hidden';
   const cells = {
     kind: 'party', parent: under.id, name: f.title.trim(), subtitle: f.subtitle.trim(), description: f.description.trim(), slug: f.prettyId.trim().toLowerCase(),
-    location: f.location.trim(), address_override: f.address.trim(), ...whenCells(f), ...ticketCells(t),
+    location: f.location.trim(), address_override: f.address.trim(), start: f.start, end: f.end, ...ticketCells(t),
     status: curates && f.status !== 'Pending' ? 'open' : 'pending', listed: true, added_by: me().id,
     visible_to: hidden ? '' : under.visible_to || '', members_visible_to: under.members_visible_to || '',
   };
@@ -844,7 +840,7 @@ function partyEdits(p, f, curates) {
   const edits = [];
   const cells = changed({
     name: f.title.trim(), subtitle: f.subtitle.trim(), description: f.description.trim(), slug: f.prettyId.trim().toLowerCase(),
-    location: f.location.trim(), address_override: f.address.trim(), ...whenCells(f),
+    location: f.location.trim(), address_override: f.address.trim(), start: f.start, end: f.end,
   }, p.row);
   if (curates) {
     const parent = parentOf(f.celebration, f.category);
@@ -1233,7 +1229,7 @@ async function myInvitations() {
   const gathered = `${gatherInvitation} (!= status "closed")`;
   const a = await queries({
     hosting: `(from GROUP (where ${gathered} (in managed_by (select EFFECTIVE_MEMBER.group (= person @viewer)))) ${columns})`,
-    invited: `(from GROUP (where ${gathered} (in id (select EFFECTIVE_MEMBER.group ${mineOrHousehold}))) ${columns})`,
+    invited: `(from GROUP (where ${gathered} (in id (select EFFECTIVE_MEMBER.group (in person (household @viewer))))) ${columns})`,
   });
   const linked = new Set(state.model.celebrations.map(c => c.invitation).filter(Boolean));
   const hosting = rowsOf(a.hosting, 'GROUP').map(g => ({...g, hosting: true}));
@@ -1358,7 +1354,7 @@ export function openCelebration(c) {
       const cells = {
         slug: code.value.trim().toLowerCase(), adding: hosting.input.checked ? 'approval' : '', sales_closed: !onSale.input.checked, invitation: invitation.value, theme: theme.value,
         ...(invitation.value ? {} : {
-          name: title.value.trim(), subtitle: subtitle.value.trim(), ...whenCells({start: start.value(), end: end.value()}),
+          name: title.value.trim(), subtitle: subtitle.value.trim(), start: start.value(), end: end.value(),
           location: place.value.trim(), address_override: address.value.trim(), description: description.value.trim(),
         }),
       };

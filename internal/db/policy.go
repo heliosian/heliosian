@@ -49,15 +49,17 @@ const policyOpening = `
 
 ; the viewer may answer for @m's person in @m's answer group: themselves, someone in their family, their guest at the group answered, or anyone in a group they manage
 (define (answers_for @m)
-  (or (self_or_household @m.person)
+  (or (in @m.person (household @viewer))
       (exists MEMBER (= group @m.group.parent) (= person @m.person) (= guest_of @viewer))
       (manages @m.group)))
 
-; the members of every family @p is in
+; @p and everyone in a family with them
 (define (household @p)
-  (select MEMBER.person
-    (in group (select MEMBER.group (= person @p) (= member "yes") (= group.kind "family")))
-    (= member "yes")))
+  (select PERSON.id
+    (or (= id @p)
+        (in id (select MEMBER.person
+          (in group (select MEMBER.group (= person @p) (= member "yes") (= group.kind "family")))
+          (= member "yes"))))))
 
 ; @g is one of the role groups the Veracross import keeps: students, parents, staff, adults, everyone
 (define (role_group @g)
@@ -123,9 +125,9 @@ const policyOpening = `
 (define (person_visible @p)
   (or (= @p @viewer)
       (and (= @p.source "guest")
-           (or (self_or_household @p)
-               (exists MEMBER (= person @p) (or (self_or_household guest_of) (shown_members group)))
-               (exists PAYMENT (= for @p) (self_or_household person))
+           (or (in @p (household @viewer))
+               (exists MEMBER (= person @p) (or (in guest_of (household @viewer)) (shown_members group)))
+               (exists PAYMENT (= for @p) (in person (household @viewer)))
                (exists PAYMENT (= person @p) (manages group))))
       (and (!= @p.source "guest") (not @p.hidden) (blank @p.deactivated))))
 
@@ -147,10 +149,6 @@ const policyOpening = `
        (exists EFFECTIVE_MEMBER (= group @g) (= person @viewer))
        (exists MEMBER (= group @g) (= person @viewer) (or (= member "yes") (= invited "yes")))))
 
-; the viewer is @p or in a family with @p
-(define (self_or_household @p)
-  (or (= @p @viewer) (in @p (household @viewer))))
-
 (define (joins @m)
   (and (blank @m.invited) (or (visible @m.group) (invited_guest @m.group))
        (in @m.group.join "direct" "others") (blank @m.group.price)
@@ -158,14 +156,14 @@ const policyOpening = `
        (or (!= @m.group.kind "party") (on_sale @m.group))
        (or (not (party_waitlist @m.group)) (waits_on_sale @m.group))
        (= @m.member "yes")
-       (or (and (self_or_household @m.person) (eligible_for @m.group @m.person))
+       (or (and (in @m.person (household @viewer)) (eligible_for @m.group @m.person))
            (and (= @m.group.join "others")
                 (or (eligible_for @m.group @viewer)
                     (and (!= @m.group.kind "activity") (invited_guest @m.group)))
                 (or (!= @m.group.kind "activity") (!= @m.group.eligible @m.group)
                     (exists MEMBER (= group @m.group) (= person @viewer) (= member "yes")))
                 (or (person_visible @m.person)
-                    (and (= @m.person.source "guest") (self_or_household @m.guest_of)))))
+                    (and (= @m.person.source "guest") (in @m.guest_of (household @viewer))))))
        (or (blank @m.group.capacity)
            (< (count MEMBER (= group @m.group) (= member "yes")) @m.group.capacity))))
 
@@ -177,7 +175,7 @@ const policyOpening = `
 
 (define (leaves @m)
   (and (not (blank @m.group.join)) (blank @m.group.price)
-       (or (= @m.person @viewer) (and (!= @m.group.join "self") (self_or_household @m.person)))))
+       (or (= @m.person @viewer) (and (!= @m.group.join "self") (in @m.person (household @viewer))))))
 
 ; @g is the group of those who hid something from themselves
 (define (hides @g)
@@ -197,7 +195,7 @@ const policyOpening = `
 ; the viewer or someone in their household is on the guest list of the invitation celebration @c is drawn from
 (define (on_celebration_list @c)
   (and (not (blank @c.invitation))
-       (exists EFFECTIVE_MEMBER (= group @c.invitation) (self_or_household person))))
+       (exists EFFECTIVE_MEMBER (= group @c.invitation) (in person (household @viewer)))))
 
 ; @g is the invitation a celebration the viewer runs is drawn from
 (define (runs_celebration_invitation @g)
@@ -287,7 +285,7 @@ const policyOpening = `
 
 ; the viewer may change @ph: a picture of themselves or someone in their family, of a group they manage or run, a highlight of an event they run, or, unless a guest, of a wiki page
 (define (edits_photo @ph)
-  (or (and (not (blank @ph.person)) (self_or_household @ph.person))
+  (or (and (not (blank @ph.person)) (in @ph.person (household @viewer)))
       (and (not (blank @ph.group)) (or (manages @ph.group) (runs_list @ph.group)))
       (and (not (blank @ph.highlight)) (= @ph.highlight.kind "event") (runs_list @ph.highlight))
       (and (not (blank @ph.document)) (= @ph.document.kind "wiki") (!= @viewer.source "guest"))))
@@ -301,7 +299,7 @@ const policyOpening = `
 
 ; the viewer sees @ph whole, its re-encode beside its crop: it is of them or someone in their family, or of a group they manage
 (define (photo_whole @ph)
-  (or (and (not (blank @ph.person)) (self_or_household @ph.person))
+  (or (and (not (blank @ph.person)) (in @ph.person (household @viewer)))
       (and (not (blank @ph.group)) (manages @ph.group))))
 
 ; @g is a plain group someone may make and run: under nothing, linking nowhere, and seen by its managers alone
@@ -389,7 +387,7 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 (define (answers_question @a)
   (or (runs_list @a.question.group)
       (and (visible @a.question.group)
-           (or (and (not (blank @a.person)) (blank @a.family) (!= @a.question.asked "household") (self_or_household @a.person))
+           (or (and (not (blank @a.person)) (blank @a.family) (!= @a.question.asked "household") (in @a.person (household @viewer)))
                (and (blank @a.person) (not (blank @a.family)) (= @a.question.asked "household")
                     (in @a.family (select MEMBER.group (= person @viewer))))))))
 
@@ -442,7 +440,7 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 (define (found @e)
   (or (!= @e.kind "event") @e.listed (!= @e.visible_to.slug "everyone")
       (manages @e) (going @e)
-      (exists EFFECTIVE_MEMBER (= group @e) (self_or_household person))
+      (exists EFFECTIVE_MEMBER (= group @e) (in person (household @viewer)))
       (exists MEMBER (= person @viewer) (= member "yes") (or (= group @e.rsvp_no) (= group @e.rsvp_maybe)))))
 
 ; the viewer hid @e from themselves
@@ -477,29 +475,29 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 ; whoever brought an outside guest, or their own family, says whether they are a child
 (set PERSON.child
   (and (= @old.source "guest")
-       (or (self_or_household @old) (exists MEMBER (= person @old) (= guest_of @viewer)))))
+       (or (in @old (household @viewer)) (exists MEMBER (= person @old) (= guest_of @viewer)))))
 ; a person's birthday and how they take part, to the Birthdays team
 (read PERSON (birthday birthday_participation) (birthday_team))
 ; when a person last signed out everywhere and when the Veracross import dropped them, for the server and super admins
 (read PERSON (signed_out deactivated) false)
 ; whether the form shares a person's address and phone, to them and their family
-(read PERSON (address_consent phone_consent) (self_or_household @row))
+(read PERSON (address_consent phone_consent) (in @row (household @viewer)))
 ; a person or someone in their family overrides their long name
-(set PERSON.name_long_override (self_or_household @old))
+(set PERSON.name_long_override (in @old (household @viewer)))
 ; a person or someone in their family overrides their short name
-(set PERSON.name_short_override (self_or_household @old))
+(set PERSON.name_short_override (in @old (household @viewer)))
 ; a person or someone in their family overrides their sort name
-(set PERSON.name_sort_override (self_or_household @old))
+(set PERSON.name_sort_override (in @old (household @viewer)))
 ; a person or someone in their family writes their pronouns
-(set PERSON.pronouns (self_or_household @old))
+(set PERSON.pronouns (in @old (household @viewer)))
 ; a person or someone in their family records how their name is said
-(set PERSON.pronunciation_original (self_or_household @old))
+(set PERSON.pronunciation_original (in @old (household @viewer)))
 ; a person or someone in their family writes their about-me words
-(set PERSON.facts (self_or_household @old))
+(set PERSON.facts (in @old (household @viewer)))
 ; a person or someone in their family dates their about-me words
-(set PERSON.facts_updated (self_or_household @old))
+(set PERSON.facts_updated (in @old (household @viewer)))
 ; a person or someone in their family dates their picture
-(set PERSON.photo_updated (self_or_household @old))
+(set PERSON.photo_updated (in @old (household @viewer)))
 ; the emails of people the viewer may see
 (read PERSON_EMAIL (person_visible person))
 ; every column of an email
@@ -579,8 +577,8 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 (read GROUP
   (and (in kind "ticket" "item") (exists GROUP @e (= id @row.parent) (visible @e))
        (or (not @row.sales_closed) (runs_list @row.parent)
-           (exists MEMBER (= group @row) (or (self_or_household person) (= guest_of @viewer)))
-           (exists PAYMENT (= group @row) (self_or_household person)))))
+           (exists MEMBER (= group @row) (or (in person (household @viewer)) (= guest_of @viewer)))
+           (exists PAYMENT (= group @row) (in person (household @viewer))))))
 ; the group that manages a group the viewer may see
 (read GROUP (manages_visible @row))
 ; who said they are coming, or not, to a group the viewer may see
@@ -634,7 +632,7 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 (read GROUP_SOURCE (visible group))
 ; every column of where a calendar group came from
 (read GROUP_SOURCE
-  (id group calendar_event document name description start end all_day location marker hash match)
+  (id group calendar_event document name description start end location marker hash match)
   true)
 ; the rules of groups the viewer manages
 (read RULE (manages group))
@@ -650,15 +648,15 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 ; an answer, to the hosts of the event that asks it and to the household it is for
 (read ANSWER
   (or (runs_list question.group)
-      (and (not (blank person)) (self_or_household person))
+      (and (not (blank person)) (in person (household @viewer)))
       (and (not (blank family)) (in family (select MEMBER.group (= person @viewer))))))
 ; every column of an answer
 (read ANSWER (id question person family value added added_by) true)
 ; a note to an event's hosts, to the hosts and to the household of the guest who wrote it or whose note it answers
 (read COMMENT
   (or (runs_list group)
-      (self_or_household person)
-      (exists COMMENT @n (= id @row.reply_to) (self_or_household @n.person))))
+      (in person (household @viewer))
+      (exists COMMENT @n (= id @row.reply_to) (in @n.person (household @viewer)))))
 ; every column of a note to the hosts
 (read COMMENT (id group person reply_to text added) true)
 ; an invitation's pages, to whoever sees the event
@@ -680,7 +678,7 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
   (or (= person @viewer)
       (= guest_of @viewer)
       (and (not (hides group))
-           (or (self_or_household person)
+           (or (in person (household @viewer))
                (manages group)
                (and (not (declines group))
                     (or (manages_visible group) (sees_members group)))))
@@ -693,7 +691,7 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 ; the note on a sign-up for an activity, to whoever sees the sign-up; any other, such as a ticket's, to the person and whoever brought or added them, their households, and whoever runs the group
 (read MEMBER (note)
   (or (= group.kind "activity")
-      (self_or_household person) (self_or_household guest_of) (self_or_household added_by)
+      (in person (household @viewer)) (in guest_of (household @viewer)) (in added_by (household @viewer))
       (runs_list group)))
 ; say someone is coming, or not, to a group the viewer may see, for whoever the viewer may answer for
 (insert MEMBER
@@ -704,27 +702,27 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 (insert MEMBER (and (= @new.added_by @viewer) (joins @new)))
 (set MEMBER.member
   (and (in @old.group.kind "event" "party") (= @old.member "cancelled") (= @new.member "yes")
-       (or (self_or_household @old.person) (= @old.guest_of @viewer))
+       (or (in @old.person (household @viewer)) (= @old.guest_of @viewer))
        (joins @new)))
 ; note that the viewer or someone in their family opened the invitation to a group the viewer sees, on a row that puts nobody in it
 (insert MEMBER
-  (and (blank @new.invited) (visible @new.group) (self_or_household @new.person) (blank @new.member) (not (blank @new.opened))
+  (and (blank @new.invited) (visible @new.group) (in @new.person (household @viewer)) (blank @new.member) (not (blank @new.opened))
        (blank @new.guest_of) (blank @new.note) (blank @new.added_by)))
 ; note when the viewer or someone in their family first opened the invitation
-(set MEMBER.opened (and (self_or_household @old.person) (blank @old.opened)))
+(set MEMBER.opened (and (in @old.person (household @viewer)) (blank @old.opened)))
 (insert MEMBER
   (and (= @new.group.kind "activity") (blank @new.member) (= @new.invited "excluded")
        (blank @new.guest_of) (blank @new.opened) (blank @new.note) (= @new.added_by @viewer)
-       (or (runs_list @new.group) (and (visible @new.group) (self_or_household @new.person)))))
+       (or (runs_list @new.group) (and (visible @new.group) (in @new.person (household @viewer))))))
 (set MEMBER.invited
   (and (= @old.group.kind "activity") (= @new.invited "excluded")
        (or (runs_list @old.group)
            (and (!= @old.member "yes")
                 (or (= @old.guest_of @viewer)
-                    (and (visible @old.group) (self_or_household @old.person)))))))
+                    (and (visible @old.group) (in @old.person (household @viewer))))))))
 (set MEMBER.guest_of
   (and (= @old.group.kind "activity") (blank @new.guest_of) (= @new.invited "excluded")
-       (or (runs_list @old.group) (self_or_household @old.person))))
+       (or (runs_list @old.group) (in @old.person (household @viewer)))))
 (set MEMBER.member
   (and (= @old.group.kind "activity") (= @old.member "yes") (blank @new.member)
        (or (runs_list @old.group) (leaves @old))))
@@ -751,19 +749,19 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
   (and (!= @old.group.kind "family")
        (or (and (in @old.group.kind "event" "party")
                 (or (= @old.person @viewer)
-                    (and (!= @old.group.join "self") (self_or_household @old.person))
+                    (and (!= @old.group.join "self") (in @old.person (household @viewer)))
                     (= @old.guest_of @viewer))
                 (= @new.member "cancelled") (!= @old.member "excluded"))
            (and (manages @old.group) (not (hides @old.group))))))
 ; what the viewer, their household or a ticket of theirs was billed, and what was billed for a group they manage
 (read PAYMENT
-  (or (self_or_household person) (and (not (blank for)) (self_or_household for)) (manages group)))
+  (or (in person (household @viewer)) (and (not (blank for)) (in for (household @viewer))) (manages group)))
 ; every column of a payment
 (read PAYMENT (id person for group name amount added stripe_invoice stripe_checkout status) true)
 ; pay for a place at a party at its price, owed and not yet invoiced: the viewer, not a student, for themselves or an adult in their household, for someone they may buy a place for
 (insert PAYMENT
   (and (= @new.group.kind "party") (visible @new.group) (in @new.group.join "direct" "others") (not (student @viewer)) (on_sale @new.group)
-       (self_or_household @new.person) (not (student @new.person))
+       (in @new.person (household @viewer)) (not (student @new.person))
        (= @new.amount @new.group.price) (blank @new.status) (blank @new.stripe_invoice) (blank @new.stripe_checkout) (blank @new.name)
        (not (blank @new.for)) (buys_for @new.group @new.for)))
 ; take a paid place at a party that takes joining and has room, once its payment is in: the viewer, not a student, for someone they may buy a place for, a guest of theirs brought as theirs
@@ -778,16 +776,16 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 ; ask for another place on a party's waitlist: a guest, brought by the viewer or someone in their household, or someone the viewer may buy a place for, brought by the viewer
 (insert MEMBER
   (and (blank @new.invited) (visible @new.group) (waits_on_sale @new.group) (= @new.member "yes") (= @new.added_by @viewer)
-       (or (and (= @new.person.source "guest") (self_or_household @new.guest_of))
+       (or (and (= @new.person.source "guest") (in @new.guest_of (household @viewer)))
            (and (= @new.guest_of @viewer) (not (student @viewer)) (buys_for @new.group @new.person)))))
 ; pass a party ticket to someone else: its holder, their household, whoever brought them, or the party's hosts
 (set MEMBER.person
   (and (= @old.group.kind "party") (= @old.member "yes")
-       (or (self_or_household @old.person) (= @old.guest_of @viewer) (runs_list @old.group))))
+       (or (in @old.person (household @viewer)) (= @old.guest_of @viewer) (runs_list @old.group))))
 ; the viewer's own and household's effective memberships, the managers of visible groups, and members of groups that show them, but never who else hid something
 (read EFFECTIVE_MEMBER
   (or (= person @viewer)
-      (and (not (hides group)) (self_or_household person))
+      (and (not (hides group)) (in person (household @viewer)))
       (and (not (hides group)) (not (declines group))
            (or (manages_visible group)
                (sees_members group)))
@@ -1385,8 +1383,6 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 (set GROUP.start (and (runs_list @old) (not (sourced @old))))
 ; a group's managers say when it ends, unless the calendar import brings it
 (set GROUP.end (and (runs_list @old) (not (sourced @old))))
-; a group's managers say it runs whole days, unless the calendar import brings it
-(set GROUP.all_day (and (runs_list @old) (not (sourced @old))))
 ; a group's managers say where it happens, unless the calendar import brings it
 (set GROUP.location (and (runs_list @old) (not (sourced @old))))
 (set GROUP.place (and (runs_list @old) (not (sourced @old))))

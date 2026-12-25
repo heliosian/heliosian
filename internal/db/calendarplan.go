@@ -278,7 +278,7 @@ func GoogleToMatch(rows CalendarRows, v *Vocabulary, feed []GoogleEvent) []Calen
 
 func itemCells(it CalendarItem) map[string]any {
 	return map[string]any{
-		"name": it.Title, "start": it.Start, "end": it.End, "all_day": it.AllDay,
+		"name": it.Title, "start": it.Start, "end": it.End,
 		"location": it.Location, "description": it.Description,
 	}
 }
@@ -374,7 +374,7 @@ func (p *calendarPlan) unclassify(event string) {
 
 func (p *calendarPlan) addDay(date, dayType string, classrooms []string, source map[string]any) {
 	row := maps.Clone(source)
-	row["name"], row["start"], row["all_day"] = dayType, date, true
+	row["name"], row["start"] = dayType, date
 	key := p.dayKey(date, dayType, classrooms)
 	if day := p.days[key]; day != "" && !p.deleted[day] {
 		row["group"] = day
@@ -382,7 +382,7 @@ func (p *calendarPlan) addDay(date, dayType string, classrooms []string, source 
 		p.edits = append(p.edits, Edit{Insert: "GROUP_SOURCE", Row: row})
 		return
 	}
-	day := p.newGroup("day", map[string]any{"name": dayType, "parent": p.v.DayTypes[dayType], "start": date, "all_day": true})
+	day := p.newGroup("day", map[string]any{"name": dayType, "parent": p.v.DayTypes[dayType], "start": date})
 	p.days[key] = day
 	if !p.everyClassroom(classrooms) {
 		orders := store.Order(make([]string, len(classrooms)))

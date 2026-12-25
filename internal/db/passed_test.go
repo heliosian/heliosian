@@ -141,6 +141,12 @@ func TestAGuestBroughtToAPassedEventCannotBeTakenBackFromTheEmailPage(t *testing
 	if !h.s.Model().onList(h.group(), kim) {
 		t.Error("the guest came off the list of a past event")
 	}
+	for _, kind := range []string{"event", "party", "activity"} {
+		apply(t, h.s, []Edit{{Set: h.event, Cells: map[string]any{"kind": kind}}})
+		if rec := h.do("", http.MethodPost, "/open/ext/"+token, map[string]string{"answer": "yes"}); rec.Code != http.StatusForbidden {
+			t.Errorf("answering a past %s from outside: %d %s", kind, rec.Code, rec.Body)
+		}
+	}
 }
 
 func TestAPartyThatIsOverSellsAndTakesNobody(t *testing.T) {

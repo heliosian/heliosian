@@ -295,7 +295,7 @@ async function issueRows(dates) {
   const series = answer.series.resources.GROUP[settings().newsletter];
   return dates.map(start => ({insert: 'GROUP', row: {
     kind: 'group', parent: series.id, name: series.name, status: 'open', listed: false, visible_to: series.visible_to,
-    posting: series.posting, replying: series.replying, added_by: me().id, start, all_day: true,
+    posting: series.posting, replying: series.replying, added_by: me().id, start,
   }}));
 }
 

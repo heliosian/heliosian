@@ -150,7 +150,7 @@ export async function loadModel() {
   for (const f of rowsOf(a.families, 'GROUP')) {
     families[f.id] = f;
   }
-  const household = new Set([viewer.id, ...a.household.result]);
+  const household = new Set(a.household.result);
   const viewerIsStudent = isStudent(viewer);
 
   const celebrations = rowsOf(a.celebrations, 'GROUP').map(c => ({

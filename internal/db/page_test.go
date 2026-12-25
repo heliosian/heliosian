@@ -256,7 +256,7 @@ func TestAlertsQueriesProbe(t *testing.T) {
 		t.Errorf("waiting does not probe id set, got col %q probeSet=%v", q.scan.probeCol, q.scan.probeSet != nil)
 	}
 	wide := scaleStore(t).Model()
-	walkWaiting := `(from GROUP @e (where (in kind "event" "party" "activity") (not (in status "closed" "cancelled")) (or (>= start today) (>= end today)) (not (manages @e)) (exists MESSAGE @m (= kind "invitation") (= group @e) (exists RECIPIENT (= message @m) (or (= person @viewer) (in person (household @viewer))))) (not (exists MEMBER (= person @viewer) (or (= group @e.rsvp_yes) (= group @e.rsvp_no) (= group @e.rsvp_maybe) (= group @e.hidden_for))))) (order start asc) (columns name start all_day when_href))`
+	walkWaiting := `(from GROUP @e (where (in kind "event" "party" "activity") (not (in status "closed" "cancelled")) (or (>= start today) (>= end today)) (not (manages @e)) (exists MESSAGE @m (= kind "invitation") (= group @e) (exists RECIPIENT (= message @m) (in person (household @viewer)))) (not (exists MEMBER (= person @viewer) (or (= group @e.rsvp_yes) (= group @e.rsvp_no) (= group @e.rsvp_maybe) (= group @e.hidden_for))))) (order start asc) (columns name start all_day when_href))`
 	walkChecks := groupReadChecks(t, wide, scaleViewer, walkWaiting)
 	probedChecks := groupReadChecks(t, wide, scaleViewer, shipped)
 	t.Logf("alerts waiting GROUP checks: walk %d, probed %d", walkChecks, probedChecks)

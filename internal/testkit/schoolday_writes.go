@@ -14,7 +14,7 @@ func SchoolDay() []Insert {
 	return []Insert{
 		open("schedule", map[string]any{"kind": "category", "name": "Schedule"}),
 		open("regular", map[string]any{"kind": "category", "parent": "@schedule", "name": "Regular", "description": "A full school day with aftercare."}),
-		open("day", map[string]any{"kind": "day", "parent": "@regular", "name": "Regular", "start": "2026-09-28", "all_day": "Yes"}),
+		open("day", map[string]any{"kind": "day", "parent": "@regular", "name": "Regular", "start": "2026-09-28"}),
 		open("school", map[string]any{"kind": "day_part", "parent": "@day", "name": "School", "start": "2026-09-28 08:30", "end": "2026-09-28 15:00"}),
 	}
 }

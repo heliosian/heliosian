@@ -60,7 +60,7 @@ export async function fetchInvites(e) {
   const g = rowsOf(a.group, 'GROUP')[0];
   const viewer = me().id;
   const host = a.runs.result.length > 0;
-  const household = new Set([viewer, ...a.household.result]);
+  const household = new Set(a.household.result);
   const people = a.people.resources.PERSON || {};
   const emailOfId = Object.fromEntries(rowsOf(a.emails, 'PERSON_EMAIL').map(x => [x.person, x.address]));
   const dir = Object.fromEntries((await listed()).map(p => [p.id, p]));

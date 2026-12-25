@@ -295,7 +295,7 @@ export async function loadModel() {
     calendar: cal,
     events: cal.events,
     dayTypes: cal.dayTypes,
-    parties: partiesWidget(data, a.tree.resources.GROUP),
+    parties: partiesWidget(data, a.tree.resources.GROUP, cal),
     waiting: cal.events.filter(e => e.waiting).map(e => ({title: e.title, start: e.start, path: e.whenHref})),
     team: teamWidget(data, today),
     school: mail.school,

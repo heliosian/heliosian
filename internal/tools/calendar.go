@@ -15,6 +15,8 @@ const (
 	eventsLimit = 80
 )
 
+var viewerHousehold = tree{"household", path("@viewer")}
+
 type eventsIn struct {
 	From      string `json:"from,omitempty" jsonschema:"the first day, YYYY-MM-DD; today when left out, unless words alone are given, which search the whole calendar"`
 	To        string `json:"to,omitempty" jsonschema:"the last day, YYYY-MM-DD; two weeks after from when left out"`
@@ -37,16 +39,12 @@ type event struct {
 	Answer      string `json:"yourAnswer,omitempty"`
 }
 
-func (c *call) household() tree {
-	return tree{"or", eq("person", path("@viewer")), tree{"in", path("person"), tree{"household", path("@viewer")}}}
-}
-
 func (c *call) forHousehold(ids []string) (map[string]bool, error) {
 	out := map[string]bool{}
 	if len(ids) == 0 {
 		return out, nil
 	}
-	found, _, err := c.rows(scan("EFFECTIVE_MEMBER", where(among("group", ids), c.household())))
+	found, _, err := c.rows(scan("EFFECTIVE_MEMBER", where(among("group", ids), tree{"in", path("person"), viewerHousehold})))
 	if err != nil {
 		return nil, err
 	}
@@ -310,7 +308,7 @@ func (c *call) classroomNames() ([]string, error) {
 }
 
 func (c *call) householdClassrooms() ([]string, error) {
-	found, res, err := c.rows(scan("PERSON", where(tree{"or", eq("id", path("@viewer")), tree{"in", path("id"), tree{"household", path("@viewer")}}}), tree{"include", "classroom"}))
+	found, res, err := c.rows(scan("PERSON", where(tree{"in", path("id"), viewerHousehold}), tree{"include", "classroom"}))
 	if err != nil {
 		return nil, err
 	}

@@ -107,7 +107,7 @@ func (m *Model) owedBy(ctx context.Context, env Env, ids []string) ([]string, er
 	if len(quoted) == 0 {
 		return nil, nil
 	}
-	q, err := Parse(fmt.Sprintf("(from PAYMENT @p (where (in id %s) (blank status) (self_or_household person)))", strings.Join(quoted, " ")))
+	q, err := Parse(fmt.Sprintf("(from PAYMENT @p (where (in id %s) (blank status) (in person (household @viewer))))", strings.Join(quoted, " ")))
 	if err != nil {
 		return nil, err
 	}

@@ -173,7 +173,7 @@ func TestOnlySuperAdminsKeepTheBirthdaysAdmins(t *testing.T) {
 
 func TestBirthdaysAdminsKeepTheNewsletterIssues(t *testing.T) {
 	_, write := birthdaySample(t)
-	issue := Edit{Insert: "GROUP", Row: map[string]any{"kind": "group", "parent": "grp00000000710", "name": "Helios Weekly Newsletter", "status": "open", "added_by": staff, "listed": false, "visible_to": "grp00000000004", "posting": "members", "replying": "members", "start": "2026-12-11", "all_day": true}}
+	issue := Edit{Insert: "GROUP", Row: map[string]any{"kind": "group", "parent": "grp00000000710", "name": "Helios Weekly Newsletter", "status": "open", "added_by": staff, "listed": false, "visible_to": "grp00000000004", "posting": "members", "replying": "members", "start": "2026-12-11"}}
 	if _, err := write(parent, issue); err == nil {
 		t.Error("someone on the team who is not an admin added a newsletter issue")
 	}

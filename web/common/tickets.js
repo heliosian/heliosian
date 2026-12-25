@@ -5,8 +5,6 @@ import {lookWords} from '/themes.js';
 import {personQuestions, questionField, replyKey} from '/questionfields.js';
 import {addonRow, agesFit, likelyTicket, centsOf, money, dollars, amountOk, ticketLabel} from '/addons.js';
 
-const household = '(or (= person @viewer) (in person (household @viewer)))';
-
 export function sellable(row) {
   return {id: row.id, kind: row.kind, name: row.name, cents: centsOf(row.price) || 0, suggested: row.pricing === 'suggested', ages: row.ages || '', about: row.description || '', most: Number(row.per_person) || 0, anyAmount: row.kind === 'item' && (row.pricing === 'suggested' || !row.price)};
 }
@@ -16,12 +14,12 @@ export async function loadSales(inv) {
   const sold = `(select GROUP.id (= parent ${id}) (in kind "ticket" "item"))`;
   const a = await queries({
     sold: `(from GROUP (where (= parent ${id}) (in kind "ticket" "item")) (order order asc) (columns kind name price pricing ages description per_person status sales_closed))`,
-    people: `(from PERSON (where (or (= id @viewer) (in id (household @viewer)))) (order name_sort asc) (columns name_show child))`,
-    students: `(from PERSON (where (or (= id @viewer) (in id (household @viewer))) (student id)) (columns name_show))`,
+    people: `(from PERSON (where (in id (household @viewer))) (order name_sort asc) (columns name_show child))`,
+    students: `(from PERSON (where (in id (household @viewer)) (student id)) (columns name_show))`,
     me: '(from PERSON (where (= id @viewer)) (columns name_show))',
-    held: `(from MEMBER (where (in group ${sold}) (= member "yes") (or ${household} (= guest_of @viewer))) (include person) (columns group person guest_of))`,
+    held: `(from MEMBER (where (in group ${sold}) (= member "yes") (or (in person (household @viewer)) (= guest_of @viewer))) (include person) (columns group person guest_of))`,
     guests: `(from MEMBER (where (= group ${id}) (= member "yes") (= guest_of @viewer) (in person (select MEMBER.person (= group ${JSON.stringify(inv.rsvpYes)})))) (include person) (columns person))`,
-    paid: `(from PAYMENT (where (in group ${sold}) (or (= person @viewer) (in person (household @viewer)))) (columns group person for amount added status stripe_invoice))`,
+    paid: `(from PAYMENT (where (in group ${sold}) (in person (household @viewer))) (columns group person for amount added status stripe_invoice))`,
     declined: `(from MEMBER (where (= group ${JSON.stringify(inv.rsvpNo)}) (= member "yes")) (columns person added))`,
     event: `(from GROUP (where (= id ${id})) (columns sales_closed))`,
   });

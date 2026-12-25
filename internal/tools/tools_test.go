@@ -215,7 +215,7 @@ func TestADayIsOnePlanPerClassroom(t *testing.T) {
 	day := func(name string) []db.Edit {
 		return []db.Edit{
 			{Insert: "GROUP", As: "t", Row: map[string]any{"kind": "category", "name": name, "status": "open", "visible_to": "grp00000000004", "posting": "none", "replying": "none"}},
-			{Insert: "GROUP", As: "d", Row: map[string]any{"kind": "day", "parent": "@t", "name": name, "start": "2026-09-28", "all_day": "Yes", "status": "open", "visible_to": "grp00000000004", "members_visible_to": "grp00000000004", "posting": "none", "replying": "none"}},
+			{Insert: "GROUP", As: "d", Row: map[string]any{"kind": "day", "parent": "@t", "name": name, "start": "2026-09-28", "status": "open", "visible_to": "grp00000000004", "members_visible_to": "grp00000000004", "posting": "none", "replying": "none"}},
 		}
 	}
 	plans := func() []schoolDay {

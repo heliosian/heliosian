@@ -13,9 +13,9 @@ export async function viewerAlerts() {
   const a = await queries({
     staleMe: `(from PERSON (where (= id @viewer)) (columns ${personColumns} address_consent phone_consent vc_address_visibility vc_phone_visibility))`,
     staleHousehold: `(from PERSON (where (in id (household @viewer))) (columns ${personColumns}))`,
-    ...roleQueries('(or (= person @viewer) (in person (household @viewer)))'),
+    ...roleQueries('(in person (household @viewer))'),
     staleFamily: '(from MEMBER (where (= person @viewer) (= member "yes") (= group.kind "family")) (columns group))',
-    stalePhotos: '(from PHOTO (where ready (or (= person @viewer) (in person (household @viewer)) (in group (select MEMBER.group (= person @viewer) (= group.kind "family"))))) (columns person group))',
+    stalePhotos: '(from PHOTO (where ready (or (in person (household @viewer)) (in group (select MEMBER.group (= person @viewer) (= group.kind "family"))))) (columns person group))',
     staleYears: '(from SETTING (where (= app "platform") (in key "Photo Stale Years" "Facts Stale Years")) (columns key value))',
   });
   const me = rowsOf(a.staleMe, 'PERSON')[0];
@@ -28,7 +28,7 @@ export async function viewerAlerts() {
   const family = (rowsOf(a.staleFamily, 'MEMBER')[0] || {}).group || '';
   const stale = [];
   if (!roles.staff.has(me.id) || roles.parents.has(me.id)) {
-    for (const p of [me, ...rowsOf(a.staleHousehold, 'PERSON')]) {
+    for (const p of rowsOf(a.staleHousehold, 'PERSON')) {
       if (!roles.students.has(p.id)) {
         continue;
       }

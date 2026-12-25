@@ -523,6 +523,10 @@ func personGenerated(row store.Row, _ func(id string) store.Row, origin func(app
 
 func groupGenerated(row store.Row, _ func(id string) store.Row, origin func(app string) string) {
 	groupLinks(row, origin)
+	row["all_day"] = ""
+	if row["start"] != "" {
+		row["all_day"] = cells.YesNoCell(len(row["start"]) == len(time.DateOnly))
+	}
 	if row["kind"] != "family" {
 		row["address"] = overrideOr(row, "address")
 		row["phone"] = overrideOr(row, "phone")

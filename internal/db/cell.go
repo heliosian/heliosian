@@ -23,7 +23,7 @@ func (c Column) Check(raw string) error {
 		return fmt.Errorf("%s is generated, never stored", c.Name)
 	}
 	blank := strings.TrimSpace(raw) == ""
-	if c.Kind == Enum || c.Kind == Bool {
+	if slices.Contains([]Kind{Enum, Bool, Date, Moment}, c.Kind) {
 		blank = raw == ""
 	}
 	if blank {
@@ -78,12 +78,12 @@ func (c Column) check(raw string) error {
 		_, err := strconv.ParseFloat(v, 64)
 		return err
 	case Date:
-		if _, err := time.Parse(time.DateOnly, v); err != nil {
+		if _, err := time.Parse(time.DateOnly, raw); err != nil {
 			return fmt.Errorf("%q is not a date like 2026-09-24", raw)
 		}
 		return nil
 	case Moment:
-		_, err := cells.When(v)
+		_, err := cells.When(raw)
 		return err
 	case Blob:
 		if v != raw {
