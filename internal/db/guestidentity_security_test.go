@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -28,7 +29,7 @@ func TestMembersCannotAddAddressesToExistingGuests(t *testing.T) {
 			body := fmt.Sprintf(`{"batch":[{"insert":"PERSON_EMAIL","row":{"person":%q,"address":"intruder@example.net","source":%q,"primary":false}}]}`, guest, source)
 			rec := send(t, s, http.MethodPost, "application/json", "rowan.ashdown@example.org", body)
 			want := http.StatusForbidden
-			if source != "guest" {
+			if strings.TrimSpace(source) != "guest" {
 				want = http.StatusBadRequest
 			}
 			if rec.Code != want {
@@ -86,7 +87,7 @@ func TestGuestEmailSourceSpellingsNeverAdmitDirectorySignIn(t *testing.T) {
 			s := sample(t)
 			body := fmt.Sprintf(`{"batch":[{"insert":"PERSON","as":"guest","row":{"source":"guest","name_long_override":"Pat Coach"}},{"insert":"PERSON_EMAIL","row":{"person":"@guest","address":"coach@heliosschool.org","source":%q,"primary":true}}]}`, source)
 			rec := send(t, s, http.MethodPost, "application/json", "rowan.ashdown@example.org", body)
-			if source != "guest" {
+			if strings.TrimSpace(source) != "guest" {
 				if rec.Code != http.StatusBadRequest || s.Model().personAt("coach@heliosschool.org") != "" {
 					t.Fatalf("a guest address spelled %q got %d: %s", source, rec.Code, rec.Body)
 				}

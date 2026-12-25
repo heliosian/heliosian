@@ -25,6 +25,13 @@ func Caught(read func() error) (err error) {
 	return read()
 }
 
+func Alone(do func()) {
+	_ = Caught(func() error {
+		do()
+		return nil
+	})
+}
+
 func Read[T any](from func() (T, error)) (out T, err error) {
 	err = Caught(func() (err error) {
 		out, err = from()

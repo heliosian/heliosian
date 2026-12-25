@@ -27,9 +27,12 @@ Last verified: bff8f634
   `web/common/rows.css` hides the words of buttons in `.row-actions` on phones, leaving their icons, and these two have no icon (`askBand` in `web/birthday/pages/staff.js`). Either keep their words there, or give them icons.
   Source: [Audit of a728995: Consistency Audit](byre-app://task/tsk20ek2hsfqVS?server=https://byre-iso.tailcecab.ts.net)
 - Refuse to leave Staff Birthdays without a setting its mail needs
-  Refuse a write or a sheet load that leaves Staff Birthdays without its Year Start, Request Lead Days or Due By Lead Days setting. Deleting one of those `SETTING` rows, or renaming its key, is still accepted from a super admin or a direct sheet edit, and the birthday mailer still crashes on it, which ends the server behind every app. Found by reading the code.
+  Refuse a write or a sheet load that leaves Staff Birthdays without its Year Start, Request Lead Days or Due By Lead Days setting. Deleting one of those `SETTING` rows, or renaming its key, is still accepted from a super admin or a direct sheet edit, and then no birthday mail goes out: the mailer panics on every pass, which is caught and logged. Opening Staff Birthdays fails too. Found by reading the code.
   `checkBirthdaySettings` in `internal/db/birthdays.go` already refuses a value the server can't read, on a write and on a load, but only looks at the rows that are there. `birthdayRows` and `birthdayYearOf` panic when one is missing.
   Source: [Security audit 41e14fe](byre-app://task/tskkkKXiKKiAta?server=https://byre-iso.tailcecab.ts.net)
+- Make each birthday email fail on its own
+  A panic while writing one birthday email stops the round before the emails already sent are recorded, so every later round (at least every five minutes) sends those again. With a failure forced on the fourth email, three rounds sent the first three people three copies each. Nothing known triggers it today, and only the server log would show it. Isolate each birthday email the way each invitation already is.
+  Source: [Security audit 0001458](byre-app://task/tske8InkAsNsHz?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios When
 - Stop Edit Event discarding classroom and category changes on school events

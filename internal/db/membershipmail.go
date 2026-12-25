@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"heliosian/internal/mail"
+	"heliosian/internal/parallel"
 	"heliosian/internal/store"
 )
 
@@ -88,7 +89,7 @@ func (mm *MembershipMailer) run() {
 			for _, change := range placeChanges(d.change, d.env) {
 				party, waiting, ok := mm.s.Model().partyOf(change)
 				if !ok {
-					mm.mail(ctx, change)
+					parallel.Alone(func() { mm.mail(ctx, change) })
 					continue
 				}
 				key := partyWrite{write: d.write, party: party, what: change.what, waiting: waiting}
@@ -99,7 +100,7 @@ func (mm *MembershipMailer) run() {
 			}
 		}
 		for _, key := range order {
-			mm.partyMail(ctx, key, parties[key])
+			parallel.Alone(func() { mm.partyMail(ctx, key, parties[key]) })
 		}
 	}
 }

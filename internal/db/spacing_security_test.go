@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestAddingASpaceNeedsLeaveToChangeTheCell(t *testing.T) {
+func TestAddingASpaceChangesNoCell(t *testing.T) {
 	s := sample(t)
 	household := []string{student, parent}
 	for i := range Tables {
@@ -25,23 +25,34 @@ func TestAddingASpaceNeedsLeaveToChangeTheCell(t *testing.T) {
 			if c.Generated || c.Kind == ID {
 				continue
 			}
-			if _, err := writeAs(s, student, Edit{Set: row["id"], Cells: map[string]any{c.Name: row[c.Name] + " "}}); err == nil {
-				t.Errorf("a student added a space to %s.%s of %s, %q", table.Name, c.Name, row["id"], row[c.Name])
+			was := mustCell(t, s, row["id"], c.Name)
+			_, err := writeAs(s, student, Edit{Set: row["id"], Cells: map[string]any{c.Name: was + " "}})
+			if now := mustCell(t, s, row["id"], c.Name); now != was {
+				t.Errorf("a student made %s.%s of %s %q, from %q", table.Name, c.Name, row["id"], now, was)
+			}
+			if _, err2 := writeAs(s, student, Edit{Set: row["id"], Cells: map[string]any{c.Name: was}}); (err == nil) != (err2 == nil) {
+				t.Errorf("%s.%s of %s is answered %v with a space and %v without", table.Name, c.Name, row["id"], err, err2)
+			}
+			if was == "" {
+				continue
+			}
+			if _, err := writeAs(s, student, Edit{Set: row["id"], Cells: map[string]any{c.Name: " "}}); err == nil {
+				t.Errorf("a student blanked %s.%s of %s, %q, with a space", table.Name, c.Name, row["id"], was)
 			}
 		}
 	}
-	if _, err := writeAs(s, student, Edit{Set: parent, Cells: map[string]any{"facts": "Likes tea. "}}); err != nil {
+	if _, err := writeAs(s, student, Edit{Set: parent, Cells: map[string]any{"facts": "Likes tea. "}}); err != nil || mustCell(t, s, parent, "facts") != "Likes tea." {
 		t.Errorf("a student can't write their parent's about-me words with a space at the end: %v", err)
 	}
 }
 
-func TestAGuestIsAddedWithNothingButANameEvenASpace(t *testing.T) {
+func TestAGuestIsAddedWithNothingButAName(t *testing.T) {
 	s := sample(t)
 	if _, err := writeAs(s, parent, Edit{Insert: "PERSON", Row: map[string]any{"source": "guest", "name_long_override": "Pat Doe"}}); err != nil {
 		t.Fatalf("a host can't add a guest: %v", err)
 	}
-	if _, err := writeAs(s, parent, Edit{Insert: "PERSON", Row: map[string]any{"source": "guest", "name_long_override": "Pat Doe", "job_title_override": " "}}); !forbidden(err) {
-		t.Errorf("a guest was added with a space for a job title: %v", err)
+	if _, err := writeAs(s, parent, Edit{Insert: "PERSON", Row: map[string]any{"source": "guest", "name_long_override": "Pat Doe", "job_title_override": "Head"}}); !forbidden(err) {
+		t.Errorf("a guest was added with a job title: %v", err)
 	}
 }
 
@@ -58,8 +69,8 @@ func TestABirthdaySettingTheServerCantReadIsRefused(t *testing.T) {
 		return err
 	}
 	for _, c := range []struct{ id, value string }{
-		{yearStart, "14-08"}, {yearStart, "08-14 "}, {yearStart, ""}, {yearStart, "August 14"},
-		{askLead, "soon"}, {askLead, "8 "}, {askLead, ""}, {dueLead, "1.5"},
+		{yearStart, "14-08"}, {yearStart, ""}, {yearStart, "August 14"},
+		{askLead, "soon"}, {askLead, ""}, {dueLead, "1.5"},
 	} {
 		if err := set(c.id, c.value); err == nil {
 			t.Errorf("a Birthdays admin set %s to %q", c.id, c.value)

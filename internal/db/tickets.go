@@ -14,6 +14,7 @@ import (
 	"heliosian/internal/access"
 	"heliosian/internal/cells"
 	"heliosian/internal/mail"
+	"heliosian/internal/parallel"
 	"heliosian/internal/store"
 )
 
@@ -814,7 +815,7 @@ func (iv *Invitations) sell(ctx context.Context, event, buyer string, order tick
 	}
 	m := iv.s.Model()
 	g, _ := m.Table("GROUP").Get(event)
-	go iv.ticketsLetter(context.WithoutCancel(ctx), m, g, buyer, payments, now)
+	go parallel.Alone(func() { iv.ticketsLetter(context.WithoutCancel(ctx), m, g, buyer, payments, now) })
 	slog.InfoContext(ctx, "tickets: sold", "event", event, "tickets", bought.Tickets, "payments", len(payments))
 	return bought, nil
 }

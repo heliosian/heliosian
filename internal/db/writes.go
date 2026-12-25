@@ -90,6 +90,8 @@ func cellsOf(t *Table, values map[string]any, where string, names map[string]str
 		if err != nil {
 			return nil, access.Invalid("%s: %s: %v", where, column, err)
 		}
+		// A load reads every cell trimmed, so one kept as it was typed would change at the next refresh.
+		text = strings.TrimSpace(text)
 		if c.Kind == Ref {
 			if text, err = resolve(text, names); err != nil {
 				return nil, access.Invalid("%s: %s: %v", where, column, err)

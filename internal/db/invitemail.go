@@ -16,6 +16,7 @@ import (
 
 	"heliosian/internal/cells"
 	"heliosian/internal/mail"
+	"heliosian/internal/parallel"
 	"heliosian/internal/store"
 )
 
@@ -73,9 +74,9 @@ func (iv *Invitations) run() {
 				continue
 			}
 			for _, d := range changes {
-				iv.react(ctx, d)
+				parallel.Alone(func() { iv.react(ctx, d) })
 			}
-			iv.tellSales(ctx, changes)
+			parallel.Alone(func() { iv.tellSales(ctx, changes) })
 			iv.pass(ctx)
 		case <-iv.kick:
 			if iv.started.Load() {
@@ -86,11 +87,11 @@ func (iv *Invitations) run() {
 }
 
 func (iv *Invitations) pass(ctx context.Context) {
-	iv.fillAnswerGroups(ctx)
-	iv.dropDeclined(ctx)
-	iv.closeStopped(ctx)
-	iv.autoMail(ctx, time.Now())
-	iv.sendQueued(ctx)
+	parallel.Alone(func() { iv.fillAnswerGroups(ctx) })
+	parallel.Alone(func() { iv.dropDeclined(ctx) })
+	parallel.Alone(func() { iv.closeStopped(ctx) })
+	parallel.Alone(func() { iv.autoMail(ctx, time.Now()) })
+	parallel.Alone(func() { iv.sendQueued(ctx) })
 }
 
 func (iv *Invitations) giveAnswerGroups(ctx context.Context, group string) error {
@@ -165,7 +166,7 @@ func (iv *Invitations) sendQueued(ctx context.Context) {
 				continue
 			default:
 				var err error
-				cells, err = iv.sendCopy(ctx, current, g, msg, r)
+				cells, err = parallel.Read(func() (map[string]any, error) { return iv.sendCopy(ctx, current, g, msg, r) })
 				if err != nil {
 					slog.ErrorContext(ctx, "invitations: send failed", "recipient", r["id"], "group", g["id"], "kind", msg["kind"], "error", err)
 					continue

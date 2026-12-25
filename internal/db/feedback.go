@@ -20,6 +20,7 @@ import (
 	"heliosian/internal/feedback"
 	"heliosian/internal/hosts"
 	"heliosian/internal/mail"
+	"heliosian/internal/parallel"
 	"heliosian/internal/ratelimit"
 	"heliosian/internal/serve"
 	"heliosian/internal/store"
@@ -145,7 +146,7 @@ func (f *Feedback) file(w http.ResponseWriter, r *http.Request, app, appName str
 	}
 	id := done.id("@report")
 	slog.InfoContext(r.Context(), "feedback: saved", "id", id, "kind", in.Kind, "summary", summary, "screenshot", len(shot.content))
-	go f.finish(id, appName, actor.Email, shot)
+	go parallel.Alone(func() { f.finish(id, appName, actor.Email, shot) })
 	w.WriteHeader(http.StatusNoContent)
 }
 

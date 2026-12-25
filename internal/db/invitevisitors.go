@@ -11,6 +11,7 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
+	"heliosian/internal/parallel"
 	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
@@ -125,7 +126,7 @@ func (iv *Invitations) give(ctx context.Context, key, address, name string, pick
 	}
 	m := iv.s.Model()
 	g, _ := m.Table("GROUP").Get(event)
-	go iv.ticketsLetter(context.WithoutCancel(ctx), m, g, buyer, payments, now)
+	go parallel.Alone(func() { iv.ticketsLetter(context.WithoutCancel(ctx), m, g, buyer, payments, now) })
 	return ticketsBought{Pay: PayPath(iv.config.PayKey, payments)}, nil
 }
 
@@ -452,7 +453,7 @@ func (iv *Invitations) visitorAnswer(ctx context.Context, key, address string, a
 	if !retry {
 		m := iv.s.Model()
 		g, _ := m.Table("GROUP").Get(event)
-		go iv.ticketsLetter(context.WithoutCancel(ctx), m, g, buyer, payments, now)
+		go parallel.Alone(func() { iv.ticketsLetter(context.WithoutCancel(ctx), m, g, buyer, payments, now) })
 	}
 	return bought, nil
 }

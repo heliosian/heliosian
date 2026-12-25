@@ -16,6 +16,7 @@ import (
 
 	"heliosian/internal/data"
 	"heliosian/internal/mail"
+	"heliosian/internal/parallel"
 	"heliosian/internal/store"
 )
 
@@ -66,7 +67,7 @@ func (bm *BirthdayMailer) run() {
 		case <-bm.kick:
 		}
 		if bm.started.Load() {
-			bm.pass(context.Background(), time.Now().In(School))
+			parallel.Alone(func() { bm.pass(context.Background(), time.Now().In(School)) })
 		}
 	}
 }
