@@ -71,10 +71,6 @@ Last verified: bff8f634
 # Helios Gather
 - Try a real Google Photos pick on the live Gather
   After deploy, try one real Choose from Google Photos pick on the live Gather and confirm the copies land (the Google Cloud setup is already done).
-- Keep Preview and Edit under the theme editor
-  Gather: the page's floating Preview and Edit buttons show on top of the theme editor window.
-- Stop Preview and Edit covering titles on phones
-  On a phone, Gather's Preview and Edit buttons overlap the page title (for example on Manage list).
 - Make Hide hosts hide names on Gather invitations
   Hide hosts says "Only the hosts see who hosts this event now", but when an invitation has no "Hosted by" words, its public page, link preview and mail still name the hosts.
   The server can't tell hidden from never set: Hide hosts blanks the managers group's `visible_to`, and `createInvite` (`web/gather/state.js`) leaves it blank on every new invitation.
@@ -91,6 +87,9 @@ Last verified: bff8f634
   An outside guest's link (`/open/ext/{token}`) can send endless answer emails to hosts who turned on answer notices, with the guest's own words in the subject, because a guest they bring can be given any name. On the sample data, a guest named with an insult and a web address had their answer flipped 20 times, and the host got 20 emails with that name in the subject. `tellHosts` in `internal/db/invitemail.go` sends one for every answer.
   A plain hourly limit isn't the fix, because it hides real cancellations: at 5 an hour, a party of five that answers yes and then no within the hour sends the host five Yes emails and never says they cancelled. Whatever bounds the mail has to leave the host with each person's latest answer.
   Source: [Audit of 80e1a3b: Security Audit](byre-app://task/tskvHjRFbQrRTc?server=https://byre-iso.tailcecab.ts.net)
+- Keep Preview off the Notes from guests title in narrow windows
+  Gather: between 901 and about 961 px wide, the Preview button touches the end of the Notes from guests title.
+  Source: [Keep Preview and Edit under the theme editor](byre-app://task/tskbuDJ1oRB5QE?server=https://byre-biggie-davis.tailcecab.ts.net)
 
 # Helios Celebrate
 - Test the Celebrate-hosted guest page
