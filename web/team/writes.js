@@ -95,17 +95,7 @@ export function activityCells(fields, node, edits) {
 }
 
 function hideEdits(node, open) {
-  const edits = [];
-  for (const n of treeOf(node)) {
-    edits.push({set: n.id, cells: {visible_to: visibility(open)}});
-    if (n.row.chair_offers) {
-      edits.push({set: n.row.chair_offers, cells: {visible_to: visibility(open)}});
-    }
-    if (n.row.leads) {
-      edits.push({set: n.row.leads, cells: {visible_to: visibility(open), members_visible_to: visibility(open)}});
-    }
-  }
-  return edits;
+  return treeOf(node).map(n => ({set: n.id, cells: {visible_to: visibility(open)}}));
 }
 
 export async function saveActivity(fields) {
@@ -175,10 +165,7 @@ function leadEdits(node, person) {
     return [{insert: 'MEMBER', row: {group: node.row.leads, person, member: 'yes', added_by: me().id}}];
   }
   return [
-    {insert: 'GROUP', as: 'leads', row: {
-      kind: 'group', parent: node.id, status: 'open', visible_to: node.row.visible_to || '',
-      members_visible_to: node.row.visible_to || '', posting: 'none', replying: 'none', added_by: me().id,
-    }},
+    {insert: 'GROUP', as: 'leads', row: {kind: 'group', parent: node.id, status: 'open', posting: 'none', replying: 'none', added_by: me().id}},
     {set: node.id, cells: {leads: '@leads'}},
     {insert: 'MEMBER', row: {group: '@leads', person, member: 'yes', added_by: me().id}},
   ];

@@ -77,6 +77,10 @@ Last verified: bff8f634
   Celebrate and HCA-Team show an approved party or activity that was later cancelled as Open: `statusOf` in `web/celebrate/state.js` and `web/team/state.js` has no word for cancelled. The server also still accepts a free sign-up to a cancelled party (`joins` in `internal/db/policy.go` doesn't look at `status`), which reproduces on the sample data.
   Mark it Cancelled in both apps, and refuse new sign-ups and ticket purchases for it.
   Source: [Audit of e2364d5: Security Audit](byre-app://task/tskbG55vmEa6vR?server=https://byre-iso.tailcecab.ts.net)
+- Let Celebrate admins delete a party someone has answered
+  Deleting a party with no tickets or waitlist but with a Yes or No on its invitation fails with "MEMBER …: group … names no row". `deleteEdits` in `web/celebrate/edit.js` deletes the answer groups without the answers in them; HCA-Team's `deleteActivity` deletes both. Reproduced on the sample data.
+  Either delete the answers too, or say plainly why it can't be deleted.
+  Source: [Audit of c26b93b: Simplicity Audit](byre-app://task/tskcCfwbI1h4bT?server=https://byre-iso.tailcecab.ts.net)
 
 # HCA-Team
 - Darken HCA-Team's no-picture tiles in dark mode
@@ -107,5 +111,16 @@ Last verified: bff8f634
   A Heliosian admin can add a rule to a front-page audience group that names any group by its ID, such as a private event, and then read who is in it (`insert RULE` under Home admins in `internal/db/policy.go`). It reproduces on the sample data. It needs a Heliosian admin who knows the ID.
   Loop's rules already ask that the author sees the members of each group a rule names. Ask the same here, still allowing the plain and admins groups a Heliosian admin may read, and cover `target`, `within` and `under`.
   Source: [Audit of e2364d5: Security Audit](byre-app://task/tskbG55vmEa6vR?server=https://byre-iso.tailcecab.ts.net)
+- Bring old helper groups in step in production
+  Needs Ian's explicit go, since it writes production data. These rows stay as they are until the activity's or party's own setting is changed. Check each one again first.
+  Shown to more people than it should be: CAFE Halcons's Going (`grpsIrNHDzxtnU`) is seen by everyone though the activity is hidden.
+  Shown to fewer than its guest list setting says: CAFE Jayvens's Going and Not Going (`grpfH9D6S39R1J`, `grpwtBnkE7SSx6`) and International Night's Going (`grpklJBXBgH4FZ`). Changing these shows who is coming to more people, so ask about them separately.
+  Already hidden, with a leftover members setting: the waitlists of Chowpatty Pool Party and First Lego League and Beyond (`grpGPq8KvSPrKa`, `grpm9Q3xz929iG`).
+  Source: [Audit of c26b93b: Simplicity Audit](byre-app://task/tskcCfwbI1h4bT?server=https://byre-iso.tailcecab.ts.net)
+- Stop deleted parties and activities leaving their managers groups behind
+  Deleting a party leaves its "<name> Managers" group, which then shows in its hosts' Helios Who? sidebar. Reproduced on the sample data.
+  Nothing records whether a managers group was made for that one thing or is an existing team, so the server can't safely delete it. Decide how to record that first, or have the page ask when something is deleted.
+  Seven groups in production no longer manage anything. Whether to delete them is Ian's call: Carnival (`grpvnFa5BGxxdZ`), Turkey (`grpTtmhyPaorvW`), Run a Booth (`grpsUhuWRdn5jK`), Lower School Activities (`grpjoVRVaPsjtg`), Italy (`grpxDLA24Ii8cN`), Helios Spin Class (`grpxZA0nuwzRq6`) and Make Cocoa (`grp0yCT9q5mtSz`).
+  Source: [Audit of c26b93b: Simplicity Audit](byre-app://task/tskcCfwbI1h4bT?server=https://byre-iso.tailcecab.ts.net)
 
 # Issues

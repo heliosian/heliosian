@@ -412,3 +412,49 @@ func TestAGroupServingAnotherIsNamedForIt(t *testing.T) {
 		named(ids[2], "The Rooks")
 	}
 }
+
+func TestServingGroupsFollowTheGroupTheyServe(t *testing.T) {
+	const everyone, adults = "grp00000000004", "grp00000000002"
+	for _, serving := range servingGroups {
+		if serving.follows == nil {
+			continue
+		}
+		for _, kind := range hideKinds {
+			t.Run(kind+" "+serving.column, func(t *testing.T) {
+				s := sample(t)
+				ids := apply(t, s, []Edit{
+					{Insert: "GROUP", As: "served", Row: map[string]any{"kind": kind, "name": "Chess", "status": "open", "visible_to": everyone, "members_visible_to": everyone, "eligible": adults, "maybe": true}},
+					{Insert: "GROUP", As: "serving", Row: map[string]any{"kind": "group", "parent": "@served", "status": "open"}},
+					{Set: "@served", Cells: map[string]any{serving.column: "@serving"}},
+				})
+				follows := func(when string) {
+					t.Helper()
+					groups := s.Model().Table("GROUP")
+					served, _ := groups.Get(ids[0])
+					g, _ := groups.Get(ids[1])
+					for column, from := range serving.follows {
+						if g[column] != served[from] {
+							t.Errorf("%s, its %s is %q, not the %s of the group it serves, %q", when, column, g[column], from, served[from])
+						}
+					}
+				}
+				follows("once named")
+				apply(t, s, []Edit{{Set: ids[0], Cells: map[string]any{"visible_to": "", "members_visible_to": "", "eligible": ""}}})
+				follows("once the group is hidden")
+				apply(t, s, []Edit{{Set: ids[0], Cells: map[string]any{"visible_to": everyone}}})
+				follows("once the group is shown again")
+				own := map[string]any{}
+				for column := range serving.follows {
+					own[column] = adults
+				}
+				apply(t, s, []Edit{{Set: ids[1], Cells: own}, {Set: ids[0], Cells: map[string]any{"name": "Go"}}})
+				g, _ := s.Model().Table("GROUP").Get(ids[1])
+				for column := range own {
+					if g[column] != adults {
+						t.Errorf("renaming the group it serves set its %s to %q", column, g[column])
+					}
+				}
+			})
+		}
+	}
+}

@@ -70,6 +70,7 @@ func TestHidingIsJoiningForOneselfAlone(t *testing.T) {
 		t.Errorf("someone can't show again what they hid: %v", err)
 	}
 
+	apply(t, s, []Edit{{Set: hidden["id"], Cells: map[string]any{"name": "Old Decor Hidden"}}})
 	if _, err := write(parent, Edit{Delete: decor["id"]}); err != nil {
 		t.Fatalf("a chair can't delete an empty role someone hid: %v", err)
 	}

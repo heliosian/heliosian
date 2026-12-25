@@ -503,17 +503,22 @@ func (r *membershipResolver) selectRule(group string, rule store.Row) map[string
 	return picked
 }
 
-var servingGroups = []struct{ column, suffix string }{
-	{"managed_by", " Managers"},
-	{"waitlist", " Waitlist"},
-	{"rsvp_yes", " Going"},
-	{"rsvp_no", " Not Going"},
-	{"rsvp_maybe", " Maybe"},
-	{"unsubscribed", " Unsubscribed"},
-	{"chair_offers", " Co-Chair Offers"},
-	{"leads", " Leads"},
-	{"audience", " Audience"},
-	{"hidden_for", " Hidden"},
+var answersFollow = map[string]string{"visible_to": "visible_to", "members_visible_to": "members_visible_to"}
+
+var servingGroups = []struct {
+	column, suffix string
+	follows        map[string]string
+}{
+	{"managed_by", " Managers", nil},
+	{"waitlist", " Waitlist", map[string]string{"visible_to": "visible_to", "members_visible_to": "visible_to", "eligible": "eligible"}},
+	{"rsvp_yes", " Going", answersFollow},
+	{"rsvp_no", " Not Going", answersFollow},
+	{"rsvp_maybe", " Maybe", answersFollow},
+	{"unsubscribed", " Unsubscribed", nil},
+	{"chair_offers", " Co-Chair Offers", map[string]string{"visible_to": "visible_to"}},
+	{"leads", " Leads", map[string]string{"visible_to": "visible_to", "members_visible_to": "visible_to"}},
+	{"audience", " Audience", nil},
+	{"hidden_for", " Hidden", nil},
 }
 
 var servingColumns = func() []string {

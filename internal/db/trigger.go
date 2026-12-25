@@ -29,11 +29,11 @@ var stagedTriggers = []stagedTrigger{
 	{table: "PERSON", fire: madeNotMade},
 	{table: "GROUP", fire: madeNotMade},
 	{table: "GROUP", fire: servingNames},
+	{table: "GROUP", fire: servingFollows},
 	{table: "GROUP", fire: celebrationFromInvitation},
 	{table: "GROUP", fire: groupSlugMoved},
 	{table: "GROUP", fire: hiddenFor},
 	{table: "GROUP", fire: answerGroups},
-	{table: "GROUP", fire: answerSharing},
 	{table: "GROUP", fire: hiddenGone},
 	{table: "GROUP", fire: designChecked},
 	{table: "INVITE_PAGE", fire: madeNotMade},
@@ -255,6 +255,30 @@ func servingNames(m *Model, c Change) ([]Edit, error) {
 	return writes, nil
 }
 
+func servingFollows(m *Model, c Change) ([]Edit, error) {
+	if c.New == nil {
+		return nil, nil
+	}
+	writes := []Edit{}
+	for _, s := range servingGroups {
+		g, ok := m.Table("GROUP").Get(c.New[s.column])
+		if !ok {
+			continue
+		}
+		attached := c.Old[s.column] != g["id"]
+		cells := map[string]any{}
+		for column, from := range s.follows {
+			if (attached || c.Old[from] != c.New[from]) && g[column] != c.New[from] {
+				cells[column] = c.New[from]
+			}
+		}
+		if len(cells) > 0 {
+			writes = append(writes, Edit{Set: g["id"], Cells: cells})
+		}
+	}
+	return writes, nil
+}
+
 func invitationCells(event store.Row) map[string]string {
 	place := event["place"]
 	if place == "" {
@@ -336,29 +360,12 @@ func answerGroupEdits(g store.Row) []Edit {
 		writes = append(writes,
 			Edit{Insert: "GROUP", As: answer.column, Row: map[string]any{
 				"kind": "group", "parent": g["id"], "status": "open", "listed": true,
-				"visible_to": g["visible_to"], "members_visible_to": g["members_visible_to"], "posting": "none", "replying": "none",
+				"posting": "none", "replying": "none",
 			}},
 			Edit{Set: g["id"], Cells: map[string]any{answer.column: "@" + answer.column}},
 		)
 	}
 	return writes
-}
-
-func answerSharing(m *Model, c Change) ([]Edit, error) {
-	if c.Old == nil || c.New == nil || c.New["kind"] != "event" {
-		return nil, nil
-	}
-	if c.Old["visible_to"] == c.New["visible_to"] && c.Old["members_visible_to"] == c.New["members_visible_to"] {
-		return nil, nil
-	}
-	writes := []Edit{}
-	for _, a := range answerColumns {
-		if c.New[a.column] == "" {
-			continue
-		}
-		writes = append(writes, Edit{Set: c.New[a.column], Cells: map[string]any{"visible_to": c.New["visible_to"], "members_visible_to": c.New["members_visible_to"]}})
-	}
-	return writes, nil
 }
 
 func hiddenGone(m *Model, c Change) ([]Edit, error) {

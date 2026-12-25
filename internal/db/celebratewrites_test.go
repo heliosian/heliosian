@@ -195,8 +195,8 @@ func TestHostingAPartyWithItsWaitlistInOneWrite(t *testing.T) {
 		Edit{Set: "@m", Cells: map[string]any{"managed_by": "@m"}},
 		Edit{Insert: "MEMBER", Row: map[string]any{"group": "@m", "person": parent, "member": "yes"}},
 		Edit{Set: "@p", Cells: map[string]any{"managed_by": "@m"}},
-		Edit{Insert: "GROUP", As: "wl", Row: map[string]any{"kind": "group", "parent": "@p", "name": "Dumpling Night Waitlist", "status": "open", "listed": true, "added_by": parent, "visible_to": "grp00000000004", "members_visible_to": "grp00000000004"}},
-		Edit{Set: "@wl", Cells: map[string]any{"join": "direct", "eligible": "grp00000000001"}},
+		Edit{Insert: "GROUP", As: "wl", Row: map[string]any{"kind": "group", "parent": "@p", "status": "open", "listed": true, "added_by": parent}},
+		Edit{Set: "@wl", Cells: map[string]any{"join": "direct"}},
 		Edit{Set: "@p", Cells: map[string]any{"waitlist": "@wl"}},
 	)
 	if err != nil {
@@ -206,6 +206,13 @@ func TestHostingAPartyWithItsWaitlistInOneWrite(t *testing.T) {
 	if g, _ := s.Model().Table("GROUP").Get(party); g["waitlist"] != waitlist || g["status"] != "pending" || g["address_override"] != "1 Main St, Montara" {
 		t.Fatalf("the hosted party reads %v", g)
 	}
+	shared := func(visible, eligible string) {
+		t.Helper()
+		if g, _ := s.Model().Table("GROUP").Get(waitlist); g["visible_to"] != visible || g["members_visible_to"] != visible || g["eligible"] != eligible {
+			t.Fatalf("the party's waitlist reads %v, not seen by %q and for %q", g, visible, eligible)
+		}
+	}
+	shared("grp00000000004", "grp00000000001")
 	if _, err := write(parent,
 		Edit{Insert: "MEMBER", Row: map[string]any{"group": made[1], "person": staff, "member": "yes"}},
 		Edit{Set: party, Cells: map[string]any{"name": "Dumpling Time", "capacity": "10", "join": "none", "minimum": "4", "address_override": "2 Main St, Montara"}},
@@ -220,11 +227,11 @@ func TestHostingAPartyWithItsWaitlistInOneWrite(t *testing.T) {
 	}
 	if _, err := write(student,
 		Edit{Set: party, Cells: map[string]any{"status": "open"}},
-		Edit{Set: party, Cells: map[string]any{"visible_to": ""}},
-		Edit{Set: waitlist, Cells: map[string]any{"visible_to": "", "members_visible_to": ""}},
+		Edit{Set: party, Cells: map[string]any{"visible_to": "", "eligible": ""}},
 	); err != nil {
 		t.Fatalf("a Celebrate admin can't approve and hide a party: %v", err)
 	}
+	shared("", "")
 	if _, err := write(parent, Edit{Set: party, Cells: map[string]any{"waitlist": ""}}, Edit{Delete: waitlist}); err != nil {
 		t.Fatalf("a host can't turn off an empty waitlist: %v", err)
 	}

@@ -424,8 +424,10 @@ function guestWords(p) {
 
 let guestListId = 0;
 
-function guestFields(p, name, email) {
+function whoPick(p, {directory = true, onPick = () => {}, onChange = () => {}} = {}) {
   const words = guestWords(p);
+  const name = text('', {placeholder: 'Percy Jackson', maxLength: 120});
+  const email = text('', {type: 'email', placeholder: 'percy.jackson@gmail.com', maxLength: 200});
   const suggestions = el('datalist');
   suggestions.id = 'known-guests-' + ++guestListId;
   for (const g of state.model.guests) {
@@ -436,57 +438,82 @@ function guestFields(p, name, email) {
   name.setAttribute('list', suggestions.id);
   const named = field(words.label, name, words.example, true);
   named.append(suggestions);
-  return [
+  const guestPanel = el('div');
+  guestPanel.append(
     el('p', 'form-lead', words.lead),
     named,
     field('Email address', email, 'Optional - so the hosts can reach them, e.g., percy.jackson@gmail.com'),
-  ];
-}
-
-function openAddSomeone(p, editor, onAdd, opts = {}) {
-  const wrap = el('div', 'add-someone');
-  if (opts.lead) {
-    wrap.append(el('p', 'form-lead', opts.lead));
-  }
-  const guestPanel = el('div');
-  const name = text('', {placeholder: 'Percy Jackson', maxLength: 120, required: true});
-  const email = text('', {type: 'email', placeholder: 'percy.jackson@gmail.com', maxLength: 200});
-  guestPanel.append(...guestFields(p, name, email));
+  );
   const guest = () => {
-    const n = name.value.trim();
-    if (!n) {
+    if (!name.value.trim()) {
       name.focus();
       return null;
     }
-    const e = email.value.trim().toLowerCase();
-    if (e && !e.includes('@')) {
+    const address = email.value.trim().toLowerCase();
+    if (address && !address.includes('@')) {
       email.focus();
       return null;
     }
-    return {guest: true, name: n, email: e};
+    return {guest: true, name: name.value.trim(), email: address};
   };
-  let mode = editor ? 'directory' : 'guest';
-  let chosen = null;
-  let picker = null;
-  const submit = () => {
-    const who = mode === 'directory' ? chosen : guest();
-    if (!who) {
-      if (mode === 'directory') {
-        picker.input.focus();
+  const inputs = [name, email];
+  if (!directory) {
+    return {nodes: [guestPanel], guestPanel, inputs, value: guest};
+  }
+  const kinds = [...(p.adults ? ['an adult'] : []), ...(p.students ? ['a student'] : [])];
+  const picker = peoplePicker({
+    placeholder: kinds.length === 2 ? 'Search the directory…' : `Search for ${kinds.join(' or ')}…`,
+    allow: person => inAudience(p, person),
+    onPick: (address, person) => {
+      if (person) {
+        picker.set(person);
+      } else {
+        picker.input.value = address;
       }
-      return;
+      onChange(person);
+      onPick();
+    },
+  });
+  picker.input.addEventListener('input', () => onChange(null));
+  const fromDirectory = () => {
+    const person = picker.person;
+    if (person) {
+      return {id: person.id, name: person.name_show, email: emailOf(person), photoUrl: photoOf(person), title: wordsOf(person)};
     }
-    onAdd(who);
-    shut();
+    if (picker.value) {
+      return {guest: true, name: picker.value, email: picker.value};
+    }
+    picker.input.focus();
+    return null;
   };
-  if (opts.guestExtra) {
-    guestPanel.append(opts.guestExtra);
-  }
-  const addGuest = button('Add guest', 'plus', 'button', submit);
-  if (!opts.hold) {
-    guestPanel.append(addGuest);
-  }
-  for (const input of [name, email]) {
+  const directoryPanel = el('div');
+  directoryPanel.append(field('Who', picker.mount, `This party is for ${audienceWords(p)}.`));
+  guestPanel.hidden = true;
+  const which = segmented([{label: 'From the directory', value: 'directory'}, {label: 'Guest', value: 'guest'}], 'directory', v => {
+    directoryPanel.hidden = v !== 'directory';
+    guestPanel.hidden = v !== 'guest';
+    onChange(v === 'directory' ? picker.person : null);
+    (v === 'directory' ? picker.input : name).focus();
+  });
+  return {
+    nodes: [which.wrap, directoryPanel, guestPanel], guestPanel, inputs,
+    value: () => (which.value === 'directory' ? fromDirectory() : guest()),
+    missing: () => (which.value === 'directory' ? 'Pick someone from the directory.' : 'Give the guest a name.'),
+  };
+}
+
+function whoPopup(title, who, onAdd, ...more) {
+  const wrap = el('div', 'add-someone');
+  wrap.append(...who.nodes, ...more);
+  const {shut} = popup(title, wrap);
+  const submit = () => {
+    const picked = who.value();
+    if (picked) {
+      onAdd(picked);
+      shut();
+    }
+  };
+  for (const input of who.inputs) {
     input.addEventListener('keydown', ev => {
       if (ev.key === 'Enter') {
         ev.preventDefault();
@@ -494,118 +521,35 @@ function openAddSomeone(p, editor, onAdd, opts = {}) {
       }
     });
   }
+  return submit;
+}
 
-  let directoryPanel = null;
-  if (editor) {
-    const kinds = [];
-    if (p.adults) {
-      kinds.push('an adult');
-    }
-    if (p.students) {
-      kinds.push('a student');
-    }
-    const label = kinds.length === 2 ? 'Search the directory…' : `Search for ${kinds.join(' or ')}…`;
-    picker = peoplePicker({placeholder: label, allow: person => inAudience(p, person), onPick: (email, person) => {
-      chosen = {email, id: person ? person.id : '', name: person ? person.name_show : email, photoUrl: person ? photoOf(person) : '', title: person ? wordsOf(person) : ''};
-      if (!opts.hold) {
-        submit();
-        return;
-      }
-      if (person) {
-        picker.set(person);
-      }
-      opts.onChoose(person);
-    }});
-    picker.input.addEventListener('input', () => {
-      chosen = null;
-    });
-    directoryPanel = el('div');
-    directoryPanel.append(field('Who', picker.mount, `This party is for ${audienceWords(p)}.`));
-  }
-  if (directoryPanel) {
-    const which = segmented([{label: 'From the directory', value: 'directory'}, {label: 'Guest', value: 'guest'}], 'directory', v => {
-      mode = v;
-      directoryPanel.hidden = v !== 'directory';
-      guestPanel.hidden = v !== 'guest';
-      if (opts.hold) {
-        opts.onChoose(v === 'directory' && chosen ? picker.person : null);
-      }
-      (v === 'directory' ? picker.input : name).focus();
-    });
-    guestPanel.hidden = true;
-    wrap.append(which.wrap);
-  }
-  if (opts.extra) {
-    wrap.append(opts.extra);
-  }
-  if (directoryPanel) {
-    wrap.append(directoryPanel, guestPanel);
-  } else {
-    wrap.append(guestPanel);
-  }
-  if (opts.foot) {
-    wrap.append(opts.foot);
-  }
-  if (opts.hold) {
-    const actions = el('div', 'add-someone-actions');
-    if (opts.beside) {
-      actions.append(opts.beside);
-    }
-    actions.append(button(opts.hold, 'ticket', 'button', submit));
-    wrap.append(actions);
-  }
-  const {shut} = popup(opts.title || 'Add someone', wrap);
-  const first = wrap.querySelector('input:not([hidden])');
-  if (first && !opts.hold) {
-    first.focus();
-  }
+function openAddSomeone(p, editor, onAdd) {
+  let submit = null;
+  const who = whoPick(p, {directory: editor, onPick: () => submit()});
+  who.guestPanel.append(button('Add guest', 'plus', 'button', () => submit()));
+  submit = whoPopup('Add someone', who, onAdd);
+  who.nodes.at(editor ? 1 : 0).querySelector('input').focus();
 }
 
 export function openReassign(p, a) {
-  const fields = [];
-  fields.push(el('p', 'form-lead', `${a.name}’s ticket to ${p.title} goes to whoever you pick; ${a.name} comes off the list.`));
-  let mode = 'directory';
-  let picked = null;
-  const kinds = [];
-  if (p.adults) {
-    kinds.push('an adult');
-  }
-  if (p.students) {
-    kinds.push('a student');
-  }
-  const picker = peoplePicker({placeholder: kinds.length === 2 ? 'Search the directory…' : `Search for ${kinds.join(' or ')}…`, allow: person => inAudience(p, person)});
-  const directoryPanel = field('Who', picker.mount, `This party is for ${audienceWords(p)}.`);
-  const name = text('', {placeholder: 'Percy Jackson', maxLength: 120});
-  const email = text('', {type: 'email', placeholder: 'percy.jackson@gmail.com', maxLength: 200});
-  const guestPanel = el('div');
-  guestPanel.append(...guestFields(p, name, email));
-  guestPanel.hidden = true;
-  const which = segmented([{label: 'From the directory', value: 'directory'}, {label: 'Guest', value: 'guest'}], mode, v => {
-    mode = v;
-    directoryPanel.hidden = v !== 'directory';
-    guestPanel.hidden = v !== 'guest';
-  });
-  fields.push(which.wrap, directoryPanel, guestPanel);
-  fields.push(el('p', 'buy-note', `The ticket stays billed to ${a.purchaserName || a.purchaser || 'the family that took it'}; if it was resold, that is settled between the two families.`));
-  openModal(`Reassign ${a.name}’s ticket`, fields, {
+  const who = whoPick(p);
+  openModal(`Reassign ${a.name}’s ticket`, [
+    el('p', 'form-lead', `${a.name}’s ticket to ${p.title} goes to whoever you pick; ${a.name} comes off the list.`),
+    ...who.nodes,
+    el('p', 'buy-note', `The ticket stays billed to ${a.purchaserName || a.purchaser || 'the family that took it'}; if it was resold, that is settled between the two families.`),
+  ], {
     replace: true,
     saveLabel: 'Reassign',
     submit: async () => {
-      if (mode === 'directory') {
-        picked = picker.person;
-        if (!picked) {
-          throw new Error('Pick someone from the directory.');
-        }
-        return write([{set: a.ticketId, cells: {person: picked.id}}]);
+      const picked = who.value();
+      if (!picked) {
+        throw new Error(who.missing());
       }
-      if (!name.value.trim()) {
-        throw new Error('Give the guest a name.');
-      }
-      const who = await knownGuest(p, {name: name.value.trim(), email: email.value.trim().toLowerCase()});
-      if (who.id) {
-        return write([{set: a.ticketId, cells: {person: who.id}}]);
-      }
-      return write([...guestEdits('g', who), {set: a.ticketId, cells: {person: '@g'}}]);
+      const holder = picked.guest ? await knownGuest(p, picked) : picked;
+      return write(holder.id
+        ? [{set: a.ticketId, cells: {person: holder.id}}]
+        : [...guestEdits('g', holder), {set: a.ticketId, cells: {person: '@g'}}]);
     },
     afterSave: () => toast('Ticket reassigned'),
   });
@@ -684,7 +628,10 @@ export function openAddTicket(p) {
   }
   box.append(lead, paidPanel);
   show();
-  openAddSomeone(p, true, async picked => {
+  const who = whoPick(p, {onChange: billTo});
+  who.guestPanel.append(guestOfField);
+  const actions = el('div', 'add-someone-actions');
+  const submit = whoPopup('Add a ticket', who, async picked => {
     let person = picked;
     try {
       person = picked.guest ? {...picked, ...await knownGuest(p, picked)} : picked;
@@ -707,7 +654,8 @@ export function openAddTicket(p) {
     }
     await saved(edits, paid ? (billed ? `${person.name} has a ticket, billed to ${billed.name_show}` : `${person.name} has a ticket`)
       : host ? `${person.name} has a free ticket as ${host.name_show}’s guest` : `${person.name} has a free ticket`);
-  }, {title: 'Add a ticket', foot: box, beside: raise && raise.wrap, hold: 'Add Ticket', onChoose: billTo, guestExtra: guestOfField});
+  }, box, actions);
+  actions.append(...(raise ? [raise.wrap] : []), button('Add Ticket', 'ticket', 'button', submit));
 }
 
 export function openTicket(p, a) {
@@ -800,10 +748,10 @@ function hostChips(initial) {
   return {wrap, value: () => hosts.map(h => h.id)};
 }
 
-function waitlistGroupEdits(ref, visibleTo, eligible) {
+function waitlistGroupEdits(ref) {
   return [
-    {insert: 'GROUP', as: 'wl', row: {kind: 'group', parent: ref, status: 'open', listed: true, added_by: me().id, visible_to: visibleTo, members_visible_to: visibleTo}},
-    {set: '@wl', cells: eligible ? {join: 'direct', eligible} : {join: 'direct'}},
+    {insert: 'GROUP', as: 'wl', row: {kind: 'group', parent: ref, status: 'open', listed: true, added_by: me().id}},
+    {set: '@wl', cells: {join: 'direct'}},
     {set: ref, cells: {waitlist: '@wl'}},
   ];
 }
@@ -845,18 +793,13 @@ function changed(cells, row) {
   return out;
 }
 
-function hideEdits(p, hidden) {
-  const shownTo = hidden ? '' : (celebration(p.celebration) || {row: {}}).row.visible_to || '';
-  const edits = [{set: p.id, cells: {visible_to: shownTo}}];
-  if (p.waitlistGroup) {
-    edits.push({set: p.waitlistGroup, cells: {visible_to: shownTo, members_visible_to: shownTo}});
-  }
-  return edits;
+function hideEdit(p, hidden) {
+  return {set: p.id, cells: {visible_to: hidden ? '' : (celebration(p.celebration) || {row: {}}).row.visible_to || ''}};
 }
 
-function waitlistSwitch(p, on, eligible) {
+function waitlistSwitch(p, on) {
   if (on && !p.waitlistGroup) {
-    return waitlistGroupEdits(p.id, p.row.visible_to || '', eligible);
+    return waitlistGroupEdits(p.id);
   }
   if (!on && p.waitlistGroup) {
     if (p.waitlisted.length) {
@@ -906,7 +849,7 @@ async function hostParty(f, t, curates) {
     ...managersEdits(me().id, {set: '@party', cells: {managed_by: '@managers'}}, f.hostIds),
   ];
   if (t.waitlist) {
-    edits.push(...waitlistGroupEdits('@party', cells.visible_to || '', cells.eligible || ''));
+    edits.push(...waitlistGroupEdits('@party'));
   }
   return (await write(edits)).party;
 }
@@ -933,7 +876,7 @@ function partyEdits(p, f, curates) {
     edits.push({set: p.id, cells});
   }
   if (curates && (f.status === 'Hidden') !== (p.status === 'Hidden')) {
-    edits.push(...hideEdits(p, f.status === 'Hidden'));
+    edits.push(hideEdit(p, f.status === 'Hidden'));
   }
   edits.push(...hostEdits(p, f.hostIds));
   return edits;
@@ -1214,13 +1157,8 @@ export function openTickets(p) {
   openModal(`Edit tickets for ${p.title}`, tickets.fields, {
     submit: () => {
       const t = tickets.values();
-      const wanted = ticketCells(t);
-      const cells = changed(wanted, p.row);
-      const edits = [...(Object.keys(cells).length ? [{set: p.id, cells}] : []), ...waitlistSwitch(p, t.waitlist, wanted.eligible)];
-      if (cells.eligible !== undefined && p.waitlistGroup) {
-        edits.push({set: p.waitlistGroup, cells: {eligible: cells.eligible}});
-      }
-      return write(edits);
+      const cells = changed(ticketCells(t), p.row);
+      return write([...(Object.keys(cells).length ? [{set: p.id, cells}] : []), ...waitlistSwitch(p, t.waitlist)]);
     },
   });
 }
@@ -1246,7 +1184,7 @@ export async function savePartyFields(p, changes) {
 }
 
 export async function setPartyStatus(p, status) {
-  await saved(status === 'Open' ? [{set: p.id, cells: {status: 'open'}}] : hideEdits(p, true), status === 'Open' ? `${p.title} is open` : `${p.title} is hidden`);
+  await saved(status === 'Open' ? [{set: p.id, cells: {status: 'open'}}] : [hideEdit(p, true)], status === 'Open' ? `${p.title} is open` : `${p.title} is hidden`);
 }
 
 export async function openContacts(p) {
