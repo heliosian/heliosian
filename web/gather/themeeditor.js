@@ -73,7 +73,7 @@ const settings = {
   'words.yes': ['Yes', 'words', 'The RSVP buttons, the guest list and the hosts’ table.'],
   'words.maybe': ['Maybe', 'words'],
   'words.no': ['No', 'words'],
-  'words.none': ['No answer yet', 'words'],
+  'words.none': ['No response', 'words'],
   'words.support': ['Add-ons heading', 'words', 'Over the add-ons in the RSVP box. Hosts can reword it per invitation in Edit Tickets.'],
   'words.supportNote': ['Add-ons note', 'words'],
   'words.sealHint': ['Under the sealed envelope', 'words'],

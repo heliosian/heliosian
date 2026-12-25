@@ -85,6 +85,9 @@ Last verified: bff8f634
   The Invite only choice in Helios When and Helios Gather says Helios When's admins can open the event, but not that they are emailed its name, time and link as soon as it is added. Someone planning a surprise for an admin wouldn't know the admin has already been told.
   Say so in both choices (`web/when/eventform.js`, `sharingField` in `web/gather/editor.js`). `tellAdmins` in `internal/db/invitemail.go` sends the email, to every When admin but the person adding the event.
   Source: [Consistency audit 00014583](byre-app://task/tskwF1oCoIJZlL?server=https://byre-iso.tailcecab.ts.net)
+- Use the theme's own answer words on Helios When's event page
+  A themed Gather invitation's event page on Helios When shows Yes, No and No response on its Guest list card and table, while Gather shows the theme's words (Beam me down, Can’t make it, Still orbiting). Nothing under `web/when` sets `answerWords` on the event. Seen on the sample spring-gala invitation.
+  Source: [Guest list theme answer words](byre-app://task/tskH61ONoFbSyb?server=https://byre-biggie-davis.tailcecab.ts.net)
 
 # Helios Gather
 - Try a real Google Photos pick on the live Gather
@@ -98,9 +101,6 @@ Last verified: bff8f634
   A parent invited to the event with the cookie theme downloads 3.0 MB on Gather's front page, and 2.3 MB of it is one picture, `cookie-seal.png` (`THEME_PICTURE` row `tpc0m1f0FBRqnc`). The server keeps transparent pictures as PNG at up to 2,048 pixels (`ReencodePicture` in `internal/blob/blob.go`), though a seal is drawn small. Atlantis's sticker is 1.4 MB for the same reason.
   Either make transparent theme pictures at a smaller size, or replace those two files with smaller ones. Check first how large each is drawn.
   Source: [Audit of 61ba9fb: Performance Audit](byre-app://task/tskxEg6vMIM9IC?server=https://byre-iso.tailcecab.ts.net)
-- Use the theme's own answer words on the Guest list card
-  On an invitation whose theme sets its own words, the guest table uses them ("Still orbiting") but the Guest list card says Yes, Maybe, No and No response. The theme editor also still labels that setting "No answer yet". Seen on the sample spring-gala invitation.
-  Source: [Consistency audit 61ba9fb](byre-app://task/tskSa1DNRI3R1y?server=https://byre-iso.tailcecab.ts.net)
 - Keep Preview off the Notes from guests title in narrow windows
   Gather: between 901 and about 961 px wide, the Preview button touches the end of the Notes from guests title.
   Source: [Keep Preview and Edit under the theme editor](byre-app://task/tskbuDJ1oRB5QE?server=https://byre-biggie-davis.tailcecab.ts.net)
@@ -116,6 +116,12 @@ Last verified: bff8f634
   Guests writing to an event's hosts are told "the admins" can read the note, without saying which. The Invite only choice names Helios When's admins.
   Name them everywhere the note's readers are described: for guests and hosts in `web/common/hostnotes.js`, and on the page for guests outside Helios in `web/public/common/extrsvp.js`. The rule is `runs_list` in `internal/db/policy.go`: Helios When's admins and the super admins, and for a celebration's invitation, Celebrate's admins too.
   Source: [Consistency audit 00014583](byre-app://task/tskwF1oCoIJZlL?server=https://byre-iso.tailcecab.ts.net)
+- Offer Maybe in the message window's Pick & Choose
+  When Guests can answer Maybe is on, the answer chips in the message window's Pick & Choose (`web/common/guesttable.js`, around line 271) offer only yes, no and no response. Found by reading the code; the window was not opened.
+  Source: [Guest list theme answer words](byre-app://task/tskH61ONoFbSyb?server=https://byre-biggie-davis.tailcecab.ts.net)
+- Decide whether unsent guests count as No response
+  The Guest list card's No response row leaves out people not yet sent the invitation (0 on the sample spring-gala), while the guest table labels those same 6 people with the unanswered word (Still orbiting). Ordinary invitations do the same with No response.
+  Source: [Guest list theme answer words](byre-app://task/tskH61ONoFbSyb?server=https://byre-biggie-davis.tailcecab.ts.net)
 
 # Helios Celebrate
 - Test the Celebrate-hosted guest page

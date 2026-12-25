@@ -911,12 +911,13 @@ function guestCounts(e, view, refresh) {
   const unsent = r => r.pending && r.email && !r.answer;
   const sent = r => !unsent(r);
   const waiting = r => !r.answer && sent(r);
+  const words = answerWords(view);
   const items = [
     {icon: 'mail', label: view.sent ? 'Invited' : 'On the list', count: view.list.filter(view.sent ? sent : () => true).length, tone: 'all', expand: listOf(view.sent ? sent : () => true)},
-    {icon: 'check', label: view.group.rsvp_style === 'party' ? 'Seats reserved' : 'Yes', count: c.yes, tone: 'yes', expand: listOf(r => r.answer === 'yes')},
-    ...(view.maybe || c.maybe ? [{icon: 'clock', label: 'Maybe', count: c.maybe, tone: 'maybe', expand: listOf(r => r.answer === 'maybe')}] : []),
-    {icon: 'ban', label: 'No', count: c.no, tone: 'no', expand: listOf(r => r.answer === 'no')},
-    {icon: 'reply', label: 'No response', count: view.list.filter(waiting).length, tone: 'waiting', expand: listOf(waiting)},
+    {icon: 'check', label: view.group.rsvp_style === 'party' ? 'Seats reserved' : words.yes, count: c.yes, tone: 'yes', expand: listOf(r => r.answer === 'yes')},
+    ...(view.maybe || c.maybe ? [{icon: 'clock', label: words.maybe, count: c.maybe, tone: 'maybe', expand: listOf(r => r.answer === 'maybe')}] : []),
+    {icon: 'ban', label: words.no, count: c.no, tone: 'no', expand: listOf(r => r.answer === 'no')},
+    {icon: 'reply', label: words.none, count: view.list.filter(waiting).length, tone: 'waiting', expand: listOf(waiting)},
     {icon: 'clock', label: 'Pending (Unsent)', count: view.list.filter(unsent).length, tone: 'pending', expand: listOf(unsent)},
   ];
   if (view.sent) {
