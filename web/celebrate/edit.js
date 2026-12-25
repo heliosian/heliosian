@@ -416,7 +416,7 @@ function guestWords(p) {
 
 let guestListId = 0;
 
-function whoPick(p, {directory = true, onPick = () => {}, onChange = () => {}} = {}) {
+function whoPick(p, {directory = true, emailed = 'The ticket is emailed there too.', onPick = () => {}, onChange = () => {}} = {}) {
   const words = guestWords(p);
   const name = text('', {placeholder: 'Percy Jackson', maxLength: 120});
   const email = text('', {type: 'email', placeholder: 'percy.jackson@gmail.com', maxLength: 200});
@@ -434,7 +434,7 @@ function whoPick(p, {directory = true, onPick = () => {}, onChange = () => {}} =
   guestPanel.append(
     el('p', 'form-lead', words.lead),
     named,
-    field('Email address', email, 'Optional - so the hosts can reach them, e.g., percy.jackson@gmail.com'),
+    field('Email address', email, `Optional - so the hosts can reach them. ${emailed} A guest someone has brought before is emailed only at the address already saved for them, if any.`),
   );
   const guest = () => {
     if (!name.value.trim()) {
@@ -518,7 +518,8 @@ function whoPopup(title, who, onAdd, ...more) {
 
 function openAddSomeone(p, editor, onAdd) {
   let submit = null;
-  const who = whoPick(p, {directory: editor, onPick: () => submit()});
+  const emailed = `If theirs is the only ticket you take, your ticket email goes there too${p.price ? ', with the price and the Pay button' : ''}.`;
+  const who = whoPick(p, {directory: editor, emailed, onPick: () => submit()});
   who.guestPanel.append(button('Add guest', 'plus', 'button', () => submit()));
   submit = whoPopup('Add someone', who, onAdd);
   who.nodes.at(editor ? 1 : 0).querySelector('input').focus();

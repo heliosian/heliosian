@@ -58,18 +58,20 @@ function fillCategories(selected) {
   }
 }
 
-function audienceCard(mount, thing, everyoneNote, people = () => []) {
+function audienceCard(mount, thing, everyoneNote, people = null) {
+  const kept = people || !thing ? [] : writes.namedIn(thing.visibleTo);
+  const stays = !people && thing && thing.visibleTo !== state.model.everyone && (kept.length || !(thing.rules || []).length) && thing.visible !== false;
   const draft = (thing ? thing.rules || [] : []).map(ruleOf);
   const counts = new Map();
   let previewTimer = null;
   mount.replaceChildren();
-  const note = el('small', 'audience-note', everyoneNote);
+  const note = el('small', 'audience-note', stays ? `${shownTo(thing)}. Rules take in more people or leave some out. To show it to everyone, add a rule for the Everyone group and remove any Leave out rules.` : everyoneNote);
   const preview = el('div', 'audience-preview');
   const askPreview = () => {
     clearTimeout(previewTimer);
     previewTimer = setTimeout(async () => {
       const said = draft.filter(ruleSaysSomething);
-      const named = people();
+      const named = people ? people() : kept;
       if (!said.length && !named.length) {
         counts.clear();
         preview.textContent = '';

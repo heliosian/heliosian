@@ -195,7 +195,7 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
     b.addEventListener('click', onClick);
     return b;
   };
-  tagFields.append(el('p', 'hint', 'Everyone at Helios can see any event, but you can specify who the event is for.'));
+  tagFields.append(el('p', 'hint', 'Everyone at Helios can see a public event, but you can specify who the event is for.'));
   const roomField = el('div', 'field');
   roomField.append(el('span', '', 'Classrooms'));
   const roomChips = el('div', 'filter-chips');

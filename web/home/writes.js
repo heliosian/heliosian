@@ -2,7 +2,7 @@ import {write} from '/batch.js';
 import {sheetStamp} from '/days.js';
 import {setPicture} from '/images.js';
 import {keyBetween, movedKey} from '/order.js';
-import {ruleRow, ruleSaysSomething} from '/listrules.js';
+import {draftRule, ruleOf, ruleRow, ruleSaysSomething} from '/listrules.js';
 import {state} from './state.js';
 
 function things() {
@@ -52,10 +52,32 @@ function clearAudience(group) {
   ];
 }
 
+export function namedIn(group) {
+  return !group || group === state.model.everyone ? [] : (state.model.audienceMembers[group] || []).map(m => m.person);
+}
+
+function rulesIn(group) {
+  return !group || group === state.model.everyone ? [] : (state.model.audienceRules[group] || []).map(ruleOf);
+}
+
+function unchanged(group, draft, rules, people) {
+  if (draft.everyone) {
+    return group === state.model.everyone;
+  }
+  if (draft.hidden !== undefined && draft.hidden === Boolean(group)) {
+    return false;
+  }
+  const said = list => JSON.stringify(list.map(draftRule));
+  return said(rulesIn(group)) === said(rules) && [...namedIn(group)].sort().join() === [...people].sort().join();
+}
+
 export function audienceEdits(thing, name, draft) {
   const old = thing.visibleTo;
   const rules = (draft.rules || []).filter(ruleSaysSomething);
-  const people = draft.people || [];
+  const people = draft.people || namedIn(old);
+  if (unchanged(old, draft, rules, people)) {
+    return [];
+  }
   if (draft.hidden) {
     if (!old) {
       return [];
@@ -68,9 +90,6 @@ export function audienceEdits(thing, name, draft) {
     return edits;
   }
   if (!rules.length && !people.length) {
-    if (old === state.model.everyone) {
-      return [];
-    }
     const edits = dedicated(old) ? clearAudience(old) : [];
     edits.push({set: thing.id, cells: {visible_to: state.model.everyone}});
     if (deletable(old)) {
@@ -213,7 +232,7 @@ export async function saveApp(app, fields) {
     cells.subtitle = fields.tagline;
   }
   const edits = Object.keys(cells).length ? [{set: app.id, cells}] : [];
-  const draft = fields.everyone ? {rules: [], people: []} : {rules: fields.rules, people: fields.people};
+  const draft = fields.everyone ? {everyone: true, people: []} : {rules: fields.rules, people: fields.people};
   if (!fields.everyone && !draft.rules.filter(ruleSaysSomething).length && !draft.people.length) {
     throw new Error('Pick out who sees it: add a rule or a person, or open it to everyone.');
   }

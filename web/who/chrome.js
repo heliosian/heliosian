@@ -156,7 +156,7 @@ function familyRow(indicator) {
 
 function familySection(people, activeId) {
   const todos = staleItems();
-  const familyTodos = todos.filter(i => i.target === 'family').length;
+  const familyTodos = todos.filter(i => i.family).length;
   return {
     after: todos.length ? [navBadge(todos.length)] : [],
     forceOpen: Boolean(activeId),

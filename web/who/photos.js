@@ -5,8 +5,8 @@ import {openCropTool, openPhotoLightbox} from '/crop.js';
 
 export const maxPhotos = 5;
 
-export function cropped(photo) {
-  return Boolean(photo && photo.crop_width);
+export function showsCropBadge(photo) {
+  return Boolean(photo && photo.crop_width && photo.reencode);
 }
 
 export function togglePhotoMenu(menu) {

@@ -322,7 +322,7 @@ export function openNewsletterDate() {
 export function openChangeNewsletterDate(original) {
   const {id} = newsletterOn(original);
   const date = text(original, {type: 'date', required: true});
-  openModal('Change Newsletter Date', [field('Date', date, 'Everyone announced in this issue moves with it')], {
+  openModal('Change Newsletter Date', [field('Date', date, 'Birthdays are sorted into issues again by the new date, so some may move to another issue')], {
     submit: () => write([{set: id, cells: {start: date.value}}]),
   });
 }

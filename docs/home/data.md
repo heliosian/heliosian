@@ -14,9 +14,11 @@ Heliosian keeps no sheet of its own: the front page is rows of the data model (`
 
 Who sees a widget, an app, a section or a link is its `visible_to` group's effective members. Everyone is the `everyone` group. Anything narrower is a dedicated plain group named `<thing> Viewers` - not `listed`, posting and replying `none`, `added_by` the admin who made it - holding the rules from the editor as `RULE` rows and, for an app, the people named as `MEMBER` rows. `audienceEdits` in `web/home/writes.js` decides what a save writes, by what the thing's group is now:
 
+- **The same rules and people as before**: nothing, so renaming a thing or putting it in the sidebar leaves who sees it alone, a group left with no rules and nobody named included.
 - **Rules where it is Everyone or a shared group** (one any other widget, app or link names, a group with a slug, or one of another kind): a new `<thing> Viewers` group with the rules and people, and the thing's `visible_to` set to it, in one batch.
 - **Rules where it is already dedicated** (a plain group with no slug that this thing alone names): its rules are replaced and its members changed to the people named, in place.
-- **No rules and nobody named**: `visible_to` back to Everyone; a dedicated group's rules and members are deleted, and the group itself unless it is `listed`.
+- **An editor that names no people** (a widget's, a section's or a link's): the people the group already names count as named, so changing its rules keeps them named, and the editor says who it is shown to.
+- **The last rule removed with nobody named, or Everyone picked for an app**: `visible_to` back to Everyone; a dedicated group's rules and members are deleted, and the group itself unless it is `listed`.
 - **A link unticked Visible**: `visible_to` blank, which leaves it to Heliosian's admins, drawn with a Hidden badge; a dedicated group is cleared the same way.
 
 The rules are Loop's (`docs/datamodel.md`, Effective members), edited with the same card (`rulesCard` in `web/common/listrules.js`), and the editor's preview of whom they pick out is `POST /api/do/draft-members`, which Heliosian's host registers as Loop's does. The read policies do the hiding: a `WIDGET`, an `APP` or a link group is read only by its `visible_to` group's effective members, so nobody is sent what is not theirs, and Heliosian's admins read every one, their page marking what is not shown to them.

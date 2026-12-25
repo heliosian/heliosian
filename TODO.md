@@ -17,6 +17,9 @@ Last verified: bff8f634
 - Show why a picture import failed when the results are scrolled
   In the Find an image window (`openImageSearch` in `web/common/images.js`), "Importing…" and the reason an import failed appear only at the top. In Celebrate, When, Wiki and HCA-Team the whole window scrolls, so someone who picks a picture far down the list on a phone sees the tile fade and then clear, but not the reason. Heliosian scrolls only its results, so its message stays in view. Reproduced on the sample data at 375 pixels wide with a simulated failure.
   Source: [Share image search styles](byre-app://task/tskJYBsy3WnWAT?server=https://byre-biggie-davis.tailcecab.ts.net)
+- Say when changing a front-page rule splits it from a shared group
+  In the front-page editor, adding or changing a rule on something shown to a group that other things also use (Inbox and Reminders share the 16-person beta group) gives it its own copy of today's people. People added to the shared group later don't see it, and the editor doesn't say so.
+  Source: [Consistency audit bd10715](byre-app://task/tsktb5geI4tn0Z?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Staff Birthdays
 - Don't offer last year's charity once it isn't allowed
@@ -153,6 +156,10 @@ Last verified: bff8f634
   Celebrate's invitation and ticket questions (`web/common/invitation.js`, `web/common/tickets.js`) ask the permission rule `student` in `internal/db/policy.go`, which finds the list with `(slug "students")` and fails when the viewer can't see it. Gather and When ask the same rule, so check them too.
   The rules' text is also part of the Query page's Claude prompt, so changing it means trying that prompt again. The TODO about following renamed school lists changes the same rules.
   Source: [Audit of 816040b: Simplicity Audit](byre-app://task/tsk1u3PavntHXj?server=https://byre-iso.tailcecab.ts.net)
+- Keep the price and Pay button out of a party guest's ticket email
+  When someone takes a single Celebrate ticket for a guest and gives the guest's email address, the guest is sent the buyer's own email, with who is billed, the total and the Pay link. Reproduced on the sample data. The form now says so.
+  Send the guest a copy without those (`tickets` in `internal/db/partymail.go`), then shorten the hint in `web/celebrate/edit.js`.
+  Source: [Consistency audit bd10715](byre-app://task/tsktb5geI4tn0Z?server=https://byre-iso.tailcecab.ts.net)
 
 # HCA-Team
 - Keep the whole week in view on HCA-Team's Calendar on a computer

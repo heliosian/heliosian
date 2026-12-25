@@ -67,7 +67,7 @@ export function listPage() {
   let asked = 0;
   const show = async q => {
     const ask = ++asked;
-    const shown = q ? state.pages.filter(p => listed(p) && p.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)) : childrenOf('');
+    const shown = q ? state.pages.filter(p => [p, ...trail(p)].every(listed) && p.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)) : childrenOf('');
     if (!shown.length) {
       list.replaceChildren(el('p', 'panel-empty', state.pages.length ? 'No page has that in its title.' : 'No pages yet. Start the first one.'));
       return;
@@ -217,13 +217,14 @@ export function viewPage(id) {
   top.append(crumbs(p), actions);
   const children = childrenOf(p.id);
   if (mine(p) || state.admin) {
+    const parentHidden = trail(p).some(a => a.hidden);
     const visibility = button(p.hidden ? 'Hidden' : 'Public', p.hidden ? 'eye-off' : 'eye', 'button button-small button-secondary', async () => {
       const hide = !p.hidden;
       await setHidden(p.id, hide);
       await load();
-      toast(hide ? 'Hidden: kept out of the lists of pages' : 'Public: in the lists of pages');
+      toast(hide ? 'Hidden from the lists of pages. Its link still opens it, and Helios Ask can still find it.' : parentHidden ? 'Public, but a page above it is hidden, so most people see it listed only when they open that section' : 'Public: in the lists of pages');
     });
-    visibility.title = p.hidden ? 'Hidden: click to make it public' : 'Public: click to hide it from the lists';
+    visibility.title = p.hidden ? 'Hidden from the lists of pages, but its link still opens it and Helios Ask can still find it. Click to make it public.' : `Public${parentHidden ? ', but a page above it is hidden, so most people see it listed only when they open that section' : ''}. Click to hide it from the lists of pages.`;
     actions.append(visibility);
   }
   const past = link(historyPath(p), 'button button-small button-secondary');

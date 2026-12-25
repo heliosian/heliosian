@@ -6,7 +6,7 @@ import {el, svg, link, iconLink, editToggle, attempt} from '/elements.js';
 import {personByKey, baseRole, gradeChain, photoOrInitials, formatPronouns, familyPhoto, tintChip} from '../people.js';
 import {photoNeedsUpdate, factsNeedUpdate, staleItems, todoChecklist, monthYear} from '../stale.js';
 import {saveCells, namesFor, editPencil, fieldEditor, uploadIcon, uploadPhoto, pronounceEditor} from '../edit.js';
-import {cropBadge, cropped, photoMenu, togglePhotoMenu, photoGrid} from '../photos.js';
+import {cropBadge, showsCropBadge, photoMenu, togglePhotoMenu, photoGrid} from '../photos.js';
 import {openPhotoLightbox} from '/crop.js';
 import {fromCrumbs, breadcrumbs} from '../crumbs.js';
 import {familyCard} from './family.js';
@@ -98,7 +98,7 @@ export function personPage(key) {
     wrap.append(img);
     const updateCropBadge = photo => {
       wrap.querySelector('.photo-crop-badge')?.remove();
-      if (cropped(photo)) {
+      if (showsCropBadge(photo)) {
         wrap.append(cropBadge());
       }
     };
