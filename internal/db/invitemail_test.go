@@ -371,6 +371,24 @@ func TestQueuedInvitationsStopWhenTheEventCloses(t *testing.T) {
 	}
 }
 
+func TestACancelledEventStopsEveryQueuedMailThatAsks(t *testing.T) {
+	for kind, sends := range map[string]bool{"invitation": false, "resend": false, "reminder": false, "update": true, "post": true} {
+		t.Run(kind, func(t *testing.T) {
+			iv, _, recorder, group := queuedInvitations(t, parent)
+			if kind != "invitation" {
+				iv.sendQueued(t.Context())
+				apply(t, iv.s, invitationEdits(group, staff, kind, []string{parent}, time.Now()))
+			}
+			before := len(recorder.Raws())
+			apply(t, iv.s, []Edit{{Set: group, Cells: map[string]any{"status": "cancelled"}}})
+			iv.sendQueued(t.Context())
+			if sent := len(recorder.Raws()) > before; sent != sends {
+				t.Errorf("sent after the event was cancelled: %t, want %t", sent, sends)
+			}
+		})
+	}
+}
+
 func TestQueuedInvitationsRetryOnlyTheRefusedCopy(t *testing.T) {
 	iv, _, recorder, _ := queuedInvitations(t, parent, staff)
 	refused := ""

@@ -29,10 +29,6 @@ Last verified: bff8f634
   On an event the calendar import brings, Helios When's Edit Event form has a Who tab where an admin can change the classrooms and the category. Saving drops both (`eventForm` in `web/when/eventform.js` calls `editEvent` with `classrooms: null, category: ''`) and still says "Saved over the school's version".
   Either save those changes or don't offer the tab on these events.
   Source: [Audit of 4858a78: Consistency Audit](byre-app://task/tskzVyLIQ2wKYN?server=https://byre-iso.tailcecab.ts.net)
-- Ask hosts' questions on Helios When's outside guest page
-  `docs/gather/gather.md` says any event's questions are asked on the page for a guest from outside. When's own page for them (`web/public/when/ext.js`) shows no questions, no Maybe and no way to write the hosts, though the server sends and accepts all three (`/open/ext/{token}`). Gather's page (`web/public/common/ext.js`) has them.
-  Found by reading the code, not by opening the page. Either add them to When's page or draw both from one script.
-  Source: [Audit of e2364d5: Simplicity Audit](byre-app://task/tskzLBP6ztPYgr?server=https://byre-iso.tailcecab.ts.net)
 - Load the calendar's events by period instead of all at once
   Every load of When and of Heliosian's home page downloads every event, party and activity ever added (874 today, most of the remaining 283 KB compressed), and When does it again after each RSVP. It grows every year. `calendarQueries` in `web/common/calendar.js` could fetch the current school year first and older or later months when someone pages to them. Search, links to old events and saved calendars all read the full list today, so they need to keep working.
   Source: [Audit of e2364d5: Performance Audit](byre-app://task/tskFQ6APrndBZ8?server=https://byre-iso.tailcecab.ts.net)
@@ -171,10 +167,6 @@ Last verified: bff8f634
   The MCP library unpacks a whole request, up to 4 MB, before any limit applies. A 4 MB `helios_whoami` call from an ordinary member, its unused `_meta` field filled with tiny values (`"_meta":{"x":[{"":0},{"":0},...]}`), adds 663 MB and is answered. 24 at once took the process to 6.8 GB on a copy of production's data; production is one 4 GB server. This hasn't been tried against production.
   Refuse such a request before the library reads it, whichever field the values are in, while still letting a super admin's large `helios_write` through. Test it alone and 24 at once.
   Source: [Audit of 00079d8: Security Audit](byre-app://task/tsk71bpGszhXTP?server=https://byre-iso.tailcecab.ts.net)
-- Stop queued resends when the event is cancelled
-  A resend already in the outbox still goes to an unanswered guest after a host cancels the event: they get "Reminder: you're invited". Reminders and invitations are stopped.
-  The cancelled check in `sendQueued` (`internal/db/invitemail.go`) names `invitation` and `reminder` but not `resend`. Reproduced on the code before and after the answered check was added.
-  Source: [Stop queued reminders to guests who have answered](byre-app://task/tskd4gMtBoRnvp?server=https://byre-biggie-davis.tailcecab.ts.net)
 - Follow renamed school lists in the imports and permission rules
   The pages and the server's own lookups now find a list at a past address, but these still compare the current one only:
   1. Permission rules (`internal/db/policy.go`). After Staff is renamed, `role_group` no longer recognizes it as a list the import keeps. That was run on the sample data. By reading, this lifts the rule that stops people who manage such a list from changing its members by hand, and My Heliosian would stop including staff events for staff. `super_admin` finds its group by address too, so renaming super-admins would leave nobody a super admin.
@@ -185,5 +177,12 @@ Last verified: bff8f634
 - Delete the unused provider_id column
   Nothing writes `RECIPIENT.provider_id`, and no production row has a value in it. Take it out of `internal/db/schema.go`, the `RECIPIENT` rule in `internal/db/policy.go` and the sample data. The production sheet's column has to go at the same time, which needs Ian's explicit go.
   Source: [Simplicity audit 00079d8](byre-app://task/tskexAnaGmAOXF?server=https://byre-iso.tailcecab.ts.net)
+- Stop the stock preview test failing at random
+  `TestAPreviewThatBreaksItsReaderCanBeAskedForAgain` (`internal/db/stock_async_test.go`) fails about 2 times in 60 with "no such object", on main too. Its sample picture has no `url`, so the background save is refused ("STOCK: url is required"), and the picture is probably dropped before the second request. Give it a `url`, then run it a few hundred times.
+  Source: [Simplicity audit 5c7e48d](byre-app://task/tskykt0Cf8lGhy?server=https://byre-iso.tailcecab.ts.net)
+- Stop taking outside guests' answers to past parties and activities
+  On the page for a guest from outside (`/ext/{token}`), a past party or activity says "This event has passed" above working Yes and No buttons, and the server saves the answer. Seen on the sample data, before and after the simplicity audit of 5c7e48de.
+  Stop offering and accepting answers there, as events do. `takesAnswers` in `internal/db/invitehooks.go` decides both, and lets every kind but `event` through whatever its date.
+  Source: [Simplicity audit 5c7e48d](byre-app://task/tskykt0Cf8lGhy?server=https://byre-iso.tailcecab.ts.net)
 
 # Issues

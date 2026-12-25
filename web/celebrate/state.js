@@ -1,4 +1,5 @@
 import {googleCalendarLink, parseWhen, sameDay} from '/datecard.js';
+import {reached} from '/days.js';
 import {api, visitor, pictureRoot} from '/api.js';
 import {queries, rowsOf, by} from '/rail.js';
 import {groupFormerlyAt} from '/groupaddress.js';
@@ -132,7 +133,6 @@ export async function loadModel() {
   const students = a.students.result[0] || '';
   const runs = new Set(a.runs.result);
   const runsCelebrations = new Set(a.runsCelebrations.result);
-  const now = new Date();
   const people = {...(a.tickets.resources.PERSON || {}), ...(a.payments.resources.PERSON || {})};
   const nameOf = id => (dir.byId[id] && dir.byId[id].name_show) || (people[id] && people[id].name_show) || '';
   const emailOfId = id => (id ? emailOf({id}) : '');
@@ -244,7 +244,7 @@ export async function loadModel() {
     const counts = visitor ? a.counts[g.id] : {tickets: tickets.length, waitlist: waits.length};
     const sold = counts.tickets;
     const capacity = Number(g.capacity) || 0;
-    const availability = availabilityOf(g, sold, now);
+    const availability = availabilityOf(g, sold);
     const pastCelebration = under !== latestId;
     const closedForGood = pastCelebration && availability === 'past';
     const isInvited = invited.has(g.id);
@@ -739,6 +739,5 @@ export function celebrationCalendarLink(c) {
 }
 
 export function celebrationUpcoming(c) {
-  const start = parseWhen(c.start);
-  return Boolean(start) && start.date > new Date();
+  return Boolean(c.start) && !reached(c.start);
 }

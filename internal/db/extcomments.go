@@ -43,6 +43,10 @@ func (m *Model) notesFor(g store.Row, person string) []extNote {
 	return out
 }
 
+func takesNotes(g store.Row) bool {
+	return g["kind"] == "event"
+}
+
 type extCommentAsk struct {
 	Text string `json:"text"`
 }
@@ -53,7 +57,7 @@ func (iv *Invitations) extComment(r *http.Request, ask extCommentAsk) (serve.Non
 		if text == "" || len(text) > maxNoteWords {
 			return access.Invalid("a note is some words, at most %d characters", maxNoteWords)
 		}
-		if c.group["kind"] != "event" {
+		if !takesNotes(c.group) {
 			return access.Forbidden("notes to the hosts are for events")
 		}
 		if err := iv.notes.check(c.person, c.group, time.Now()); err != nil {

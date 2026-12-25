@@ -1,5 +1,5 @@
 import {parseWhen} from '/datecard.js';
-import {parseDate, formatDate, addDays, clock} from '/days.js';
+import {parseDate, addDays, clock, today as schoolToday} from '/days.js';
 import {gradebandsOf} from '/gradebands.js';
 import {rowsOf} from '/rail.js';
 import {groupFormerlyAt} from '/groupaddress.js';
@@ -31,7 +31,7 @@ export async function loadModel() {
   const photo = rowsOf(raw.photo, 'PHOTO')[0];
   applyModel({
     user: {id: cal.me.id, email: cal.email, name: cal.me.name_show, initial: (cal.me.name_show || '?')[0].toUpperCase(), photoUrl: photo ? `/api/blob/${photo.id}/thumbnail` : '', classrooms: cal.mineRooms},
-    today: formatDate(new Date()),
+    today: schoolToday(),
     classrooms: cal.classrooms,
     colors: Object.fromEntries(cal.classroomRows.map(c => [c.name, c.color || ''])),
     tags: cal.tags,

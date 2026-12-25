@@ -1,4 +1,5 @@
 import {el, svg} from '/elements.js';
+import {addDays, schoolInstant, utcStamp} from '/days.js';
 
 const sunArt = {
   morning: '<svg viewBox="0 0 40 24" aria-hidden="true"><g stroke="#f5b400" stroke-width="2.4" stroke-linecap="round"><path d="M20 3v4M8.5 7.5l2.8 2.8M31.5 7.5l-2.8 2.8M3 19h5M32 19h5"/></g><path d="M11 21a9 9 0 0 1 18 0z" fill="#f5b400"/></svg>',
@@ -43,20 +44,19 @@ export function sameDay(a, b) {
 }
 
 export function googleCalendarLink({title, start, end, allDay = false, location = '', details = ''}) {
-  const from = parseWhen(start);
-  if (!from) {
+  if (!parseWhen(start)) {
     return '';
   }
-  const to = parseWhen(end);
-  const timed = !allDay && from.hasTime;
-  const stamp = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
-    + (timed ? `T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00` : '');
-  let until = to && to.date > from.date ? to.date : new Date(from.date.getTime() + 2 * 60 * 60 * 1000);
-  if (!timed || (to && !to.hasTime && to.date > from.date)) {
-    until = new Date((to || from).date);
-    until.setDate(until.getDate() + 1);
+  const last = end > start ? end : '';
+  let dates;
+  if (allDay || !start.includes(' ')) {
+    dates = [start.slice(0, 10), addDays((last || start).slice(0, 10), 1)].map(day => day.replaceAll('-', ''));
+  } else {
+    const from = schoolInstant(start);
+    const until = !last ? from + 2 * 60 * 60 * 1000 : schoolInstant(last.includes(' ') ? last : `${addDays(last, 1)} 00:00`);
+    dates = [utcStamp(from), utcStamp(until)];
   }
-  const params = new URLSearchParams({action: 'TEMPLATE', text: title, dates: `${stamp(from.date)}/${stamp(until)}`, details, location});
+  const params = new URLSearchParams({action: 'TEMPLATE', text: title, dates: dates.join('/'), details, location});
   return 'https://calendar.google.com/calendar/render?' + params.toString();
 }
 

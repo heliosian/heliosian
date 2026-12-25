@@ -57,7 +57,9 @@ func eventApp(g store.Row) string {
 	return "when"
 }
 
-var queuedKinds = []string{"invitation", "resend", "reminder", "update", "post", "thanks"}
+var askingKinds = []string{"invitation", "resend", "reminder"}
+
+var queuedKinds = append(slices.Clone(askingKinds), "update", "post", "thanks")
 
 const inviteProgressBatch = 50
 
@@ -153,7 +155,7 @@ func (iv *Invitations) sendQueued(ctx context.Context) {
 			switch {
 			case current.keptOff(g, r["person"]) && !(msg["kind"] == "update" && g["status"] == "cancelled" && current.copiesOf(g["id"])[r["person"]]["sent"] != ""):
 				cells = map[string]any{"failed": stamp(now), "detail": "the person was taken off the guest list before it went"}
-			case g["status"] == "closed" || (g["status"] == "cancelled" && (msg["kind"] == "invitation" || msg["kind"] == "reminder")):
+			case g["status"] == "closed" || (g["status"] == "cancelled" && slices.Contains(askingKinds, msg["kind"])):
 				cells = map[string]any{"failed": stamp(now), "detail": "the event was closed or cancelled before it went"}
 			case current.ended(g, now) && (g["status"] != "cancelled" || !shown) && msg["kind"] != "thanks":
 				cells = map[string]any{"failed": stamp(now), "detail": "the event had passed before it went"}

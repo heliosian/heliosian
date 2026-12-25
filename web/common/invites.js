@@ -15,7 +15,7 @@ import {personTile, personCard, peopleRow} from '/people.js';
 import {sideRow} from '/sidecard.js';
 import {flyerCard, flyerPicker} from '/flyer.js';
 import {personRow} from '/personrow.js';
-import {sheetStamp} from '/stamp.js';
+import {reached} from '/days.js';
 import {familiesOf, familySwitch, familySaid, familyRow} from '/families.js';
 import {countList} from '/countlist.js';
 import {openPersonCard} from '/personcard.js';
@@ -901,7 +901,7 @@ function sendMenu(e, view, refresh) {
 }
 
 function begun(e) {
-  return !e.cancelled && Boolean(e.start) && e.start <= sheetStamp();
+  return !e.cancelled && reached(e.start);
 }
 
 function guestCounts(e, view, refresh) {

@@ -1,5 +1,5 @@
 import {queries, rowsOf} from '/rail.js';
-import {parseDate, formatDate} from '/days.js';
+import {parseDate, formatDate, today as schoolToday} from '/days.js';
 import {directory, emailOf, photoOf, firstName} from '/directory.js';
 import {birthdayTeam, birthdaySchoolYear, stageOf, urgencyOf, levels, staffPathOf} from '/birthdays.js';
 
@@ -34,7 +34,7 @@ export async function loadModel() {
     settings[s.key] = s.value;
     settingIds[s.key] = s.id;
   }
-  const today = formatDate(new Date());
+  const today = schoolToday();
   const start = settings['Year Start'];
   const current = birthdaySchoolYear(today, start);
   const end = parseDate(`${current + 1}-${start}`);

@@ -2,7 +2,7 @@ import {queries, rowsOf} from '/rail.js';
 import {addressed} from '/groupaddress.js';
 import {write} from '/batch.js';
 import {pictureRoot} from '/api.js';
-import {sheetStamp, eventPassed} from '/stamp.js';
+import {sheetStamp, eventPassed} from '/days.js';
 import {parseWhen, sameDay, timeRange, googleCalendarLink} from '/datecard.js';
 import {el, svg, button, avatar} from '/elements.js';
 import {popup} from '/modal.js';

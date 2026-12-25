@@ -7,7 +7,7 @@ import {nameRulesWith, ruleOf, ruleRow, draftRule} from '/listrules.js';
 import {keptOff} from '/members.js';
 import {keyBetween} from '/order.js';
 import {host} from '/guesthost.js';
-import {sheetStamp} from '/stamp.js';
+import {sheetStamp} from '/days.js';
 
 const me = () => host.me();
 const isParty = e => host.isParty(e);

@@ -1,5 +1,5 @@
 import {write} from '/batch.js';
-import {sheetStamp} from '/stamp.js';
+import {sheetStamp} from '/days.js';
 import {setPicture} from '/images.js';
 import {keyBetween, movedKey} from '/order.js';
 import {ruleRow, ruleSaysSomething} from '/listrules.js';

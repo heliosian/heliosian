@@ -3,7 +3,7 @@ import {el, say, button} from '/elements.js';
 import {adminPage as buildAdminPage, adminsCard, groupMembers} from '/admin.js';
 import {queries} from '/rail.js';
 import {api} from '/api.js';
-import {sheetStamp} from '/stamp.js';
+import {sheetStamp} from '/days.js';
 import {render} from '/router.js';
 
 const feedback = {rows: [], people: {}, apps: {}, filter: 'new', open: new URLSearchParams(location.search).get('report') || ''};

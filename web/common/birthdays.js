@@ -1,6 +1,6 @@
 import {queries, rowsOf} from '/rail.js';
 import {addressed} from '/groupaddress.js';
-import {formatDate} from '/days.js';
+import {today as schoolToday} from '/days.js';
 
 export const birthdayTeam = addressed('bday', '(= kind "activity")');
 
@@ -106,7 +106,7 @@ export async function birthdayWork() {
   for (const s of rowsOf(a.settings, 'SETTING')) {
     settings[s.key] = s.value;
   }
-  const today = formatDate(new Date());
+  const today = schoolToday();
   const current = birthdaySchoolYear(today, settings['Year Start']);
   const people = a.people.resources.PERSON;
   const issueOf = id => (a.newsletters.resources.GROUP[id].start || '').slice(0, 10);

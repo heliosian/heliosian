@@ -1,25 +1,14 @@
 import {queries, rowsOf, by} from '/rail.js';
 import {write} from '/batch.js';
 import {api} from '/api.js';
-import {parseWhen} from '/datecard.js';
-import {addDays} from '/days.js';
+import {addDays, eventPassed, reached, schoolInstant, utcStamp} from '/days.js';
 import {andList} from '/andlist.js';
 import {keyBetween} from '/order.js';
-import {eventPassed, sheetStamp} from '/stamp.js';
 
 export const eventKinds = '(in kind "event" "party" "activity")';
 
 const myHeliosian = 'my-heliosian';
 const schoolCalendar = 'heliosns.org_cidjj9plktli1gdm2hrkj7gqks@group.calendar.google.com';
-
-function schoolInstant(wall) {
-  const shown = at => Date.parse(sheetStamp(new Date(at)).replace(' ', 'T') + 'Z');
-  let at = wall;
-  for (let i = 0; i < 2; i++) {
-    at = wall - (shown(at) - at);
-  }
-  return at;
-}
 
 export function googleEventUrl(key) {
   const m = /^([^/]+)@google\.com(?:\/(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d))?)?$/.exec(key);
@@ -28,7 +17,7 @@ export function googleEventUrl(key) {
   }
   let id = m[1];
   if (m[5]) {
-    id += '_' + new Date(schoolInstant(Date.UTC(+m[2], m[3] - 1, +m[4], +m[5], +m[6], +m[7]))).toISOString().replace(/[-:]|\.\d{3}/g, '');
+    id += '_' + utcStamp(schoolInstant(`${m[2]}-${m[3]}-${m[4]} ${m[5]}:${m[6]}:${m[7]}`));
   } else if (m[2]) {
     id += '_' + m[2] + m[3] + m[4];
   }
@@ -48,9 +37,8 @@ function datesBetween(start, end) {
   return out;
 }
 
-export function availabilityOf(g, sold, now) {
-  const last = parseWhen(g.end || g.start);
-  if (last && last.date < now) {
+export function availabilityOf(g, sold) {
+  if (reached(g.end || g.start)) {
     return 'past';
   }
   if (g.status !== 'open' || !g.visible_to || g.join !== 'direct') {
@@ -188,7 +176,6 @@ export function buildCalendar(a) {
   const rows = rowsOf(a.events, 'GROUP');
   const under = by(rows.filter(g => g.kind === 'activity'), 'parent');
   const below = id => (under[id] || []).flatMap(c => [c.id, ...below(c.id)]);
-  const now = new Date();
   const events = rows.map(g => {
     const source = g.kind === 'party' ? 'celebrate' : g.kind === 'activity' ? 'team' : (sources[g.id] || []).some(s => s.calendar_event?.startsWith('c_cmoccvs0uksquupa6g68mf2cs0@group.calendar.google.com/')) ? 'counseling' : (sources[g.id] || []).some(s => s.calendar_event) ? 'google' : (sources[g.id] || []).some(s => s.document) ? 'pdf' : 'sheet';
     const rooms = (audiences[g.audience] || []).map(r => classroomName[r.target]).filter(Boolean);
@@ -204,7 +191,7 @@ export function buildCalendar(a) {
     const full = Boolean(g.capacity) && taken >= Number(g.capacity);
     const availability = g.kind === 'party' ? (!full ? 'available' : g.waitlist ? 'waitlist' : 'sold-out') : g.kind === 'activity' ? (g.status === 'done' ? 'done' : g.join === 'none' || full ? 'full' : 'open') : '';
     const pdf = source === 'pdf' && sources[g.id].find(s => s.document);
-    const ticketStatus = g.kind === 'party' ? ticketAvailability(availabilityOf(g, taken, now), partySalesClosed(g, tree)) : '';
+    const ticketStatus = g.kind === 'party' ? ticketAvailability(availabilityOf(g, taken), partySalesClosed(g, tree)) : '';
     const e = {
       id: g.id, address: g.slug || '', path: g.path, whenHref: g.when_href, title: g.name, start: g.start, end: g.end || g.start, allDay: g.all_day === 'Yes', dates: datesBetween(g.start, g.end),
       location: g.location || '', place: g.place || '', where: [g.place, g.location].filter(Boolean).join(', '), description: g.description || '', source, sourceTitle: ((sources[g.id] || [])[0] || {}).name || '', sourceUrl: pdf ? pdfUrls[pdf.document] || '' : source === 'google' ? googleEventUrl(sources[g.id].find(c => c.calendar_event).calendar_event) : '',

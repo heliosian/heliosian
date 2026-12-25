@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/palette.css">
 <link rel="stylesheet" href="/questions.css">
+<link rel="stylesheet" href="/extrsvp.css">
 <link rel="stylesheet" href="/envelope.css">
 <link rel="stylesheet" href="/sidebar.css">
 <link rel="stylesheet" href="/invitehead.css">
@@ -24,6 +25,7 @@
 <link rel="modulepreload" href="/themes.js">
 <link rel="modulepreload" href="/andlist.js">
 <link rel="modulepreload" href="/envelope.js">
+<link rel="modulepreload" href="/extrsvp.js">
 <link rel="modulepreload" href="/questionfields.js">
 <link rel="modulepreload" href="/sheets.js">
 <link rel="modulepreload" href="/markdown.js">
@@ -53,38 +55,6 @@ button { font: inherit; }
 .invite-stage { position: relative; display: flex; justify-content: center; padding-top: 12px; }
 .invite-column { scroll-margin-top: 72px; }
 .invite-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; }
-.invite-panel { padding: 20px; border-radius: 14px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06); }
-.invite-panel-title { margin: 0 0 14px; font-size: 17px; font-weight: 800; }
-.invite-panel-note { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
-.reply-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
-.reply-name { flex: 1 1 140px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.reply-choices { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.reply-choice { display: inline-flex; align-items: center; gap: 4px; min-width: 64px; justify-content: center; padding: 7px 14px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--tone) 45%, transparent); background: var(--card); color: var(--tone); font-weight: 700; cursor: pointer; }
-.reply-choice.is-yes { --tone: #2f9e6a; }
-.reply-choice.is-maybe { --tone: var(--amber); }
-.reply-choice.is-no { --tone: #b3261e; }
-.reply-choice svg { width: 15px; height: 15px; }
-.reply-choice:hover { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 10%, var(--card)); }
-.reply-choice.is-on { background: var(--tone); border-color: var(--tone); color: #fff; }
-.reply-remove { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; }
-.reply-status { margin: 8px 0 0; font-size: 13px; color: var(--alert); }
-.reply-status:empty { display: none; }
-.bring { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-.bring-title { margin: 0 0 10px; font-size: 14px; font-weight: 800; }
-.bring-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.bring-form input:not([type=checkbox]) { grid-column: 1 / -1; width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 14px; background: var(--field); }
-.bring-child { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
-.bring-child input { accent-color: var(--accent); }
-.bring-add { padding: 9px 14px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer; }
-.note { padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
-.note strong { font-size: 13px; }
-.note p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.note.is-reply { margin-left: 14px; padding-left: 10px; border-top: 0; border-left: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); }
-.note-write { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
-.note-text { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 14px; background: var(--field); resize: vertical; }
-.invite-gone { max-width: 520px; margin: 80px auto; padding: 32px 24px; text-align: center; background: var(--card); border-radius: 16px; }
-.invite-gone h1 { margin: 0 0 8px; font-size: 22px; }
-.invite-gone p { margin: 0; color: var(--muted); }
 .invite-loading { padding: 80px 16px; text-align: center; color: var(--muted); }
 .preview-bar { position: sticky; top: 0; z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px max(16px, calc((100% - 1120px) / 2)); background: #1f2a2e; color: #fff; font-size: 14px; }
 .preview-bar span { flex: 1 1 260px; }

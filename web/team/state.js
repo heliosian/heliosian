@@ -1,5 +1,5 @@
 import {parseWhen, sameDay} from '/datecard.js';
-import {formatDate, formatMoment} from '/days.js';
+import {formatDate, formatMoment, today} from '/days.js';
 import {queries, rowsOf, by} from '/rail.js';
 import {groupFormerlyAt} from '/groupaddress.js';
 import {directory, emailOf, photoOf} from '/directory.js';
@@ -16,15 +16,11 @@ export function addingValue(words) {
   return Object.keys(addingWords).find(k => addingWords[k] === words) || 'managers';
 }
 
-function schoolYears(now) {
-  const start = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+function schoolYears() {
+  const [year, month] = today().split('-').map(Number);
+  const start = month >= 7 ? year : year - 1;
   const span = y => `${y} - ${y + 1}`;
   return {current: span(start), last: span(start - 1), next: span(start + 1)};
-}
-
-function today() {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 function statusOf(g) {
@@ -88,7 +84,6 @@ export async function loadModel() {
       yearOf[g.id] = g.name;
     }
   }
-  const now = today();
   const roots = [];
   const yearHeadings = [];
   for (const g of rowsOf(answers.headings, 'GROUP')) {
@@ -180,7 +175,7 @@ export async function loadModel() {
   }
   for (const node of nodes.values()) {
     node.categoryHidden = Boolean(node.category && headings.get(node.category) && headings.get(node.category).hidden);
-    node.past = pastOf(node, nodes, now);
+    node.past = pastOf(node, nodes);
   }
   const family = [];
   for (const f of dir.families[viewer.id] || []) {
@@ -194,7 +189,7 @@ export async function loadModel() {
     user: {id: viewer.id, email: emailOf(viewer), name: viewer.name_show, initial: (viewer.name_show || '?')[0].toUpperCase(), photoUrl: photoOf(viewer), family},
     admin,
     everyone: answers.everyone.result[0] || '',
-    years: schoolYears(new Date()),
+    years: schoolYears(),
     settings: {intro: settings['Intro'] || '', expenseFormUrl: settings['Expense Form URL'] || ''},
     settingRows: rowsOf(answers.settings, 'SETTING'),
     rules: rowsOf(answers.rules, 'RULE'),
@@ -205,7 +200,7 @@ export async function loadModel() {
   });
 }
 
-function pastOf(node, nodes, now) {
+function pastOf(node, nodes) {
   if (node.status === 'Done') {
     return true;
   }
@@ -213,8 +208,8 @@ function pastOf(node, nodes, now) {
   while (!dated.start && !dated.timing && dated.parent && nodes.has(dated.parent)) {
     dated = nodes.get(dated.parent);
   }
-  const last = parseWhen(dated.end || dated.start);
-  return Boolean(last) && last.date < now;
+  const last = dated.end || dated.start;
+  return Boolean(last) && last.slice(0, 10) < today();
 }
 
 function applyModel(model) {

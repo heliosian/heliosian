@@ -1,7 +1,7 @@
 import {el, link, button} from '/elements.js';
 import {pageHead, setTitle, setSearch} from '/shell.js';
 import {state} from '../state.js';
-import {sheetStamp} from '/stamp.js';
+import {today} from '/days.js';
 import {dayWords, hourWords} from '/invitation.js';
 import {andList} from '/andlist.js';
 import {miniEnvelope} from '/envelope.js';
@@ -117,8 +117,8 @@ export function homePage() {
   page.append(pageHead('Invitations', [button('New invitation', 'plus', 'button', () => openEditor(null))]));
   const nothing = el('p', 'invite-empty');
   nothing.hidden = true;
-  const today = sheetStamp().slice(0, 10);
-  const past = inv => Boolean(inv.start) && (inv.end || inv.start).slice(0, 10) < today;
+  const now = today();
+  const past = inv => Boolean(inv.start) && (inv.end || inv.start).slice(0, 10) < now;
   const live = list => list.filter(inv => inv.status !== 'cancelled' && !past(inv));
   const all = [...state.model.invited, ...state.model.hosting];
   const cancelled = all.filter(inv => inv.status === 'cancelled');

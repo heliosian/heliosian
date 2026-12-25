@@ -2,7 +2,7 @@ import {queries, rowsOf} from '/rail.js';
 import {write} from '/batch.js';
 import {host} from '/guesthost.js';
 import {replyKey} from '/questionfields.js';
-import {sheetStamp} from '/stamp.js';
+import {sheetStamp} from '/days.js';
 
 function questionOf(q) {
   return {

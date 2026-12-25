@@ -1,5 +1,5 @@
 import {queries, rowsOf, by} from '/rail.js';
-import {formatDate, formatMoment, lastOfMonth, shiftMonth} from '/days.js';
+import {addDays, lastOfMonth, sheetStamp, shiftMonth, today} from '/days.js';
 import {teamQueries, teamWidget} from './team.js';
 import {partyQueries, partiesWidget} from './parties.js';
 import {birthdayWork} from '/birthdays.js';
@@ -10,6 +10,10 @@ export const state = {model: null};
 export const layouts = ['1/3 1/3 1/3', '2/3 1/3', '1/3 2/3', '1/2 1/2', '1'];
 
 const mailDays = 14;
+
+function mailSince() {
+  return addDays(today(), -mailDays);
+}
 
 export function isAdmin() {
   return Boolean(state.model && state.model.admin);
@@ -199,7 +203,7 @@ function mailModel(h, today) {
   const docs = h.todos.resources.DOCUMENT || {};
   const marks = Object.fromEntries(rowsOf(h.marks, 'TODO_MARK').map(m => [m.todo, m]));
   const recent = new Set(h.recentTodos.result);
-  const since = formatDate(new Date(Date.now() - mailDays * 86400000));
+  const since = mailSince();
   const todos = rowsOf(h.todos, 'TODO').map(t => {
     const doc = docs[t.document] || {};
     return {
@@ -244,18 +248,17 @@ function birthdayLists(work) {
 }
 
 export async function readToDos() {
-  const since = formatDate(new Date(Date.now() - mailDays * 86400000));
+  const since = mailSince();
   const {marks, recentTodos, todos, sentTo, mail} = homeQueries(since);
   const h = await queries({marks, recentTodos, todos, sentTo, mail});
   state.model.todos = mailModel(h, state.model.today).todos;
 }
 
 export async function loadModel() {
-  const now = new Date();
-  const today = formatDate(now);
-  const since = formatDate(new Date(now.getTime() - mailDays * 86400000));
+  const now = sheetStamp();
+  const today = now.slice(0, 10);
   const ask = askAhead();
-  const [a, data, work] = await Promise.all([loadCalendar(), queries({...teamQueries, ...partyQueries, ...homeQueries(since)}), birthdayWork()]);
+  const [a, data, work] = await Promise.all([loadCalendar(), queries({...teamQueries, ...partyQueries, ...homeQueries(mailSince())}), birthdayWork()]);
   const cal = buildCalendar(a);
   const calendars = cal.calendars.map(c => ({...c, days: daysFor(cal, c.classrooms)}));
   const asked = calendars.filter(c => c.condition);
@@ -281,7 +284,7 @@ export async function loadModel() {
     layoutSetting: home.layoutSetting,
     layouts,
     today,
-    now: formatMoment(now),
+    now: now.slice(0, 16),
     categories: home.categories,
     apps: home.apps,
     widgets: home.widgets,

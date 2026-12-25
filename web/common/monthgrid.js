@@ -1,5 +1,5 @@
 import {el, link, button, iconButton} from '/elements.js';
-import {parseDate, monthLabel, monthOf, shiftMonth, today} from '/days.js';
+import {formatDate, parseDate, monthLabel, monthOf, shiftMonth, today} from '/days.js';
 
 function monthGrid(month, items, className) {
   const cal = el('div', 'calendar' + (className ? ' ' + className : ''));
@@ -9,11 +9,11 @@ function monthGrid(month, items, className) {
   const first = parseDate(month + '-01');
   const start = new Date(first);
   start.setDate(1 - first.getDay());
-  const now = new Date().toDateString();
+  const now = today();
   for (let i = 0; i < 42; i++) {
     const day = new Date(start);
     day.setDate(start.getDate() + i);
-    const cell = el('div', 'day' + (day.getMonth() !== first.getMonth() ? ' other' : '') + (day.toDateString() === now ? ' today' : ''));
+    const cell = el('div', 'day' + (day.getMonth() !== first.getMonth() ? ' other' : '') + (formatDate(day) === now ? ' today' : ''));
     cell.append(el('div', 'num', String(day.getDate())));
     for (const item of items.filter(e => e.key === day.toDateString())) {
       const words = item.label || item.title;

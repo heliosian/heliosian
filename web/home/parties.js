@@ -33,7 +33,6 @@ function mineWords(mine, who) {
 }
 
 export function partiesWidget(data, groups) {
-  const now = new Date();
   const viewer = data.partyViewer.result[0];
   const first = {};
   for (const p of [...rowsOf(data.partyHousehold, 'PERSON'), ...rowsOf(data.partyViewer, 'PERSON')]) {
@@ -54,7 +53,7 @@ export function partiesWidget(data, groups) {
   };
   return rowsOf(data.parties, 'GROUP').map(g => {
     const tickets = members[g.id] || [];
-    const availability = availabilityOf(g, tickets.length, now);
+    const availability = availabilityOf(g, tickets.length);
     const ticketStatus = ticketAvailability(availability, partySalesClosed(g, groups));
     const going = circle(tickets);
     const waiting = circle(members[g.waitlist] || []);

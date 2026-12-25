@@ -1,6 +1,5 @@
 import {state, me, team, isAdmin, settings, charity, charityNamed, charityName, issueDates, newsletterOn, longDate, year, levelValues} from './state.js';
-import {formatDate, parseDate} from '/days.js';
-import {sheetStamp} from '/stamp.js';
+import {formatDate, parseDate, sheetStamp} from '/days.js';
 import {el, button, toast} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {api} from '/api.js';

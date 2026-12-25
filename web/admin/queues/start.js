@@ -1,7 +1,7 @@
 import {el} from '/elements.js';
 import {api} from '/api.js';
 import {chrome} from '/chrome.js';
-import {sheetStamp} from '/stamp.js';
+import {sheetStamp} from '/days.js';
 
 chrome('queues');
 
