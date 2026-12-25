@@ -38,6 +38,7 @@ const (
 	searchRefs     = 5
 	searchFloor    = 0.67
 	searchChunk    = 1500
+	searchHeadLine = 2000
 	searchMakers   = 4
 	searchLoaders  = 128
 	searchTimeout  = 2 * time.Minute
@@ -516,7 +517,7 @@ func (m *Model) extractHead(terminal store.Row, source string) string {
 	lines := []string{}
 	add := func(label, value string) {
 		if value = strings.TrimSpace(value); value != "" {
-			lines = append(lines, label+": "+value)
+			lines = append(lines, label+": "+clipText(value, searchHeadLine))
 		}
 	}
 	names := terminalNames[terminal["kind"]]

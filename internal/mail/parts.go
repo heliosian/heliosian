@@ -22,7 +22,10 @@ type Part struct {
 	charset     string
 }
 
-const maxMIMEDepth = 100
+const (
+	maxMIMEDepth = 100
+	maxMIMEParts = 1000
+)
 
 type partVisitor func(Part, partChildren) error
 type partChildren func(partVisitor) error
@@ -51,10 +54,13 @@ func Parts(msg *netmail.Message, each func(Part) error) error {
 
 func visitMessage(msg *netmail.Message, visit partVisitor) error {
 	h := msg.Header
-	return walk(h.Get("Content-Type"), h.Get("Content-Transfer-Encoding"), h.Get("Content-Disposition"), h.Get("Content-Id"), msg.Body, visit, 0)
+	return walk(h.Get("Content-Type"), h.Get("Content-Transfer-Encoding"), h.Get("Content-Disposition"), h.Get("Content-Id"), msg.Body, visit, 0, new(int))
 }
 
-func walk(contentType, encoding, disposition, contentID string, body io.Reader, visit partVisitor, depth int) error {
+func walk(contentType, encoding, disposition, contentID string, body io.Reader, visit partVisitor, depth int, parts *int) error {
+	if *parts++; *parts > maxMIMEParts {
+		return fmt.Errorf("mail has more than %d parts", maxMIMEParts)
+	}
 	if contentType == "" {
 		contentType = "text/plain"
 	}
@@ -91,7 +97,7 @@ func walk(contentType, encoding, disposition, contentID string, body io.Reader, 
 			if err != nil {
 				return err
 			}
-			if err := walk(part.Header.Get("Content-Type"), part.Header.Get("Content-Transfer-Encoding"), part.Header.Get("Content-Disposition"), part.Header.Get("Content-Id"), part, childVisitor, depth+1); err != nil {
+			if err := walk(part.Header.Get("Content-Type"), part.Header.Get("Content-Transfer-Encoding"), part.Header.Get("Content-Disposition"), part.Header.Get("Content-Id"), part, childVisitor, depth+1, parts); err != nil {
 				return err
 			}
 		}

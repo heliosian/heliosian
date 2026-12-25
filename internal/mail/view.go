@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
+
+	"heliosian/internal/tomarkdown"
 )
 
 type AttachmentView struct {
@@ -239,7 +241,7 @@ var displayTags = map[string]bool{
 }
 
 func displayHTML(markup, partURL string, images map[string]int) (string, error) {
-	doc, err := html.Parse(strings.NewReader(markup))
+	doc, err := tomarkdown.Parse(markup)
 	if err != nil {
 		return "", err
 	}

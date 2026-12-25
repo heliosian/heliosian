@@ -2,6 +2,7 @@ package db
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -29,6 +30,8 @@ const (
 	pdfType        = "application/pdf"
 	extractTimeout = 30 * time.Minute
 	extractAsks    = 3
+	documentsMost  = 500
+	textMost       = 2 << 20
 )
 
 type Extractor struct {
@@ -195,6 +198,37 @@ func (m *Model) htmlAlongside(doc store.Row) bool {
 	})
 }
 
+func (m *Model) roomFor(children []extracted, root, id string) []extracted {
+	under := m.Table("DOCUMENT").Referencing("terminal", root)
+	if room := max(0, documentsMost-len(under)); len(children) > room {
+		slog.Warn("extract: too many documents under one, keeping the first", "root", root, "document", id, "made", len(children), "kept", room)
+		children = children[:room]
+	}
+	room := textMost
+	for _, d := range under {
+		if d["relation"] == "extract" {
+			content, _ := m.Table("CONTENT").Get(d["content"])
+			size, _ := strconv.Atoi(content["size"])
+			room -= size
+		}
+	}
+	kept := []extracted{}
+	for _, child := range children {
+		if child.relation == "extract" && len(child.body) > max(0, room) {
+			slog.Warn("extract: too much text under one, keeping the first", "root", root, "document", id, "made", len(child.body), "kept", max(0, room))
+			if room <= 0 {
+				continue
+			}
+			child.body = bytes.ToValidUTF8(child.body[:room], nil)
+		}
+		if child.relation == "extract" {
+			room -= len(child.body)
+		}
+		kept = append(kept, child)
+	}
+	return kept
+}
+
 func (x *Extractor) extract(id string) (int, error) {
 	ctx := context.Background()
 	m := x.s.Model()
@@ -235,6 +269,7 @@ func (x *Extractor) extract(id string) (int, error) {
 			children = append(children, extracted{relation: "linked", url: l.URL, title: l.Text, skip: l.Skip})
 		}
 	}
+	children = m.roomFor(children, cmp.Or(doc["terminal"], id), id)
 	kept := make([]madeBytes, len(children))
 	for i, child := range children {
 		if child.body == nil {

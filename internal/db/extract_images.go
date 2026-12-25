@@ -15,6 +15,7 @@ import (
 	"golang.org/x/net/html"
 
 	"heliosian/internal/cells"
+	"heliosian/internal/tomarkdown"
 )
 
 func htmlImages(raw []byte) ([]extracted, error) {
@@ -48,7 +49,7 @@ func htmlImages(raw []byte) ([]extracted, error) {
 }
 
 func ImageSources(raw []byte) ([]string, error) {
-	doc, err := html.Parse(bytes.NewReader(raw))
+	doc, err := tomarkdown.Parse(string(raw))
 	if err != nil {
 		return nil, err
 	}

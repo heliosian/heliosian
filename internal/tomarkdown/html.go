@@ -1,6 +1,8 @@
 package tomarkdown
 
 import (
+	"bytes"
+	"fmt"
 	"regexp"
 	"strings"
 	"unicode"
@@ -21,12 +23,23 @@ var headingTags = map[string]int{"h1": 1, "h2": 2, "h3": 3, "h4": 4, "h5": 5, "h
 type renderer struct {
 	resolve func(string) string
 	blocks  []string
-	line    strings.Builder
+	line    bytes.Buffer
+	flushes int
 	prefix  string
 }
 
+// A page made of tags alone takes ninety times its size in memory to read, enough to end the server.
+const parseLimit = 4 << 20
+
+func Parse(source string) (*html.Node, error) {
+	if len(source) > parseLimit {
+		return nil, fmt.Errorf("%d bytes of html, more than the %d read", len(source), parseLimit)
+	}
+	return html.Parse(strings.NewReader(source))
+}
+
 func HTML(source string, resolve func(string) string) (string, error) {
-	doc, err := html.Parse(strings.NewReader(source))
+	doc, err := Parse(source)
 	if err != nil {
 		return "", err
 	}
@@ -100,7 +113,7 @@ func (r *renderer) walk(n *html.Node) {
 		r.children(n)
 		r.flush()
 	case "td", "th":
-		if s := r.line.String(); s != "" && !strings.HasSuffix(s, "\n") && !strings.HasSuffix(s, " | ") {
+		if s := r.line.Bytes(); len(s) > 0 && !bytes.HasSuffix(s, []byte("\n")) && !bytes.HasSuffix(s, []byte(" | ")) {
 			r.line.WriteString(" | ")
 		}
 		r.children(n)
@@ -148,24 +161,21 @@ func (r *renderer) text(s string) {
 }
 
 func (r *renderer) space() {
-	s := r.line.String()
-	if s == "" || strings.HasSuffix(s, " ") || strings.HasSuffix(s, "\n") {
+	s := r.line.Bytes()
+	if len(s) == 0 || bytes.HasSuffix(s, []byte(" ")) || bytes.HasSuffix(s, []byte("\n")) {
 		return
 	}
 	r.line.WriteString(" ")
 }
 
 func (r *renderer) capture(n *html.Node) (core string, leading, trailing, inline bool) {
-	blocks := len(r.blocks)
-	before := r.line.String()
+	blocks, flushes, before := len(r.blocks), r.flushes, r.line.Len()
 	r.children(n)
-	current := r.line.String()
-	if len(r.blocks) != blocks || !strings.HasPrefix(current, before) {
+	if len(r.blocks) != blocks || before > 0 && r.flushes != flushes {
 		return "", false, false, false
 	}
-	inner := current[len(before):]
-	r.line.Reset()
-	r.line.WriteString(before)
+	inner := string(r.line.Bytes()[before:])
+	r.line.Truncate(before)
 	core = strings.TrimSpace(inner)
 	leading = inner != "" && strings.TrimLeft(inner, " \n") != inner
 	trailing = inner != "" && strings.TrimRight(inner, " \n") != inner
@@ -230,6 +240,7 @@ func (r *renderer) link(n *html.Node) {
 func (r *renderer) flush() {
 	prefix := r.prefix
 	r.prefix = ""
+	r.flushes++
 	raw := r.line.String()
 	r.line.Reset()
 	lines := []string{}

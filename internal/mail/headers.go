@@ -37,6 +37,13 @@ func nextLine(rest []byte) ([]byte, []byte) {
 
 func SplitMessage(raw []byte) ([]HeaderLine, []byte) {
 	lines := []HeaderLine{}
+	var header strings.Builder
+	end := func() {
+		if header.Len() > 0 {
+			lines = append(lines, HeaderLine(header.String()))
+			header.Reset()
+		}
+	}
 	rest := raw
 	for len(rest) > 0 {
 		var line []byte
@@ -44,12 +51,14 @@ func SplitMessage(raw []byte) ([]HeaderLine, []byte) {
 		if len(line) == 0 {
 			break
 		}
-		if (line[0] == ' ' || line[0] == '\t') && len(lines) > 0 {
-			lines[len(lines)-1] += HeaderLine("\r\n" + string(line))
-			continue
+		if (line[0] == ' ' || line[0] == '\t') && header.Len() > 0 {
+			header.WriteString("\r\n")
+		} else {
+			end()
 		}
-		lines = append(lines, HeaderLine(line))
+		header.Write(line)
 	}
+	end()
 	return lines, rest
 }
 

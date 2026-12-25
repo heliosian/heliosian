@@ -1,7 +1,6 @@
 package db
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
@@ -17,6 +16,7 @@ import (
 	"heliosian/internal/cells"
 	"heliosian/internal/parallel"
 	"heliosian/internal/store"
+	"heliosian/internal/tomarkdown"
 	"heliosian/internal/workload"
 )
 
@@ -185,7 +185,7 @@ func drawPage(ctx context.Context, raw []byte, page string, work *workload.Sched
 	if err != nil || src == "" {
 		return nil, err
 	}
-	got, err := fetchFrom(ctx, store.Row{"relation": "image", "url": src}, src, false)
+	got, err := fetchFrom(ctx, store.Row{"relation": "image", "url": src}, src, false, fetchLimit, work)
 	if err != nil {
 		return nil, fmt.Errorf("fetch its picture %s: %w", ShortSource(src), err)
 	}
@@ -197,7 +197,7 @@ func drawPage(ctx context.Context, raw []byte, page string, work *workload.Sched
 }
 
 func pageImage(raw []byte, page string) (string, error) {
-	doc, err := html.Parse(bytes.NewReader(raw))
+	doc, err := tomarkdown.Parse(string(raw))
 	if err != nil {
 		return "", err
 	}

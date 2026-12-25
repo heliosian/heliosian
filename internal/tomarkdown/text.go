@@ -60,15 +60,18 @@ func Text(text string) string {
 		if len(lines) == 0 {
 			continue
 		}
-		joined := lines[0]
-		for _, line := range lines[1:] {
-			if strings.HasPrefix(line, "-") || strings.HasPrefix(line, "*") || strings.HasPrefix(line, ">") || strings.HasPrefix(line, "#") {
-				joined += "\n" + line
-				continue
+		var joined strings.Builder
+		for i, line := range lines {
+			switch {
+			case i == 0:
+			case strings.HasPrefix(line, "-") || strings.HasPrefix(line, "*") || strings.HasPrefix(line, ">") || strings.HasPrefix(line, "#"):
+				joined.WriteString("\n")
+			default:
+				joined.WriteString(" ")
 			}
-			joined += " " + line
+			joined.WriteString(line)
 		}
-		paragraphs = append(paragraphs, joined)
+		paragraphs = append(paragraphs, joined.String())
 	}
 	return strings.Join(paragraphs, "\n\n")
 }

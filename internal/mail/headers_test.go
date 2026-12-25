@@ -238,3 +238,11 @@ func TestNoTextASenderChoosesAddsAPassedResult(t *testing.T) {
 		}
 	}
 }
+
+func TestSplitMessageReadsALongFoldedHeader(t *testing.T) {
+	const folds = 1_000_000
+	lines, body := SplitMessage([]byte("Subject: a\r\n" + strings.Repeat(" b\r\n", folds) + "To: c\r\n\r\nhi"))
+	if len(lines) != 2 || len(lines[0]) != len("Subject: a")+4*folds || Header(lines, "to") != "c" || string(body) != "hi" {
+		t.Errorf("read %d headers and the body %q", len(lines), body)
+	}
+}

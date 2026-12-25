@@ -130,3 +130,15 @@ func TestUtmMarksAreLeftOff(t *testing.T) {
 		t.Fatalf("clean: %q", got)
 	}
 }
+
+func TestLongRunsAreReadInOnePass(t *testing.T) {
+	const runs = 300_000
+	text := Text(strings.Repeat("a\n", runs))
+	if len(text) != 2*runs-1 {
+		t.Errorf("%d lines read as %d bytes", runs, len(text))
+	}
+	markdown, err := HTML("<p>"+strings.Repeat("<b>a</b> ", runs)+"</p>", (&LinkResolver{}).Resolve)
+	if err != nil || len(markdown) != 6*runs-1 {
+		t.Errorf("%d bold words read as %d bytes, %v", runs, len(markdown), err)
+	}
+}

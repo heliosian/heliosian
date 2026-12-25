@@ -21,6 +21,7 @@ import (
 	"heliosian/internal/blob"
 	"heliosian/internal/parallel"
 	"heliosian/internal/store"
+	"heliosian/internal/workload"
 )
 
 const (
@@ -28,6 +29,7 @@ const (
 	fetchTimeout  = 30 * time.Second
 	exportTimeout = 5 * time.Minute
 	fetchLimit    = 100 << 20
+	fetchSmall    = 8 << 20
 	fetchHosts    = 8
 	fetchWaits    = 4
 	fetchTries    = 3
@@ -40,6 +42,7 @@ const (
 var fetchClient = &http.Client{Transport: publicFetchTransport{}}
 
 var errPrivateFetch = errors.New("private network address")
+var errLarger = errors.New("larger than was asked for")
 var errInvalidRedirect = errors.New("invalid redirect address")
 
 type publicFetchTransport struct{}
@@ -114,6 +117,7 @@ type Fetcher struct {
 	bucket *blob.Bucket
 	mu     sync.Mutex
 	tries  map[string]int
+	large  sync.Mutex
 	in     *inbox
 }
 
@@ -197,7 +201,7 @@ func (f *Fetcher) fetch(docs []store.Row) {
 	for _, d := range docs {
 		ids = append(ids, d["id"])
 	}
-	got, err := fetchURL(ctx, doc)
+	got, release, err := f.get(ctx, doc)
 	for waits := 0; err != nil && waits < fetchWaits; waits++ {
 		var b busy
 		if !errors.As(err, &b) {
@@ -205,8 +209,9 @@ func (f *Fetcher) fetch(docs []store.Row) {
 		}
 		slog.Info("fetch: waiting", "documents", ids, "url", ShortSource(doc["url"]), "for", b.wait)
 		time.Sleep(b.wait)
-		got, err = fetchURL(ctx, doc)
+		got, release, err = f.get(ctx, doc)
 	}
+	defer release()
 	if err != nil {
 		f.mu.Lock()
 		tries := 0
@@ -238,11 +243,24 @@ func (f *Fetcher) fetch(docs []store.Row) {
 	slog.Info("fetch: done", "documents", ids, "url", ShortSource(doc["url"]), "mime", got.mime, "bytes", len(got.body), "took", time.Since(start).Round(time.Millisecond))
 }
 
-func fetchURL(ctx context.Context, doc store.Row) (fetched, error) {
-	return fetchFrom(ctx, doc, ExportURL(doc["url"]), true)
+// Eight files of the largest size at once are more than the server's memory, so a large one is asked for again on its
+// own, and held alone until release.
+func (f *Fetcher) get(ctx context.Context, doc store.Row) (got fetched, release func(), err error) {
+	address := ExportURL(doc["url"])
+	got, err = fetchFrom(ctx, doc, address, true, fetchSmall, f.s.Work)
+	if !errors.Is(err, errLarger) {
+		return got, func() {}, err
+	}
+	f.large.Lock()
+	got, err = fetchFrom(ctx, doc, address, true, fetchLimit, f.s.Work)
+	if err != nil {
+		f.large.Unlock()
+		return got, func() {}, err
+	}
+	return got, f.large.Unlock, nil
 }
 
-func fetchFrom(ctx context.Context, doc store.Row, address string, follow bool) (fetched, error) {
+func fetchFrom(ctx context.Context, doc store.Row, address string, follow bool, limit int64, work *workload.Scheduler) (fetched, error) {
 	timeout := fetchTimeout
 	if address != doc["url"] {
 		timeout = exportTimeout
@@ -280,16 +298,21 @@ func fetchFrom(ctx context.Context, doc store.Row, address string, follow bool) 
 		return fetched{stop: "gone", why: resp.Status}, nil
 	}
 	if final := resp.Request.URL.String(); follow && ExportURL(final) != final {
-		return fetchFrom(ctx, doc, ExportURL(final), false)
+		return fetchFrom(ctx, doc, ExportURL(final), false, limit, work)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, fetchLimit+1))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return fetched{}, err
+	}
+	if limit < fetchLimit && int64(len(body)) > limit {
+		return fetched{}, errLarger
 	}
 	if len(body) > fetchLimit {
 		return fetched{stop: "refused", why: fmt.Sprintf("larger than %d bytes", fetchLimit)}, nil
 	}
-	mimeType, err := parallel.Read(func() (string, error) { return keptBody(doc["relation"], body) })
+	mimeType, err := workload.Run(ctx, work, func() (string, error) {
+		return parallel.Read(func() (string, error) { return keptBody(doc["relation"], body) })
+	})
 	if err != nil {
 		return fetched{stop: "refused", why: err.Error()}, nil
 	}

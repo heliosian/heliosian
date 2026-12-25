@@ -18,6 +18,7 @@ import (
 	"heliosian/internal/blob"
 	"heliosian/internal/intercept"
 	"heliosian/internal/store"
+	"heliosian/internal/workload"
 )
 
 func TestOnlyALastingFailureIsUnreachable(t *testing.T) {
@@ -157,7 +158,7 @@ func TestFetchRefusesRedirectToPrivateDestination(t *testing.T) {
 	previous := fetchClient
 	fetchClient = &http.Client{Transport: fetchRedirect{}}
 	t.Cleanup(func() { fetchClient = previous })
-	got, err := fetchFrom(t.Context(), store.Row{"relation": "linked", "url": "https://public.example/page"}, "https://public.example/page", false)
+	got, err := fetchFrom(t.Context(), store.Row{"relation": "linked", "url": "https://public.example/page"}, "https://public.example/page", false, fetchLimit, workload.New())
 	if err != nil || got.stop != "refused" || got.why != errPrivateFetch.Error() {
 		t.Fatalf("redirect result: %+v, %v", got, err)
 	}
@@ -172,7 +173,7 @@ func TestMalformedRedirectDoesNotExposeLocation(t *testing.T) {
 	fetchClient = &http.Client{Transport: publicFetchTransport{}}
 	t.Cleanup(func() { fetchClient = previous })
 	address := "https://malformed-fetch.example.org/page"
-	_, err := fetchFrom(t.Context(), store.Row{"relation": "linked", "url": address}, address, false)
+	_, err := fetchFrom(t.Context(), store.Row{"relation": "linked", "url": address}, address, false, fetchLimit, workload.New())
 	if !errors.Is(err, errInvalidRedirect) || err.Error() != errInvalidRedirect.Error() {
 		t.Fatalf("malformed redirect error: %v", err)
 	}

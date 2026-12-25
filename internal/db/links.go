@@ -1,7 +1,6 @@
 package db
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -74,7 +73,7 @@ type LinkEmail struct {
 }
 
 func emailLinks(raw []byte) ([]LinkChoice, error) {
-	doc, err := html.Parse(bytes.NewReader(raw))
+	doc, err := tomarkdown.Parse(string(raw))
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +95,10 @@ func emailLinks(raw []byte) ([]LinkChoice, error) {
 		lower := strings.ToLower(text + " " + address)
 		if seen[address] || cells.URL(address, false) != nil || homepage(address) || slices.ContainsFunc(unwantedLinkWords, func(w string) bool { return strings.Contains(lower, w) }) {
 			continue
+		}
+		if len(out) == linkMost {
+			slog.Warn("links: too many, choosing among the first", "first", linkMost)
+			break
 		}
 		seen[address] = true
 		out = append(out, LinkChoice{URL: address, Text: text, Context: linkSurroundings(n)})
@@ -137,10 +140,6 @@ func ChooseLinks(ctx context.Context, client anthropic.Client, email LinkEmail, 
 	links, err := emailLinks(raw)
 	if err != nil {
 		return nil, err
-	}
-	if len(links) > linkMost {
-		slog.Warn("links: too many, choosing among the first", "links", len(links), "first", linkMost)
-		links = links[:linkMost]
 	}
 	if len(links) == 0 {
 		return links, nil

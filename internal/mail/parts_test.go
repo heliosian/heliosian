@@ -128,3 +128,15 @@ func TestPartsRefusesABadContentType(t *testing.T) {
 		t.Fatal("an unknown charset was read")
 	}
 }
+
+func TestPartsRefusesTooManyParts(t *testing.T) {
+	mail := func(parts int) string {
+		return "Content-Type: multipart/mixed; boundary=b\r\n\r\n" + strings.Repeat("--b\r\n\r\na\r\n", parts) + "--b--\r\n"
+	}
+	if found, _, err := parts(t, mail(maxMIMEParts-1)); err != nil || len(found) != maxMIMEParts-1 {
+		t.Errorf("a mail of %d parts and their container read %d, %v", maxMIMEParts-1, len(found), err)
+	}
+	if _, _, err := parts(t, mail(maxMIMEParts)); err == nil || !strings.Contains(err.Error(), "more than 1000 parts") {
+		t.Errorf("a mail of %d parts and their container answers %v", maxMIMEParts, err)
+	}
+}

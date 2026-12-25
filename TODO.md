@@ -160,5 +160,12 @@ Last verified: bff8f634
   In the consent form job, the Google Calendar import and search's text reading, a panic on one item is caught and logged but still stops the whole job, so none of the other items are processed. With a bad search text in place, a restarted server never becomes ready. No input is known to trigger it.
   Make only the bad response, event or text fail and be logged while the rest are processed. The catches are around the whole job today: `Consent.loop` (`internal/db/consent.go`), `CalendarWatcher.work` (`internal/db/calendargoogle.go`) and `rowsFor` in `Searcher.followChanges` (`internal/db/search.go`).
   Source: [Audit of ed99b73: Security Audit](byre-app://task/tskB86MsIFa8Rz?server=https://byre-iso.tailcecab.ts.net)
+- Limit how many edits one member's write can hold
+  A signed-in member can send up to 16 MB of edits in one write to `/api/q`, or through Helios MCP, with no limit on how many. On the sample data, a student's write of 8,000 greetings took 22 seconds, and 16 MB holds many times that. Other people's saves wait while it runs, and every row lands in the sheet.
+  Pick a limit for everyone but super admins, whose imports send large batches, and check it in `Write` (`internal/db/writes.go`), which both routes use. First measure the largest write a page sends, such as hiding an activity with everything under it in HCA-Team.
+  Source: [Audit of 2628282: Security Audit](byre-app://task/tskB1JyW92SCzu?server=https://byre-iso.tailcecab.ts.net)
+- Limit how much an attached PDF can unpack to
+  A 179 KB email with one small PDF can still run the server out of memory: nothing limits how far a PDF unpacks when the server splits it into page runs, and the PDF library's own limit is 512 MB. A made-up email whose 21-page PDF has a compressed object stream that unpacks to 64 MB of "0 0 0…" arrays took 2.4 GB in that step, and production has about 2 GB free. In a scratch copy, setting the library's `MaxDecodeBytes` to 16 MB beside `MaxObjectCount` in `readPDFPages` refused it with about 35 MB used. Reproduce it first, check the limit against the PDFs stored in production, and add a test beside the other hostile email tests.
+  Source: [Audit of 2628282: Security Audit](byre-app://task/tskB1JyW92SCzu?server=https://byre-iso.tailcecab.ts.net)
 
 # Issues
