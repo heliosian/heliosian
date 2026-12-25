@@ -67,11 +67,11 @@ export async function loadSales(inv) {
   };
 }
 
-export function ticketsPanel(inv, details, changed = () => {}) {
+export function ticketsPanel(inv, details, changed = () => {}, sales = loadSales(inv)) {
   const box = el('div', 'tickets-panel');
   box.hidden = true;
   const slots = new Map();
-  loadSales(inv).then(d => {
+  sales.then(d => {
     if (!takesGuests(inv) && !d.guests.length && (d.closed ? !d.types.length && !d.held.length && !d.extras.length && !d.owed.length : !d.types.length && !d.items.length && !d.retired.length && !d.extras.length && !d.owed.length)) {
       return;
     }

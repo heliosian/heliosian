@@ -101,10 +101,10 @@ export async function answerAs(inv, word) {
   await write(batch);
 }
 
-export async function loadDetails(inv) {
+export function askDetails(inv) {
   const id = JSON.stringify(inv.id);
   const answerGroups = `(or (in group (select GROUP.rsvp_yes (= id ${id}))) (in group (select GROUP.rsvp_no (= id ${id}))) (in group (select GROUP.rsvp_maybe (= id ${id}))))`;
-  const a = await queries({
+  return queries({
     hosts: `(from PERSON (where (in id (select EFFECTIVE_MEMBER.person (in group (select GROUP.managed_by (= id ${id})))))) (order name_sort asc) (columns name_show))`,
     people: `(from PERSON (where (or (= id @viewer) (in id (household @viewer)))) (order name_sort asc) (columns name_show name_short child))`,
     photos: `(from PHOTO (where ready ${mineOrHousehold}) (order order asc) (columns person))`,
@@ -118,6 +118,10 @@ export async function loadDetails(inv) {
     repliers: `(from PERSON (where (in id (select ANSWER.person (in question (select QUESTION.id (= group ${id})))))) (columns name_show))`,
     families: `(from GROUP (where (in id (select ANSWER.family (in question (select QUESTION.id (= group ${id})))))) (columns name))`,
   });
+}
+
+export async function loadDetails(inv, asked = askDetails(inv)) {
+  const a = await asked;
   const answers = {};
   for (const m of rowsOf(a.answers, 'MEMBER')) {
     answers[m.person] = {row: m.id, word: m.group === inv.rsvpYes ? 'yes' : m.group === inv.rsvpMaybe ? 'maybe' : 'no'};
@@ -322,12 +326,12 @@ export function partyRsvpLink(inv) {
   return link;
 }
 
-export function rsvpPanel(inv, details, redraw) {
+export function rsvpPanel(inv, details, redraw, sales) {
   if (inv.partyRSVP) {
     return partyRsvpLink(inv);
   }
   const sent = inv.rsvpYes && inv.rsvpNo && details.household.every(p => p.answer) && !missingAnswers(details).length;
-  const panel = withTickets(sent ? rsvpSent : rsvpForm, inv, details, redraw);
+  const panel = withTickets(sent ? rsvpSent : rsvpForm, inv, details, redraw, undefined, sales);
   panel.id = 'rsvp';
   if (inv.rsvpYes && !inv.host) {
     panel.append(notesInline(asEvent(inv)));
@@ -335,8 +339,8 @@ export function rsvpPanel(inv, details, redraw) {
   return panel;
 }
 
-function withTickets(build, inv, details, redraw, changed) {
-  const tickets = ticketsPanel(inv, details, changed);
+function withTickets(build, inv, details, redraw, changed, sales) {
+  const tickets = ticketsPanel(inv, details, changed, sales);
   const slot = person => (person.answer && person.answer.word === 'yes' ? tickets.slot(person.id) : null);
   const panel = build(inv, details, redraw, slot, tickets.guests());
   panel.append(tickets.box);

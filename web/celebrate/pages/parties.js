@@ -115,10 +115,11 @@ function invitationSection(inv, part) {
     });
     stage.replaceChildren(item.card ? inviteCard({...cardWords(inv, details), hostedBy: '', hosts: []}) : openSheet(inv.look, item));
   };
-  const fillSide = details => {
+  const ahead = state.ahead?.id === inv.id ? state.ahead : {};
+  const fillSide = (details, sales) => {
     side.replaceChildren();
     if (details.household.length && inv.status !== 'cancelled' && !inv.passed) {
-      side.append(rsvpPanel(inv, details, redraw));
+      side.append(rsvpPanel(inv, details, redraw, sales));
     }
   };
   if (visitor) {
@@ -134,9 +135,9 @@ function invitationSection(inv, part) {
     section.append(edit);
   }
   const redraw = async () => fillSide(await loadDetails(inv));
-  loadDetails(inv).then(details => {
+  loadDetails(inv, ahead.details).then(details => {
     showDeck(details);
-    fillSide(details);
+    fillSide(details, ahead.sales);
     noteOpened(inv, details);
   });
   return section;

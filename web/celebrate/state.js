@@ -4,13 +4,14 @@ import {queries, rowsOf} from '/rail.js';
 import {availabilityOf, offSaleWords} from '/calendar.js';
 import {directory, emailOf, photoOf, isStudent, isParent, isStaff, gradeOf, relativesOf} from '/directory.js';
 import {chipsOf, withoutChips, plain} from '/markdown.js';
-import {invitationColumns, gatherInvitation, inviteOf, lookThemes, pageOf, guestListWords} from '/invitation.js';
+import {invitationColumns, gatherInvitation, inviteOf, lookThemes, pageOf, guestListWords, askDetails} from '/invitation.js';
+import {loadSales} from '/tickets.js';
 import {loadThemes, lookFrom} from '/themes.js';
 import {gradebandsOf} from '/gradebands.js';
 
 const linkedInvitation = `${gatherInvitation} (in id (select GROUP.invitation (= kind "celebration") (!= status "closed")))`;
 
-export const state = {model: null, celebration: '', tab: 'upcoming', hostingTab: 'mine', category: '', showPast: true};
+export const state = {model: null, ahead: null, celebration: '', tab: 'upcoming', hostingTab: 'mine', category: '', showPast: true};
 
 export function shownCelebration() {
   return state.celebration || state.model.latest;
@@ -75,6 +76,19 @@ async function visitorAnswers(names) {
 
 function modelAnswers(named) {
   return visitor ? visitorAnswers(Object.keys(named)) : queries(named);
+}
+
+function askAhead(celebrations) {
+  if (visitor || !['/', '/rsvp'].includes(location.pathname)) {
+    return null;
+  }
+  const kept = location.pathname === '/rsvp' && celebrations.find(c => c.id === state.celebration);
+  const inv = (kept || celebrations[0])?.inv;
+  if (!inv) {
+    return null;
+  }
+  const answers = inv.status !== 'cancelled' && !inv.passed && !inv.partyRSVP;
+  return {id: inv.id, details: askDetails(inv), sales: answers ? loadSales(inv) : undefined};
 }
 
 export async function loadModel() {
@@ -163,6 +177,7 @@ export async function loadModel() {
     c.look = c.inv ? c.inv.look : null;
     c.siteLook = c.row.theme ? lookFrom({theme: c.row.theme}) : c.look;
   }
+  state.ahead = askAhead(celebrations);
   await loadThemes([...celebrations.filter(c => c.inv).flatMap(c => lookThemes(c.inv)), ...celebrations.filter(c => c.siteLook).map(c => c.siteLook.theme)]);
   for (const c of celebrations.filter(x => x.inv)) {
     c.inv.pages = menuList(c).filter(item => item.entry && item.entry.invite && item.entry.shown).map(item => item.entry.invite);

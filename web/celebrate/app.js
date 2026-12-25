@@ -189,5 +189,8 @@ startApp({
     state.celebration = celebrationAt(location.pathname);
     siteTheme();
   },
-  show: showPage,
+  show: node => {
+    state.ahead = null;
+    showPage(node);
+  },
 });
