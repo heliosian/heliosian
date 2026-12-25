@@ -1,7 +1,7 @@
 import {el, button, toast} from '/elements.js';
-import {queries, rowsOf, write} from '/rail.js';
+import {queries, rowsOf} from '/rail.js';
+import {write} from '/batch.js';
 import {host} from '/guesthost.js';
-import {sheetStamp} from '/stamp.js';
 
 function when(added) {
   const d = new Date((added || '').replace(' ', 'T'));
@@ -20,7 +20,7 @@ async function loadNotes(eventId) {
 }
 
 function send(row) {
-  return write([{insert: 'COMMENT', row: {...row, person: host.me().id, added: sheetStamp()}}]);
+  return write([{insert: 'COMMENT', row: {...row, person: host.me().id}}]);
 }
 
 function noteLine(n, mine, onRemove) {

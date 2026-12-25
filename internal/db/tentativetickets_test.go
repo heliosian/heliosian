@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"heliosian/internal/access"
 )
 
 func (h *inviteHarness) picks(person string) []string {
@@ -167,6 +169,22 @@ func TestAnsweringNoDropsTheUnpaidPick(t *testing.T) {
 	h.buy(rowan, order(ts.adult, parent))
 	pick := h.picks(parent)[0]
 	h.setup(h.s.Model().answerEdits(h.group(), parent, "no", parent, time.Now()))
+	h.waitFor("the pick to drop", func() bool {
+		row, _ := h.s.Model().Table("PAYMENT").Get(pick)
+		return row["status"] == "cancelled" && !h.holds(ts.adult, parent)
+	})
+}
+
+func TestANoFromAPageDropsTheUnpaidPick(t *testing.T) {
+	h := newInviteHarness(t)
+	ts := h.ticketTypes()
+	h.setup(answerGroupEdits(h.group()))
+	h.buy(rowan, order(ts.adult, parent))
+	pick := h.picks(parent)[0]
+	no := Edit{Insert: "MEMBER", Row: map[string]any{"group": h.group()["rsvp_no"], "person": parent, "member": "yes", "added_by": parent}}
+	if _, err := Write(t.Context(), h.s, access.Actor{Email: rowan}, Env{Viewer: parent, Now: time.Now()}, Batch{Batch: []Edit{no}}); err != nil {
+		t.Fatal(err)
+	}
 	h.waitFor("the pick to drop", func() bool {
 		row, _ := h.s.Model().Table("PAYMENT").Get(pick)
 		return row["status"] == "cancelled" && !h.holds(ts.adult, parent)

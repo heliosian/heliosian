@@ -1,7 +1,7 @@
 import {el, button, iconButton} from '/elements.js';
 import {openModal, popup} from '/modal.js';
 import {field, text, textarea, select, checkbox} from '/form.js';
-import {write} from '/rail.js';
+import {write} from '/batch.js';
 import {keyBetween} from '/order.js';
 
 const kinds = [

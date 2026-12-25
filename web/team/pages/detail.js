@@ -199,7 +199,6 @@ function volunteerTile(owner, v, star, chair, option) {
     rsvp: owner.canEdit ? v.rsvp : '',
     note: v.note,
     tip: signedUpWords(owner, v),
-    gradeColors: state.model.gradeColors,
   });
 }
 
@@ -251,7 +250,6 @@ function familyBox(node) {
       open: true,
       lines: [role + where],
       after: [button('Edit', 'edit', 'link-button fam-edit', () => openSignUp(n, v))],
-      gradeColors: state.model.gradeColors,
     }));
   }
   box.append(list);

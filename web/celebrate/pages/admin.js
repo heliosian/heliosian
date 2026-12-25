@@ -1,5 +1,5 @@
 import {state, anyAllowance, me, money, whenLine, celebration, categoriesOf, parties, party, celebrationLabel} from '../state.js';
-import {write} from '/rail.js';
+import {write} from '/batch.js';
 import {el, button} from '/elements.js';
 import {openCelebration, openCategory, openSettings, openCelebrationPage, pageList} from '../edit.js';
 import {load} from '/router.js';

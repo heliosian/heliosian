@@ -1,4 +1,5 @@
-import {queries, rowsOf, write} from '/rail.js';
+import {queries, rowsOf} from '/rail.js';
+import {write} from '/batch.js';
 import {host} from '/guesthost.js';
 import {replyKey} from '/questionfields.js';
 import {sheetStamp} from '/stamp.js';
@@ -48,6 +49,6 @@ async function saveReply(question, target, value, existing) {
     return;
   }
   if (value) {
-    await write([{insert: 'ANSWER', row: {question: question.id, ...target, value, added: sheetStamp(), added_by: host.me().id}}]);
+    await write([{insert: 'ANSWER', row: {question: question.id, ...target, value, added_by: host.me().id}}]);
   }
 }

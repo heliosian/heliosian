@@ -24,7 +24,6 @@ setGuestHost({
   isParty: () => false,
   gradebands,
   dayLabel: date => dayWords({start: date}, true),
-  gradeColors: () => ({}),
   classroomColors: () => Object.fromEntries(state.model.classrooms.map(c => [c.name, c.color])),
   everyone: () => state.model.everyone,
   whenWords: () => {

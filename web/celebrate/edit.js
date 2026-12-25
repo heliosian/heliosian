@@ -1,6 +1,6 @@
 import {state, me, allows, household, billable, admits, inAudience, audienceWords, ticketFor, money, currentCelebration, partyPath, partiesPath, party, celebration, category, categoriesOf, celebrationLabel, celebrationPath, celebrationPagePath, whenLine, menuEntry, menuList, menuArranged, footList, buttonPrefix} from './state.js';
-import {write, queries, rowsOf} from '/rail.js';
-import {sheetStamp} from '/stamp.js';
+import {queries, rowsOf} from '/rail.js';
+import {write, guestEdits, managersEdits} from '/batch.js';
 import {addressSuggest} from '/address.js';
 import {heliosPlace, heliosAddressLine} from '/heliosaddress.js';
 import {createPersonPicker} from '/picker.js';
@@ -59,20 +59,12 @@ async function knownGuest(p, who) {
   return named ? {...who, id: named.id} : who;
 }
 
-function guestEdits(as, guest) {
-  const edits = [{insert: 'PERSON', as, row: guest.name ? {source: 'guest', name_long_override: guest.name} : {source: 'guest'}}];
-  if (guest.email) {
-    edits.push({insert: 'PERSON_EMAIL', row: {person: '@' + as, address: guest.email, primary: true, source: 'guest'}});
-  }
-  return edits;
-}
-
-function paidPlace(p, payer, holder, member) {
+function paidPlace(p, payer, holder, member, as) {
   const edits = [];
   if (p.price) {
-    edits.push({insert: 'PAYMENT', row: {person: payer, for: holder, group: p.id, amount: p.row.price, added: sheetStamp()}});
+    edits.push({insert: 'PAYMENT', as, row: {person: payer, for: holder, group: p.id, amount: p.row.price}});
   }
-  edits.push({insert: 'MEMBER', row: {group: p.id, person: holder, member: 'yes', added_by: me().id, added: sheetStamp(), ...member}});
+  edits.push({insert: 'MEMBER', row: {group: p.id, person: holder, member: 'yes', added_by: me().id, ...member}});
   return edits;
 }
 
@@ -111,6 +103,7 @@ function buyEdits(p, payer, places, note, editor) {
   const viewer = me().id;
   const room = editor || !p.capacity ? places.length : p.remaining;
   const edits = [];
+  const payments = [];
   let sold = 0;
   let waited = 0;
   places.forEach((who, i) => {
@@ -121,14 +114,16 @@ function buyEdits(p, payer, places, note, editor) {
     }
     const brought = who.id && household().some(h => h.id === who.id) ? {} : {guest_of: viewer};
     if (i < room) {
-      edits.push(...paidPlace(p, payer, ref, {...brought, note}));
+      const payment = 'pay' + i;
+      edits.push(...paidPlace(p, payer, ref, {...brought, note}, payment));
+      payments.push(payment);
       sold++;
       return;
     }
-    edits.push({insert: 'MEMBER', row: {group: p.waitlistGroup, person: ref, member: 'yes', added_by: viewer, added: sheetStamp(), ...brought, note}});
+    edits.push({insert: 'MEMBER', row: {group: p.waitlistGroup, person: ref, member: 'yes', added_by: viewer, ...brought, note}});
     waited++;
   });
-  return {edits, sold, waited};
+  return {edits, payments, sold, waited};
 }
 
 function openVisitorBuy(p) {
@@ -202,7 +197,6 @@ export function openBuy(p) {
     openWaitlist(p);
     return;
   }
-  const waiting = false;
   const fields = [];
   const chosen = new Set();
   let purchaser = '';
@@ -226,14 +220,12 @@ export function openBuy(p) {
     purchaser = bills[0].email;
   }
   paintBill();
-  if (!waiting) {
-    fields.push(billField);
-  }
+  fields.push(billField);
 
   const who = el('div', 'chip-pick');
   const whoWrap = el('div');
   whoWrap.append(who);
-  const whoField = field(waiting ? 'Who wants a ticket?' : "Who’s coming?", whoWrap, `This party is for ${audienceWords(p)}.`, true);
+  const whoField = field("Who’s coming?", whoWrap, `This party is for ${audienceWords(p)}.`, true);
   const whyNot = person => {
     const have = ticketFor(p, person.email);
     if (have && have.status === 'Ticket') {
@@ -322,12 +314,6 @@ export function openBuy(p) {
     const names = [...chosen].map(email => (household().find(h => h.email === email) || {}).name || email)
       .concat(added.map(a => a.name));
     total.append(el('span', 'buy-total-names', names.join(', ')));
-    if (waiting) {
-      const billed = bills.find(b => b.email === purchaser);
-      total.append(el('span', 'buy-total-sum', `${n} on the waitlist`));
-      total.append(el('span', 'buy-total-hint', `If a place opens up, tickets are ${money(p.price)} each${billed ? `, billed to ${billed.name}` : ''}.`));
-      return;
-    }
     total.append(el('span', 'buy-total-sum', `${n} ${n === 1 ? 'ticket' : 'tickets'} × ${money(p.price)} = ${money(n * p.price)}`));
     const room = p.remaining;
     if (!editor && p.capacity && n > room) {
@@ -339,7 +325,7 @@ export function openBuy(p) {
   };
   paintTotal();
   fields.push(total);
-  if (state.model.settings.ticketNote && !waiting) {
+  if (state.model.settings.ticketNote) {
     fields.push(el('p', 'buy-note', state.model.settings.ticketNote));
   }
 
@@ -359,7 +345,7 @@ export function openBuy(p) {
       }
       done = buyEdits(p, payer.id, places, note.value.trim(), editor);
       const written = await write(done.edits);
-      const payments = done.edits.map((e, i) => (e.insert === 'PAYMENT' ? written.result[i] : '')).filter(Boolean);
+      const payments = done.payments.map(name => written[name]).filter(Boolean);
       if (!adding && payments.length) {
         done.pay = (await api('POST', '/api/do/checkout', {payments})).pay;
       }
@@ -387,15 +373,14 @@ function waitlistEdits(p, have, want, note) {
   const edits = [];
   let extras = have ? have.extra.length : 0;
   if (!have) {
-    edits.push({insert: 'MEMBER', row: {group: p.waitlistGroup, person: viewer, member: 'yes', added_by: viewer, added: sheetStamp(), note}});
+    edits.push({insert: 'MEMBER', row: {group: p.waitlistGroup, person: viewer, member: 'yes', added_by: viewer, note}});
   }
   for (const extra of have ? have.extra.slice(Math.max(0, want - 1)) : []) {
     edits.push({delete: extra.id});
     extras--;
   }
   for (let i = 0; extras + 1 < want; i++, extras++) {
-    edits.push({insert: 'PERSON', as: 'w' + i, row: {source: 'guest'}});
-    edits.push({insert: 'MEMBER', row: {group: p.waitlistGroup, person: '@w' + i, member: 'yes', added_by: viewer, added: sheetStamp(), guest_of: have ? have.person : viewer}});
+    edits.push(...guestEdits('w' + i, {}), {insert: 'MEMBER', row: {group: p.waitlistGroup, person: '@w' + i, member: 'yes', added_by: viewer, guest_of: have ? have.person : viewer}});
   }
   return edits;
 }
@@ -419,10 +404,7 @@ export function openWaitlist(p) {
   fields.push(el('p', 'buy-note', `If the hosts give you places, the tickets are billed to ${asker}.`));
   openModal(have ? `Your place on the waitlist for ${p.title}` : `Join the waitlist for ${p.title}`, fields, {
     saveLabel: have ? 'Update' : 'Join the Waitlist',
-    submit: () => {
-      const edits = waitlistEdits(p, have, Math.max(1, Number(quantity.value) || 1), note.value.trim());
-      return edits.length ? write(edits) : null;
-    },
+    submit: () => write(waitlistEdits(p, have, Math.max(1, Number(quantity.value) || 1), note.value.trim())),
     afterSave: () => toast(have ? 'Waitlist request updated' : 'You\u2019re on the waitlist'),
     onDelete: have ? () => write([{delete: have.ticketId}, ...have.extra.map(x => ({delete: x.id}))]) : null,
     deleteLabel: 'Leave waitlist',
@@ -718,7 +700,7 @@ export function openAddTicket(p) {
     if (paid) {
       edits.push(...paidPlace(p, billed ? billed.id : person.guest ? me().id : person.id, holder, person.guest ? {guest_of: me().id} : {}));
     } else {
-      edits.push({insert: 'MEMBER', row: {group: p.id, person: holder, member: 'yes', added_by: me().id, added: sheetStamp(), note: 'Free ticket from the hosts', ...(person.guest ? {guest_of: host ? host.id : me().id} : {})}});
+      edits.push({insert: 'MEMBER', row: {group: p.id, person: holder, member: 'yes', added_by: me().id, note: 'Free ticket from the hosts', ...(person.guest ? {guest_of: host ? host.id : me().id} : {})}});
       if (raise && raise.input.checked) {
         edits.push({set: p.id, cells: {capacity: String(p.capacity + 1)}});
       }
@@ -818,17 +800,12 @@ function hostChips(initial) {
   return {wrap, value: () => hosts.map(h => h.id)};
 }
 
-function today() {
-  return sheetStamp().slice(0, 10);
-}
-
-function waitlistGroupEdits(ref, title, visibleTo, eligible) {
-  const edits = [
-    {insert: 'GROUP', as: 'wl', row: {kind: 'group', parent: ref, name: `${title} Waitlist`, status: 'open', listed: true, added_by: me().id, visible_to: visibleTo, members_visible_to: visibleTo}},
+function waitlistGroupEdits(ref, visibleTo, eligible) {
+  return [
+    {insert: 'GROUP', as: 'wl', row: {kind: 'group', parent: ref, status: 'open', listed: true, added_by: me().id, visible_to: visibleTo, members_visible_to: visibleTo}},
     {set: '@wl', cells: eligible ? {join: 'direct', eligible} : {join: 'direct'}},
     {set: ref, cells: {waitlist: '@wl'}},
   ];
-  return edits;
 }
 
 function eligibleOf(t) {
@@ -879,7 +856,7 @@ function hideEdits(p, hidden) {
 
 function waitlistSwitch(p, on, eligible) {
   if (on && !p.waitlistGroup) {
-    return waitlistGroupEdits(p.id, p.title, p.row.visible_to || '', eligible);
+    return waitlistGroupEdits(p.id, p.row.visible_to || '', eligible);
   }
   if (!on && p.waitlistGroup) {
     if (p.waitlisted.length) {
@@ -916,7 +893,7 @@ async function hostParty(f, t, curates) {
   const cells = {
     kind: 'party', parent: under.id, name: f.title.trim(), subtitle: f.subtitle.trim(), description: f.description.trim(), slug: f.prettyId.trim().toLowerCase(),
     location: f.location.trim(), address_override: f.address.trim(), ...whenCells(f), ...ticketCells(t),
-    status: curates && f.status !== 'Pending' ? 'open' : 'pending', listed: true, added_by: me().id, added: today(),
+    status: curates && f.status !== 'Pending' ? 'open' : 'pending', listed: true, added_by: me().id,
     visible_to: hidden ? '' : under.visible_to || '', members_visible_to: under.members_visible_to || '',
   };
   for (const k of Object.keys(cells)) {
@@ -925,17 +902,13 @@ async function hostParty(f, t, curates) {
     }
   }
   const edits = [
-    {insert: 'GROUP', as: 'p', row: cells},
-    {insert: 'GROUP', as: 'm', row: {kind: 'group', name: `${cells.name} Managers`, status: 'open', added_by: me().id}},
-    {set: '@m', cells: {managed_by: '@m'}},
-    ...f.hostIds.map(id => ({insert: 'MEMBER', row: {group: '@m', person: id, member: 'yes'}})),
-    {set: '@p', cells: {managed_by: '@m'}},
+    {insert: 'GROUP', as: 'party', row: cells},
+    ...managersEdits(me().id, {set: '@party', cells: {managed_by: '@managers'}}, f.hostIds),
   ];
   if (t.waitlist) {
-    edits.push(...waitlistGroupEdits('@p', cells.name, cells.visible_to || '', cells.eligible || ''));
+    edits.push(...waitlistGroupEdits('@party', cells.visible_to || '', cells.eligible || ''));
   }
-  const ids = await write(edits);
-  return ids.result[0];
+  return (await write(edits)).party;
 }
 
 function partyEdits(p, f, curates) {
@@ -1072,8 +1045,7 @@ export function openParty(p) {
         return made;
       }
       await saveSharePicture(p, share.value());
-      const edits = partyEdits(p, f, curates);
-      return edits.length ? write(edits) : null;
+      return write(partyEdits(p, f, curates));
     },
     afterSave: () => {
       const saved = party(adding ? made : p.id);
@@ -1248,7 +1220,7 @@ export function openTickets(p) {
       if (cells.eligible !== undefined && p.waitlistGroup) {
         edits.push({set: p.waitlistGroup, cells: {eligible: cells.eligible}});
       }
-      return edits.length ? write(edits) : null;
+      return write(edits);
     },
   });
 }

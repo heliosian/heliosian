@@ -1,5 +1,6 @@
 import {state, model, emailOf, isStudent, familyOf, kidsOf, adultsOf, viewerId} from '../state.js';
-import {queries, rowsOf, write} from '/rail.js';
+import {queries, rowsOf} from '/rail.js';
+import {write} from '/batch.js';
 import {lastName, hue} from '../dom.js';
 import {dataGrid, csvField} from '/datagrid.js';
 import {el, svg, link} from '/elements.js';
@@ -722,7 +723,7 @@ async function saveGreeting(dialog, save) {
       await write([{set: dialog.editing, cells}]);
       state.gvGreeting = dialog.editing;
     } else {
-      state.gvGreeting = (await write([{insert: 'GREETING', row: {...cells, added_by: viewerId()}}])).result[0];
+      state.gvGreeting = (await write([{insert: 'GREETING', as: 'greeting', row: {...cells, added_by: viewerId()}}])).greeting;
     }
     inviteSystems = null;
     dialog.close();

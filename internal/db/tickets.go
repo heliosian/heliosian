@@ -345,7 +345,7 @@ func (iv *Invitations) rsvpTicketNotice(m *Model, g store.Row, person string, l 
 	case visitor && !public || g["theme"] == "":
 		l.Intro += " Contact the hosts for tickets."
 	default:
-		purchase := iv.config.Origin(iv.appOf(g)) + g["path"]
+		purchase := iv.config.Origin(eventApp(g)) + g["path"]
 		button := "Buy tickets"
 		if freeType {
 			button = "Get tickets"
@@ -852,7 +852,7 @@ func (iv *Invitations) ticketsLetter(ctx context.Context, m *Model, g store.Row,
 			lines = append(lines, fmt.Sprintf("%s · $%s", it["name"], row["amount"]))
 		}
 	}
-	l := iv.letter(g, iv.config.Origin(iv.appOf(g))+g["path"])
+	l := iv.letter(g, iv.config.Origin(eventApp(g))+g["path"])
 	subject := "Your tickets: " + g["name"]
 	l.Heading = "Your tickets"
 	l.Intro = fmt.Sprintf("%s - here's what you have for %s.", m.greeting(buyer), g["name"])

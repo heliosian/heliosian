@@ -25,7 +25,7 @@ export function guestAdders(e, view, done) {
     done(inviteWords(view.host, people));
   };
   return {
-    person: close => personAdder({isOn, onAdd: onAdd(close), gradeColors: host.gradeColors()}),
+    person: close => personAdder({isOn, onAdd: onAdd(close)}),
     outside: close => outsideAdder({isOn, onAdd: onAdd(close), note: outsideNote, askChild: view.askChild}),
     import: close => importAdder({isOn, onAdd: onAdd(close), note: importNote}),
   };

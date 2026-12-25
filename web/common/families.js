@@ -47,7 +47,7 @@ export function familySaid(answer, change, words = standardWords) {
   return said;
 }
 
-function openFamilyCard(named, counts, members, gradeColors) {
+function openFamilyCard(named, counts, members) {
   const name = named.familyName || named.name || named.email;
   const head = el('div', 'who-head');
   const photo = face({name, photoUrl: named.familyPhoto || named.photoUrl}, 'who-face');
@@ -64,7 +64,6 @@ function openFamilyCard(named, counts, members, gradeColors) {
       name: m.person.name || m.person.email,
       lines: [m.role],
       onClick: m.onClick,
-      gradeColors,
     }));
   }
   const foot = el('div', 'who-foot');
@@ -80,7 +79,7 @@ function openFamilyCard(named, counts, members, gradeColors) {
   openModal('', [head, list, foot], {actions: false, wide: 'person'});
 }
 
-export function familyRow(family, members, gradeColors) {
+export function familyRow(family, members) {
   const named = family.find(r => r.familyName) || family[0];
   const count = kind => members.filter(m => m.kind === kind).length;
   const counts = [[count('parent'), 'parent', 'parents'], [count('kid'), 'kid', 'kids'], [count('guest'), 'guest', 'guests']]
@@ -90,11 +89,11 @@ export function familyRow(family, members, gradeColors) {
   const head = el('button', 'family-row-head');
   head.type = 'button';
   head.title = 'About the ' + (named.familyName || named.name || 'family');
-  head.addEventListener('click', () => openFamilyCard(named, counts, members, gradeColors));
+  head.addEventListener('click', () => openFamilyCard(named, counts, members));
   const photo = face({name: named.familyName || named.name, photoUrl: named.familyPhoto || named.photoUrl}, 'family-row-photo');
   if (grades.length) {
     const badges = el('div', 'family-row-grades');
-    badges.append(...grades.map(g => gradeBadge(g, gradeColors)));
+    badges.append(...grades.map(g => gradeBadge(g)));
     photo.append(badges);
   }
   const words = el('div', 'family-row-words');
@@ -111,7 +110,7 @@ export function familyRow(family, members, gradeColors) {
       who.type = 'button';
       who.addEventListener('click', m.onClick);
     }
-    const pic = face(m.person, 'family-member-face', gradeColors);
+    const pic = face(m.person, 'family-member-face');
     if (m.corner) {
       pic.append(m.corner);
     }

@@ -449,18 +449,8 @@ func (mm *MembershipMailer) notice(ctx context.Context, m *Model, g store.Row, a
 	mm.send(ctx, mm.config.Sender, m, g, "notice", subject, l, to, nil, nil, nil)
 }
 
-func (mm *MembershipMailer) addresses(m *Model, people []string) []string {
-	out := []string{}
-	for _, p := range people {
-		if a := m.addressOf(p); a != "" {
-			out = append(out, a)
-		}
-	}
-	return out
-}
-
 func (mm *MembershipMailer) send(ctx context.Context, sender *mail.Mailgun, m *Model, g store.Row, kind, subject string, l mail.Letter, to, cc, replyTo []string, attachments []mail.Attachment) {
-	msg := l.Message(subject, mm.addresses(m, to), mm.addresses(m, cc), mm.addresses(m, replyTo))
+	msg := l.Message(subject, m.addresses(to), m.addresses(cc), m.addresses(replyTo))
 	if len(msg.To) == 0 {
 		return
 	}

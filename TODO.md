@@ -104,12 +104,5 @@ Last verified: bff8f634
   A Heliosian admin can add a rule to a front-page audience group that names any group by its ID, such as a private event, and then read who is in it (`insert RULE` under Home admins in `internal/db/policy.go`). It reproduces on the sample data. It needs a Heliosian admin who knows the ID.
   Loop's rules already ask that the author sees the members of each group a rule names. Ask the same here, still allowing the plain and admins groups a Heliosian admin may read, and cover `target`, `within` and `under`.
   Source: [Audit of e2364d5: Security Audit](byre-app://task/tskbG55vmEa6vR?server=https://byre-iso.tailcecab.ts.net)
-- Read new rows' IDs by name in the web apps
-  Several pages find a row they just made by its position in the batch: `result[5 + i]` in `makeTag` (`web/who/tags.js`), and similar lines in `web/team/writes.js`, `web/home/writes.js`, `web/celebrate/edit.js`, `web/loop/pages/group.js` and `web/gather/state.js`. Adding an edit earlier in the batch would point them at the wrong row.
-  Have `write` (`web/common/rail.js`, and its copy in `web/home/writes.js`) also answer each `as` name's ID, and read them by name, as the server now does.
-  Source: [Audit of 61ba9fb: Simplicity Audit](byre-app://task/tskH0fwmC0qlr3?server=https://byre-iso.tailcecab.ts.net)
-- Name helper groups in one place for the web apps too
-  The web apps still write " Managers", " Waitlist", " Leads", " Co-Chair Offers" and " Audience" by hand in ten places that create those groups and three that recognize a Managers group, so they can drift from the server's `servingGroups` table (`internal/db/effective.go`).
-  Source: [Audit of 61ba9fb: Simplicity Audit](byre-app://task/tskH0fwmC0qlr3?server=https://byre-iso.tailcecab.ts.net)
 
 # Issues

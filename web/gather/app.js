@@ -18,7 +18,6 @@ setGuestHost({
   gradebands,
   dayLabel: date => dayWords({start: date}, true),
   uploadImage: imageTools().uploadImage,
-  gradeColors: () => ({}),
   classroomColors: () => Object.fromEntries(state.model.classrooms.map(c => [c.name, c.color])),
   everyone: () => state.model.everyone,
   whenWords: e => {

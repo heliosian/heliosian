@@ -3,6 +3,8 @@ package db
 import (
 	"testing"
 	"time"
+
+	"heliosian/internal/access"
 )
 
 func TestAMemberCannotPutTheirOwnCelebrationOnTheFrontPage(t *testing.T) {
@@ -71,6 +73,40 @@ func TestTheServersClockSaysWhenSomeoneJoinedAWaitlist(t *testing.T) {
 	written := apply(t, s, []Edit{{Insert: "MEMBER", Row: map[string]any{"group": waitlist, "person": parent, "member": "yes", "added": "2020-01-01 09:00:00"}}})[0]
 	if row, _ := s.Model().Table("MEMBER").Get(written); row["added"] != "2020-01-01 09:00:00" {
 		t.Errorf("the server's own write was moved to %q", row["added"])
+	}
+}
+
+func TestTheServersClockSaysWhenAPersonAddsARow(t *testing.T) {
+	s := sample(t)
+	added := func(env Env, given string) string {
+		row := map[string]any{"kind": "group", "name": "Chess", "status": "open", "added_by": env.Viewer}
+		if given != "" {
+			row["added"] = given
+		}
+		env.Now = testNow
+		ids, err := Write(t.Context(), s, access.Actor{Email: "member@example.org"}, env, Batch{Batch: []Edit{{Insert: "GROUP", Row: row}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		made, _ := s.Model().Table("GROUP").Get(ids[0])
+		return made["added"]
+	}
+	const long = "2020-01-01"
+	today := testNow.In(School).Format("2006-01-02")
+	super := s.Model().membersOf(s.Model().slugGroup("super-admins"))[0]
+	for _, c := range []struct {
+		what, given, want string
+		env               Env
+	}{
+		{"a member's row with no time", "", today, Env{Viewer: parent}},
+		{"a member's row with a time of its own", long, today, Env{Viewer: parent}},
+		{"a super admin's row with no time", "", today, Env{Viewer: super}},
+		{"a super admin's row with a time of its own", long, long, Env{Viewer: super}},
+		{"an import's row with no time", "", "", Env{Viewer: super, Mode: "import"}},
+	} {
+		if got := added(c.env, c.given); got != c.want {
+			t.Errorf("%s was added %q, not %q", c.what, got, c.want)
+		}
 	}
 }
 

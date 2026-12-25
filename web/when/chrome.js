@@ -1,4 +1,4 @@
-import {state, me, today, gradebands, tagGroups, defaultTags, savedView, searchResults, findSearch, eventTint, timeLine, weekdayShort, parseDate, selectedClassrooms, toggleClassroom, setClassrooms, classroomNames, myClassrooms, tagIds, selectedTags, toggleTag, setTags, resetFilters, filtersAreDefault, colorOf, hiddenMatches, hiddenClassroomMatches, feedClassrooms, feedTags, showsFeed, setActiveFeed, activeFeed, allCalendars, defaultFeed, myEvents} from './state.js';
+import {state, me, today, gradebands, defaultTags, savedView, searchResults, findSearch, eventTint, timeLine, weekdayShort, parseDate, selectedClassrooms, toggleClassroom, setClassrooms, classroomNames, myClassrooms, tagIds, selectedTags, toggleTag, setTags, resetFilters, filtersAreDefault, colorOf, hiddenMatches, hiddenClassroomMatches, feedClassrooms, feedTags, showsFeed, setActiveFeed, activeFeed, allCalendars, defaultFeed, myEvents} from './state.js';
 import {feedMark, emojiPicker} from './dom.js';
 import {el, svg, link, button, toast, longToast} from '/elements.js';
 import {popup} from '/modal.js';
@@ -8,7 +8,7 @@ import {initShell, appSymbol, onSlash, searchInput} from '/shell.js';
 import {initResults, openResults, closeResults, resultRow, resultBody} from '/searchmenu.js';
 import {load, render, setPath} from '/router.js';
 import {saveFeed, makeDefault, orderFeeds as orderSaved, forgetView} from './writes.js';
-import {write} from '/rail.js';
+import {write} from '/batch.js';
 
 const primary = [
   {href: '/', icon: 'app', label: 'Calendar'},
@@ -418,17 +418,8 @@ function filterSummary() {
   const rooms = selectedClassrooms();
   const parts = [rooms.length === classroomNames().length ? 'All classrooms' : rooms.length ? classroomNames().filter(c => rooms.includes(c)).join(', ') : 'No classrooms'];
   const tags = selectedTags();
-  for (const group of tagGroups()) {
-    const chosen = group.tags.filter(t => tags.includes(t.id));
-    if (!chosen.length) {
-      continue;
-    }
-    const label = group.name || 'categories';
-    parts.push(chosen.length === group.tags.length ? `All ${label}` : chosen.map(t => t.name).join(', '));
-  }
-  if (parts.length === 1) {
-    parts.push('No categories');
-  }
+  const chosen = state.model.tags.filter(t => tags.includes(t.id));
+  parts.push(!chosen.length ? 'No categories' : chosen.length === state.model.tags.length ? 'All categories' : chosen.map(t => t.name).join(', '));
   const saved = savedView() && filtersAreDefault() ? ' · your saved view' : '';
   return parts.join(' · ') + saved;
 }
@@ -480,23 +471,16 @@ export function fillFilters(wrap, opts = {}) {
     const ordered = tagIds().filter(t => list.includes(t));
     setTags(ordered.join() === defaultTags().join() ? null : ordered);
   };
-  let last = null;
-  for (const group of tagGroups()) {
-    const ids = group.tags.map(t => t.id);
-    const on = selectedTags();
-    const onHere = ids.filter(id => on.includes(id));
-    last = filterRow(group.name || 'Categories', [
-      action('All', onHere.length === ids.length, () => {
-        pick([...on, ...ids]);
-        refresh();
-      }),
-      action('None', onHere.length === 0, () => {
-        pick(on.filter(id => !ids.includes(id)));
-        refresh();
-      }),
-    ], tagChips(group.tags));
-    rows.append(last);
-  }
+  rows.append(filterRow('Categories', [
+    action('All', selectedTags().length === tagIds().length, () => {
+      pick(tagIds());
+      refresh();
+    }),
+    action('None', selectedTags().length === 0, () => {
+      pick([]);
+      refresh();
+    }),
+  ], tagChips(state.model.tags)));
   wrap.append(rows);
   const foot = el('div', 'filters-foot');
   const everything = selectedClassrooms().length === classroomNames().length && selectedTags().length === tagIds().length;

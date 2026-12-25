@@ -1,4 +1,4 @@
-import {write} from '/rail.js';
+import {write, managersEdits} from '/batch.js';
 import {postPhoto} from '/images.js';
 import {keyBetween} from '/order.js';
 import {state, me, wordsFor, classroomNames, tagIds} from './state.js';
@@ -11,7 +11,7 @@ export async function saveFeed(f, {name, emoji, classrooms, tags}) {
   }
   const feeds = state.model.feeds;
   const last = feeds.length ? feeds[feeds.length - 1].order : '';
-  const {result: [id]} = await write([{insert: 'SAVED_SEARCH', row: {person: me().id, name, emoji, order: keyBetween(last || undefined, undefined), default: false, search}}]);
+  const {id} = await write([{insert: 'SAVED_SEARCH', as: 'id', row: {person: me().id, name, emoji, order: keyBetween(last || undefined, undefined), default: false, search}}]);
   return {id};
 }
 
@@ -46,12 +46,12 @@ function moreInformation(source) {
   return /^https?:\/\//i.test(source) ? `More information: [${source}](${source})` : `More information: ${source}`;
 }
 
-function audienceEdits(event, name, classrooms, audience) {
+function audienceEdits(event, classrooms, audience) {
   const everyone = classrooms.length === classroomNames().length;
   const edits = [];
   let group = audience;
   if (!group) {
-    edits.push({insert: 'GROUP', as: 'audience', row: {kind: 'group', parent: event, name: name + ' Audience', status: 'open', added_by: me().id, listed: false, visible_to: state.model.everyone, members_visible_to: state.model.everyone, posting: 'none', replying: 'none'}});
+    edits.push({insert: 'GROUP', as: 'audience', row: {kind: 'group', parent: event, status: 'open', added_by: me().id, listed: false, visible_to: state.model.everyone, members_visible_to: state.model.everyone, posting: 'none', replying: 'none'}});
     edits.push({set: event, cells: {audience: '@audience'}});
     group = '@audience';
   }
@@ -88,20 +88,17 @@ export async function addEvent(body) {
   }
   const batch = [
     {insert: 'GROUP', as: 'event', row},
-    {insert: 'GROUP', as: 'hosts', row: {kind: 'group', name: body.title + ' Managers', status: 'open', added_by: me().id}},
-    {set: '@hosts', cells: {managed_by: '@hosts'}},
-    {insert: 'MEMBER', row: {group: '@hosts', person: me().id, member: 'yes'}},
-    {set: '@event', cells: {managed_by: '@hosts'}},
+    ...managersEdits(me().id, {set: '@event', cells: {managed_by: '@managers'}}),
     {set: '@event', cells: {resend_days: '3'}},
   ];
   if (body.sharing === 'Invite Only') {
     batch.push({set: '@event', cells: {visible_to: '@event'}});
   }
   if (body.sharing === 'Public') {
-    batch.push(...audienceEdits('@event', body.title, body.classrooms, ''));
+    batch.push(...audienceEdits('@event', body.classrooms, ''));
   }
-  const {result: [id]} = await write(batch);
-  return {id};
+  const {event} = await write(batch);
+  return {id: event};
 }
 
 export async function editEvent(e, body) {
@@ -128,7 +125,7 @@ export async function editEvent(e, body) {
   }
   const batch = [{set: e.id, cells}];
   if (body.classrooms) {
-    batch.push(...e.audienceRules.map(id => ({delete: id})), ...audienceEdits(e.id, body.title, body.classrooms, e.groups.audience));
+    batch.push(...e.audienceRules.map(id => ({delete: id})), ...audienceEdits(e.id, body.classrooms, e.groups.audience));
   }
   await write(batch);
 }

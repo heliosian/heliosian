@@ -1,7 +1,7 @@
 import {openImageCrop} from '/crop.js';
 import {popup} from '/modal.js';
 import {api} from '/api.js';
-import {write} from '/rail.js';
+import {write} from '/batch.js';
 import {el, svg, toast, lazyImage} from '/elements.js';
 
 const held = new Map();

@@ -1,4 +1,5 @@
-import {queries, rowsOf, write} from '/rail.js';
+import {queries, rowsOf} from '/rail.js';
+import {write} from '/batch.js';
 import {api} from '/api.js';
 import {parseWhen} from '/datecard.js';
 import {andList} from '/andlist.js';
@@ -129,9 +130,9 @@ export function buildCalendar(a) {
   const classroomName = Object.fromEntries(classrooms.map(c => [c.id, c.name]));
   const photos = by(rowsOf(a.photos, 'PHOTO'), 'group');
   const imageOf = id => photos[id]?.[0].ready === 'Yes' ? `/api/blob/${photos[id][0].id}/image` : '';
-  const tags = rowsOf(a.categories, 'GROUP').map(c => ({id: c.id, name: c.name, slug: c.slug, description: c.description || '', group: '', default: c.default === 'Yes', role: c.slug, image: imageOf(c.id), imageUrl: imageOf(c.id), photo: photos[c.id] ? photos[c.id][0].id : ''}));
-  tags.push({id: 'going', name: 'Going', slug: 'going', description: 'Events you said yes to, parties your household holds tickets to, and activities someone in it signed up for.', group: '', default: true, builtIn: true, role: 'going', image: '', imageUrl: ''});
-  tags.push({id: 'waitlisted', name: 'Waitlisted', slug: 'waitlisted', description: 'Parties your household is on the waitlist for.', group: '', default: true, builtIn: true, role: 'waitlisted', image: '', imageUrl: ''});
+  const tags = rowsOf(a.categories, 'GROUP').map(c => ({id: c.id, name: c.name, slug: c.slug, description: c.description || '', default: c.default === 'Yes', role: c.slug, image: imageOf(c.id), imageUrl: imageOf(c.id), photo: photos[c.id] ? photos[c.id][0].id : ''}));
+  tags.push({id: 'going', name: 'Going', slug: 'going', description: 'Events you said yes to, parties your household holds tickets to, and activities someone in it signed up for.', default: true, builtIn: true, role: 'going', image: '', imageUrl: ''});
+  tags.push({id: 'waitlisted', name: 'Waitlisted', slug: 'waitlisted', description: 'Parties your household is on the waitlist for.', default: true, builtIn: true, role: 'waitlisted', image: '', imageUrl: ''});
   const tree = a.tree.resources.GROUP;
   const topOf = id => {
     let g = tree[id];
@@ -311,9 +312,7 @@ export async function answerEvent(e, word, viewer) {
   if (word) {
     batch.push({insert: 'MEMBER', row: {group: e.groups[answerGroups[word]], person: viewer, member: 'yes', added_by: viewer}});
   }
-  if (batch.length) {
-    await write(batch);
-  }
+  await write(batch);
 }
 
 export function loadCalendar(extra = {}) {

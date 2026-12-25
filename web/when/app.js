@@ -9,7 +9,6 @@ setGuestHost({
   gradebands,
   dayLabel,
   uploadImage,
-  gradeColors: () => state.model.gradeColors,
   classroomColors: () => state.model.colors,
   everyone: () => state.model.everyone,
   whenWords: e => {

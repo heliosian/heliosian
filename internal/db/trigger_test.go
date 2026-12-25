@@ -389,3 +389,26 @@ func TestDocumentSupersessionCyclesAreRefusedOnLoad(t *testing.T) {
 		}
 	}
 }
+
+func TestAGroupServingAnotherIsNamedForIt(t *testing.T) {
+	s := sample(t)
+	for _, column := range servingColumns {
+		ids := apply(t, s, []Edit{
+			{Insert: "GROUP", As: "served", Row: map[string]any{"kind": "group", "name": "Chess", "status": "open"}},
+			{Insert: "GROUP", As: "serving", Row: map[string]any{"kind": "group", "status": "open"}},
+			{Insert: "GROUP", As: "chosen", Row: map[string]any{"kind": "group", "name": "The Rooks", "status": "open"}},
+			{Set: "@served", Cells: map[string]any{column: "@serving"}},
+		})
+		named := func(id, want string) {
+			t.Helper()
+			if g, _ := s.Model().Table("GROUP").Get(id); g["name"] != want {
+				t.Errorf("%s names a group %q, not %q", column, g["name"], want)
+			}
+		}
+		named(ids[1], servingName("Chess", column))
+		apply(t, s, []Edit{{Set: ids[0], Cells: map[string]any{"name": "Go"}}})
+		named(ids[1], servingName("Go", column))
+		apply(t, s, []Edit{{Set: ids[0], Cells: map[string]any{column: ids[2]}}})
+		named(ids[2], "The Rooks")
+	}
+}

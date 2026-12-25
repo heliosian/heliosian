@@ -1,4 +1,5 @@
-import {queries, rowsOf, write} from '/rail.js';
+import {queries, rowsOf} from '/rail.js';
+import {write} from '/batch.js';
 import {pictureRoot} from '/api.js';
 import {sheetStamp, eventPassed} from '/stamp.js';
 import {parseWhen, timeRange, googleCalendarLink} from '/datecard.js';
@@ -95,11 +96,9 @@ export async function answerAs(inv, word) {
   const batch = rowsOf(a.mine, 'MEMBER').map(m => ({delete: m.id}));
   const group = answerGroupsOf(inv)[word];
   if (group) {
-    batch.push({insert: 'MEMBER', row: {group, person: host.me().id, member: 'yes', added_by: host.me().id, added: sheetStamp()}});
+    batch.push({insert: 'MEMBER', row: {group, person: host.me().id, member: 'yes', added_by: host.me().id}});
   }
-  if (batch.length) {
-    await write(batch);
-  }
+  await write(batch);
 }
 
 export async function loadDetails(inv) {

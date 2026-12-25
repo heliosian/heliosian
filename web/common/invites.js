@@ -113,7 +113,6 @@ function memberRow(e, view, r, refresh) {
   row.append(personRow(r, {
     className: 'rsvp-person',
     lines: [r.guestOf ? `Guest of ${r.guestOfName}` : r.invitedBy ? `Invited by ${r.invitedBy}${r.invitedAt ? ' on ' + stamp(r.invitedAt) : ''}` : ''],
-    gradeColors: host.gradeColors(),
   }), bigChoices(e, r, refresh));
   if (r.guestOf && r.mine && !r.volunteer) {
     row.append(removeGuestButton(e, view, r, 'invite-remove rsvp-person-remove', refresh));
@@ -258,7 +257,6 @@ export function comingCard(e, view, refresh, kicker = '') {
     line: p.guestOf ? `Guest of ${p.guestOfName}` : p.line,
     mine: view.mine.some(m => m.key === p.key),
     corner: ticketMark(view, p),
-    gradeColors: host.gradeColors(),
   });
   const paint = shown => {
     current = shown;
@@ -332,7 +330,7 @@ function guestFamilyRow(e, view, family, refresh) {
       corner: ticketMark(view, r),
       after: r.mine ? dropMenu(said, [...(unsent ? [send] : []), ...answerItems(e, r, refresh, 'Clear')], true) : said,
     };
-  }), host.gradeColors());
+  }));
 }
 
 export function inviteCall(e, view, refresh) {
@@ -354,7 +352,6 @@ export function hostsRow(e, view, refresh) {
     const tile = personTile(h, {
       onClick: () => openPersonCard(h),
       title: [h.name, h.line].filter(Boolean).join(' · '),
-      gradeColors: host.gradeColors(),
     });
     const own = h.key === self;
     if (view.host && (own || view.hosts.length > 1)) {
@@ -941,7 +938,6 @@ function paintGuests(e, view, panel, again) {
     onExclude: takeOff,
     onRemove: takeOff,
     canRemove: m => !m.volunteer,
-    gradeColors: host.gradeColors(),
   });
   const reasons = r => r.guestOf ? [{guestOf: r.guestOfName}] : r.byHand ? [{added: true}] : r.byRule ? [{rule: view.rules.findIndex(x => 'group:rule ' + x.order === r.via)}] : [{added: true}];
   const shown = view.list.filter(r => r.invited).map(r => ({person: r.key, email: r.email, name: r.name, photoUrl: r.photoUrl, words: r.words, grade: r.grade, outside: r.outside, volunteer: r.volunteer, reasons: reasons(r)}));
@@ -1135,7 +1131,6 @@ function guestPlainRow(e, view, r, refresh) {
     onClick: () => openGuestCard(e, r, view, refresh),
     lines: [bits.join(' · ')],
     after,
-    gradeColors: host.gradeColors(),
   });
 }
 

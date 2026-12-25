@@ -159,11 +159,12 @@ export async function loadModel() {
       coords: '(from GEOCODE)',
       settings: '(from SETTING (where (= app "platform")))',
       tagMembers: `(from MEMBER (where (= member "yes") (in group (select GROUP.id @g ${tagCondition}))) (columns group person))`,
+      ownManagers: `(from GROUP @m (where (in id (select GROUP.managed_by @g ${tagCondition})) (= managed_by @m) (blank slug) (implementation_only @m)) (columns kind))`,
       ...navQueries(),
     }),
     oldTarget(name),
   ]);
-  const {viewer, admin, people, addresses, pictures, groups, roomGroups, members, effective, coords, settings, tagMembers, navTags, navTagManagers, navManaged, navJoined, navMine} = answers;
+  const {viewer, admin, people, addresses, pictures, groups, roomGroups, members, effective, coords, settings, tagMembers, ownManagers, navTags, navTagManagers, navManaged, navJoined, navMine} = answers;
   model.email = who.email;
   model.viewer = viewer.result.length ? rowsOf(viewer, 'PERSON')[0] : null;
   model.admin = admin.result.length > 0;
@@ -237,31 +238,23 @@ export async function loadModel() {
       (membersByGroup[e.group] = membersByGroup[e.group] || []).push(e.person);
     }
   }
-  loadTags(navTags, [tagMembers, navTagManagers]);
+  loadTags(navTags, [tagMembers, navTagManagers], new Set(ownManagers.result));
   loadLists(navManaged, navJoined, navMine);
   model.moved = movedTo(oldId);
   model.movedFrom = location.pathname + location.search;
 }
 
-function loadTags(tagged, memberAnswers) {
+function loadTags(tagged, memberAnswers, ownManagers) {
   tags = {};
   const rows = rowsOf(tagged, 'GROUP');
   if (!rows.length) {
     return;
-  }
-  const included = {};
-  for (const g of all(tagged, 'GROUP')) {
-    included[g.id] = g;
   }
   const rowsOfGroup = {};
   for (const m of memberAnswers.flatMap(a => rowsOf(a, 'MEMBER'))) {
     (rowsOfGroup[m.group] = rowsOfGroup[m.group] || {})[m.person] = m.id;
   }
   for (const t of rows) {
-    if (rows.some(other => other.managed_by === t.id && t.name === other.name + ' Managers')) {
-      continue;
-    }
-    const managing = included[t.managed_by] || {};
     tags[tagKey(t.id)] = {
       id: t.id,
       name: t.name,
@@ -269,7 +262,7 @@ function loadTags(tagged, memberAnswers) {
       memberRows: rowsOfGroup[t.id] || {},
       managerRows: rowsOfGroup[t.managed_by] || {},
       managersGroup: t.managed_by,
-      ownManagers: managing.name === t.name + ' Managers',
+      ownManagers: ownManagers.has(t.managed_by),
     };
   }
 }

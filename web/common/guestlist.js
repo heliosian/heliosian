@@ -1,6 +1,7 @@
 import {api} from '/api.js';
 import {postFlyer} from '/images.js';
-import {queries, rowsOf, write} from '/rail.js';
+import {queries, rowsOf} from '/rail.js';
+import {write} from '/batch.js';
 import {directory, listed, known, contactLine, emailOf, photoOf, wordsOf, gradeOf, isStudent, isParent, isStaff} from '/directory.js';
 import {nameRulesWith, ruleOf, ruleRow} from '/listrules.js';
 import {keptOff} from '/members.js';
@@ -164,11 +165,9 @@ export async function answerFor(row, word) {
     throw new Error('This guest list takes answers once its invitation goes out.');
   }
   if (group) {
-    batch.push({insert: 'MEMBER', row: {group, person: row.key, member: 'yes', added_by: me().id, added: sheetStamp()}});
+    batch.push({insert: 'MEMBER', row: {group, person: row.key, member: 'yes', added_by: me().id}});
   }
-  if (batch.length) {
-    await write(batch);
-  }
+  await write(batch);
 }
 
 export function sendTo(e, people) {
@@ -287,9 +286,9 @@ export async function setNotifyMe(e, view, on) {
 }
 
 export function addHost(e, view, person) {
-  const batch = [{insert: 'MEMBER', row: {group: view.managedBy, person, member: 'yes', added_by: me().id, added: sheetStamp()}}];
+  const batch = [{insert: 'MEMBER', row: {group: view.managedBy, person, member: 'yes', added_by: me().id}}];
   if (e.hostsAreGuests && !view.list.some(r => r.key === person)) {
-    batch.push({insert: 'MEMBER', row: {group: e.id, person, member: 'yes', added_by: me().id, added: sheetStamp()}});
+    batch.push({insert: 'MEMBER', row: {group: e.id, person, member: 'yes', added_by: me().id}});
   }
   return write(batch);
 }
@@ -309,9 +308,7 @@ export async function saveRules(e, view, rules) {
     order = keyBetween(order, null);
     batch.push({insert: 'RULE', row: ruleRow(e.id, r, order)});
   }
-  if (batch.length) {
-    await write(batch);
-  }
+  await write(batch);
 }
 
 export async function addRules(e, view, rules) {

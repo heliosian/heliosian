@@ -1,5 +1,5 @@
-import {queries, rowsOf, write} from '/rail.js';
-import {sheetStamp} from '/stamp.js';
+import {queries, rowsOf} from '/rail.js';
+import {write, managersEdits} from '/batch.js';
 import {api} from '/api.js';
 import {gradebandsOf} from '/gradebands.js';
 import {loadThemes, forgetThemes} from '/themes.js';
@@ -188,8 +188,8 @@ export async function savePage(inv, page, body) {
   }
   const list = pagesOf(inv);
   const after = list.length ? list[list.length - 1].order : undefined;
-  const {result: [id]} = await write([{insert: 'INVITE_PAGE', row: {...cells, group: inv.id, order: keyBetween(after, undefined)}}]);
-  return id;
+  const {made} = await write([{insert: 'INVITE_PAGE', as: 'made', row: {...cells, group: inv.id, order: keyBetween(after, undefined)}}]);
+  return made;
 }
 
 export async function setPagePicture(page, file) {
@@ -239,16 +239,13 @@ function inviteCells(body) {
 }
 
 export async function createInvite(body) {
-  const {result: [id]} = await write([
+  const {event} = await write([
     {insert: 'GROUP', as: 'event', row: {...inviteCells(body), kind: 'event', parent: state.model.misc, status: 'open', added_by: me().id, listed: false, members_visible_to: state.model.everyone}},
-    {insert: 'GROUP', as: 'hosts', row: {kind: 'group', name: body.name + ' Managers', status: 'open', added_by: me().id}},
-    {set: '@hosts', cells: {managed_by: '@hosts'}},
-    {insert: 'MEMBER', row: {group: '@hosts', person: me().id, member: 'yes'}},
-    {set: '@event', cells: {managed_by: '@hosts'}},
+    ...managersEdits(me().id, {set: '@event', cells: {managed_by: '@managers'}}),
     {set: '@event', cells: {visible_to: body.anyoneWithLink ? state.model.everyone : '@event', rsvp_style: body.partyRSVP ? 'party' : '', resend_days: '3', join: 'others', eligible: '@event'}},
-    {insert: 'MEMBER', row: {group: '@event', person: me().id, member: 'yes', added_by: me().id, added: sheetStamp()}},
+    {insert: 'MEMBER', row: {group: '@event', person: me().id, member: 'yes', added_by: me().id}},
   ]);
-  return id;
+  return event;
 }
 
 export async function editInvite(inv, body) {

@@ -1,6 +1,6 @@
 import {el, svg, button, toast} from '/elements.js';
-import {queries, rowsOf, write} from '/rail.js';
-import {sheetStamp} from '/stamp.js';
+import {queries, rowsOf} from '/rail.js';
+import {write} from '/batch.js';
 import {keyBetween} from '/order.js';
 import {popup} from '/modal.js';
 import {field, text, textarea, checkbox, segmented} from '/form.js';
@@ -437,7 +437,7 @@ export function openTicketsWindow(inv) {
     let last = orders.length ? orders[orders.length - 1] : null;
     for (const d of adding) {
       last = keyBetween(last, null);
-      const row = {kind: d.kind, parent: inv.id, status: 'open', order: last, added_by: me().id, added: sheetStamp().slice(0, 10)};
+      const row = {kind: d.kind, parent: inv.id, status: 'open', order: last, added_by: me().id};
       for (const [k, v] of Object.entries(draftCells(d))) {
         if (v) {
           row[k] = k === 'sales_closed' ? true : v;

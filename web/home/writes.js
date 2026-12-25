@@ -1,16 +1,9 @@
-import {api} from '/api.js';
+import {write} from '/batch.js';
 import {sheetStamp} from '/stamp.js';
 import {setPicture} from '/images.js';
 import {keyBetween, movedKey} from '/order.js';
 import {ruleRow, ruleSaysSomething} from '/listrules.js';
 import {state} from './state.js';
-
-export function write(batch) {
-  if (!batch.length) {
-    return Promise.resolve({result: []});
-  }
-  return api('POST', '/api/q', {batch});
-}
 
 function things() {
   const out = [];
@@ -115,11 +108,9 @@ export async function saveLink(link, fields) {
       kind: 'group', parent: category.group, name: fields.title, description: fields.description, url: fields.url, status: 'open', listed: false,
       posting: 'none', replying: 'none', order: lastOrder(category.links), visible_to: state.model.everyone, added_by: state.model.user.id,
     };
-    const made = await write([{insert: 'GROUP', as: 'link', row}]);
-    const id = made.result[0];
-    await write(audienceEdits({id, visibleTo: state.model.everyone}, fields.title, draft));
+    const made = await write([{insert: 'GROUP', as: 'link', row}, ...audienceEdits({id: '@link', visibleTo: state.model.everyone}, fields.title, draft)]);
     if (fields.image) {
-      await setPicture(id, fields.image, '');
+      await setPicture(made.link, fields.image, '');
     }
     return;
   }
@@ -170,10 +161,10 @@ export async function saveCategory(category, fields) {
     const made = await write([
       {insert: 'GROUP', as: 'section', row: {kind: 'group', name: fields.title, status: 'open', listed: false, posting: 'none', replying: 'none', visible_to: state.model.everyone, added_by: state.model.user.id}},
       {insert: 'WIDGET', as: 'widget', row: {key: 'links', group: '@section', name: fields.title, icon, style, descriptions: fields.descriptions, sidebar: fields.sidebar, visible_to: state.model.everyone, order: lastOrder(widgets)}},
+      ...audienceEdits({id: '@widget', visibleTo: state.model.everyone}, fields.title, {rules: fields.rules}),
     ]);
-    await write(audienceEdits({id: made.result[1], visibleTo: state.model.everyone}, fields.title, {rules: fields.rules}));
     if (picture) {
-      await setPicture(made.result[0], picture, '');
+      await setPicture(made.section, picture, '');
     }
     return;
   }

@@ -317,21 +317,21 @@ func (p *calendarPlan) everyClassroom(classrooms []string) bool {
 	return true
 }
 
-func (p *calendarPlan) audience(event, name string) string {
+func (p *calendarPlan) audience(event string) string {
 	if a := p.groups[event]["audience"]; a != "" && !p.deleted[a] {
 		return a
 	}
 	everyone := p.v.Roles["everyone"]
 	a := p.insert("GROUP", map[string]any{
-		"kind": "group", "parent": event, "name": servingName(name, "audience"), "status": "open", "listed": false,
+		"kind": "group", "parent": event, "status": "open", "listed": false,
 		"visible_to": everyone, "members_visible_to": everyone, "posting": "none", "replying": "none",
 	})
 	p.edits = append(p.edits, Edit{Set: event, Cells: map[string]any{"audience": a}})
 	return a
 }
 
-func (p *calendarPlan) rules(event, name string, classrooms []string, who string) {
-	group := p.audience(event, name)
+func (p *calendarPlan) rules(event string, classrooms []string, who string) {
+	group := p.audience(event)
 	type rule struct{ target, replaceWith string }
 	want := []rule{}
 	switch {
@@ -517,7 +517,7 @@ func GooglePlan(rows CalendarRows, v *Vocabulary, feed []GoogleEvent, from, to t
 			group := p.newGroup("event", want)
 			source["group"] = group
 			p.edits = append(p.edits, Edit{Insert: "GROUP_SOURCE", Row: source})
-			p.rules(group, e.Title, c.Classrooms, c.Who)
+			p.rules(group, c.Classrooms, c.Who)
 			p.googleDays(e, c, hash)
 			continue
 		}
@@ -536,7 +536,7 @@ func GooglePlan(rows CalendarRows, v *Vocabulary, feed []GoogleEvent, from, to t
 		p.setChanged(s["id"], s, source)
 		if event {
 			p.unclassify(group)
-			p.rules(group, e.Title, c.Classrooms, c.Who)
+			p.rules(group, c.Classrooms, c.Who)
 		}
 		for _, day := range days[e.Key] {
 			p.dropSource(day)
@@ -695,7 +695,7 @@ func PDFPlan(rows CalendarRows, v *Vocabulary, cal YearCalendar, classified map[
 		group := p.newGroup("event", row)
 		source["group"] = group
 		p.edits = append(p.edits, Edit{Insert: "GROUP_SOURCE", Row: source})
-		p.rules(group, item.Title, e.Classrooms, c.Who)
+		p.rules(group, e.Classrooms, c.Who)
 	}
 	if first == "" || last == "" {
 		return nil, fmt.Errorf("the year calendar has no first or last day of school")

@@ -2,7 +2,7 @@ import {el, svg} from '/elements.js';
 import {load} from '/router.js';
 import {api} from '/api.js';
 import {today} from './state.js';
-import {write} from '/rail.js';
+import {write} from '/batch.js';
 import {keyBetween} from '/order.js';
 
 function failed(status, err) {

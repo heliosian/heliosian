@@ -37,7 +37,6 @@ export async function loadModel() {
     tags: cal.tags,
     dayTypes: cal.dayTypes,
     events: cal.events,
-    gradeColors: {},
     names: cal.adders,
     feeds: cal.saved.filter(s => !s.locked),
     saved: cal.savedRows,
@@ -203,25 +202,6 @@ export function activeFeed() {
 
 export function classroomNames() {
   return state.model.classrooms.map(c => c.name);
-}
-
-export function tagGroups() {
-  const groups = [];
-  let loose = null;
-  for (const t of state.model.tags) {
-    if (!t.group) {
-      loose = loose || {name: '', tags: []};
-      loose.tags.push(t);
-      continue;
-    }
-    let g = groups.find(g => g.name === t.group);
-    if (!g) {
-      g = {name: t.group, tags: []};
-      groups.push(g);
-    }
-    g.tags.push(t);
-  }
-  return loose ? [...groups, loose] : groups;
 }
 
 export function tagIds() {

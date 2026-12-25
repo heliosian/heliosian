@@ -209,7 +209,6 @@ export async function loadModel() {
     settingRows: rowsOf(answers.settings, 'SETTING'),
     rules: rowsOf(answers.rules, 'RULE'),
     yearGroups: Object.values(groups).filter(isYear),
-    gradeColors: {},
     categories: yearHeadings,
     headings,
     activities: roots,

@@ -1,6 +1,7 @@
 import {el, button, toast} from '/elements.js';
 import {openModal} from '/modal.js';
-import {queries, rowsOf, write} from '/rail.js';
+import {queries, rowsOf} from '/rail.js';
+import {write} from '/batch.js';
 import {loadThemes, refreshThemes} from '/themes.js';
 import {miniEnvelope} from '/envelope.js';
 import {me, removeTheme, uploadTheme} from './state.js';

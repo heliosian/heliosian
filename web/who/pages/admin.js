@@ -1,5 +1,6 @@
 import {model} from '../state.js';
-import {queries, rowsOf, write, all} from '/rail.js';
+import {queries, rowsOf, all} from '/rail.js';
+import {write} from '/batch.js';
 import {el} from '/elements.js';
 import {adminPage as buildAdminPage} from '/admin.js';
 import {api} from '/api.js';

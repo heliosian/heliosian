@@ -498,7 +498,7 @@ func (m *Model) unsubscribeEdits(g store.Row, person, note string) []Edit {
 	if g["unsubscribed"] != "" {
 		return []Edit{{Insert: "MEMBER", Row: member}}
 	}
-	group := map[string]any{"kind": "group", "name": servingName(g["name"], "unsubscribed"), "status": "open"}
+	group := map[string]any{"kind": "group", "status": "open"}
 	if g["managed_by"] != "" {
 		group["managed_by"] = g["managed_by"]
 	}

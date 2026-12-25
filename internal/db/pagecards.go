@@ -244,11 +244,7 @@ func (p *PartyPages) pageHead(m *Model, page *cardPage, r *http.Request, origin 
 func (p *PartyPages) pageCard(w http.ResponseWriter, r *http.Request, m *Model, page *cardPage) {
 	c, _ := m.Table("GROUP").Get(page.celebration)
 	if inv := m.celebrationInvitation(c); inv != nil {
-		l := lookOf(inv)
-		if c["theme"] != "" {
-			l = look{theme: c["theme"]}
-		}
-		p.art.invitationCard(w, r, m, inv, l, false, page)
+		p.art.invitationCard(w, r, m, inv, celebrationLook(c, inv), false, page)
 		return
 	}
 	p.style.Serve(w, r, sharecard.Card{Kicker: c["name"], Title: page.title, Subtitle: pageBlurb(page.lines)})

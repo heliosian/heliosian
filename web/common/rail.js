@@ -2,10 +2,6 @@ import {el, svg, link} from '/elements.js';
 import {appOrigin, currentApp} from '/origins.js';
 import {api, signedIn} from '/api.js';
 
-export function write(batch) {
-  return api('POST', '/api/q', {batch});
-}
-
 export async function q(text) {
   const res = await signedIn(await fetch('/api/q', {method: 'QUERY', headers: {'Content-Type': 'text/plain'}, body: text}));
   if (!res.ok) {
@@ -152,9 +148,6 @@ export function navLists(answers) {
     (managers[m.group] = managers[m.group] || new Set()).add(m.person);
   }
   for (const t of tagRows) {
-    if (tagRows.some(other => other.managed_by === t.id && t.name === other.name + ' Managers')) {
-      continue;
-    }
     tags.push({key: 'tag:' + t.id, id: t.id, name: t.name, slug: '', path: t.path, shared: (managers[t.managed_by] || new Set()).size > 1});
   }
   const groups = {};

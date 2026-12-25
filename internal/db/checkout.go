@@ -147,11 +147,7 @@ func (c *Checkout) paidReturn(m *Model, ids []string) string {
 		g, ok := m.Table("GROUP").Get(row["group"])
 		if g["kind"] == "ticket" || g["kind"] == "item" {
 			event, _ := m.Table("GROUP").Get(g["parent"])
-			app := "when"
-			if event["theme"] != "" {
-				app = "gather"
-			}
-			return c.config.Origin(app) + event["path"]
+			return c.config.Origin(eventApp(event)) + event["path"]
 		}
 		if ok && g["href"] != "" {
 			return g["href"]

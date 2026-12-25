@@ -444,7 +444,6 @@ function rsvpsCard(rows, host) {
       list.append(personTile(p, {
         onClick: () => openPersonCard(p),
         title: [p.name, p.line].filter(Boolean).join(' · '),
-        gradeColors: state.model.gradeColors,
       }));
     }
     card.append(list);

@@ -89,6 +89,13 @@ func (m *Model) celebrationInvitation(c store.Row) store.Row {
 	return inv
 }
 
+func celebrationLook(c, inv store.Row) look {
+	if c["theme"] != "" {
+		return look{theme: c["theme"]}
+	}
+	return lookOf(inv)
+}
+
 func (p *PartyPages) Register(mux *http.ServeMux) {
 	serve.Pages(mux, partiesShell, partiesPages...)
 	mux.HandleFunc("GET /{page}", p.celebrationPage)
@@ -243,11 +250,7 @@ func (p *PartyPages) shareCard(w http.ResponseWriter, r *http.Request) {
 				p.art.sharePicture(w, r, m, inv["share_picture"])
 				return
 			}
-			l := lookOf(inv)
-			if c["theme"] != "" {
-				l = look{theme: c["theme"]}
-			}
-			p.art.invitationCard(w, r, m, inv, l, false, nil)
+			p.art.invitationCard(w, r, m, inv, celebrationLook(c, inv), false, nil)
 			return
 		}
 	}

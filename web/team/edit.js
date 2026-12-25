@@ -1,5 +1,5 @@
 import {state, me, allows, longDate, whenLabel, years, allYears, activity, parentOf, ADDING, category as categoryOf, descendants, rootOf, eventCategories, headingChoices, isFamily, selectedYear} from './state.js';
-import {write} from '/rail.js';
+import {write} from '/batch.js';
 import * as writes from './writes.js';
 
 import {whenEditor, treeFilter} from './dom.js';
@@ -1138,7 +1138,7 @@ export function openRedirect(item) {
   ], {
     submit: () => write([item
       ? {set: item.id, cells: {old: old.value.trim(), new: to.value.trim()}}
-      : {insert: 'REDIRECT', row: {app: 'team', old: old.value.trim(), new: to.value.trim(), added: new Date().toISOString().slice(0, 10)}}]),
+      : {insert: 'REDIRECT', row: {app: 'team', old: old.value.trim(), new: to.value.trim()}}]),
     onDelete: item ? () => write([{delete: item.id}]) : null,
     confirmDelete: item ? `Remove the redirect from ${item.old}? Anyone holding that link will get Not found.` : '',
     deleteLabel: 'Remove',

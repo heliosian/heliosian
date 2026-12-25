@@ -7,7 +7,8 @@ import {openModal} from '/modal.js';
 import {load, navigate} from '/router.js';
 import {field, text, textarea, select, fillSelect, checkbox} from '/form.js';
 import {known} from '/directory.js';
-import {queries, write} from '/rail.js';
+import {queries} from '/rail.js';
+import {write} from '/batch.js';
 
 export async function run(work, message) {
   try {
@@ -280,7 +281,7 @@ export function openCharity(c, options) {
         cells.not_allowed_reason = allowed.input.checked ? '' : why.value.trim();
       }
       if (!c) {
-        await write([{insert: 'CHARITY', row: {allowed: true, ...cells, added: sheetStamp()}}]);
+        await write([{insert: 'CHARITY', row: {allowed: true, ...cells}}]);
       } else {
         await write([{set: c.id, cells}]);
       }
@@ -457,7 +458,7 @@ export function openSettings() {
         const id = state.model.settingIds[key];
         edits.push(id ? {set: id, cells: {value}} : {insert: 'SETTING', row: {app: 'birthday', key, value}});
       }
-      return edits.length ? write(edits) : Promise.resolve();
+      return write(edits);
     },
   });
 }

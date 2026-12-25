@@ -304,7 +304,6 @@ function openPick(e, view, picked, onDone) {
         before: [check],
         lines: [r.line],
         after: [said],
-        gradeColors: host.gradeColors(),
       });
       row.addEventListener('click', () => {
         if (picked.has(r.key)) {

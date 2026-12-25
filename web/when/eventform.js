@@ -1,4 +1,4 @@
-import {state, tagGroups, gradebands, classroomNames, eventDates, addDays, parseDate} from './state.js';
+import {state, gradebands, classroomNames, eventDates, addDays, parseDate} from './state.js';
 import {addressSuggest} from '/address.js';
 import {queries} from '/rail.js';
 import {addEvent, editEvent, setPicture} from './writes.js';
@@ -231,24 +231,21 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
   catField.append(el('span', '', 'Categories'));
   const catLines = el('div', 'form-tag-groups');
   const paintCats = () => {
-    catLines.replaceChildren();
-    for (const group of tagGroups()) {
-      const line = el('div', 'form-tag-group');
-      line.append(el('span', 'form-tag-label', group.name || 'Other categories'));
-      const chips = el('div', 'filter-chips');
-      for (const t of group.tags.filter(t => !t.builtIn)) {
-        chips.append(chip(t.name, cats.has(t.id), () => {
-          const on = cats.has(t.id);
-          cats.clear();
-          if (!on) {
-            cats.add(t.id);
-          }
-          paintCats();
-        }));
-      }
-      line.append(chips);
-      catLines.append(line);
+    const line = el('div', 'form-tag-group');
+    line.append(el('span', 'form-tag-label', 'Other categories'));
+    const chips = el('div', 'filter-chips');
+    for (const t of state.model.tags.filter(t => !t.builtIn)) {
+      chips.append(chip(t.name, cats.has(t.id), () => {
+        const on = cats.has(t.id);
+        cats.clear();
+        if (!on) {
+          cats.add(t.id);
+        }
+        paintCats();
+      }));
     }
+    line.append(chips);
+    catLines.replaceChildren(line);
   };
   paintCats();
   catField.append(catLines, el('small', '', 'What kind of thing it is. An event with none is filed under Misc.'));

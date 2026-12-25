@@ -50,7 +50,7 @@ func brandOf(g store.Row) mail.Brand {
 	return whenBrand
 }
 
-func (iv *Invitations) appOf(g store.Row) string {
+func eventApp(g store.Row) string {
 	if g["theme"] != "" {
 		return "gather"
 	}
@@ -182,7 +182,7 @@ func (iv *Invitations) organizer(token string) string {
 }
 
 func (iv *Invitations) linkFor(m *Model, g store.Row, person, token string) string {
-	app := iv.appOf(g)
+	app := eventApp(g)
 	if g["rsvp_style"] == "party" {
 		return iv.config.Origin("gather") + g["path"]
 	}
@@ -657,7 +657,7 @@ func rgba(hex string, alpha float64) string {
 
 func (iv *Invitations) letter(g store.Row, link string) mail.Letter {
 	day, hours := dayAndHours(g)
-	return mail.Letter{Brand: brandOf(g), Base: iv.config.Origin(iv.appOf(g)), Title: g["name"], When: strings.TrimSpace(day + " " + hours), Where: whereWords(g), Path: link, Picture: iv.cardOf(g)}
+	return mail.Letter{Brand: brandOf(g), Base: iv.config.Origin(eventApp(g)), Title: g["name"], When: strings.TrimSpace(day + " " + hours), Where: whereWords(g), Path: link, Picture: iv.cardOf(g)}
 }
 
 func (iv *Invitations) cardOf(g store.Row) string {

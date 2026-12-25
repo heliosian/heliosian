@@ -12,6 +12,7 @@ import {tabStrip} from '/tabs.js';
 import {movedKey} from '/order.js';
 import {widgetRows} from './widgets.js';
 import {shownTo} from './cards.js';
+import {write} from '/batch.js';
 import * as writes from './writes.js';
 
 const linkModal = document.querySelector('#link-modal');
@@ -575,7 +576,7 @@ function placeWidget(position, key) {
       after.splice(to, 0, {...widgets[from], order: moved});
       batch.push({set: there.id, cells: {order: movedKey(after.map(w => w.order), after.indexOf(there), from)}});
     }
-    return writes.write(batch);
+    return write(batch);
   });
 }
 

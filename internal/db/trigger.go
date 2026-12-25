@@ -236,7 +236,7 @@ func activityGuestExcluded(m *Model, c Change) ([]Edit, error) {
 }
 
 func servingNames(m *Model, c Change) ([]Edit, error) {
-	if c.Old == nil || c.New == nil || c.Old["name"] == c.New["name"] {
+	if c.New == nil {
 		return nil, nil
 	}
 	writes := []Edit{}
@@ -245,11 +245,12 @@ func servingNames(m *Model, c Change) ([]Edit, error) {
 		if id == "" || id == c.New["id"] {
 			continue
 		}
-		g, ok := m.Table("GROUP").Get(id)
-		if !ok || g["name"] != servingName(c.Old["name"], column) {
-			continue
+		g, _ := m.Table("GROUP").Get(id)
+		unnamed := g["kind"] == "group" && g["name"] == ""
+		follows := c.Old != nil && g["name"] == servingName(c.Old["name"], column)
+		if name := servingName(c.New["name"], column); (unnamed || follows) && g["name"] != name {
+			writes = append(writes, Edit{Set: id, Cells: map[string]any{"name": name}})
 		}
-		writes = append(writes, Edit{Set: id, Cells: map[string]any{"name": servingName(c.New["name"], column)}})
 	}
 	return writes, nil
 }
@@ -309,7 +310,7 @@ func hiddenFor(_ *Model, c Change) ([]Edit, error) {
 	}
 	return []Edit{
 		{Insert: "GROUP", As: "hidden", Row: map[string]any{
-			"kind": "group", "name": servingName(c.New["name"], "hidden_for"), "status": "open", "listed": false,
+			"kind": "group", "status": "open", "listed": false,
 			"posting": "none", "replying": "none", "join": "self",
 		}},
 		{Set: c.New["id"], Cells: map[string]any{"hidden_for": "@hidden"}},
@@ -334,7 +335,7 @@ func answerGroupEdits(g store.Row) []Edit {
 		}
 		writes = append(writes,
 			Edit{Insert: "GROUP", As: answer.column, Row: map[string]any{
-				"kind": "group", "parent": g["id"], "name": servingName(g["name"], answer.column), "status": "open", "listed": true,
+				"kind": "group", "parent": g["id"], "status": "open", "listed": true,
 				"visible_to": g["visible_to"], "members_visible_to": g["members_visible_to"], "posting": "none", "replying": "none",
 			}},
 			Edit{Set: g["id"], Cells: map[string]any{answer.column: "@" + answer.column}},

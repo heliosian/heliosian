@@ -1,5 +1,6 @@
 import {state, person, personView, loadModel, fetchGroup} from '../state.js';
-import {queries, sourceLine, write, rowsOf, listDomain} from '/rail.js';
+import {queries, sourceLine, rowsOf, listDomain} from '/rail.js';
+import {write, guestEdits, managersEdits} from '/batch.js';
 import {csvField} from '/datagrid.js';
 import {rulesCard, ruleWords, ruleSaysSomething, newRule, ruleOf, ruleRow} from '/listrules.js';
 import {visibilityWords} from './groups.js';
@@ -629,7 +630,7 @@ function aliasEdits(ed, group) {
   return edits;
 }
 
-async function guestEdits(ed, group) {
+async function draftGuestEdits(ed, group) {
   if (ed.g.row?.kind === 'activity') {
     return [];
   }
@@ -641,11 +642,7 @@ async function guestEdits(ed, group) {
       continue;
     }
     const as = `guest${i}`;
-    edits.push(
-      {insert: 'PERSON', as, row: x.name ? {source: 'guest', name_long_override: x.name} : {source: 'guest'}},
-      {insert: 'PERSON_EMAIL', row: {person: '@' + as, address: x.email, primary: true, source: 'guest'}},
-      {insert: 'MEMBER', row: {group, person: '@' + as, member: 'yes'}},
-    );
+    edits.push(...guestEdits(as, x), {insert: 'MEMBER', row: {group, person: '@' + as, member: 'yes'}});
   }
   return edits;
 }
@@ -663,19 +660,12 @@ async function makeGroup(ed) {
   if (draft.visibility === 'everyone') {
     list.visible_to = state.model.everyone;
   }
-  const edits = [
-    {insert: 'GROUP', as: 'managers', row: {kind: 'group', name: `${list.name} Managers`, status: 'open', added_by: viewer}},
-    {set: '@managers', cells: {managed_by: '@managers'}},
-    {insert: 'MEMBER', row: {group: '@managers', person: viewer, member: 'yes'}},
-    ...draft.managers.filter(id => id !== viewer).map(id => ({insert: 'MEMBER', row: {group: '@managers', person: id, member: 'yes'}})),
-    {insert: 'GROUP', as: 'list', row: list},
-  ];
+  const edits = managersEdits(viewer, {insert: 'GROUP', as: 'list', row: list}, [viewer, ...draft.managers]);
   if (draft.visibility === 'members') {
     edits.push({set: '@list', cells: {visible_to: '@list'}});
   }
-  edits.push(...ruleEdits(ed, '@list'), ...handEdits(ed, '@list'), ...aliasEdits(ed, '@list'), ...await guestEdits(ed, '@list'));
-  const {result} = await write(edits);
-  return result[edits.findIndex(e => e.as === 'list')];
+  edits.push(...ruleEdits(ed, '@list'), ...handEdits(ed, '@list'), ...aliasEdits(ed, '@list'), ...await draftGuestEdits(ed, '@list'));
+  return (await write(edits)).list;
 }
 
 async function changeGroup(ed) {
@@ -696,10 +686,8 @@ async function changeGroup(ed) {
     cells.slug = draft.slug;
   }
   const edits = Object.keys(cells).length ? [{set: g.id, cells}] : [];
-  edits.push(...ruleEdits(ed, g.id), ...handEdits(ed, g.id), ...aliasEdits(ed, g.id), ...await guestEdits(ed, g.id));
-  if (edits.length) {
-    await write(edits);
-  }
+  edits.push(...ruleEdits(ed, g.id), ...handEdits(ed, g.id), ...aliasEdits(ed, g.id), ...await draftGuestEdits(ed, g.id));
+  await write(edits);
   if (g.row.kind === 'activity') {
     const before = new Map(g.hand.map(m => [m.person, m]));
     const people = draft.hand.filter(m => m.invited === 'yes' && (before.get(m.person)?.invited !== 'yes' || before.get(m.person)?.member === 'excluded')).map(m => ({person: m.person}));

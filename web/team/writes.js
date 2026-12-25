@@ -1,6 +1,5 @@
 import {state, me, activity, category, descendants, yearGroup, addingValue} from './state.js';
-import {write} from '/rail.js';
-import {sheetStamp} from '/stamp.js';
+import {write, managersEdits} from '/batch.js';
 import {known} from '/directory.js';
 import {keyBetween} from '/order.js';
 import {picked, postFlyer, setPicture} from '/images.js';
@@ -120,9 +119,7 @@ export async function saveActivity(fields) {
     if (fields.status === 'Hidden' || (fields.status === 'Open' && node.status === 'Hidden')) {
       edits.push(...hideEdits(node, fields.status === 'Open'));
     }
-    if (edits.length) {
-      await write(edits);
-    }
+    await write(edits);
     if (fields.flyer && picked(fields.flyer)) {
       await postFlyer(node.id, fields.flyer);
     }
@@ -142,20 +139,19 @@ export async function saveActivity(fields) {
   const cells = activityCells({...fields, directSignUp: 'Yes', volunteersHidden: 'No', allowAdding: fields.allowAdding || 'No'}, null, edits);
   edits.push({insert: 'GROUP', as: 'made', row: {
     ...cells, kind: 'activity', status: live ? 'open' : 'pending',
-    visible_to: state.model.everyone, members_visible_to: state.model.everyone, added_by: me().id, added: sheetStamp().slice(0, 10),
+    visible_to: state.model.everyone, members_visible_to: state.model.everyone, added_by: me().id,
   }});
-  const made = edits.length - 1;
   if (fields.signUp && fields.signUp !== 'none') {
-    edits.push({insert: 'MEMBER', row: {group: '@made', person: me().id, member: 'yes', added_by: me().id, added: sheetStamp()}});
+    edits.push({insert: 'MEMBER', row: {group: '@made', person: me().id, member: 'yes', added_by: me().id}});
   }
-  const ids = await write(edits);
+  const {made} = await write(edits);
   if (fields.flyer && picked(fields.flyer)) {
-    await postFlyer(ids.result[made], fields.flyer);
+    await postFlyer(made, fields.flyer);
   }
   if (fields.image) {
-    await setPicture(ids.result[made], fields.image, '');
+    await setPicture(made, fields.image, '');
   }
-  return ids.result[made];
+  return made;
 }
 
 export function personFor(email) {
@@ -167,16 +163,7 @@ function chairEdits(node, person) {
   if (node.row.managed_by) {
     return node.managerRows.some(m => m.person === person) ? [] : [{insert: 'MEMBER', row: {group: node.row.managed_by, person, member: 'yes'}}];
   }
-  return [
-    {insert: 'GROUP', as: 'managers', row: {kind: 'group', name: `${node.title} Managers`, status: 'open', added_by: me().id}},
-    {set: '@managers', cells: {managed_by: '@managers'}},
-    {insert: 'MEMBER', as: 'creator', row: {group: '@managers', person: me().id, member: 'yes'}},
-    {set: node.id, cells: {managed_by: '@managers'}},
-    ...(person === me().id ? [] : [
-      {insert: 'MEMBER', row: {group: '@managers', person, member: 'yes'}},
-      {delete: '@creator'},
-    ]),
-  ];
+  return managersEdits(me().id, {set: node.id, cells: {managed_by: '@managers'}}, [person]);
 }
 
 function unchairEdits(node, person) {
@@ -185,15 +172,15 @@ function unchairEdits(node, person) {
 
 function leadEdits(node, person) {
   if (node.row.leads) {
-    return [{insert: 'MEMBER', row: {group: node.row.leads, person, member: 'yes', added_by: me().id, added: sheetStamp()}}];
+    return [{insert: 'MEMBER', row: {group: node.row.leads, person, member: 'yes', added_by: me().id}}];
   }
   return [
     {insert: 'GROUP', as: 'leads', row: {
-      kind: 'group', parent: node.id, name: `${node.title} Leads`, status: 'open', visible_to: node.row.visible_to || '',
+      kind: 'group', parent: node.id, status: 'open', visible_to: node.row.visible_to || '',
       members_visible_to: node.row.visible_to || '', posting: 'none', replying: 'none', added_by: me().id,
     }},
     {set: node.id, cells: {leads: '@leads'}},
-    {insert: 'MEMBER', row: {group: '@leads', person, member: 'yes', added_by: me().id, added: sheetStamp()}},
+    {insert: 'MEMBER', row: {group: '@leads', person, member: 'yes', added_by: me().id}},
   ];
 }
 
@@ -206,7 +193,7 @@ export async function signUp(node, {email, position, note, from}) {
   if (existing) {
     edits.push({set: existing.id, cells: {note}});
   } else {
-    edits.push({insert: 'MEMBER', row: {group: node.id, person, member: 'yes', note, added_by: me().id, added: sheetStamp()}});
+    edits.push({insert: 'MEMBER', row: {group: node.id, person, member: 'yes', note, added_by: me().id}});
   }
   const led = existing ? existing.lead : '';
   if (lead && !led && node.canEdit) {
@@ -221,7 +208,7 @@ export async function signUp(node, {email, position, note, from}) {
   }
   const offer = existing ? existing.offer : '';
   if (offering && !offer && node.offersOpen) {
-    edits.push({insert: 'MEMBER', row: {group: node.row.chair_offers, person, member: 'yes', added_by: me().id, added: sheetStamp()}});
+    edits.push({insert: 'MEMBER', row: {group: node.row.chair_offers, person, member: 'yes', added_by: me().id}});
   } else if (!offering && offer) {
     edits.push({delete: offer});
   }
@@ -276,7 +263,7 @@ export async function setOffers(node, open) {
   }
   await write([
     {insert: 'GROUP', as: 'offers', row: {
-      kind: 'group', parent: node.id, name: `${node.title} Co-Chair Offers`, status: 'open', join: 'direct', eligible: node.id,
+      kind: 'group', parent: node.id, status: 'open', join: 'direct', eligible: node.id,
       visible_to: node.row.visible_to || '', posting: 'none', replying: 'none', added_by: me().id,
     }},
     {set: node.id, cells: {chair_offers: '@offers'}},
@@ -336,11 +323,11 @@ export async function saveHeading(heading, fields, owner) {
     await write(edits);
     return heading.id;
   }
-  const ids = await write([{insert: 'GROUP', row: {
+  const {made} = await write([{insert: 'GROUP', as: 'made', row: {
     kind: 'category', parent: owner, status: 'open', visible_to: state.model.everyone, members_visible_to: state.model.everyone,
     listed: true, added_by: me().id, ...cells,
   }}]);
-  return ids.result[0];
+  return made;
 }
 
 export function yearOwner(year) {

@@ -282,7 +282,6 @@ export function openPending(e, view, refresh) {
       before: [tick],
       lines: [[r.guestOf ? `Guest of ${r.guestOfName}` : r.line, r.email].filter(Boolean).join(' · '), marks],
       after: [after],
-      gradeColors: host.gradeColors(),
     });
   };
   const draw = to => {

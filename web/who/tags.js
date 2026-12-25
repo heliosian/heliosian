@@ -3,7 +3,8 @@ import {loadLastTag, saveLastTag, loadTagUsage, recordTagUsage} from './storage.
 import {el, svg} from '/elements.js';
 import {photoOrInitials, personPhotoUrl} from './people.js';
 import {clampFilterPanel} from '/rules.js';
-import {groupApp, write, q, rowsOf} from '/rail.js';
+import {groupApp, q, rowsOf} from '/rail.js';
+import {write, managersEdits} from '/batch.js';
 import {createPersonPicker} from '/picker.js';
 import {listed, firstName} from '/directory.js';
 import {navigate, render as renderPage} from '/router.js';
@@ -132,21 +133,14 @@ export async function renameTag(key, to) {
 
 async function makeTag(name, people) {
   const me = viewerId();
-  const batch = [
-    {insert: 'GROUP', as: 'managers', row: {kind: 'group', name: `${name} Managers`, status: 'open', listed: true, added_by: me}},
-    {set: '@managers', cells: {managed_by: '@managers'}},
-    {insert: 'MEMBER', row: {group: '@managers', person: me, member: 'yes'}},
-    {insert: 'GROUP', as: 'tag', row: {kind: 'group', name, status: 'open', listed: true, managed_by: '@managers', added_by: me}},
-    ...people.map(person => ({insert: 'MEMBER', row: {group: '@tag', person, member: 'yes'}})),
-  ];
-  const {result} = await write(batch);
-  const memberRows = {};
-  people.forEach((person, i) => {
-    memberRows[person] = result[5 + i];
-  });
-  const key = tagKey(result[3]);
-  const made = await q(`(from GROUP (where (= id ${JSON.stringify(result[3])})) (columns kind path loop_href))`);
-  tags[key] = {id: result[3], name, group: rowsOf(made, 'GROUP')[0], memberRows, managerRows: {[me]: result[2]}, managersGroup: result[0], ownManagers: true};
+  const ids = await write([
+    ...managersEdits(me, {insert: 'GROUP', as: 'tag', row: {kind: 'group', name, status: 'open', listed: true, managed_by: '@managers', added_by: me}}),
+    ...people.map(person => ({insert: 'MEMBER', as: person, row: {group: '@tag', person, member: 'yes'}})),
+  ]);
+  const memberRows = Object.fromEntries(people.map(person => [person, ids[person]]));
+  const key = tagKey(ids.tag);
+  const made = await q(`(from GROUP (where (= id ${JSON.stringify(ids.tag)})) (columns kind path loop_href))`);
+  tags[key] = {id: ids.tag, name, group: rowsOf(made, 'GROUP')[0], memberRows, managerRows: {[me]: ids.maker}, managersGroup: ids.managers, ownManagers: true};
   return key;
 }
 
@@ -183,8 +177,8 @@ async function setTag(id, key, on) {
   }
   try {
     if (on && !t.memberRows[id]) {
-      const {result} = await write([{insert: 'MEMBER', row: {group: t.id, person: id, member: 'yes'}}]);
-      t.memberRows[id] = result[0];
+      const {tagged} = await write([{insert: 'MEMBER', as: 'tagged', row: {group: t.id, person: id, member: 'yes'}}]);
+      t.memberRows[id] = tagged;
     } else if (!on && t.memberRows[id]) {
       const last = tagPeople(t).length === 1;
       await write([{delete: t.memberRows[id]}, ...(last ? closing(t) : [])]);
@@ -217,8 +211,8 @@ export async function shareTag(key, manager, on) {
   const t = tags[key];
   try {
     if (on) {
-      const {result} = await write([{insert: 'MEMBER', row: {group: t.managersGroup, person: manager, member: 'yes'}}]);
-      t.managerRows[manager] = result[0];
+      const {shared} = await write([{insert: 'MEMBER', as: 'shared', row: {group: t.managersGroup, person: manager, member: 'yes'}}]);
+      t.managerRows[manager] = shared;
     } else {
       await write([{delete: t.managerRows[manager]}]);
       delete t.managerRows[manager];
