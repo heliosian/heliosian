@@ -47,6 +47,20 @@ func TestAMembershipLeavesOtherGroupsEffectiveMembersCached(t *testing.T) {
 	}
 }
 
+func TestAProfileEditLeavesEffectiveMembersCached(t *testing.T) {
+	s := sample(t)
+	effective, _ := Lookup("EFFECTIVE_MEMBER")
+	s.Model().generated(effective)
+	want := len(s.Model().derived.byGroup)
+	apply(t, s, []Edit{{Set: "per00000000002", Cells: map[string]any{"facts": "Keeps bees", "photo_updated": "2026-10-01"}}})
+	m := s.Model()
+	m.derived.mu.Lock()
+	defer m.derived.mu.Unlock()
+	if got := len(m.derived.byGroup); got != want {
+		t.Fatalf("%d of %d groups' effective members are cached after a profile edit", got, want)
+	}
+}
+
 func TestEffectiveMembersCarriedAcrossWritesMatchAFreshBuild(t *testing.T) {
 	s := sample(t)
 	effective, _ := Lookup("EFFECTIVE_MEMBER")
@@ -65,10 +79,10 @@ func TestEffectiveMembersCarriedAcrossWritesMatchAFreshBuild(t *testing.T) {
 	}
 	rng := rand.New(rand.NewPCG(3, 4))
 	pick := func(ids []string) string { return ids[rng.IntN(len(ids))] }
-	for i := range 200 {
+	for i := range 300 {
 		s.Model().generated(effective)
 		edit := Edit{}
-		switch rng.IntN(11) {
+		switch rng.IntN(16) {
 		case 9:
 			edit = Edit{Insert: "MEMBER", Row: map[string]any{"group": pick(families), "person": pick(people), "member": "yes"}}
 		case 10:
@@ -113,6 +127,16 @@ func TestEffectiveMembersCarriedAcrossWritesMatchAFreshBuild(t *testing.T) {
 			edit = Edit{Insert: "RULE", Row: row}
 		case 8:
 			edit = Edit{Insert: "RULE", Row: map[string]any{"group": pick(groups), "order": fmt.Sprintf("o%03dm", i), "search": pick([]string{"a", "ash", "example"})}}
+		case 11:
+			edit = Edit{Insert: "RULE", Row: map[string]any{"group": pick(groups), "order": fmt.Sprintf("o%03dm", i), "property": pick([]string{"source", "pronouns"}), "value": pick([]string{"veracross", "she/her", "they/them"})}}
+		case 12:
+			edit = Edit{Set: pick(people), Cells: map[string]any{"pronouns": pick([]string{"she/her", "they/them", ""})}}
+		case 13:
+			edit = Edit{Set: pick(people), Cells: map[string]any{"name_long_override": pick([]string{"Ash Example", "Zed Ylo", ""})}}
+		case 14:
+			edit = Edit{Set: pick(idsOf("PERSON_EMAIL")), Cells: map[string]any{"address": fmt.Sprintf("%s%d@example.org", pick([]string{"ash", "zed"}), i)}}
+		case 15:
+			edit = Edit{Set: pick(people), Cells: map[string]any{"source": pick([]string{"veracross", "guest", "manual"})}}
 		}
 		if _, err := Write(t.Context(), s, access.System(setupEnv.System), setupEnv, Batch{Batch: []Edit{edit}}); err != nil {
 			t.Logf("edit %d refused: %v", i, err)

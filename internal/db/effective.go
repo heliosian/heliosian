@@ -27,7 +27,8 @@ type readKind byte
 const (
 	readGroup readKind = iota
 	readPerson
-	readPeople
+	readColumn
+	readEmails
 	readHouseholds
 )
 
@@ -107,10 +108,18 @@ func changedReads(was, is map[string]*View) reads {
 				out[readKey{kind: readHouseholds}] = true
 			}
 		case "PERSON":
-			out[readKey{readPerson, row["id"]}] = true
-			out[readKey{kind: readPeople}] = true
+			old, _ := was["PERSON"].Get(row["id"])
+			new, _ := is["PERSON"].Get(row["id"])
+			for _, c := range is["PERSON"].Table().Columns {
+				if old[c.Name] != new[c.Name] {
+					out[readKey{readColumn, c.Name}] = true
+				}
+			}
+			if old["id"] != new["id"] || old["deactivated"] != new["deactivated"] {
+				out[readKey{readPerson, row["id"]}] = true
+			}
 		case "PERSON_EMAIL":
-			out[readKey{kind: readPeople}] = true
+			out[readKey{kind: readEmails}] = true
 		}
 	}
 	for _, table := range []string{"MEMBER", "RULE", "GROUP", "PERSON", "PERSON_EMAIL"} {
@@ -464,7 +473,9 @@ func (r *membershipResolver) selectRule(group string, rule store.Row) map[string
 		return row["source"] != "guest" || textGuest[row["id"]]
 	}
 	if search := strings.ToLower(strings.TrimSpace(rule["search"])); search != "" {
-		r.reads[readKey{kind: readPeople}] = true
+		r.reads[readKey{readColumn, "name_show"}] = true
+		r.reads[readKey{readColumn, "source"}] = true
+		r.reads[readKey{kind: readEmails}] = true
 		found := m.search(search)
 		for person := range found {
 			row, ok := m.Shown("PERSON").Get(person)
@@ -475,7 +486,8 @@ func (r *membershipResolver) selectRule(group string, rule store.Row) map[string
 		narrow(found)
 	}
 	if property := strings.TrimSpace(rule["property"]); property != "" {
-		r.reads[readKey{kind: readPeople}] = true
+		r.reads[readKey{readColumn, property}] = true
+		r.reads[readKey{readColumn, "source"}] = true
 		want := strings.TrimSpace(rule["value"])
 		s := map[string]bool{}
 		for _, row := range m.Shown("PERSON").All() {
