@@ -181,6 +181,10 @@ export function peoplePage() {
   function paint() {
     ensureMembers().then(renderGrid);
   }
-  paint();
+  if (state.filterTags.size) {
+    paint();
+  } else {
+    renderGrid();
+  }
   return page;
 }

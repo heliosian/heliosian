@@ -134,9 +134,6 @@ Last verified: bff8f634
   Source: [Audit of ed99b73: Simplicity Audit](byre-app://task/tskoeyHBYjY6fx?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Who?
-- Return to the same row when going Back to the Helios Who? Directory
-  Scroll down the Directory page, open a person and press Back: it lands at the top. `peoplePage` in `web/who/pages/people.js` draws its cards only after `ensureMembers()` resolves, so the page is still empty when the router restores the scroll. Lists > Everyone draws at once and returns to the row. Measured on the sample site in Chrome, before and after the consistency audit of 61ba9fb1.
-  Source: [Consistency audit 61ba9fb](byre-app://task/tskSa1DNRI3R1y?server=https://byre-iso.tailcecab.ts.net)
 - Delete the unused Family Photo Stale Years setting
   Nothing reads this setting, and Helios Who?'s Admin Tools no longer offers it. The production `SETTING` row is `set3gdqWUpmFSV` (value 1.5). Deleting it writes production data, so it needs Ian's explicit go. Then take the key out of the Who? admins' settings rule in `internal/db/policy.go` and out of `sampledata/dataconfig/SETTING.csv`.
   Source: [Audit of 3b09741: Consistency Audit](byre-app://task/tskRMj5yRJBZ4O?server=https://byre-iso.tailcecab.ts.net)
