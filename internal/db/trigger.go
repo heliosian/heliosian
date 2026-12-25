@@ -48,6 +48,7 @@ var stagedTriggers = []stagedTrigger{
 	{table: "DOCUMENT", fire: thumbnailStale},
 	{table: "DOCUMENT", fire: documentSuperseded},
 	{table: "SAVED_SEARCH", fire: savedSearchSlugs},
+	{table: "RULE", fire: ruleFits},
 }
 
 // Staged before the row's own delete; a blank table is every table.

@@ -78,6 +78,9 @@ func (m *Model) visibleIDs(ctx context.Context, env Env, table, condition string
 }
 
 func (m *Model) checkDraft(ctx context.Context, env Env, d groupDraft) error {
+	if len(d.Rules) > groupRules {
+		return tooManyRules()
+	}
 	g, _ := m.Table("GROUP").Get(d.List)
 	if d.List != "" {
 		runs, err := m.runsList(ctx, env, d.List)

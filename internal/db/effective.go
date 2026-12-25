@@ -20,6 +20,7 @@ type derived struct {
 type effectiveEntry struct {
 	rows  []store.Row
 	reads reads
+	holds int
 }
 
 type readKind byte
@@ -193,18 +194,25 @@ func (m *Model) directMemberCount(group string) int {
 }
 
 func (m *Model) effectiveRows(group string) []store.Row {
+	return m.effective(group).rows
+}
+
+func (m *Model) effective(group string) effectiveEntry {
 	m.derived.mu.Lock()
 	e, ok := m.derived.byGroup[group]
 	m.derived.mu.Unlock()
 	if ok {
-		return e.rows
+		return e
 	}
-	r := reads{}
-	rows := m.effectiveOf(group, r)
+	e.reads = reads{}
+	e.rows = m.effectiveOf(group, e.reads)
+	for _, row := range e.rows {
+		e.holds += membershipHolds + len(row["reasons"])
+	}
 	m.derived.mu.Lock()
-	m.derived.byGroup[group] = effectiveEntry{rows: rows, reads: r}
+	m.derived.byGroup[group] = e
 	m.derived.mu.Unlock()
-	return rows
+	return e
 }
 
 func (m *Model) effectivelyIn(group, person string) bool {

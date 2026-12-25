@@ -78,3 +78,42 @@ func TestHomeAudiencesCannotEditAnotherGroupsUnmanagedChildren(t *testing.T) {
 		t.Fatalf("a Home admin editing a child of another app's group got %d: %s", rec.Code, rec.Body)
 	}
 }
+
+func TestHomeAudiencesNameOnlyGroupsWhoseMembersTheAdminSees(t *testing.T) {
+	const homeAdmins, picnicManagers = "grp00000000015", "grp00000000041"
+	s := sample(t)
+	everyone := s.Model().slugGroup("everyone")
+	made := apply(t, s, []Edit{
+		{Insert: "MEMBER", Row: map[string]any{"group": homeAdmins, "person": parent, "member": "yes"}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "event", "name": "Surprise", "status": "open", "start": "2027-05-01 10:00", "managed_by": picnicManagers, "posting": "none", "replying": "none"}},
+		{Insert: "GROUP", As: "audience", Row: map[string]any{"kind": "group", "name": "Widget Viewers", "status": "open", "posting": "none", "replying": "none"}},
+		{Set: "wdg00000000008", Cells: map[string]any{"visible_to": "@audience"}},
+	})
+	secret, audience := made[1], made[2]
+	classroom, ok := s.Model().Table("GROUP").Distinct("slug", "hummingbirds")
+	if !ok || classroom["kind"] != "classroom" {
+		t.Fatal("no Hummingbirds classroom")
+	}
+	event, _ := s.Model().Table("GROUP").Get(secret)
+	for name, c := range map[string]struct {
+		rule    map[string]any
+		allowed bool
+	}{
+		"a private event":                 {map[string]any{"target": secret}, false},
+		"kept to a private event":         {map[string]any{"target": everyone, "within": secret}, false},
+		"those who hid an event":          {map[string]any{"target": event["hidden_for"]}, false},
+		"groups under one they don't run": {map[string]any{"target": everyone, "under": true}, false},
+		"everyone":                        {map[string]any{"target": everyone}, true},
+		"a classroom's parents":           {map[string]any{"target": classroom["id"], "replace_with": "parents"}, true},
+		"an unmanaged managers group":     {map[string]any{"target": picnicManagers}, true},
+		"a person":                        {map[string]any{"person": staff}, true},
+	} {
+		ids, err := writeAs(s, parent, Edit{Insert: "RULE", Row: mergeRow(map[string]any{"group": audience, "order": "a"}, c.rule)})
+		if c.allowed && err != nil || !c.allowed && !forbidden(err) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if err == nil {
+			apply(t, s, []Edit{{Delete: ids[0]}})
+		}
+	}
+}

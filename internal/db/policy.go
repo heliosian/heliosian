@@ -347,6 +347,10 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
            (exists APP (= visible_to @g))
            (exists GROUP @l (= visible_to @g) (home_section @l.parent)))))
 
+; @g is a plain group or an admins group whose members Home admins may read
+(define (home_reads @g)
+  (and (in @g.kind "group" "admins") (not (declines @g)) (not (hides @g))))
+
 ; @d is a wiki page as it stands, not a kept version of one
 (define (wiki_page @d)
   (and (= @d.kind "wiki") (blank @d.superseded_by)))
@@ -1611,9 +1615,9 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 ; every plain group and admins group
 (read GROUP (and (admin_of "home") (in kind "group" "admins")))
 ; the members of plain groups and admins groups, but who hid something
-(read MEMBER (and (admin_of "home") (not (declines group)) (in group.kind "group" "admins") (not (hides group))))
+(read MEMBER (and (admin_of "home") (home_reads group)))
 ; the effective members of plain groups and admins groups, but who hid something
-(read EFFECTIVE_MEMBER (and (admin_of "home") (not (declines group)) (in group.kind "group" "admins") (not (hides group))))
+(read EFFECTIVE_MEMBER (and (admin_of "home") (home_reads group)))
 ; the rules that pick plain groups' and admins groups' members
 (read RULE (and (admin_of "home") (in group.kind "group" "admins")))
 ; every app, whoever it is open to
@@ -1668,8 +1672,13 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 (delete GROUP (and (admin_of "home") (home_thing @old) (home_section @old.parent)))
 ; take away a plain group nothing names any longer: a section after its widget, or the group a thing on the page showed to
 (delete GROUP (and (admin_of "home") (home_group @old) (blank @old.parent) (not @old.listed)))
-; a rule of the group a thing on the page shows to
-(insert RULE (and (admin_of "home") (home_audience @new.group)))
+; a rule of the group a thing on the page shows to, naming only groups and people whose members they may see, and reaching under a group only one they manage
+(insert RULE
+  (and (admin_of "home") (home_audience @new.group)
+       (or (blank @new.target) (home_reads @new.target) (sees_members @new.target))
+       (or (not @new.under) (manages @new.target))
+       (or (blank @new.within) (home_reads @new.within) (sees_members @new.within))
+       (or (blank @new.person) (person_visible @new.person))))
 ; and take it away
 (delete RULE (and (admin_of "home") (home_audience @old.group)))
 ; someone named by hand in the group a thing on the page shows to

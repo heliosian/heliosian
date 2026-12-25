@@ -586,7 +586,7 @@ var Tables = []Table{
 		Columns: []Column{
 			ident(RulePrefix),
 			ref("group", "GROUP").required().about("The group it adds to or takes from."),
-			col("order", Order).required().about("Its place among the group's rules."),
+			col("order", Order).required().about("Its place among the group's rules, in at most 50 characters."),
 			col("exclude", Bool).about("Keeps whoever it selects out, rather than taking them in."),
 			ref("target", "GROUP").about("Selects this group's effective members."),
 			col("under", Bool).about("Also selects the effective members of every group under target, but for the groups that serve one (its managers, waitlist, answer, unsubscribed, co-chair offers, leads, audience and hidden groups); target may then be the rule's own group."),

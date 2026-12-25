@@ -136,10 +136,6 @@ Last verified: bff8f634
   If someone recorded a guest's Yes or No and was later hidden, a host who removes that guest is refused with "remove guest[0]: no MEMBER …". Main does the same.
   `stageGuestRemoval` in `internal/db/guest_writes.go` clears the answers as the host's own write, which can't see a row naming a hidden person. Making the clearing the server's write would fix it, but would also skip the check that stops answers changing after the event has passed, so keep that check.
   Source: [Audit of 4161d93: Simplicity Audit](byre-app://task/tskULXEtDUmeLT?server=https://byre-iso.tailcecab.ts.net)
-- Limit Heliosian audience rules to groups the admin can see
-  A Heliosian admin can add a rule to a front-page audience group that names any group by its ID, such as a private event, and then read who is in it (`insert RULE` under Home admins in `internal/db/policy.go`). It reproduces on the sample data. It needs a Heliosian admin who knows the ID.
-  Loop's rules already ask that the author sees the members of each group a rule names. Ask the same here, still allowing the plain and admins groups a Heliosian admin may read, and cover `target`, `within` and `under`.
-  Source: [Audit of e2364d5: Security Audit](byre-app://task/tskbG55vmEa6vR?server=https://byre-iso.tailcecab.ts.net)
 - Bring old helper groups in step in production
   Needs Ian's explicit go, since it writes production data. These rows stay as they are until the activity's or party's own setting is changed. Check each one again first.
   Shown to more people than it should be: CAFE Halcons's Going (`grpsIrNHDzxtnU`) is seen by everyone though the activity is hidden.
@@ -163,10 +159,14 @@ Last verified: bff8f634
   A small PDF attached to an email can still take over 1 GB of the server's memory for a moment, and production has about 2 GB free. `unpacksWithin` (`internal/db/pdfpages.go`) refuses a PDF whose compressed streams of objects pass 16 MB, but only once pdfcpu has read the file. During that read pdfcpu unpacks and keeps a whole stream when another stream's `/Length` is a number stored in it, and its own limit across streams is never under 1 GiB. A made-up 1.8 MB PDF with 60 such streams of 15 MB peaked at 1.3 GB before it was refused.
   pdfcpu 0.16.4 has no setting for that total. `newObjectStreamDecodeBudget` in its `pkg/pdfcpu/read.go` sets it, and the code review found that using `conf.DecodeLimit()` there refused the same kind of file in 15 ms with 121 MB at peak. Decide whether to carry a changed copy of pdfcpu (28 MB) or ask its author for the setting. Then drop the stream count in `unpacksWithin`, keep the object count, and test a `/Length` that points into a large stream.
   Source: [Audit of a728995: Security Audit](byre-app://task/tskr89ID4HazfZ?server=https://byre-iso.tailcecab.ts.net)
-- Refuse a Helios MCP request holding too many values before it is unpacked
-  The MCP library unpacks a whole request, up to 4 MB, before any limit applies. A 4 MB `helios_whoami` call from an ordinary member, its unused `_meta` field filled with tiny values (`"_meta":{"x":[{"":0},{"":0},...]}`), adds 663 MB and is answered. 24 at once took the process to 6.8 GB on a copy of production's data; production is one 4 GB server. This hasn't been tried against production.
-  Refuse such a request before the library reads it, whichever field the values are in, while still letting a super admin's large `helios_write` through. Test it alone and 24 at once.
-  Source: [Audit of 00079d8: Security Audit](byre-app://task/tsk71bpGszhXTP?server=https://byre-iso.tailcecab.ts.net)
+- Shorten how long a big change to lists holds up everyone's saves
+  Nobody else's save goes in until a write finishes, and each edit to a list or its people works out who is in every group again. With 541 people in the sample data, one write adding 400 lists took 11.7 seconds before the limits in `internal/db/memberships.go`, and 200 rules on one list took about 4 seconds with them. A member's write may hold 2,000 edits (`batchEdits` in `internal/db/writes.go`); the most seen in production in 30 days was 68, super admins aside.
+  Either lower that limit, or keep the table of everyone's memberships (`effectiveAll` in `internal/db/effective.go`) from being rebuilt whole after each edit.
+  Source: [Security audit 5c7e48d](byre-app://task/tskm5JqiUq7mwj?server=https://byre-iso.tailcecab.ts.net)
+- Stop two members together passing the limit on memberships
+  One member makes thousands of lists that each take in a second member's empty list. The second then adds everyone to that one list, and every list fills at once. `checkMemberships` in `internal/db/memberships.go` misses it because it counts only the groups of whoever makes the change and whoever made the changed list. With 541 people, 2,000 lists kept 444 MB of the server's memory and 4,000 kept 904 MB.
+  Bound what a change adds across every group it fills, whoever made them.
+  Source: [Security audit 5c7e48d](byre-app://task/tskm5JqiUq7mwj?server=https://byre-iso.tailcecab.ts.net)
 - Follow renamed school lists in the imports and permission rules
   The pages and the server's own lookups now find a list at a past address, but these still compare the current one only:
   1. Permission rules (`internal/db/policy.go`). After Staff is renamed, `role_group` no longer recognizes it as a list the import keeps. That was run on the sample data. By reading, this lifts the rule that stops people who manage such a list from changing its members by hand, and My Heliosian would stop including staff events for staff. `super_admin` finds its group by address too, so renaming super-admins would leave nobody a super admin.

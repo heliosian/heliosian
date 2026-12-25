@@ -1,7 +1,10 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"strings"
 
@@ -84,6 +87,31 @@ func NoStream(next http.Handler) http.Handler {
 func (s *Server) guarded(suffix string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		guard := sdkauth.RequireBearerToken(s.verify, &sdkauth.RequireBearerTokenOptions{ResourceMetadataURL: origin(r) + resourcePath + suffix, AllowMissingExpiration: true})
-		guard(s.handler).ServeHTTP(w, r)
+		guard(s.counted(s.handler)).ServeHTTP(w, r)
 	}
+}
+
+// The library unpacks a whole call, fields no tool reads included, before a tool sees any of it.
+func (s *Server) counted(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.deps.Data.Model().SuperAdmin(sdkauth.TokenInfoFromContext(r.Context()).UserID) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, sdk.DefaultMaxRequestBodyBytes))
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+		if err == nil {
+			err = serve.Fits(raw)
+		}
+		if err != nil {
+			serve.Error(w, r, err)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(raw))
+		next.ServeHTTP(w, r)
+	})
 }

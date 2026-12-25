@@ -289,6 +289,11 @@ func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label stri
 		if err != nil {
 			return committed{}, err
 		}
+		if authEnv.System == "" {
+			if err := after.checkMemberships(before, c, authEnv.Viewer); err != nil {
+				return committed{}, err
+			}
+		}
 		if err := after.checkKeptOff(c, authEnv.Viewer); err != nil {
 			return committed{}, err
 		}
