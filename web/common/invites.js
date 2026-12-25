@@ -315,7 +315,7 @@ function guestFamilyRow(e, view, family, refresh) {
     const send = {icon: 'mail', words: 'Send Now', cls: 'is-send', run: async () => {
       try {
         await guests.sendTo(e, [r.key]);
-        toast(`Invite sent to ${r.name || r.email}`);
+        toast(`Invitation sent to ${r.name || r.email}`);
         refresh();
       } catch (err) {
         toast(err.message);
@@ -567,7 +567,7 @@ function unsentBanner(e, view, refresh) {
   const words = el('div', 'rsvps-pending-words');
   const sub = el('div', 'rsvps-pending-sub');
   sub.append(el('span', '', view.sent
-    ? `${people} added since the invites went out ${unsent.length === 1 ? 'hasn’t' : 'haven’t'} been sent the invitation.`
+    ? `${people} added since the invitations went out ${unsent.length === 1 ? 'hasn’t' : 'haven’t'} been sent the invitation.`
     : `Nobody has been sent this invitation. ${people} on the list will get it when you send it.`));
   words.append(el('div', 'rsvps-pending-title', view.sent ? `${unsent.length} not sent yet` : 'Invitations not sent yet'), sub);
   const send = button(view.sent ? 'Send to them' : 'Send invitations', 'mail', 'button rsvps-pending-send', () => sendInvites(e, unsent.length, `Send the invitation to ${people} who ${unsent.length === 1 ? 'has' : 'have'} not had it yet? Each gets an email with the calendar invite; a student’s goes to them and their parents.`, refresh));
@@ -1041,7 +1041,7 @@ function guestsHead(e, view, refresh) {
   headWords.append(el('div', 'guests-title', 'Guest list'));
   const subtitle = !view.sent
     ? (view.list.length ? 'Not sent yet.' : 'Nobody on the list yet.')
-    : unsent ? `${unsent} added since the invites went out, not sent yet.` : 'Invites are out.';
+    : unsent ? `${unsent} added since the invitations went out, not sent yet.` : 'Invitations are out.';
   if (subtitle) {
     headWords.append(el('div', 'guests-subtitle', subtitle));
   }
@@ -1063,7 +1063,7 @@ function sendMenu(e, view, refresh) {
   const waiting = view.list.filter(r => r.invited && r.sent && !r.answer).length;
   const {day, when} = host.whenWords(e);
   const pending = view.list.filter(r => r.pending && r.email).length;
-  const pendingItem = {icon: 'send', words: `Pending invites · ${pending}`, run: () => openPending(e, view, refresh)};
+  const pendingItem = {icon: 'send', words: `Pending invitations · ${pending}`, run: () => openPending(e, view, refresh)};
   if (!view.sent) {
     return pending ? menuButton('Send', 'mail', [pendingItem]) : null;
   }

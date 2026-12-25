@@ -155,7 +155,7 @@ function attendeesSection(p) {
     if (p.availability !== 'past') {
       const invite = el('a', 'button button-small' + (p.invited ? ' button-secondary' : ''));
       invite.href = invitePath(p);
-      invite.append(svg('calendar'), el('span', '', p.invited ? 'RSVPs on Helios When' : 'Create Invite'));
+      invite.append(svg('calendar'), el('span', '', p.invited ? 'RSVPs on Helios When' : 'Create Invitation'));
       tools.append(invite);
     }
     head.append(tools);
@@ -361,8 +361,8 @@ function inviteCard(p) {
   }
   const card = sideCard('side-card-invite');
   const [title, words, label] = p.invited
-    ? ['RSVPs on Helios When', 'The invites are out. The guest list and the RSVPs are on the party\u2019s page on Helios When - who has a ticket, who has said they are coming, and the way to remind whoever has not.', 'See the RSVPs']
-    : ['Invite your guests', 'Create an invite on Helios When and start collecting RSVPs. If more people get tickets, the invite can be automatically updated.', 'Create Invite'];
+    ? ['RSVPs on Helios When', 'The invitations are out. The guest list and the RSVPs are on the party\u2019s page on Helios When - who has a ticket, who has said they are coming, and the way to remind whoever has not.', 'See the RSVPs']
+    : ['Invite your guests', 'Create an invitation on Helios When and start collecting RSVPs. If more people get tickets, the invitation can be automatically updated.', 'Create Invitation'];
   card.append(el('div', 'side-title', title), el('div', 'side-line', words));
   const a = el('a', 'button button-small side-button');
   a.href = invitePath(p);

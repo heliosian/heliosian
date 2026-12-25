@@ -30,7 +30,7 @@ export function charitiesPage() {
   const body = el('div');
   const render = () => {
     const count = allowed => state.model.charities.filter(c => c.allowed === allowed).length;
-    body.replaceChildren(tabStrip([{key: 'allowed', label: 'Allowed', count: count(true)}, {key: 'prohibited', label: 'Prohibited', count: count(false)}], tab, 2, key => {
+    body.replaceChildren(tabStrip([{key: 'allowed', label: 'Allowed', count: count(true)}, {key: 'prohibited', label: 'Not allowed', count: count(false)}], tab, 2, key => {
       tab = key;
       render();
     }));

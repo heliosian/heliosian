@@ -1632,7 +1632,7 @@ const pageAudiences = [
   ['', 'Public', () => 'Everyone who can open this celebration, including visitors when it’s public.'],
   ['helios', 'Helios Only', () => 'Anyone signed in who can open this celebration.'],
   ['invited', 'Only Invited', c => (c.inv ? 'Families on the invitation’s guest list.' : 'Families on the invitation’s guest list. This celebration has no invitation, so only those who run it will see this page.')],
-  ['private', 'Hidden', () => 'Nobody sees it in the menu, you included.'],
+  ['private', 'Hidden', () => 'Nobody sees it in the sidebar, you included.'],
 ];
 
 function audienceLabel(value) {
@@ -1795,7 +1795,7 @@ export function openSidebarButtons(celebrationId) {
   const add = el('div', 'add-row');
   add.append(button('Add a button', 'plus', 'button button-secondary', () => openFootButton(celebrationId, null, paint)), status);
   openModal(`Sidebar buttons of ${celebration(celebrationId).title}`, [
-    el('p', 'hint', 'The buttons under the menu, in this order.'), list, add,
+    el('p', 'hint', 'The buttons at the foot of the sidebar, in this order.'), list, add,
   ], {wide: true});
 }
 
@@ -1811,7 +1811,7 @@ function openMenuEntry(celebrationId, slug, after) {
   }
   let audience = null;
   if (entry.hasAudience) {
-    const note = entry.invite ? 'This shows or hides the page on Celebrate. The invitation on Gather still shows it.' : `This shows or hides the ${kind === 'button' ? 'button' : 'menu row'}. It doesn’t change who can open what it leads to.`;
+    const note = entry.invite ? 'This shows or hides the page on Celebrate. The invitation on Gather still shows it.' : `This shows or hides the ${kind === 'button' ? 'button' : 'sidebar row'}. It doesn’t change who can open what it leads to.`;
     audience = audiencePick(c, entry.audience, note);
     fields.push(audience.field);
   }
@@ -1909,7 +1909,7 @@ export function openCelebrationPage(page, celebrationId) {
   const audience = audiencePick(under, page ? page.audience : '');
   const saved = () => ({celebration: celebrationId, slug: slug.value.trim().toLowerCase()});
   openModal(page ? `Edit ${page.title}` : `Add a page to ${under.title}`, [
-    field('Title', title, 'Its name in the menu and at the top of the page.', true),
+    field('Title', title, 'Its name in the sidebar and at the top of the page.', true),
     field('Address', address, `Lowercase letters, numbers and dashes. ${under.title} alone has this page; another year can have its own page at the same address.`, true),
     audience.field,
     field('Page', bodyWrap, 'Select words and use the buttons above to make them bold, italic, a list, a link or a callout. Insert button adds a button; buttons on lines one after another sit in a row. Insert tickets or add-ons sells them right on the page.'),

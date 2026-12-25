@@ -2,7 +2,7 @@ import {state, isStudent, isStaff, kidsOf, adultsOf, gradeOf, classroomOf, photo
 import {copyButton, pronouncePill, contactRow} from '../dom.js';
 import {el, svg, link, iconButton, iconLink, editToggle} from '/elements.js';
 import {myFamily} from '../families.js';
-import {personByKey, photoOrInitials, personPhotoUrl, roleWithPronouns, gradeChain} from '../people.js';
+import {personByKey, photoOrInitials, personPhotoUrl, roleWithPronouns, gradeChain, tintChip} from '../people.js';
 import {familyPhotoNeedsUpdate, staleItems, todoChecklist} from '../stale.js';
 import {saveCells, editPencil, fieldEditor, uploadIcon, uploadPhoto, pronounceEditor} from '../edit.js';
 import {cropBadge, cropped, photoMenu, togglePhotoMenu} from '../photos.js';
@@ -13,10 +13,7 @@ import {firstName} from '/directory.js';
 
 export function familyDetailChip(text, color, href) {
   const chip = href ? link(href, 'role-label', text) : el('div', 'role-label', text);
-  if (color) {
-    chip.style.background = `color-mix(in srgb, ${color} 20%, white)`;
-    chip.style.color = color;
-  }
+  tintChip(chip, color);
   return chip;
 }
 

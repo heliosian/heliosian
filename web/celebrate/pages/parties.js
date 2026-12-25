@@ -83,8 +83,8 @@ function editMenu(inv) {
   }
   if (state.model.runsCelebrations.has(c.id)) {
     items.push(
-      {icon: 'doc', words: 'Edit Pages', note: 'The menu’s pages: order, who sees them, your own', run: () => openPages(c.id)},
-      {icon: 'list', words: 'Edit Sidebar Buttons', note: 'The buttons under the menu: add, order, link', run: () => openSidebarButtons(c.id)},
+      {icon: 'doc', words: 'Edit Pages', note: 'The sidebar’s pages: order, who sees them, your own', run: () => openPages(c.id)},
+      {icon: 'list', words: 'Edit Sidebar Buttons', note: 'The buttons at the sidebar’s foot: add, order, link', run: () => openSidebarButtons(c.id)},
     );
   }
   if (!items.length) {

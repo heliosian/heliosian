@@ -16,9 +16,9 @@
 
 .change-line .chip { flex-shrink: 0; }
 
-.chip.joins { background: #e2f3e6; color: #24763c; }
+.chip.joins { background: var(--green-tint-bg, #e2f3e6); color: var(--green-tint-ink, #24763c); }
 
-.chip.leaves { background: #fde8d7; color: #a4551a; }
+.chip.leaves { background: var(--orange-tint-bg, #fde8d7); color: var(--orange-tint-ink, #a4551a); }
 
 .head-buttons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
@@ -42,7 +42,7 @@
 
 .compact-row.is-outside + .compact-row { border-top-color: transparent; }
 
-.chip.outside { background: #ffe1a8; color: #7a4b00; }
+.chip.outside { background: var(--yellow-tint-bg, #ffe1a8); color: var(--yellow-tint-ink, #7a4b00); }
 
 .member-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
 

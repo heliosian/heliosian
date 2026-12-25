@@ -73,7 +73,7 @@ function renderFamilies(grid) {
     if (color) {
       photo.style.setProperty('--ring-color', color);
       if (photo.tagName === 'DIV') {
-        photo.style.background = `color-mix(in srgb, ${color} 65%, white)`;
+        photo.style.background = `color-mix(in srgb, ${color} 65%, var(--card-wash, white))`;
       }
       wrap.style.setProperty('--peek-color', color);
     }

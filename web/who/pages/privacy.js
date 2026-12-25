@@ -125,7 +125,7 @@ export function privacyPage() {
     syncNote.append(
       'To share the same information as on Veracross, complete the ',
       (() => {
-        const a = el('a', '', 'opt in form');
+        const a = el('a', '', 'opt-in form');
         a.href = links.heliosWhoOptIn;
         a.target = '_blank';
         a.rel = 'noopener';

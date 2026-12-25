@@ -567,15 +567,15 @@ main {
 
 .wg-stage { display: inline-block; padding: 5px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; }
 
-.wg-stage.stage-wait { background: #dff0f3; color: #1f6d73; }
+.wg-stage.stage-wait { background: var(--teal-tint-bg, #dff0f3); color: var(--teal-tint-ink, #1f6d73); }
 
-.wg-stage.stage-awaiting-outreach { background: #fdf3d9; color: #8a6800; }
+.wg-stage.stage-awaiting-outreach { background: var(--yellow-tint-bg, #fdf3d9); color: var(--yellow-tint-ink, #8a6800); }
 
-.wg-stage.stage-awaiting-response { background: #fde8d7; color: #a4551a; }
+.wg-stage.stage-awaiting-response { background: var(--orange-tint-bg, #fde8d7); color: var(--orange-tint-ink, #a4551a); }
 
-.wg-stage.stage-awaiting-newsletter { background: #ece6f7; color: #5a3fa3; }
+.wg-stage.stage-awaiting-newsletter { background: var(--purple-tint-bg, #ece6f7); color: var(--purple-tint-ink, #5a3fa3); }
 
-.wg-stage.stage-complete { background: #e2f3e6; color: #24763c; }
+.wg-stage.stage-complete { background: var(--green-tint-bg, #e2f3e6); color: var(--green-tint-ink, #24763c); }
 
 .wg-party-pill { margin-top: 6px; }
 

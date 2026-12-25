@@ -25,7 +25,7 @@ Stripe's webhook, `POST /open/payments/stripe`, signed with the endpoint's secre
 
 ## What the pages work out
 
-A party is **past** once its `end`, or its `start` when it has none, is behind; **closed** while it is not open, is hidden or does not sell (`join` not `direct`); **available** while `capacity` is blank or above its count of tickets; then **waitlist** when it has a waitlist and **sold out** when it has none. A card says how many places are left once a party is getting full (under 40% of its capacity, or ten or fewer). A person is admitted when the party's `eligible` is blank or holds them in effect (`EFFECTIVE_MEMBER`). The invite card reads the party's `invitation` `MESSAGE`s: none yet is Create Invite, any is RSVPs on Helios When; the RSVP marks are the party's `rsvp_yes` and `rsvp_no` groups.
+A party is **past** once its `end`, or its `start` when it has none, is behind; **closed** while it is not open, is hidden or does not sell (`join` not `direct`); **available** while `capacity` is blank or above its count of tickets; then **waitlist** when it has a waitlist and **sold out** when it has none. A card says how many places are left once a party is getting full (under 40% of its capacity, or ten or fewer). A person is admitted when the party's `eligible` is blank or holds them in effect (`EFFECTIVE_MEMBER`). The invite card reads the party's `invitation` `MESSAGE`s: none yet is Create Invitation, any is RSVPs on Helios When; the RSVP marks are the party's `rsvp_yes` and `rsvp_no` groups.
 
 ## Sample data
 

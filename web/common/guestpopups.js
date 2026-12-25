@@ -225,7 +225,7 @@ export function openPending(e, view, refresh) {
     actions.querySelector('button').disabled = true;
     try {
       await sendTo(e, emails);
-      longToast(emails.length === 1 ? 'One invite is on its way' : `${emails.length} invites are on their way`);
+      longToast(emails.length === 1 ? 'One invitation is on its way' : `${emails.length} invitations are on their way`);
       shut();
       refresh();
     } catch (err) {
@@ -237,7 +237,7 @@ export function openPending(e, view, refresh) {
   const sendOne = async r => {
     try {
       await sendTo(e, [r.key]);
-      toast(`Invite sent to ${r.name || r.email}`);
+      toast(`Invitation sent to ${r.name || r.email}`);
       sent.add(r.key);
       refresh();
       draw(page);
@@ -303,7 +303,7 @@ export async function sendInvites(e, count, words, refresh) {
   }
   try {
     await sendPending(e);
-    longToast(count === 1 ? 'One invite is on its way' : `${count} invites are on their way`);
+    longToast(count === 1 ? 'One invitation is on its way' : `${count} invitations are on their way`);
     refresh();
   } catch (err) {
     toast(err.message);

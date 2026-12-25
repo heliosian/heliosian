@@ -68,10 +68,17 @@ export function applyRingColor(photoEl, p) {
   if (color) {
     photoEl.style.setProperty('--ring-color', color);
     if (photoEl.tagName === 'DIV') {
-      photoEl.style.background = `color-mix(in srgb, ${color} 65%, white)`;
+      photoEl.style.background = `color-mix(in srgb, ${color} 65%, var(--card-wash, white))`;
     }
   }
   return photoEl;
+}
+
+export function tintChip(chip, color) {
+  if (color) {
+    chip.style.background = `color-mix(in srgb, ${color} 20%, var(--card-wash, white))`;
+    chip.style.color = `color-mix(in srgb, ${color} var(--tint-share, 100%), white)`;
+  }
 }
 
 export function baseRole(p) {

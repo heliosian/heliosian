@@ -422,13 +422,13 @@ summary.plan-fold-head { cursor: pointer; }
 
 .calendar-changed { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: var(--card); border: 1px dashed var(--amber); color: var(--maybe-text, #8a5a00); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 
-.calendar-default { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; box-sizing: border-box; height: 28px; padding: 0 12px; line-height: 1; border-radius: 999px; background: #fff7e0; border: 1px solid #f2d78a; color: #8a5a00; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.calendar-default { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; box-sizing: border-box; height: 28px; padding: 0 12px; line-height: 1; border-radius: 999px; background: var(--maybe-wash, #fff7e0); border: 1px solid var(--maybe-line, #f2d78a); color: var(--maybe-text, #8a5a00); font-size: 13px; font-weight: 700; white-space: nowrap; }
 
 .calendar-default svg { width: 15px; height: 15px; color: var(--amber); }
 
 .calendar-make-default { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; box-sizing: border-box; height: 28px; padding: 0 12px; line-height: 1; border-radius: 999px; border: 1px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; opacity: 0.7; }
 
-.calendar-make-default:hover { opacity: 1; border-color: #f2d78a; background: #fff7e0; color: #8a5a00; }
+.calendar-make-default:hover { opacity: 1; border-color: var(--maybe-line, #f2d78a); background: var(--maybe-wash, #fff7e0); color: var(--maybe-text, #8a5a00); }
 
 /* Subscribe, before the default at the row's end: the calendar into a
    calendar app, from a menu under the button. */
@@ -774,13 +774,13 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .chip-tag { background: var(--card); border: 1px solid var(--line); color: var(--muted); }
 
-.chip-status-public { background: #e3f3ea; color: #1d6b48; }
+.chip-status-public { background: var(--yes-wash, #e3f3ea); color: var(--yes-text, #1d6b48); }
 
 .chip-status-link { background: var(--accent-wash, #eef6f5); color: var(--ticket-text, var(--accent)); border: 1px dotted var(--accent); }
 
-.chip-status-pending { background: #fff8e8; color: #8a5a00; border: 1px dashed var(--amber); }
+.chip-status-pending { background: var(--maybe-wash, #fff8e8); color: var(--maybe-text, #8a5a00); border: 1px dashed var(--amber); }
 
-.chip-status-declined { background: #fbeeee; color: #b3261e; border: 1px dashed #b3261e; }
+.chip-status-declined { background: var(--no-wash, #fbeeee); color: var(--no-text, #b3261e); border: 1px dashed #b3261e; }
 
 /* The day plan: a card per day type in force, with the four blocks. */
 .plan-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }

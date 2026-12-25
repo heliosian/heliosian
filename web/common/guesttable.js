@@ -152,7 +152,7 @@ export function openMessage(e, view, refresh, preset = {}) {
   const mark = el('div', 'compose-mark');
   mark.append(svg('chat'));
   const words = el('div');
-  words.append(el('h2', 'compose-title', preset.title || 'Send a message'), el('p', 'compose-lead', 'Invites and messages to students are sent to their parents too.'));
+  words.append(el('h2', 'compose-title', preset.title || 'Send a message'), el('p', 'compose-lead', 'Invitations and messages to students are sent to their parents too.'));
   head.append(mark, words);
   box.append(head);
   const counts = view.counts || {};

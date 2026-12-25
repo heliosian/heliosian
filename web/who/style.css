@@ -907,7 +907,7 @@ main {
 .map-canvas {
   height: 600px;
   border-radius: 12px;
-  background: #eef1f3;
+  background: var(--wash, #eef1f3);
 }
 
 .map-missing {
@@ -1687,23 +1687,23 @@ a.role-label:hover {
 }
 
 .role-label-student {
-  color: var(--cat-teal);
-  background: #ddf1f0;
+  color: color-mix(in srgb, var(--cat-teal) var(--tint-share, 100%), white);
+  background: var(--chip-tint-1, #ddf1f0);
 }
 
 .role-label-parent {
-  color: var(--cat-olive);
-  background: #eef1d9;
+  color: color-mix(in srgb, var(--cat-olive) var(--tint-share, 100%), white);
+  background: var(--chip-tint-3, #eef1d9);
 }
 
 .role-label-staff {
-  color: var(--cat-coral);
-  background: #fae7e3;
+  color: color-mix(in srgb, var(--cat-coral) var(--tint-share, 100%), white);
+  background: var(--chip-tint-2, #fae7e3);
 }
 
 .role-label-guest {
-  color: var(--cat-deep-teal);
-  background: #e3e9ea;
+  color: var(--gray-tint-ink, var(--cat-deep-teal));
+  background: var(--gray-tint-bg, #e3e9ea);
 }
 
 /* On the profile page only - roster/grid cards center this via text-align on
@@ -2302,7 +2302,7 @@ a.list-row:hover {
 
 .detail-photo-empty {
   aspect-ratio: 1;
-  background: #eef1f3;
+  background: var(--wash, #eef1f3);
 }
 
 .photo-wrap > .edit-icon {

@@ -24,6 +24,9 @@ Last verified: bff8f634
 - Load the calendar's events by period instead of all at once
   Every load of When and of Heliosian's home page downloads every event, party and activity ever added (874 today, most of the remaining 283 KB compressed), and When does it again after each RSVP. It grows every year. `calendarQueries` in `web/common/calendar.js` could fetch the current school year first and older or later months when someone pages to them. Search, links to old events and saved calendars all read the full list today, so they need to keep working.
   Source: [Audit of e2364d5: Performance Audit](byre-app://task/tskFQ6APrndBZ8?server=https://byre-iso.tailcecab.ts.net)
+- Darken Helios When's month event pills in dark mode
+  The event pills on the month grid stay near-white in dark mode: `.month-pip` in `web/when/style.css` mixes each event's color into `#fff`, which `docs/who/design.md` (Palette) rules out. Mixing 14% into the dark card instead made them nearly vanish, with a contrast of 1.03 against the selected day for the blue used by most events. Pick a stronger dark shade that keeps the words readable for every classroom color, and cover the search match, pending and hover states too.
+  Source: [Audit of c26b93b: Consistency Audit](byre-app://task/tskR0dTlEtJPuE?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Fix the signed-out RSVP email test
@@ -74,6 +77,11 @@ Last verified: bff8f634
   Celebrate and HCA-Team show an approved party or activity that was later cancelled as Open: `statusOf` in `web/celebrate/state.js` and `web/team/state.js` has no word for cancelled. The server also still accepts a free sign-up to a cancelled party (`joins` in `internal/db/policy.go` doesn't look at `status`), which reproduces on the sample data.
   Mark it Cancelled in both apps, and refuse new sign-ups and ticket purchases for it.
   Source: [Audit of e2364d5: Security Audit](byre-app://task/tskbG55vmEa6vR?server=https://byre-iso.tailcecab.ts.net)
+
+# HCA-Team
+- Darken HCA-Team's no-picture tiles in dark mode
+  Tiles for activities with no picture stay pale in dark mode because the category colors in `web/team/style.css` (`.cat-1` to `.cat-none`) are pale literals. The activity's own page and the calendar's role chips use the same colors.
+  Source: [Audit of c26b93b: Consistency Audit](byre-app://task/tskR0dTlEtJPuE?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Who?
 - Return to the same row when going Back to the Helios Who? Directory
