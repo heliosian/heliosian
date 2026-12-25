@@ -1,17 +1,13 @@
 import {queries, rowsOf} from '/rail.js';
 
-function formerly(address) {
-  return `(in id (select ALIAS.target (= alias ${JSON.stringify(address)})))`;
-}
-
 export function addressed(address, shown) {
   const word = JSON.stringify(address);
   const held = /^grp[0-9A-Za-z]{11}$/.test(address) ? `(= id ${word})` : `(= slug ${word.toLowerCase()})`;
-  return `${shown} (or ${held} (and ${formerly(address)} (not (exists GROUP ${held} ${shown}))))`;
+  return `${shown} (or (in id (select GROUP.id ${held})) (in id (select ALIAS.target (= alias ${word}) (not (exists GROUP ${held} ${shown})))))`;
 }
 
 export async function groupFormerlyAt(address) {
-  const {found} = await queries({found: `(from GROUP (where ${formerly(address)}) (columns slug))`});
+  const {found} = await queries({found: `(from GROUP (where (in id (select ALIAS.target (= alias ${JSON.stringify(address)})))) (columns slug))`});
   return found.result[0] || '';
 }
 

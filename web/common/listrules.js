@@ -23,7 +23,7 @@ export async function ruleChoices() {
   }
   const answers = await queries({
     groups: `(from GROUP @g (where (sees_members @g) (!= status "closed") (in kind ${Object.keys(kindWords).map(k => JSON.stringify(k)).join(' ')}) (not (implementation_only @g))) (order name asc) (columns name kind slug parent start color))`,
-    roles: `(from GROUP (where (or ${roleSlugs.map(s => `(and ${roleGroup(s)})`).join(' ')})) (columns name))`,
+    roles: `(from GROUP (where (or ${roleSlugs.map(s => `(in id (select GROUP.id ${roleGroup(s)}))`).join(' ')})) (columns name))`,
   });
   const groups = rowsOf(answers.groups, 'GROUP');
   const roles = rowsOf(answers.roles, 'GROUP');

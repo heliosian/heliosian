@@ -125,3 +125,35 @@ func TestAListsFactsCountRolesAfterTheirListsMove(t *testing.T) {
 		t.Errorf("the roles count %v once their lists change address, not %v", after, before)
 	}
 }
+
+func TestAPageFindsAGroupByAddressWithoutWalkingItsKind(t *testing.T) {
+	src := readSource(t, "../../web/common/groupaddress.js")
+	_, rest, _ := strings.Cut(src, "return `${shown} ")
+	where, _, ok := strings.Cut(rest, "`;")
+	if !ok {
+		t.Fatal("groupaddress.js has no addressed template")
+	}
+	at := func(address, held string) string {
+		return `(from GROUP (where ` + strings.NewReplacer("${shown}", `(= kind "group")`, "${held}", held, "${word}", `"`+address+`"`).Replace("${shown} "+where) + `))`
+	}
+	wide := scaleStore(t).Model()
+	walked := groupReadChecks(t, wide, scaleViewer, `(from GROUP (where (= kind "group")))`)
+	probed := groupReadChecks(t, wide, scaleViewer, at("students", `(= slug "students")`))
+	if walked < 100 || probed*10 > walked {
+		t.Errorf("finding students read-checked GROUP %d times, walking the plain groups %d", probed, walked)
+	}
+	s := sample(t)
+	apply(t, s, []Edit{{Set: parentsList, Cells: map[string]any{"slug": "hummers"}}})
+	for address, want := range map[string][]string{"hummers": {parentsList}, "hummingbirds-parents": {parentsList}, "hummingbirds": {}, "nope": {}} {
+		if got := runAs(t, s.Model(), parent, at(address, `(= slug "`+address+`")`)).IDs; !slices.Equal(got, want) {
+			t.Errorf("%s finds %v, want %v", address, got, want)
+		}
+	}
+	if got := runAs(t, s.Model(), parent, at(parentsList, `(= id "`+parentsList+`")`)).IDs; !slices.Equal(got, []string{parentsList}) {
+		t.Errorf("the list's ID finds %v", got)
+	}
+	taker := apply(t, s, []Edit{{Insert: "GROUP", Row: map[string]any{"kind": "group", "status": "open", "slug": "hummingbirds-parents", "name": "New List", "visible_to": "grp00000000004", "posting": "members", "replying": "members"}}})[0]
+	if got := runAs(t, s.Model(), parent, at("hummingbirds-parents", `(= slug "hummingbirds-parents")`)).IDs; !slices.Equal(got, []string{taker}) {
+		t.Errorf("an address given to a new list finds %v, not %s", got, taker)
+	}
+}

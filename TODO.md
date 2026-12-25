@@ -11,6 +11,9 @@ Last verified: bff8f634
 - Darken the shared no-picture tile in dark mode
   The default tile for something with no picture is a pale literal, `#cfe3e2`, in `web/common/cardgrid.css` (cards) and `web/common/heroimage.css` (the picture at the top of a page). Celebrate, Gather, When and Wiki load one or both, so their tiles may stay pale in dark mode. Found by reading the code, not seen on those apps' pages. HCA-Team sets its own category colors over it.
   Source: [Darken HCA-Team's no-picture tiles in dark mode](byre-app://task/tsk4vV4D4g8Wig?server=https://byre-biggie-davis.tailcecab.ts.net)
+- Speed up the list of groups in the rule editor
+  Opening the rules on an email list or guest list shows "Loading the groups…" for about half a second for a parent (520 ms on production, Dec 25). `ruleChoices` in `web/common/listrules.js` asks for every group whose members the person may see. On a copy of production's data, most of that time went on two rules in `internal/db/policy.go`, run on each of thousands of groups: `implementation_only`, which hides groups that only serve another one, and `sees_members`.
+  Source: [Performance audit 5c7e48d](byre-app://task/tskNrvYuptwgxZ?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Staff Birthdays
 - Don't offer last year's charity once it isn't allowed
