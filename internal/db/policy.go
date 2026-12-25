@@ -464,19 +464,19 @@ const PolicySource = `
       (and (blank @e.audience) (exists PERSON (in id (members (slug w)))))
       (exists GROUP (= id (slug w)) (in id (ancestors @e)))))
 
-; @k is a student in the viewer's household with a classroom
-(define (household_student @k)
-  (and (in @k.id (household @viewer)) (!= @k.id @viewer) (not (blank @k.grade)) (not (blank @k.classroom))))
+; the students in the viewer's household with a classroom
+(define (household_students)
+  (select PERSON.id (in id (household @viewer)) (!= id @viewer) (not (blank grade)) (not (blank classroom))))
 
 ; @e is in the view My Heliosian has unless its owner kept another: for the classrooms of the viewer's students, or for staff when the viewer is staff, or for anyone when the viewer has no students, and in a category that is on by default, or one the viewer is going to or waitlisted for
 (define (my_heliosian @e)
-  (and (or (not (exists PERSON @k (household_student @k)))
+  (and (or (not (exists PERSON (in id (household_students))))
            (blank @e.audience)
-           (exists PERSON @k (household_student @k)
+           (exists PERSON @k (in @k.id (household_students))
              (or (covers @e.audience (members @k.classroom))
                  (covers @e.audience (members @k.classroom "parents"))
                  (in @k.classroom (ancestors @e))))
-           (exists GROUP @s (= @s.slug "staff") (exists EFFECTIVE_MEMBER (= group @s) (= person @viewer))
+           (exists GROUP @s (in @s.id (select EFFECTIVE_MEMBER.group (= group.slug "staff") (= person @viewer)))
              (or (covers @e.audience (members @s)) (in @s.id (ancestors @e)))))
        (or (going @e) (waitlisted @e)
            (exists GROUP @c (in @c.id (ancestors @e)) (= @c.kind "category") (blank @c.parent) @c.default)

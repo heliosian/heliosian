@@ -165,7 +165,7 @@ var whoami = define("helios_whoami", "Looking you up", "The person connected to 
 	if err != nil {
 		return nil, err
 	}
-	in, res, err := c.rows(scan("MEMBER", where(eq("person", path("@viewer")), eq("member", "yes"), tree{"!=", path("group.kind"), "family"}, tree{"not", tree{"in", path("group"), tree{"select", "GROUP.hidden_for"}}}), tree{"include", "group"}))
+	in, res, err := c.rows(scan("MEMBER", path("@m"), where(eq("person", path("@viewer")), eq("member", "yes"), tree{"!=", path("group.kind"), "family"}, tree{"not", tree{"exists", "GROUP", eq("hidden_for", path("@m.group"))}}), tree{"include", "group"}))
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +188,7 @@ var whoami = define("helios_whoami", "Looking you up", "The person connected to 
 	managed, _, err := c.rows(scan("GROUP", path("@g"), where(
 		tree{"!=", path("kind"), "family"},
 		tree{"!=", path("managed_by"), path("@g")},
-		tree{"exists", "EFFECTIVE_MEMBER", eq("group", path("@g.managed_by")), eq("person", path("@viewer"))},
+		tree{"in", path("managed_by"), tree{"select", "EFFECTIVE_MEMBER.group", eq("person", path("@viewer"))}},
 	), asc("name"), tree{"limit", listRows}))
 	if err != nil {
 		return nil, err

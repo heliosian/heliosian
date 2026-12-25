@@ -74,6 +74,7 @@ Single traces are not enough. Two runs of the same query against separate server
 ## Mistakes to not repeat
 
 - Putting a path, an `and` or any other non-probe among an `or`'s branches: the whole `or` stops probing and reads the table. Keep every branch a probe, or move the rest out of the `or`.
+- Testing a row through a definition, or by its own `slug`, inside an `exists` that names an outer row: neither probes, so every outer row walks the whole table. Write the set as a `select` that names nothing outside itself and test `id` against it, as `household_students` in `my_heliosian` does.
 - Treating a definition as free because it is a name. A definition is expanded where it stands and costs what its body costs; calling one before the cheap and membership tests calls it on every row of the table.
 - Adding a `select` with no probe to a page's query and reading the laptop's owner numbers. The pass it adds costs the table's size as a parent, and the laptop hides it.
 - Measuring as the owner only. The owner's read checks stop at the first gated clause; a parent's reach the membership clauses on every row.

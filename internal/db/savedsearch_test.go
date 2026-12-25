@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -276,5 +277,22 @@ func TestMyHeliosianFollowsTheHousehold(t *testing.T) {
 	apply(t, s, []Edit{{Set: student, Cells: map[string]any{"classroom_override": "grp00000020026"}}})
 	if slices.Contains(holds(`[["my-heliosian"]]`, parent), picnic) {
 		t.Error("the picnic for hummingbirds is still there once the student has moved to another classroom")
+	}
+	mine := mustParse(t, `(from GROUP @e (where (= kind "event") (not (blank audience)) (my_heliosian @e)))`)
+	visits := func() int {
+		m := s.Model()
+		r := m.newRun(Env{Viewer: parent, Now: testNow})
+		m.runIn(t.Context(), r, mine)
+		return r.visited
+	}
+	before, strangers := visits(), []Edit{}
+	for i := range 20 {
+		strangers = append(strangers,
+			Edit{Insert: "PERSON", Row: map[string]any{"name_long_override": "Pat Guest " + strconv.Itoa(i), "source": "guest"}},
+			Edit{Insert: "GROUP", Row: map[string]any{"kind": "group", "name": "New group " + strconv.Itoa(i)}})
+	}
+	apply(t, s, strangers)
+	if after := visits(); before == 0 || after > before {
+		t.Errorf("My Heliosian visits %d rows, and %d once there are 20 more people and groups", before, after)
 	}
 }
