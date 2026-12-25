@@ -372,7 +372,7 @@ export function partyPage(p) {
   }
   if (visitor) {
     const coming = el('section', 'attendees');
-    coming.append(swooshHeading(`Who’s Coming (${p.attendees.length})`), el('p', 'section-note', 'Sign in with your Helios account to see who’s coming.'));
+    coming.append(swooshHeading(`Who’s Coming (${p.sold})`), el('p', 'section-note', 'Sign in with your Helios account to see who’s coming.'));
     main.append(coming);
   } else if (p.can.edit || !p.pastCelebration) {
     main.append(attendeesSection(p));

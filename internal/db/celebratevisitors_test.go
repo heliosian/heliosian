@@ -39,8 +39,8 @@ func TestVisitorsSeePartiesButNoPeople(t *testing.T) {
 	if !slices.Contains(a.Results["parties"], tacoNight) || !slices.Contains(a.Results["linked"], gala) {
 		t.Errorf("the visitor model lacks Taco Night or the gala: %v", a.Results)
 	}
-	if len(a.Results["tickets"]) != 1 {
-		t.Errorf("Taco Night's one ticket counts as %v", a.Results["tickets"])
+	if a.Counts[tacoNight]["tickets"] != 1 {
+		t.Errorf("Taco Night's one ticket counts as %v", a.Counts[tacoNight])
 	}
 	if _, ok := a.Resources["GROUP"][tacoNight]["address"]; ok {
 		t.Error("the visitor model carries a party's street address")

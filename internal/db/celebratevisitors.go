@@ -129,7 +129,7 @@ func (a *visitorAnswer) add(name, table string, row store.Row, columns []string)
 func (m *Model) visitorAnswer() visitorAnswer {
 	v := m.visitorView()
 	a := visitorAnswer{Results: map[string][]string{}, Resources: map[string]map[string]map[string]string{}, Counts: map[string]map[string]int{}}
-	for _, name := range []string{"celebrations", "categories", "parties", "tickets", "photos", "settings", "linked", "linkedPages", "celebrationPages", "lockedPages", "students", "adults", "top"} {
+	for _, name := range []string{"celebrations", "categories", "parties", "photos", "settings", "linked", "linkedPages", "celebrationPages", "lockedPages", "students", "adults", "top"} {
 		a.Results[name] = []string{}
 	}
 	for _, g := range byStart(v.celebrations, true) {
@@ -152,13 +152,7 @@ func (m *Model) visitorAnswer() visitorAnswer {
 	}
 	for _, g := range byStart(v.parties, false) {
 		a.add("parties", "GROUP", g, visitorPartyColumns)
-		for _, group := range []string{g["id"], g["waitlist"]} {
-			for _, mem := range m.Table("MEMBER").Referencing("group", group) {
-				if group != "" && mem["member"] == "yes" {
-					a.add("tickets", "MEMBER", store.Row{"id": mem["id"], "group": group, "member": "yes"}, []string{"id", "group", "member"})
-				}
-			}
-		}
+		a.Counts[g["id"]] = map[string]int{"tickets": answered(m, g["id"]), "waitlist": answered(m, g["waitlist"])}
 	}
 	for _, ph := range m.Table("PHOTO").All() {
 		if ph["ready"] == "Yes" && v.shownGroup(ph["group"]) {
@@ -230,6 +224,7 @@ func (p *PartyPages) visitorShell(w http.ResponseWriter, r *http.Request) {
 	out := string(page)
 	for from, to := range map[string]string{
 		`<html lang="en">`: `<html lang="en" data-visitor>`,
+		"<head>":           `<head><script src="/visitormodel.js"></script>`,
 		"</head>":          `<meta name="robots" content="noindex">` + p.PreviewHead(r) + "</head>",
 	} {
 		if !strings.Contains(out, from) {

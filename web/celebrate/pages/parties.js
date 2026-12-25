@@ -1,4 +1,4 @@
-import {state, parties, whenParts, highlightYears, currentCelebration, celebrationCalendarLink, celebrationUpcoming, categoriesOf, partiesPath, invitationPath, invitationPageId, shownInvitation, celebrationLabel, celebration, shownCelebration} from '../state.js';
+import {state, parties, whenParts, highlightYears, currentCelebration, celebrationCalendarLink, celebrationUpcoming, categoriesOf, partiesPath, invitationPath, invitationPageId, shownInvitation, celebrationLabel, celebration, shownCelebration, visitorView} from '../state.js';
 import {el, svg, button, toast, lazyImage} from '/elements.js';
 import {visitorRsvp} from '/visitorrsvp.js';
 import {appOrigin} from '/origins.js';
@@ -8,7 +8,7 @@ import {selectPill} from '/form.js';
 import {tabStrip} from '/tabs.js';
 import {inTab, listPath, listTab, listCategory, searchParties, shownTabs, themedPage, pageHeadMain} from '../chrome.js';
 import {setTitle, setSearch, renderChrome, signIn} from '/shell.js';
-import {api, visitor} from '/api.js';
+import {visitor} from '/api.js';
 import {render} from '/router.js';
 import {partyCard} from '../cards.js';
 import {themed} from '/themes.js';
@@ -23,9 +23,9 @@ export function signInPanel(title, words, label) {
   return panel;
 }
 
-function visitorRsvpPanel(inv) {
+function visitorRsvpPanel(inv, view = visitorView(inv)) {
   const holder = el('div', 'visitor-rsvp-holder');
-  api('GET', `/open/invitation/${inv.id}`).then(view => holder.replaceChildren(view.seatRsvp ? partyRsvpLink(inv) : visitorRsvp(view, `/open/invitation/${inv.id}`, inv.look))).catch(err => toast(err.message));
+  view.then(shown => holder.replaceChildren(shown.seatRsvp ? partyRsvpLink(inv) : visitorRsvp(shown, `/open/invitation/${inv.id}`, inv.look))).catch(err => toast(err.message));
   return holder;
 }
 
@@ -125,7 +125,7 @@ function invitationSection(inv, part) {
   if (visitor) {
     showDeck({hosts: []});
     if (inv.status !== 'cancelled') {
-      side.append(visitorRsvpPanel(inv));
+      side.append(visitorRsvpPanel(inv, ahead.view));
     }
     return section;
   }

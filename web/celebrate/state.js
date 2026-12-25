@@ -62,7 +62,9 @@ function sharePictureOf(g) {
 }
 
 async function visitorAnswers(names) {
-  const res = await fetch('/open/celebrate/model');
+  const asked = window.visitorModel || fetch('/open/celebrate/model');
+  window.visitorModel = null;
+  const res = await asked;
   if (!res.ok) {
     throw new Error(await res.text());
   }
@@ -78,14 +80,21 @@ function modelAnswers(named) {
   return visitor ? visitorAnswers(Object.keys(named)) : queries(named);
 }
 
+export function visitorView(inv) {
+  return api('GET', `/open/invitation/${inv.id}`);
+}
+
 function askAhead(celebrations) {
-  if (visitor || !['/', '/rsvp'].includes(location.pathname)) {
+  if (!['/', '/rsvp'].includes(location.pathname)) {
     return null;
   }
   const kept = location.pathname === '/rsvp' && celebrations.find(c => c.id === state.celebration);
   const inv = (kept || celebrations[0])?.inv;
   if (!inv) {
     return null;
+  }
+  if (visitor) {
+    return {id: inv.id, view: inv.status === 'cancelled' ? undefined : visitorView(inv)};
   }
   const answers = inv.status !== 'cancelled' && !inv.passed && !inv.partyRSVP;
   return {id: inv.id, details: askDetails(inv), sales: answers ? loadSales(inv) : undefined};
@@ -239,7 +248,8 @@ export async function loadModel() {
     const hostRows = (hostsOf[g.managed_by] || []).filter(m => m.member === 'yes');
     const hostIds = hostRows.map(m => m.person);
     const edit = runs.has(g.id);
-    const sold = tickets.length;
+    const counts = visitor ? a.counts[g.id] : {tickets: tickets.length, waitlist: waits.length};
+    const sold = counts.tickets;
     const capacity = Number(g.capacity) || 0;
     const availability = availabilityOf(g, sold, now);
     const pastCelebration = under !== latestId;
@@ -289,7 +299,7 @@ export async function loadModel() {
       ticketsOpen: g.join === 'direct', waitlist: Boolean(g.waitlist), waitlistGroup: g.waitlist || '',
       adults: g.eligible !== students, students: !g.eligible || g.eligible === students,
       parentAttendance: g.parent_attendance || '', parentTicket: g.parent_ticket_required === 'Yes',
-      status: statusOf(g), availability, sold, waiting: waits.length,
+      status: statusOf(g), availability, sold, waiting: counts.waitlist,
       owed: payments.filter(x => !x.status && household.has(x.person)).map(x => ({id: x.id, amount: Number(x.amount) || 0})),
       raised: payments.reduce((n, x) => n + (Number(x.amount) || 0), 0), remaining: capacity ? Math.max(0, capacity - sold) : 0,
       attendees: tickets.map(m => attendee(m, 'Ticket')), waitlisted: waiting,
