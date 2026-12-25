@@ -7,7 +7,6 @@ import {nameRulesWith, ruleOf, ruleRow, draftRule} from '/listrules.js';
 import {keptOff} from '/members.js';
 import {keyBetween} from '/order.js';
 import {host} from '/guesthost.js';
-import {sheetStamp} from '/days.js';
 
 const me = () => host.me();
 const isParty = e => host.isParty(e);
@@ -79,7 +78,7 @@ export async function fetchInvites(e) {
   }
   const answers = {};
   for (const m of rowsOf(a.answers, 'MEMBER')) {
-    answers[m.person] = {row: m.id, word: m.group === g.rsvp_yes ? 'yes' : m.group === g.rsvp_maybe ? 'maybe' : 'no', at: m.added, by: m.added_by, seats: Number(m.seats) || 1};
+    answers[m.person] = {word: m.group === g.rsvp_yes ? 'yes' : m.group === g.rsvp_maybe ? 'maybe' : 'no', at: m.added, by: m.added_by, seats: Number(m.seats) || 1};
   }
   const rules = rowsOf(a.rules, 'RULE').map(r => ({...ruleOf(r), order: r.order}));
   for (const r of Object.values(a.rules.resources.GROUP || {})) {
@@ -112,8 +111,8 @@ export async function fetchInvites(e) {
       line: d ? contactLine(d) : outside ? 'Outside the directory' : '', words: d ? wordsOf(d) : 'Outside the directory', outside, child: p.child === 'Yes',
       isStudent: Boolean(d && isStudent(d)), isParent: Boolean(d && isParent(d)), isStaff: Boolean(d && isStaff(d)),
       grade: d && isStudent(d) ? gradeOf(d) : '', grades: d && isStudent(d) && gradeOf(d) ? [gradeOf(d)] : [], classrooms: [],
-      answerGroups: {yes: g.rsvp_yes || '', no: g.rsvp_no || '', maybe: g.maybe === 'Yes' ? g.rsvp_maybe || '' : ''},
-      answer: answer ? answer.word : '', seats: answer?.word === 'yes' ? (g.rsvp_style === 'party' ? answer.seats : 1) : 0, answerRow: answer ? answer.row : '', answeredAt: answer ? answer.at : '', answeredBy: answer && answer.by && answer.by !== pid ? nameOf(answer.by) : '',
+      maybe: g.maybe === 'Yes',
+      answer: answer ? answer.word : '', seats: answer?.word === 'yes' ? (g.rsvp_style === 'party' ? answer.seats : 1) : 0, answeredAt: answer ? answer.at : '', answeredBy: answer && answer.by && answer.by !== pid ? nameOf(answer.by) : '',
       invited: onList, excluded: Boolean(excluded), sent: Boolean(copy), pending: onList && !copy, opened: m ? m.opened || '' : '',
       memberRow: m || null, byRule: Boolean(byRule), byHand: Boolean(m && (m.member === 'yes' || m.invited === 'yes')), via: byRule && !(m && (m.member === 'yes' || m.invited === 'yes')) ? 'group:' + byRule : '',
       volunteer: g.kind === 'activity' && Boolean(m && m.member === 'yes'),
@@ -148,26 +147,8 @@ export async function fetchInvites(e) {
     flyer: g.flyer ? `/api/blob/${e.id}/flyer?c=${g.flyer}` : '',
     party: isParty(e), linked: e.source === 'celebrate' || e.source === 'team',
     can: {opened: Boolean(effective.has(viewer) || copies[viewer]) && !(myRow && myRow.opened)},
-    myRow: myRow || null,
     takenOff: host && g.kind !== 'activity' ? Object.values(memberOf).filter(m => m.member === 'excluded').map(m => ({...rowFor(m.person), memberRow: m})) : [],
   };
-}
-
-export async function noteOpened(e, view) {
-  const at = sheetStamp();
-  await write([view.myRow ? {set: view.myRow.id, cells: {opened: at}} : {insert: 'MEMBER', row: {group: e.id, person: me().id, opened: at}}]);
-}
-
-export async function answerFor(row, word) {
-  const batch = row.answerRow ? [{delete: row.answerRow}] : [];
-  const group = word ? row.answerGroups[word] : '';
-  if (word && !group) {
-    throw new Error('This guest list takes answers once its invitation goes out.');
-  }
-  if (group) {
-    batch.push({insert: 'MEMBER', row: {group, person: row.key, member: 'yes', added_by: me().id}});
-  }
-  await write(batch);
 }
 
 export function sendTo(e, people) {

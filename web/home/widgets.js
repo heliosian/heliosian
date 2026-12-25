@@ -257,7 +257,7 @@ function partyPill(p) {
   if (held) {
     return held;
   }
-  if (p.call && (p.availability === 'available' || p.availability === 'waitlist')) {
+  if (p.call && ['available', 'waitlist', 'closed'].includes(p.availability)) {
     const pill = el('a', 'wg-pill', p.call);
     pill.href = p.link;
     return pill;

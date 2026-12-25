@@ -125,6 +125,30 @@ func TestEachToolAnswersTheSampleParent(t *testing.T) {
 	}
 }
 
+func TestPartiesSayWhenTheyAreFullOrOffSale(t *testing.T) {
+	set, s := sample(t)
+	const taco, celebration = "grp00000000521", "grp00000000520"
+	for _, c := range []struct {
+		edit         db.Edit
+		full, closed bool
+	}{
+		{db.Edit{Set: taco, Cells: map[string]any{"capacity": "20"}}, false, false},
+		{db.Edit{Set: taco, Cells: map[string]any{"capacity": "1"}}, true, false},
+		{db.Edit{Set: taco, Cells: map[string]any{"join": "none", "capacity": "20"}}, false, true},
+		{db.Edit{Set: taco, Cells: map[string]any{"join": "direct", "capacity": "1"}}, true, false},
+		{db.Edit{Set: celebration, Cells: map[string]any{"sales_closed": true}}, true, true},
+	} {
+		write(t, s, c.edit)
+		answer, err := run(t, set, s, "helios_parties", `{"words": "taco"}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if full, closed := strings.Contains(answer.Text, `"full":true`), strings.Contains(answer.Text, `"salesClosed":true`); full != c.full || closed != c.closed {
+			t.Errorf("after %v: full %v, sales closed %v in %s", c.edit.Cells, full, closed, answer.Text)
+		}
+	}
+}
+
 func TestWhoamiLeavesOutHiddenGroups(t *testing.T) {
 	set, s := sample(t)
 	event := write(t, s, db.Edit{Insert: "GROUP", Row: map[string]any{"kind": "event", "parent": "grp00000000062", "name": "Kite Morning", "status": "open", "start": "2026-10-03 10:00", "end": "2026-10-03 12:00", "visible_to": "grp00000000004"}})[0]

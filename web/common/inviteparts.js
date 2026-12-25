@@ -1,7 +1,6 @@
-import {host} from '/guesthost.js';
 import {el, svg, attempt} from '/elements.js';
 import {listed, relativesOf, emailOf} from '/directory.js';
-import {answerFor as answerOnList} from '/guestlist.js';
+import {answer} from '/batch.js';
 import {standardWords} from '/themes.js';
 
 export function copiesParents(rows) {
@@ -24,7 +23,7 @@ export function answerWords(holder) {
 
 export function answerChoices(row, e) {
   const words = answerWords(e);
-  return ['yes', 'maybe', 'no'].filter(word => word !== 'maybe' || (row.answerGroups && row.answerGroups.maybe)).map(word => [word, words[word]]);
+  return ['yes', 'maybe', 'no'].filter(word => word !== 'maybe' || row.maybe).map(word => [word, words[word]]);
 }
 
 export function answerLabel(row, view) {
@@ -34,14 +33,6 @@ export function answerLabel(row, view) {
 
 export function answerIcon(word) {
   return word === 'yes' ? 'check' : word === 'no' ? 'close' : word === 'maybe' ? 'clock' : 'info';
-}
-
-export async function answerFor(e, row, next) {
-  if (row.key === host.me().id) {
-    await host.answer(e, next);
-    return;
-  }
-  await answerOnList(row, next);
 }
 
 export function answerButtons(row, e, onChange, {small = true} = {}) {
@@ -55,7 +46,7 @@ export function answerButtons(row, e, onChange, {small = true} = {}) {
       b.disabled = !row.mine;
       b.addEventListener('click', () => attempt(b, async () => {
         const next = row.answer === word ? '' : word;
-        await answerFor(e, row, next);
+        await answer(e.id, row.key, next);
         row.answer = next;
         paint();
         onChange(row, next);

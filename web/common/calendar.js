@@ -1,6 +1,4 @@
 import {queries, rowsOf, by} from '/rail.js';
-import {write} from '/batch.js';
-import {api} from '/api.js';
 import {addDays, eventPassed, schoolInstant, utcStamp} from '/days.js';
 import {andList} from '/andlist.js';
 import {keyBetween} from '/order.js';
@@ -52,11 +50,16 @@ export function availabilityOf(g, sold) {
   return g.waitlist ? 'waitlist' : 'sold-out';
 }
 
+export function signUpsFull(g, taken) {
+  const spots = Number(g.capacity) || 0;
+  return g.join === 'none' || (spots > 0 && taken >= spots);
+}
+
 export const offSaleWords = 'Tickets are not on sale';
 
 const callWords = {available: 'Get tickets', waitlist: 'Join the waitlist', 'sold-out': 'Sold out', closed: offSaleWords, past: 'Past party', open: 'Join', full: 'Full'};
 
-export function partySalesClosed(party, groups) {
+function partySalesClosed(party, groups) {
   const parent = groups[party.parent];
   const celebration = parent?.kind === 'category' ? groups[parent.parent] : parent;
   return celebration?.kind === 'celebration' && celebration.sales_closed === 'Yes';
@@ -64,6 +67,10 @@ export function partySalesClosed(party, groups) {
 
 export function ticketAvailability(availability, salesClosed) {
   return salesClosed && (availability === 'available' || availability === 'waitlist') ? 'closed' : availability;
+}
+
+export function partyAvailability(party, sold, groups) {
+  return ticketAvailability(availabilityOf(party, sold), partySalesClosed(party, groups));
 }
 
 export function linkedCall(availability) {
@@ -181,18 +188,17 @@ export function buildCalendar(a) {
     const source = g.kind === 'party' ? 'celebrate' : g.kind === 'activity' ? 'team' : (sources[g.id] || []).some(s => s.calendar_event?.startsWith('c_cmoccvs0uksquupa6g68mf2cs0@group.calendar.google.com/')) ? 'counseling' : (sources[g.id] || []).some(s => s.calendar_event) ? 'google' : (sources[g.id] || []).some(s => s.document) ? 'pdf' : 'sheet';
     const rooms = (audiences[g.audience] || []).map(r => classroomName[r.target]).filter(Boolean);
     const top = topOf(g.parent);
-    const own = group => ((group && mine[group]) || []).find(m => m.person === me.id);
-    const myRows = {yes: (own(g.rsvp_yes) || {}).id || '', no: (own(g.rsvp_no) || {}).id || '', maybe: (own(g.rsvp_maybe) || {}).id || '', hidden: (own(g.hidden_for) || {}).id || ''};
+    const joined = group => (mine[group] || []).some(m => m.person === me.id);
+    const hidden = joined(g.hidden_for);
     const passed = g.kind === 'event' && eventPassed(g.start, g.end);
-    const answer = passed && myRows.hidden ? 'hidden' : myRows.yes ? 'yes' : myRows.maybe ? 'maybe' : myRows.no ? 'no' : myRows.hidden ? 'hidden' : '';
+    const answer = passed && hidden ? 'hidden' : joined(g.rsvp_yes) ? 'yes' : joined(g.rsvp_maybe) ? 'maybe' : joined(g.rsvp_no) ? 'no' : hidden ? 'hidden' : '';
     const holders = [...new Set([g.id, ...(g.kind === 'activity' ? below(g.id) : [])].flatMap(id => (mine[id] || []).map(m => m.person)))];
     const waiting = [...new Set((mine[g.waitlist] || []).map(m => m.person))];
     const going = [...new Set((mine[g.rsvp_yes] || []).map(m => m.person))];
     const taken = (places[g.id] || []).length;
-    const full = Boolean(g.capacity) && taken >= Number(g.capacity);
-    const availability = g.kind === 'party' ? (!full ? 'available' : g.waitlist ? 'waitlist' : 'sold-out') : g.kind === 'activity' ? (g.status === 'done' ? 'done' : g.join === 'none' || full ? 'full' : 'open') : '';
+    const availability = g.kind === 'party' ? partyAvailability(g, taken, tree)
+      : g.kind === 'activity' ? (g.status === 'done' ? 'done' : signUpsFull(g, taken) ? 'full' : 'open') : '';
     const pdf = source === 'pdf' && sources[g.id].find(s => s.document);
-    const ticketStatus = g.kind === 'party' ? ticketAvailability(availabilityOf(g, taken), partySalesClosed(g, tree)) : '';
     const e = {
       id: g.id, address: g.slug || '', path: g.path, whenHref: g.when_href, title: g.name, start: g.start, end: g.end || g.start, allDay: g.all_day === 'Yes', dates: datesBetween(g.start, g.end),
       location: g.location || '', place: g.place || '', where: [g.place, g.location].filter(Boolean).join(', '), description: g.description || '', source, sourceTitle: ((sources[g.id] || [])[0] || {}).name || '', sourceUrl: pdf ? pdfUrls[pdf.document] || '' : source === 'google' ? googleEventUrl(sources[g.id].find(c => c.calendar_event).calendar_event) : '',
@@ -200,12 +206,12 @@ export function buildCalendar(a) {
       sharing: g.visible_to === everyone ? (g.listed === 'Yes' || g.kind !== 'event' ? 'Public' : 'Link') : 'Invite Only',
       status: g.status, pending: g.status === 'pending', cancelled: g.status === 'cancelled',
       link: g.celebrate_href || g.team_href,
-      linkedId: g.kind === 'event' ? '' : g.id, availability, ticketStatus, image: imageOf(g.id), hosted: hosted.has(g.id),
+      linkedId: g.kind === 'event' ? '' : g.id, availability, image: imageOf(g.id), hosted: hosted.has(g.id),
       mine: holders.length ? 'going' : waiting.length ? 'waitlisted' : '', mineWho: (holders.length ? holders : waiting).map(nameOf),
       hasWaitlistRequest: myWaitlists.has(g.waitlist),
       going: going.length ? andList(going.map(nameOf)) + (going.length > 1 || going[0] === me.id ? ' are going' : ' is going') : '',
       me: {answer}, waiting: waitsForReply.has(g.id), addedBy: g.added_by || '', added: g.added || '',
-      passed, myRows, groups: {rsvp_yes: g.rsvp_yes || '', rsvp_no: g.rsvp_no || '', rsvp_maybe: g.maybe === 'Yes' ? g.rsvp_maybe || '' : '', hidden_for: g.hidden_for || '', audience: g.audience || ''},
+      passed, maybe: g.maybe === 'Yes', audience: g.audience || '',
       audienceRules: (audiences[g.audience] || []).map(r => r.id), photo: photos[g.id] ? photos[g.id][0].id : '', category: top,
       can: {edit: hosted.has(g.id) || admin, correct: admin, move: superAdmin || !sources[g.id], image: hosted.has(g.id) || admin, approve: admin && g.status === 'pending', decline: admin && g.status === 'pending'},
     };
@@ -216,7 +222,7 @@ export function buildCalendar(a) {
       e.tags.push('waitlisted');
     }
     e.mineWords = mineWords(e);
-    e.call = e.mineWords || linkedCall(ticketStatus || availability);
+    e.call = e.mineWords || linkedCall(availability);
     return e;
   });
   const mineRooms = [...new Set(household.filter(p => p.id !== me.id && p.grade && p.classroom).map(p => classroomName[p.classroom]).filter(Boolean))];
@@ -301,30 +307,6 @@ export function roomsOn(cal, date, classrooms) {
   const order = cal.dayTypes.map(d => d.id);
   groups.sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
   return groups;
-}
-
-const answerGroups = {yes: 'rsvp_yes', no: 'rsvp_no', maybe: 'rsvp_maybe', hidden: 'hidden_for'};
-
-export async function answerEvent(e, word, viewer) {
-  if (e.passed && word && word !== 'hidden') {
-    throw new Error('This event has passed');
-  }
-  const kept = e.passed ? ['yes', 'no', 'maybe'] : [];
-  const cleared = Object.keys(e.myRows).filter(w => e.myRows[w] && !kept.includes(w));
-  const batch = cleared.map(w => ({delete: e.myRows[w]}));
-  if (word && word !== 'hidden' && !e.groups[answerGroups[word]]) {
-    Object.assign(e.groups, await api('POST', '/api/do/answer-groups', {group: e.id}));
-  }
-  if (word) {
-    batch.push({insert: 'MEMBER', as: 'row', row: {group: e.groups[answerGroups[word]], person: viewer, member: 'yes', added_by: viewer}});
-  }
-  const {row} = await write(batch);
-  for (const w of cleared) {
-    e.myRows[w] = '';
-  }
-  if (word) {
-    e.myRows[word] = row;
-  }
 }
 
 export function loadCalendar(extra = {}) {

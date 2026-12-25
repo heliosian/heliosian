@@ -5,7 +5,7 @@ import {el, link, svg} from '/elements.js';
 import {linkedCall} from '/calendar.js';
 
 export function partyActionWords(e) {
-  return e.ticketStatus === 'waitlist' && e.hasWaitlistRequest ? 'Update waitlist request' : linkedCall(e.ticketStatus);
+  return e.availability === 'waitlist' && e.hasWaitlistRequest ? 'Update waitlist request' : linkedCall(e.availability);
 }
 
 export function declineWords(e) {

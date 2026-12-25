@@ -1,5 +1,6 @@
 import {rowsOf} from '/rail.js';
 import {schoolYear} from '/days.js';
+import {signUpsFull} from '/calendar.js';
 
 export const teamQueries = {
   activities: '(from GROUP (where (= kind "activity") (!= status "closed")) (order order asc) (columns kind name slug parent status start end timing capacity join priority visible_to managed_by leads team_href))',
@@ -90,8 +91,7 @@ export function teamWidget(data, today) {
     return Boolean(last) && last < today;
   };
   const spots = g => Number(g.capacity) || 0;
-  const full = g => g.join === 'none' || (spots(g) > 0 && (taken[g.id] || 0) >= spots(g));
-  const wanted = g => yearOf(g) === year && g.status === 'open' && shown(g) && !full(g) && !over(g);
+  const wanted = g => yearOf(g) === year && g.status === 'open' && shown(g) && !signUpsFull(g, taken[g.id] || 0) && !over(g);
   const wants = g => {
     let label = '';
     let needed = 0;

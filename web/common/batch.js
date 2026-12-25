@@ -1,4 +1,5 @@
 import {api} from '/api.js';
+import {sheetStamp} from '/days.js';
 
 export async function write(batch) {
   if (!batch.length) {
@@ -6,6 +7,14 @@ export async function write(batch) {
   }
   const {result} = await api('POST', '/api/q', {batch});
   return Object.fromEntries(batch.flatMap((edit, i) => (edit.as ? [[edit.as, result[i]]] : [])));
+}
+
+export function answer(group, person, word) {
+  return api('POST', '/api/do/answer', {group, person, answer: word});
+}
+
+export function noteOpened(group, person) {
+  return write([{insert: 'MEMBER', row: {group, person, opened: sheetStamp()}}]);
 }
 
 export function guestEdits(as, {name, email}) {

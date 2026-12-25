@@ -45,7 +45,7 @@ function action(event) {
     pill.title = 'You’re invited - answer on its page';
     return pill;
   }
-  if (event.link && event.call && !event.mine && ['available', 'open', 'waitlist'].includes(event.availability)) {
+  if (event.link && event.call && !event.mine && ['available', 'open', 'waitlist', 'closed'].includes(event.availability)) {
     const pill = el('a', 'wg-pill', event.call);
     pill.href = event.link;
     return pill;

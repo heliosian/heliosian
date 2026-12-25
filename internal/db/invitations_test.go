@@ -821,9 +821,69 @@ func TestAnEventWithoutAnswerGroupsIsGivenThem(t *testing.T) {
 func TestAnAnswerMakesItsGroupsWhenTheEventHasNone(t *testing.T) {
 	h := newInviteHarness(t)
 	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"rsvp_yes": "", "rsvp_no": "", "rsvp_maybe": ""}}})
-	rec := h.do(maya, "POST", "/api/do/answer-groups", map[string]any{"group": h.event})
-	var groups answerGroupsAnswer
-	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &groups) != nil || groups.Yes == "" || groups.No == "" {
-		t.Fatalf("answer groups: %d %s", rec.Code, rec.Body)
+	h.answers(maya, staff, "yes", http.StatusOK)
+	if got := h.s.Model().answerOf(h.group(), staff); got != "yes" {
+		t.Fatalf("the first answer reads %q", got)
+	}
+	h.event = "grp00000000521"
+	for _, answer := range []string{"yes", "no"} {
+		h.answers(maya, parent, answer, http.StatusForbidden)
+	}
+	if h.group()["rsvp_yes"] != "" {
+		t.Fatal("a host's refused answer opened the party to answers")
+	}
+	h.answers(rowan, parent, "yes", http.StatusOK)
+	h.answers(maya, parent, "no", http.StatusOK)
+}
+
+func (h *inviteHarness) answers(as, person, answer string, want int) {
+	h.t.Helper()
+	if rec := h.do(as, http.MethodPost, "/api/do/answer", map[string]string{"group": h.event, "person": person, "answer": answer}); rec.Code != want {
+		h.t.Fatalf("%s answering %q for %s: %d %s, want %d", as, answer, person, rec.Code, rec.Body, want)
+	}
+}
+
+func TestAnAnswerReplacesWhateverWasSaidBefore(t *testing.T) {
+	h := newInviteHarness(t)
+	hides := func(person string) bool {
+		_, ok := h.s.Model().Table("MEMBER").Find(h.group()["hidden_for"], person)
+		return ok
+	}
+	for i, step := range []struct {
+		as, person, answer string
+		said               string
+		hidden             bool
+	}{
+		{rowan, parent, "yes", "yes", false},
+		{rowan, parent, "yes", "yes", false},
+		{maya, parent, "no", "no", false},
+		{rowan, parent, "yes", "yes", false},
+		{rowan, parent, "hidden", "", true},
+		{rowan, parent, "hidden", "", true},
+		{maya, parent, "yes", "yes", true},
+		{maya, parent, "", "", true},
+		{rowan, parent, "no", "no", false},
+		{rowan, parent, "", "", false},
+		{rowan, parent, "", "", false},
+	} {
+		h.answers(step.as, step.person, step.answer, http.StatusOK)
+		if said := h.s.Model().answerOf(h.group(), step.person); said != step.said || hides(step.person) != step.hidden {
+			t.Fatalf("step %d, %s answering %q: reads %q, hidden %v", i, step.as, step.answer, said, hides(step.person))
+		}
+	}
+	h.answers(rowan, parent, "maybe", http.StatusBadRequest)
+	for _, held := range []string{"", "no"} {
+		h.answers(maya, staff, held, http.StatusOK)
+		for _, answer := range []string{"", "yes", "no", "hidden"} {
+			h.answers(rowan, staff, answer, http.StatusForbidden)
+		}
+	}
+	h.answers(rowan, parent, "yes", http.StatusOK)
+	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"start": "2020-01-01 18:00", "end": ""}}})
+	h.answers(rowan, parent, "no", http.StatusForbidden)
+	h.answers(rowan, parent, "hidden", http.StatusOK)
+	h.answers(rowan, parent, "", http.StatusOK)
+	if said := h.s.Model().answerOf(h.group(), parent); said != "yes" || hides(parent) {
+		t.Fatalf("hiding a past event and showing it again leaves %q, hidden %v", said, hides(parent))
 	}
 }

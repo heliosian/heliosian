@@ -58,7 +58,7 @@ func RegisterInvitations(mux, api *http.ServeMux, s *Store, pics *Pictures, toke
 	api.HandleFunc("POST /api/do/remove-guest", modelAction(s, tokens, iv.removeGuest))
 	api.HandleFunc("POST /api/do/change-guest-email", modelAction(s, tokens, iv.changeGuestEmail))
 	api.HandleFunc("POST /api/do/preview-invitation", modelAction(s, tokens, iv.previewInvitation))
-	api.HandleFunc("POST /api/do/answer-groups", modelAction(s, tokens, iv.makeAnswerGroups))
+	api.HandleFunc("POST /api/do/answer", modelAction(s, tokens, iv.answer))
 	api.HandleFunc("POST /api/do/add-rsvp-guest", modelAction(s, tokens, iv.addRSVPGuest))
 	api.HandleFunc("POST /api/do/buy-tickets", modelAction(s, tokens, iv.buyTickets))
 	api.HandleFunc("POST /api/do/change-ticket", modelAction(s, tokens, iv.changeTicket))
@@ -604,26 +604,74 @@ func (iv *Invitations) guestMail(ctx context.Context, m *Model, env Env, actor a
 	return sentAnswer{Result: []string{}, Sent: sent}, nil
 }
 
-type answerGroupsAsk struct {
-	Group string `json:"group"`
+type answerAsk struct {
+	Group  string `json:"group"`
+	Person string `json:"person"`
+	Answer string `json:"answer"`
 }
 
-type answerGroupsAnswer struct {
-	Yes   string `json:"rsvp_yes"`
-	No    string `json:"rsvp_no"`
-	Maybe string `json:"rsvp_maybe"`
-}
-
-func (iv *Invitations) makeAnswerGroups(ctx context.Context, m *Model, env Env, _ access.Actor, ask answerGroupsAsk) (answerGroupsAnswer, error) {
-	g, err := m.guestList(ctx, env, ask.Group)
+func (iv *Invitations) answer(ctx context.Context, _ *Model, env Env, actor access.Actor, ask answerAsk) (struct{}, error) {
+	_, err := commitEdits(ctx, iv.s, actor, env, "answer", func(m *Model, w *pendingWrites) error {
+		g, err := m.guestList(ctx, env, ask.Group)
+		if err != nil {
+			return err
+		}
+		// Checked before the answer held is read, so a caller who may not answer for them learns nothing of it.
+		if ask.Person != env.Viewer && g["rsvp_yes"] != "" {
+			if err := m.Authorize(env, Change{Table: "MEMBER", New: store.Row{"group": g["rsvp_yes"], "person": ask.Person, "member": "yes", "added_by": env.Viewer}}); err != nil {
+				return err
+			}
+		}
+		return m.stageAnswer(w, env, g, ask)
+	})
 	if err != nil {
-		return answerGroupsAnswer{}, err
+		return struct{}{}, err
 	}
-	if err := iv.giveAnswerGroups(ctx, g["id"]); err != nil {
-		return answerGroupsAnswer{}, err
+	slog.InfoContext(ctx, "invitations: answered", "viewer", env.Viewer, "for", ask.Person, "group", ask.Group, "answer", ask.Answer)
+	return struct{}{}, nil
+}
+
+// Hiding is each person's own, so answering for someone else leaves theirs alone. A past event keeps its answers whatever hides or shows it.
+func (m *Model) stageAnswer(w *pendingWrites, env Env, g store.Row, ask answerAsk) error {
+	hidden, hides := m.Table("MEMBER").Find(g["hidden_for"], ask.Person)
+	hides = hides && ask.Person == env.Viewer
+	over := g["kind"] == "event" && passed(g, env.Now)
+	mine := map[string]any{"person": ask.Person, "member": "yes", "added_by": env.Viewer}
+	if ask.Answer == "hidden" {
+		if !over {
+			w.edits = append(w.edits, m.clearAnswerEdits(g, ask.Person)...)
+		}
+		if !hides {
+			mine["group"] = g["hidden_for"]
+			w.add(Edit{Insert: "MEMBER", Row: mine})
+		}
+		return nil
 	}
-	g, _ = iv.s.Model().Table("GROUP").Get(ask.Group)
-	return answerGroupsAnswer{Yes: g["rsvp_yes"], No: g["rsvp_no"], Maybe: g["rsvp_maybe"]}, nil
+	if hides {
+		w.add(Edit{Delete: hidden["id"]})
+	}
+	if ask.Answer == "" {
+		if !over || !hides {
+			w.edits = append(w.edits, m.clearAnswerEdits(g, ask.Person)...)
+		}
+		return nil
+	}
+	column := answerColumn(g, ask.Answer)
+	if column == "" {
+		return access.Invalid("an answer is yes, no, maybe when offered, hidden, or blank, not %q", ask.Answer)
+	}
+	if m.answerOf(g, ask.Person) == ask.Answer {
+		return nil
+	}
+	if ask.Person != env.Viewer && g[column] == "" {
+		return access.Forbidden("This guest list takes answers once its invitation goes out.")
+	}
+	for _, e := range answerGroupEdits(g) {
+		w.server(e)
+	}
+	mine["group"] = cmp.Or(g[column], "@"+column)
+	w.add(Edit{Insert: "MEMBER", Row: mine})
+	return nil
 }
 
 type guestAsk struct {

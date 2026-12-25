@@ -1,8 +1,8 @@
 import {queries, rowsOf} from '/rail.js';
 import {addressed} from '/groupaddress.js';
-import {write} from '/batch.js';
+import {noteOpened as writeOpened} from '/batch.js';
 import {pictureRoot} from '/api.js';
-import {sheetStamp, eventPassed} from '/days.js';
+import {eventPassed} from '/days.js';
 import {parseWhen, sameDay, timeRange, googleCalendarLink} from '/datecard.js';
 import {el, svg, button, avatar} from '/elements.js';
 import {popup} from '/modal.js';
@@ -51,7 +51,7 @@ export function inviteOf(g, hosting) {
     look: lookFrom({theme: g.theme, envelope: g.envelope, seal: g.seal, liner: g.liner, design: g.design, cardPicture: pictureOf(g, 'card_picture'), backdrop: pictureOf(g, 'backdrop_picture')}),
     path: g.path || `/g/${g.id}`,
     passed: eventPassed(g.start, g.end),
-    slug: g.slug || '', status: g.status || '', partyRSVP: g.rsvp_style === 'party', rsvpYes: g.rsvp_yes || '', rsvpNo: g.rsvp_no || '', rsvpMaybe: g.rsvp_maybe || '', maybe: g.maybe === 'Yes' && Boolean(g.rsvp_maybe),
+    slug: g.slug || '', status: g.status || '', partyRSVP: g.rsvp_style === 'party', rsvpYes: g.rsvp_yes || '', rsvpNo: g.rsvp_no || '', rsvpMaybe: g.rsvp_maybe || '', maybe: g.maybe === 'Yes',
     listShown: Boolean(g.members_visible_to), bringsGuests: g.join === 'others' && (!g.eligible || g.eligible === g.id), anyoneWithLink: Boolean(g.visible_to) && g.visible_to !== g.id, whenHref: g.when_href || '', album: g.album || '', host: hosting, managers: g.managed_by || '', hostNames: [], pageWords: '',
   };
 }
@@ -70,21 +70,6 @@ export function asEvent(inv) {
 
 export function guestListWords(inv) {
   return lookWords(inv.look).coming;
-}
-
-function answerGroupsOf(inv) {
-  return {yes: inv.rsvpYes, no: inv.rsvpNo, maybe: inv.maybe ? inv.rsvpMaybe : ''};
-}
-
-export async function answerAs(inv, word) {
-  const groups = [inv.rsvpYes, inv.rsvpNo, inv.rsvpMaybe].filter(Boolean).map(g => JSON.stringify(g)).join(' ');
-  const a = await queries({mine: `(from MEMBER (where (in group ${groups}) (= person @viewer)) (columns group))`});
-  const batch = rowsOf(a.mine, 'MEMBER').map(m => ({delete: m.id}));
-  const group = answerGroupsOf(inv)[word];
-  if (group) {
-    batch.push({insert: 'MEMBER', row: {group, person: host.me().id, member: 'yes', added_by: host.me().id}});
-  }
-  await write(batch);
 }
 
 export function askDetails(inv) {
@@ -110,7 +95,7 @@ export async function loadDetails(inv, asked = askDetails(inv)) {
   const a = await asked;
   const answers = {};
   for (const m of rowsOf(a.answers, 'MEMBER')) {
-    answers[m.person] = {row: m.id, word: m.group === inv.rsvpYes ? 'yes' : m.group === inv.rsvpMaybe ? 'maybe' : 'no'};
+    answers[m.person] = {word: m.group === inv.rsvpYes ? 'yes' : m.group === inv.rsvpMaybe ? 'maybe' : 'no'};
   }
   const tally = rowsOf(a.tally, 'MEMBER');
   const students = new Set(a.students.result);
@@ -131,7 +116,7 @@ export async function loadDetails(inv, asked = askDetails(inv)) {
     hosts: rowsOf(a.hosts, 'PERSON').map(p => p.name_show),
     invited: family.filter(p => p.invited),
     household: invited.size || inv.anyoneWithLink ? family : [],
-    myRow: rowsOf(a.mine, 'MEMBER')[0] || null,
+    opened: rowsOf(a.mine, 'MEMBER').some(m => m.opened),
     counts: {guests: a.guests.result.length, yes: tally.filter(m => m.group === inv.rsvpYes).length, no: tally.filter(m => m.group === inv.rsvpNo).length},
     names: Object.fromEntries([...rowsOf(a.repliers, 'PERSON').map(p => [p.id, p.name_show]), ...rowsOf(a.families, 'GROUP').map(g => [g.id, g.name])]),
   };
@@ -143,15 +128,14 @@ export async function fetchPages(inv) {
 }
 
 export async function noteOpened(inv, details) {
-  if (details.myRow && details.myRow.opened) {
+  if (details.opened) {
     return;
   }
   const me = host.me();
   if (!details.invited.some(p => p.id === me.id)) {
     return;
   }
-  const at = sheetStamp();
-  await write([details.myRow ? {set: details.myRow.id, cells: {opened: at}} : {insert: 'MEMBER', row: {group: inv.id, person: me.id, opened: at}}]);
+  await writeOpened(inv.id, me.id);
 }
 
 const longDay = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
@@ -265,8 +249,7 @@ function answerRow(inv, person, redraw) {
   who.append(avatar(person, 'reply-sent-avatar'), el('span', 'reply-name', nameOf(person)));
   row.append(who);
   const guest = {
-    key: person.id, answer: person.answer ? person.answer.word : '', answerRow: person.answer ? person.answer.row : '', mine: true,
-    answerGroups: answerGroupsOf(inv),
+    key: person.id, answer: person.answer ? person.answer.word : '', mine: true, maybe: inv.maybe,
   };
   row.append(answerButtons(guest, asEvent(inv), () => {
     reopened.delete(person.id);

@@ -3,7 +3,7 @@ import {categoryMarkOf} from './dom.js';
 import {el, svg, lazyImage, thumbnailOf, attempt} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {plain} from '/markdown.js';
-import {answerEvent} from '/calendar.js';
+import {answer as writeAnswer} from '/batch.js';
 import {load} from '/router.js';
 
 function categoryGlyph(category, className) {
@@ -180,7 +180,7 @@ export function rsvpButtons(event) {
     yes.title = 'Yes, and send me a calendar invite';
     const answer = async word => {
       const next = event.answer === word ? '' : word;
-      await answerEvent(event.event, next, state.model.user.id);
+      await writeAnswer(event.id, state.model.user.id, next);
       load();
       event.answer = next;
       changing = false;

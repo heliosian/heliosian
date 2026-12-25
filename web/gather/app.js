@@ -2,7 +2,7 @@ import {initChrome} from './chrome.js';
 import {showPage, clearSearch} from '/shell.js';
 import {initModal} from '/modal.js';
 import {startApp, load, notFound} from '/router.js';
-import {state, loadModel, me, gradebands, answerAsMe, findInvite} from './state.js';
+import {state, loadModel, me, gradebands, findInvite} from './state.js';
 import {dayWords, hourWords} from '/invitation.js';
 import {homePage} from './pages/home.js';
 import {invitePage} from './pages/invite.js';
@@ -13,7 +13,6 @@ import {discardEditorOpen} from './editor.js';
 
 setGuestHost({
   me,
-  answer: answerAsMe,
   isParty: () => false,
   gradebands,
   dayLabel: date => dayWords({start: date}, true),

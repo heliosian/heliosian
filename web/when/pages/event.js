@@ -295,7 +295,7 @@ function rsvpCard(e, slot, guest) {
     }
     const answers = () => [
       button('Yes', answerIcon('yes'), 'button rsvp-yes' + (word === 'yes' ? ' is-on' : ''), () => say(word === 'yes' ? '' : 'yes')),
-      ...(e.groups.rsvp_maybe ? [button('Maybe', answerIcon('maybe'), 'button rsvp-maybe' + (word === 'maybe' ? ' is-on' : ''), () => say(word === 'maybe' ? '' : 'maybe'))] : []),
+      ...(e.maybe ? [button('Maybe', answerIcon('maybe'), 'button rsvp-maybe' + (word === 'maybe' ? ' is-on' : ''), () => say(word === 'maybe' ? '' : 'maybe'))] : []),
       button('No', answerIcon('no'), 'button rsvp-no' + (word === 'no' ? ' is-on' : ''), () => say(word === 'no' ? '' : 'no')),
     ];
     if (settled) {
@@ -339,7 +339,7 @@ function rsvpCard(e, slot, guest) {
     const buttons = el('div', 'rsvp-buttons');
     if (isParty(e)) {
       words.append(el('div', 'rsvp-title', e.mineWords || 'No tickets yet'), el('div', 'rsvp-lead', 'See the party page for details.'));
-      const add = el('a', 'button rsvp-yes' + (e.ticketStatus === 'available' ? ' is-on' : ' is-off'));
+      const add = el('a', 'button rsvp-yes' + (e.availability === 'available' ? ' is-on' : ' is-off'));
       add.href = e.link;
       add.append(svg('ticket'), el('span', '', partyActionWords(e)));
       buttons.append(add);
@@ -502,5 +502,5 @@ function linkedLineWords(e, kind) {
   if (e.mine) {
     return `${e.mineWords} · ${mineStanding[e.mine][kind]}`;
   }
-  return standing[e.ticketStatus || e.availability] || (kind === 'celebrate' ? 'On Helios Celebrate' : 'On HCA-Team');
+  return standing[e.availability] || (kind === 'celebrate' ? 'On Helios Celebrate' : 'On HCA-Team');
 }

@@ -565,17 +565,17 @@ func spec() schema {
 				"responses": refusals(schema{"200": answers("The sold-out tickets, in soldOut.", "Places")}),
 			},
 		},
-		"/api/do/answer-groups": schema{
+		"/api/do/answer": schema{
 			"post": schema{
 				"tags":        []string{"do"},
-				"summary":     "Make an event's answer groups",
-				"description": "Makes the Going, Not Going and (where the event offers Maybe) Maybe groups an event, party or activity the caller can see is missing, so a Yes, No or Maybe has a group to land in, and answers the three groups' ids, blank for one that is not offered.",
-				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": schema{
-					"type":       "object",
-					"required":   []string{"group"},
-					"properties": schema{"group": schema{"type": "string", "pattern": idPattern(GroupPrefix)}},
-				}}}},
-				"responses": refusals(schema{"200": schema{"description": "The groups, in rsvp_yes, rsvp_no and rsvp_maybe.", "content": schema{"application/json": schema{"schema": schema{"type": "object", "properties": schema{"rsvp_yes": schema{"type": "string"}, "rsvp_no": schema{"type": "string"}, "rsvp_maybe": schema{"type": "string"}}}}}}}),
+				"summary":     "Say who is coming",
+				"description": "Records one person's answer to an event, party or activity the caller can see, in place of whatever they answered before: yes, no, maybe where it is offered, or blank for no answer. The caller answers for themselves, their household and their guests, and those who run the group for anyone. hidden, for the caller alone, hides it from them and clears their answer, unless the event has passed, when the answer stays; any other answer shows it again. The caller's own answer makes the Going, Not Going and Maybe groups if they are missing; an answer for someone else is refused until the group it lands in exists, as it does on every event and once invitations go out on a party or activity.",
+				"requestBody": jsonBody([]string{"group", "person", "answer"}, schema{
+					"group":  schema{"type": "string", "pattern": idPattern(GroupPrefix)},
+					"person": schema{"type": "string", "pattern": idPattern(PersonPrefix)},
+					"answer": schema{"type": "string", "enum": []string{"yes", "no", "maybe", "hidden", ""}},
+				}),
+				"responses": refusals(schema{"200": answers("Recorded.", "Empty"), "404": failure("No event, party or activity the caller can see.")}),
 			},
 		},
 		"/api/do/add-rsvp-guest": schema{

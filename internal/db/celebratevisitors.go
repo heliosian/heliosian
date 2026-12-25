@@ -348,8 +348,7 @@ func (p *PartyPages) takeTickets(ctx context.Context, order visitorOrder, addres
 				return access.Forbidden("we couldn't give you a ticket; contact the hosts")
 			}
 		}
-		capacity, _ := strconv.Atoi(g["capacity"])
-		sold := m.directMemberCount(g["id"])
+		left, limited := m.placesLeft(g)
 		at := stamp(now)
 		w := &pendingWrites{}
 		paid := []string{}
@@ -367,7 +366,7 @@ func (p *PartyPages) takeTickets(ctx context.Context, order visitorOrder, addres
 			if order.Note != "" {
 				row["note"] = order.Note
 			}
-			if capacity == 0 || sold+taken.Tickets < capacity {
+			if !limited || taken.Tickets < left {
 				if g["price"] != "" {
 					paid = append(paid, w.add(Edit{Insert: "PAYMENT", Row: map[string]any{"person": buyer, "for": holder, "group": g["id"], "amount": g["price"], "added": at}}))
 				}
@@ -377,7 +376,7 @@ func (p *PartyPages) takeTickets(ctx context.Context, order visitorOrder, addres
 				continue
 			}
 			if g["waitlist"] == "" {
-				return access.Forbidden("only %d tickets are left", capacity-sold)
+				return access.Forbidden("only %d tickets are left", left)
 			}
 			row["group"] = g["waitlist"]
 			w.add(Edit{Insert: "MEMBER", Row: row})

@@ -150,7 +150,7 @@ var activities = define("helios_activities", "Looking at HCA-Team", "What Helios
 	}
 	out := []activity{}
 	for _, g := range kept {
-		a := activity{named: c.named("GROUP", g), Start: g["start"], End: g["end"], Timing: g["timing"], Location: g["location"], Description: clip(g["description"], clipped), Capacity: g["capacity"], Full: g["join"] == "none", Priority: g["priority"] == "Yes"}
+		a := activity{named: c.named("GROUP", g), Start: g["start"], End: g["end"], Timing: g["timing"], Location: g["location"], Description: clip(g["description"], clipped), Capacity: g["capacity"], Full: c.m.SignUpsFull(g), Priority: g["priority"] == "Yes"}
 		if g["status"] != "open" {
 			a.Status = g["status"]
 		}
@@ -209,6 +209,7 @@ type partyOut struct {
 	Capacity      string   `json:"capacity,omitempty"`
 	Full          bool     `json:"full,omitempty"`
 	Waitlist      bool     `json:"takesWaitlist,omitempty"`
+	SalesClosed   bool     `json:"salesClosed,omitempty"`
 	Eligible      string   `json:"onlyFor,omitempty"`
 	ParentTicket  bool     `json:"parentTicketRequired,omitempty"`
 	Parents       string   `json:"parentAttendance,omitempty"`
@@ -218,7 +219,7 @@ type partyOut struct {
 	YourHousehold []string `json:"yourHouseholdTickets,omitempty"`
 }
 
-var parties = define("helios_parties", "Looking at the parties", "The fun(d)raiser parties on Helios Celebrate: every party still to come with its celebration, date, place, price, spots, whether it is full or takes a waitlist, who it is for, its hosts, the tickets the viewer may see and their own household's, plus the page's introduction, its ticket note and the current celebration. Parties that have happened are left out unless asked for. One call answers every party at once.", func(c *call, in partiesIn) (any, error) {
+var parties = define("helios_parties", "Looking at the parties", "The fun(d)raiser parties on Helios Celebrate: every party still to come with its celebration, date, place, price, spots, whether it is full, takes a waitlist or has its ticket sales and waitlist closed, who it is for, its hosts, the tickets the viewer may see and their own household's, plus the page's introduction, its ticket note and the current celebration. Parties that have happened are left out unless asked for. One call answers every party at once.", func(c *call, in partiesIn) (any, error) {
 	found, res, err := c.rows(scan("GROUP", words(where(eq("kind", "party")), in.Words, "name", "subtitle", "description"), asc("start"), tree{"include", "parent", "eligible"}))
 	if err != nil {
 		return nil, err
@@ -256,13 +257,21 @@ var parties = define("helios_parties", "Looking at the parties", "The fun(d)rais
 			}
 		}
 	}
+	onSale, _, err := c.rows(scan("GROUP", path("@p"), where(eq("kind", "party"), tree{"on_sale", path("@p")})))
+	if err != nil {
+		return nil, err
+	}
+	selling := map[string]bool{}
+	for _, g := range onSale {
+		selling[g["id"]] = true
+	}
 	out := []partyOut{}
 	for _, g := range kept {
 		hosts, err := c.managers(g)
 		if err != nil {
 			return nil, err
 		}
-		p := partyOut{named: c.named("GROUP", g), Subtitle: g["subtitle"], Start: g["start"], End: g["end"], Location: g["location"], Address: g["address"], Price: g["price"], Unit: g["unit"], Capacity: g["capacity"], Full: g["join"] == "none", Waitlist: g["waitlist"] != "", ParentTicket: g["parent_ticket_required"] == "Yes", Parents: g["parent_attendance"], Description: clip(g["description"], clipped), Tickets: tickets[g["id"]], YourHousehold: ours[g["id"]]}
+		p := partyOut{named: c.named("GROUP", g), Subtitle: g["subtitle"], Start: g["start"], End: g["end"], Location: g["location"], Address: g["address"], Price: g["price"], Unit: g["unit"], Capacity: g["capacity"], Full: c.m.Full(g), Waitlist: g["waitlist"] != "", SalesClosed: g["join"] != "direct" || !selling[g["id"]], ParentTicket: g["parent_ticket_required"] == "Yes", Parents: g["parent_attendance"], Description: clip(g["description"], clipped), Tickets: tickets[g["id"]], YourHousehold: ours[g["id"]]}
 		if g["status"] != "open" {
 			p.Status = g["status"]
 		}

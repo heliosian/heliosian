@@ -5,7 +5,7 @@ import {loadThemes, forgetThemes} from '/themes.js';
 import {keyBetween, movedKey} from '/order.js';
 import {postTheme} from '/themeupload.js';
 import {upload, madeUrlNow} from '/images.js';
-import {invitationColumns as columns, gatherInvitation, invitationRow, inviteOf, lookThemes, answerAs, fetchPages} from '/invitation.js';
+import {invitationColumns as columns, gatherInvitation, invitationRow, inviteOf, lookThemes, fetchPages} from '/invitation.js';
 
 export const state = {model: null, pages: {}, highlights: {}};
 
@@ -100,10 +100,6 @@ export async function loadModel() {
 
 export function gradebands() {
   return gradebandsOf(state.model.classrooms);
-}
-
-export function answerAsMe(e, word) {
-  return answerAs(findInvite(e.id), word);
 }
 
 export function me() {

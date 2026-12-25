@@ -1,6 +1,6 @@
 import {loadModel, partiesPath, canHost, celebrationByCode, celebrationPageOf, celebrationPagePath, pageOwner, familyMember, partyAt, fetchParty, me, state, shownInvitation, shownLook, celebrationAt, gradebands} from './state.js';
 import {setGuestHost} from '/guesthost.js';
-import {answerAs, dayWords, hourWords} from '/invitation.js';
+import {dayWords, hourWords} from '/invitation.js';
 import {themed, sidebarIn} from '/themes.js';
 import {initChrome} from './chrome.js';
 import {showPage, clearSearch, setTitle} from '/shell.js';
@@ -20,7 +20,6 @@ import {moneyPage} from './pages/money.js';
 
 setGuestHost({
   me,
-  answer: (e, word) => answerAs(shownInvitation(), word),
   isParty: () => false,
   gradebands,
   dayLabel: date => dayWords({start: date}, true),

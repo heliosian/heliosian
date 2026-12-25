@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -191,6 +192,20 @@ func (m *Model) directMemberCount(group string) int {
 		}
 	}
 	return count
+}
+
+func (m *Model) placesLeft(g store.Row) (left int, limited bool) {
+	capacity, _ := strconv.Atoi(g["capacity"])
+	return capacity - m.directMemberCount(g["id"]), capacity > 0
+}
+
+func (m *Model) Full(g store.Row) bool {
+	left, limited := m.placesLeft(g)
+	return limited && left <= 0
+}
+
+func (m *Model) SignUpsFull(g store.Row) bool {
+	return g["join"] == "none" || m.Full(g)
 }
 
 func (m *Model) effectiveRows(group string) []store.Row {

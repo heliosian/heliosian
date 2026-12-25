@@ -74,6 +74,10 @@ Last verified: bff8f634
   A cancelled event stays under My Events, Attending for guests who said Yes, with nothing there saying it was cancelled. Reproduced on the sample data (`myEvents` in `web/when/state.js`). By reading the code, the month and the saved calendars' feeds don't leave it out either (`matchingQuery` in `web/common/calendar.js`, `internal/db/savedsearch.go`).
   Either mark it cancelled in each place or leave it out.
   Source: [Audit of 5c7e48d: Consistency Audit](byre-app://task/tskYRx8JjtwCck?server=https://byre-iso.tailcecab.ts.net)
+- Offer Maybe on When's month card and Heliosian's home page
+  When an event's hosts let guests answer Maybe, its page on Helios When offers Yes, Maybe and No. The card that opens over the month offers only Yes and No (`fillEventPeek` in `web/when/peek.js`), and so do the answer buttons on Heliosian's home page (`rsvpButtons` in `web/home/cards.js`). Someone who said Maybe and presses Change there can't pick it again. Found by reading the code.
+  Add Maybe in both when the event's `maybe` is on.
+  Source: [Simplicity audit 41e14fe](byre-app://task/tskPRd6oggurwk?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Try a real Google Photos pick on the live Gather

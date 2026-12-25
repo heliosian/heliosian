@@ -4,8 +4,9 @@ import {gradebandsOf} from '/gradebands.js';
 import {rowsOf} from '/rail.js';
 import {groupFormerlyAt} from '/groupaddress.js';
 import {api} from '/api.js';
+import {answer as writeAnswer} from '/batch.js';
 import {render} from '/router.js';
-import {loadCalendar, askAhead, askNow, loadBlocks, buildCalendar, builtinSearch, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, answerEvent, roomsOn} from '/calendar.js';
+import {loadCalendar, askAhead, askNow, loadBlocks, buildCalendar, builtinSearch, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, roomsOn} from '/calendar.js';
 
 const MINE = 'mine';
 
@@ -524,7 +525,7 @@ export function isGray(e) {
 }
 
 export async function answer(e, word) {
-  await answerEvent(e, word, me().id);
+  await writeAnswer(e.id, me().id, word);
   await loadModel();
   Object.assign(e, event(e.id) || {});
 }

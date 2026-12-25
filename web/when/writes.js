@@ -128,7 +128,7 @@ export async function editEvent(e, body) {
   }
   const batch = [{set: e.id, cells}];
   if (body.classrooms) {
-    batch.push(...e.audienceRules.map(id => ({delete: id})), ...audienceEdits(e.id, body.classrooms, e.groups.audience));
+    batch.push(...e.audienceRules.map(id => ({delete: id})), ...audienceEdits(e.id, body.classrooms, e.audience));
   }
   await write(batch);
 }

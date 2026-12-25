@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -182,10 +181,7 @@ func (m *Model) upcomingParties(at time.Time) []store.Row {
 		if g["kind"] != "party" || g["status"] != "open" || g["visible_to"] != everyone || g["start"] == "" || cells.Day(g["start"]) < today || !slices.Contains([]string{"direct", "others"}, g["join"]) {
 			continue
 		}
-		if capacity, _ := strconv.Atoi(g["capacity"]); capacity > 0 && m.directMemberCount(g["id"]) >= capacity {
-			continue
-		}
-		if r.groupHolds(unapproved, g) {
+		if m.Full(g) || r.groupHolds(unapproved, g) {
 			continue
 		}
 		out = append(out, g)

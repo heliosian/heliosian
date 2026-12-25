@@ -98,7 +98,7 @@ function fillEventPeek(node, date, e) {
     if (e.mineWords) {
       node.append(el('div', 'day-peek-words', e.mineWords));
     }
-    const add = el('a', 'button button-small' + (e.ticketStatus === 'available' ? '' : ' button-secondary'));
+    const add = el('a', 'button button-small' + (e.availability === 'available' ? '' : ' button-secondary'));
     add.href = e.link;
     add.append(svg('ticket'), el('span', '', partyActionWords(e)));
     buttons.append(add);

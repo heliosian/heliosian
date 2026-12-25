@@ -1,5 +1,5 @@
 import {rowsOf} from '/rail.js';
-import {availabilityOf, partySalesClosed, ticketAvailability, linkedCall, mineWords} from '/calendar.js';
+import {partyAvailability, linkedCall, mineWords} from '/calendar.js';
 
 const upcoming = '(= kind "party") (not (in status "closed" "pending")) (not (blank visible_to)) (not (blank start)) (or (>= start today) (>= end today))';
 
@@ -26,15 +26,14 @@ export function partiesWidget(data, groups, {me, household}) {
   };
   return rowsOf(data.parties, 'GROUP').map(g => {
     const tickets = members[g.id] || [];
-    const availability = availabilityOf(g, tickets.length);
-    const ticketStatus = ticketAvailability(availability, partySalesClosed(g, groups));
+    const availability = partyAvailability(g, tickets.length, groups);
     const going = circle(tickets);
     const waiting = circle(members[g.waitlist] || []);
     const mine = going.length ? 'going' : waiting.length ? 'waitlisted' : '';
     return {
       id: g.id, title: g.name, link: g.celebrate_href, start: g.start.slice(0, 10), startAt: g.start, endAt: g.end || g.start,
       image: picture[g.id] ? `/api/blob/${picture[g.id]}/image` : '', imageApp: 'celebrate',
-      availability, mine, call: mineWords({source: 'celebrate', mine, mineWho: going.length ? going : waiting}) || linkedCall(ticketStatus),
+      availability, mine, call: mineWords({source: 'celebrate', mine, mineWho: going.length ? going : waiting}) || linkedCall(availability),
     };
   });
 }

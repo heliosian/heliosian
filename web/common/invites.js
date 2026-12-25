@@ -6,7 +6,7 @@ import {popup} from '/modal.js';
 import {checkbox, field, select, segmented, slugOnly} from '/form.js';
 import {createPersonPicker} from '/picker.js';
 import {known, firstName} from '/directory.js';
-import {answerChoices, answerLabel, answerIcon, answerFor, ticketWords, stamp, pickerPeople, answerWords, sendingWords, copiesParents} from '/inviteparts.js';
+import {answerChoices, answerLabel, answerIcon, ticketWords, stamp, pickerPeople, answerWords, sendingWords, copiesParents} from '/inviteparts.js';
 import {openGuestForm, openGuestCard, openPending, sendInvites, openCancel} from '/guestpopups.js';
 import {listFilters, openTable, openMessage} from '/guesttable.js';
 import {openPicker, guestAdders} from '/addpeople.js';
@@ -24,6 +24,7 @@ import {rulesCard, ruleWords, ruleSaysSomething} from '/listrules.js';
 import {tabbedFields} from '/tabs.js';
 import {writeGuestWords} from '/aiwrite.js';
 import * as guests from '/guestlist.js';
+import {answer, noteOpened} from '/batch.js';
 import {loadQuestions} from '/rsvpquestions.js';
 import {personBlock, familyBlock, missingNote} from '/questionfields.js';
 
@@ -32,7 +33,7 @@ const me = () => host.me();
 export async function fetchInvites(e) {
   const view = await guests.fetchInvites(e);
   if (view.can.opened) {
-    guests.noteOpened(e, view).catch(err => toast(err.message));
+    noteOpened(e.id, me().id).catch(err => toast(err.message));
   }
   return view;
 }
@@ -59,7 +60,7 @@ function hideButton(e, refresh) {
   const hide = el('button', 'rsvp-clear', 'Hide event');
   hide.type = 'button';
   hide.addEventListener('click', () => attempt(hide, async () => {
-    await host.answer(e, 'hidden');
+    await answer(e.id, me().id, 'hidden');
     toast('Hidden - if it’s still on your calendar, it shows in gray');
     refresh();
   }));
@@ -76,7 +77,7 @@ function bigChoices(e, r, refresh) {
     mark.append(svg(answerIcon(word)));
     b.append(mark, el('strong', '', label));
     b.addEventListener('click', () => attempt(b, async () => {
-      await answerFor(e, r, r.answer === word ? '' : word);
+      await answer(e.id, r.key, r.answer === word ? '' : word);
       refresh();
     }));
     wrap.append(b);
@@ -86,7 +87,7 @@ function bigChoices(e, r, refresh) {
 
 function answerItems(e, r, refresh, clear) {
   const run = next => async () => {
-    await answerFor(e, r, next);
+    await answer(e.id, r.key, next);
     refresh();
   };
   const items = answerChoices(r, e).map(([word, words]) => ({icon: answerIcon(word), words, word, run: run(word)}));
