@@ -705,10 +705,15 @@ const PolicySource = `
                     (or (manages_visible group) (sees_members group)))))
       (and (answers_visible group) (answers_for @row))
       (runs_answers group)))
-; every column of a membership
+; every column of a membership but its note
 (read MEMBER
-  (id group person member invited opened seats guest_of note added_by added)
+  (id group person member invited opened seats guest_of added_by added)
   true)
+; the note on a sign-up for an activity, to whoever sees the sign-up; any other, such as a ticket's, to the person and whoever brought or added them, their households, and whoever runs the group
+(read MEMBER (note)
+  (or (= group.kind "activity")
+      (self_or_household person) (self_or_household guest_of) (self_or_household added_by)
+      (runs_list group)))
 ; say someone is coming, or not, to a group the viewer may see, for whoever the viewer may answer for
 (insert MEMBER
   (and (blank @new.invited) (answers_visible @new.group) (= @new.member "yes") (answers_for @new)))

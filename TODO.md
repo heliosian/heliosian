@@ -81,6 +81,15 @@ Last verified: bff8f634
   Deleting a party with no tickets or waitlist but with a Yes or No on its invitation fails with "MEMBER …: group … names no row". `deleteEdits` in `web/celebrate/edit.js` deletes the answer groups without the answers in them; HCA-Team's `deleteActivity` deletes both. Reproduced on the sample data.
   Either delete the answers too, or say plainly why it can't be deleted.
   Source: [Audit of c26b93b: Simplicity Audit](byre-app://task/tskcCfwbI1h4bT?server=https://byre-iso.tailcecab.ts.net)
+- Stop one Celebrate payment taking several places
+  At a priced party, a member can buy a place, pass the ticket on (Reassign), then take the place again on the same unpaid bill, and repeat. It works only through the write API, not Celebrate's form, and reproduces on the sample data. The rule that takes a paid place (`insert MEMBER` in `internal/db/policy.go`) only asks that an unpaid `PAYMENT` names the person, and passing a ticket on leaves its payment naming the old holder.
+  Tie each place to its own bill, so a bill that has been used can't be used again. Checks that infer it from the rows there today were tried, and each was got round:
+  1. Asking that every holder has a payment: buy for A and B, pass A's ticket to a guest and B's to A, then take B's place again. A's own payment hides the reuse.
+  2. Comparing places with bills across the party: buy for A and R, the hosts remove R's ticket and a Celebrate admin cancels its bill, pass A's ticket to R, then take A's place again. The cancelled bill was counted.
+  3. The same without cancelled bills: buy for A; another family buys, the hosts remove that ticket but leave its bill, and that family buys again, so it has two bills for one place; pass A's ticket to a guest, then take A's place again. The spare bill covers it.
+  Totals can't settle it because nothing records which bill paid for which place, so one family's spare bill covers another's place. They can also refuse someone rightly billed, when the hosts gave a free place after that bill.
+  Keep these working: a ticket passed on leaves its payment with whoever bought it, hosts give free places, and someone billed in an earlier write can be added later (`TestPartyInvitationsAcceptPaidExistingPeople`).
+  Source: [Audit of ffaa5fc: Security Audit](byre-app://task/tskDN5x1GYyFIe?server=https://byre-iso.tailcecab.ts.net)
 
 # HCA-Team
 - Darken HCA-Team's no-picture tiles in dark mode
