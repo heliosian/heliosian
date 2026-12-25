@@ -136,7 +136,7 @@ function openVisitorBuy(p) {
   const paint = () => {
     const n = Math.max(people().length, 1);
     total.replaceChildren(el('strong', '', p.price ? `${n} × ${money(p.price)} = ${money(n * p.price)}` : 'Free'),
-      el('small', '', waiting ? 'Nobody is billed until the hosts give you a place.' : p.price ? 'Next, you pay by card on Stripe’s secure page.' : 'Nothing is billed.'));
+      el('small', '', !p.price ? 'Nothing is billed.' : waiting ? 'Nobody is billed until the hosts give you a place.' : 'Next, you pay by card on Stripe’s secure page.'));
   };
   const addRow = value => {
     const input = text(value, {maxLength: 120, placeholder: rows.children.length ? 'Another guest’s name' : 'Your name'});
@@ -221,7 +221,9 @@ export function openBuy(p) {
     purchaser = bills[0].email;
   }
   paintBill();
-  fields.push(billField);
+  if (p.price) {
+    fields.push(billField);
+  }
 
   const who = el('div', 'chip-pick');
   const whoWrap = el('div');
@@ -315,7 +317,7 @@ export function openBuy(p) {
     const names = [...chosen].map(email => (household().find(h => h.email === email) || {}).name || email)
       .concat(added.map(a => a.name));
     total.append(el('span', 'buy-total-names', names.join(', ')));
-    total.append(el('span', 'buy-total-sum', `${n} ${n === 1 ? 'ticket' : 'tickets'} × ${money(p.price)} = ${money(n * p.price)}`));
+    total.append(el('span', 'buy-total-sum', `${n} ${n === 1 ? 'ticket' : 'tickets'}` + (p.price ? ` × ${money(p.price)} = ${money(n * p.price)}` : ' · Free')));
     const room = p.remaining;
     if (!editor && p.capacity && n > room) {
       const over = n - room;
@@ -326,7 +328,7 @@ export function openBuy(p) {
   };
   paintTotal();
   fields.push(total);
-  if (state.model.settings.ticketNote) {
+  if (p.price && state.model.settings.ticketNote) {
     fields.push(el('p', 'buy-note', state.model.settings.ticketNote));
   }
 
@@ -389,10 +391,10 @@ function waitlistEdits(p, have, want, note) {
 export function openWaitlist(p) {
   const have = [...p.waitlisted].find(a => a.mine);
   const fields = [];
-  fields.push(el('p', 'form-lead', `${p.title} is full. Say how many tickets your family would like and the hosts will give them as places open up - nothing is billed until then, and you\u2019ll get a note when it happens.`));
+  fields.push(el('p', 'form-lead', `${p.title} is full. Say how many tickets your family would like and the hosts will give them as places open up${p.price ? ' - nothing is billed until then, and you' : '. You'}\u2019ll get a note when it happens.`));
   const quantity = text(have ? have.quantity || 1 : 1, {type: 'number', min: 1, max: 20, step: 1, required: true});
   const qWrap = el('div', 'field-unit');
-  qWrap.append(quantity, el('span', 'field-unit-label', `at ${money(p.price)} each, if a place opens up`));
+  qWrap.append(quantity, el('span', 'field-unit-label', p.price ? `at ${money(p.price)} each, if a place opens up` : 'free, if a place opens up'));
   fields.push(field('How many tickets?', qWrap, `This party is for ${audienceWords(p)}.`, true));
   const note = textarea('', 2);
   if (!have) {
@@ -401,8 +403,10 @@ export function openWaitlist(p) {
   } else if (have.note) {
     fields.push(field('Note', el('p', 'buy-note', `\u201c${have.note}\u201d`)));
   }
-  const asker = have ? have.addedBy || have.name : me().name;
-  fields.push(el('p', 'buy-note', `If the hosts give you places, the tickets are billed to ${asker}.`));
+  if (p.price) {
+    const asker = have ? have.addedBy || have.name : me().name;
+    fields.push(el('p', 'buy-note', `If the hosts give you places, the tickets are billed to ${asker}.`));
+  }
   openModal(have ? `Your place on the waitlist for ${p.title}` : `Join the waitlist for ${p.title}`, fields, {
     saveLabel: have ? 'Update' : 'Join the Waitlist',
     submit: () => write(waitlistEdits(p, have, Math.max(1, Number(quantity.value) || 1), note.value.trim())),
@@ -688,7 +692,7 @@ function ticketForm(p, a) {
   if (a.status === 'Waitlist') {
     const card = el('div', 'appoint-card');
     const words = el('div', 'setting-text');
-    words.append(el('div', 'setting-label', 'Give the places'), el('div', 'setting-hint', 'They come off the waitlist and hold the tickets, billed to whoever asked, and are emailed them.'));
+    words.append(el('div', 'setting-label', 'Give the places'), el('div', 'setting-hint', `They come off the waitlist and hold the tickets${p.price ? ', billed to whoever asked' : ''}, and are emailed them.`));
     const n = a.quantity || 1;
     card.append(words, button(`Give ${n === 1 ? 'a ticket' : n + ' tickets'}`, 'ticket', 'button button-small', () => {
       closeModal();
@@ -1448,7 +1452,7 @@ export function openSettings() {
   const note = textarea(s.ticketNote, 4);
   openModal('Settings', [
     field('Parties intro', intro, 'The line under the parties page heading.'),
-    field('Ticket note', note, 'Shown on the ticket form: how payment works, the refund policy.'),
+    field('Ticket note', note, 'Shown on the ticket form and in the tickets email, except for free tickets: how payment works, the refund policy.'),
   ], {
     submit: () => write([settingEdit('Parties Intro', intro.value.trim()), settingEdit('Ticket Note', note.value.trim())]),
   });

@@ -372,7 +372,10 @@ func (mm *MembershipMailer) thank(ctx context.Context, m *Model, g store.Row, ch
 		by = fmt.Sprintf(" %s signed you up.", m.nameOf(change.actor))
 	}
 	l.Heading = "Thank you for volunteering!"
-	l.Intro = fmt.Sprintf("%s - you're signed up for %s.%s The co-chairs are copied here, so just reply if you have a question.", hi, g["name"], by)
+	l.Intro = fmt.Sprintf("%s - you're signed up for %s.%s", hi, g["name"], by)
+	if len(chairs) > 0 {
+		l.Intro += " The co-chairs are copied here, so just reply if you have a question."
+	}
 	l.Rows = [][2]string{{"Your role", "Volunteer"}}
 	if change.note != "" {
 		label := "Your note"
@@ -407,14 +410,17 @@ func (mm *MembershipMailer) removed(ctx context.Context, m *Model, g store.Row, 
 	if !dated {
 		return
 	}
+	chairs := without(m.managersAbove(g), change.person)
 	l := mm.letter(m, g)
 	l.Heading = "You're no longer signed up"
 	l.Intro = fmt.Sprintf("You removed your sign-up for %s, so it comes off your calendar.", g["name"])
 	if change.actor != "" && change.actor != change.person {
-		l.Intro = fmt.Sprintf("%s removed your sign-up for %s, so it comes off your calendar. If that's a surprise, the co-chairs can put you back - just reply.", m.nameOf(change.actor), g["name"])
+		l.Intro = fmt.Sprintf("%s removed your sign-up for %s, so it comes off your calendar.", m.nameOf(change.actor), g["name"])
+		if len(chairs) > 0 {
+			l.Intro += " If that's a surprise, the co-chairs can put you back - just reply."
+		}
 	}
 	l.Button = "See the details"
-	chairs := without(m.managersAbove(g), change.person)
 	mm.send(ctx, mm.config.Sender, m, g, "notice", "Removed: "+g["name"], l, to, chairs, chairs, mail.Invite(teamBrand.Name, mail.MethodCancel, e))
 }
 
@@ -430,9 +436,9 @@ func (mm *MembershipMailer) leads(ctx context.Context, m *Model, g store.Row, ch
 			names = append(names, m.nameOf(p))
 		}
 		l.Rows = [][2]string{{"Co-chairs", strings.Join(names, ", ")}}
+		l.Footnote = "The other co-chairs are copied on this note."
 	}
 	l.Button = "Open " + g["name"]
-	l.Footnote = "The other co-chairs are copied on this note."
 	mm.send(ctx, mm.config.Sender, m, g, "notice", "You're a co-chair of "+g["name"], l, []string{change.person}, others, others, nil)
 }
 

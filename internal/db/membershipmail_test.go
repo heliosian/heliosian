@@ -172,3 +172,47 @@ func TestAnOfferToCoChairNotifiesAndThanksNobody(t *testing.T) {
 		t.Errorf("an offer sent %d messages, want the notice alone", got)
 	}
 }
+
+func TestMailNamesNoBillingOnAFreePartyNorCoChairsWhereThereAreNone(t *testing.T) {
+	s := sample(t)
+	made := apply(t, s, []Edit{
+		{Set: tacoNight, Cells: map[string]any{"price": ""}},
+		{Insert: "GROUP", Row: map[string]any{"parent": "grp00000000510", "kind": "activity", "status": "open", "name": "Pi Day", "visible_to": "grp00000000004", "members_visible_to": "grp00000000004", "posting": "members", "replying": "members", "join": "others"}},
+	})
+	party, _ := s.Model().Table("GROUP").Get(tacoNight)
+	bare, _ := s.Model().Table("GROUP").Get(made[1])
+	sender := mailtest.NewRecorder(mailtest.From)
+	mm := &MembershipMailer{s: s, config: MembershipMailConfig{Sender: sender.Mailgun, Celebrate: sender.Mailgun, Origin: testOrigin}}
+	place := placeChange{what: placeJoined, person: student, actor: parent}
+	wait := placeChange{what: placeJoined, person: parent, actor: parent}
+	mm.tickets(t.Context(), s.Model(), party, []placeChange{place})
+	mm.waiting(t.Context(), s.Model(), party, []placeChange{wait})
+	mm.thank(t.Context(), s.Model(), bare, place)
+	mm.leads(t.Context(), s.Model(), bare, placeChange{what: placeJoined, person: staff, actor: parent})
+	got := sender.Messages()
+	for _, m := range got {
+		for _, untrue := range []string{"billed", "no charge", "gift", "The co-chairs are copied here", "other co-chairs"} {
+			if strings.Contains(m.Text, untrue) {
+				t.Errorf("%s says %q:\n%s", m.Subject, untrue, m.Text)
+			}
+		}
+	}
+	if len(got) == 0 || !strings.Contains(got[0].Text, "Rowan Ashdown added you.") {
+		t.Errorf("a free ticket's mail doesn't say who took it: %v", got)
+	}
+
+	apply(t, s, []Edit{{Set: tacoNight, Cells: map[string]any{"price": "40"}}})
+	party, _ = s.Model().Table("GROUP").Get(tacoNight)
+	before := len(got)
+	mm.tickets(t.Context(), s.Model(), party, []placeChange{place})
+	mm.waiting(t.Context(), s.Model(), party, []placeChange{wait})
+	priced := ""
+	for _, m := range sender.Messages()[before:] {
+		priced += m.Text
+	}
+	for _, want := range []string{"a gift from the hosts", "Nothing is billed unless a place opens up."} {
+		if !strings.Contains(priced, want) {
+			t.Errorf("a priced party's mail doesn't say %q:\n%s", want, priced)
+		}
+	}
+}

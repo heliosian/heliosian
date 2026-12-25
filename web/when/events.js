@@ -8,6 +8,10 @@ export function partyActionWords(e) {
   return e.ticketStatus === 'waitlist' && e.hasWaitlistRequest ? 'Update waitlist request' : linkedCall(e.ticketStatus);
 }
 
+export function declineWords(e) {
+  return `Decline ${e.title}? It comes off the calendar for everyone, and you can’t approve it later.`;
+}
+
 export function audienceChips(e) {
   const wrap = el('div', 'chips');
   for (const word of audienceWords(e)) {

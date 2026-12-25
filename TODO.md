@@ -41,6 +41,13 @@ Last verified: bff8f634
 - Make Hide event work on the sample site's own events
   On the sample site, Hide event fails with "MEMBER: group is required" on the events that come with it, such as Winter Solstice Supper. None of the 18 events, parties and activities in `sampledata/datagroups/GROUP.csv` has a `hidden_for` group. The server makes one only when something is added (`hiddenFor` in `internal/db/trigger.go`), so events added on the site work. Add the groups to the sample data, and check the tests that count or list sample groups.
   Source: [Consistency audit of ed99b733](byre-app://task/tskzbOAcOL6ohE?server=https://byre-iso.tailcecab.ts.net)
+- Let people invited to an event waiting for approval open it
+  On Helios When, a host can send invitations for a public event before an admin approves it. Someone at Helios gets the email, but the event's page tells them "Not here: That event is not on the calendar". A guest from outside Helios can open theirs. Reproduced on the sample data with Theo Marchetti invited to Rowan Ashdown's event.
+  Either let invited people open it while it waits (`visible` in `internal/db/policy.go`), or hold its invitations until it is approved.
+  Source: [Audit of 2628282: Consistency Audit](byre-app://task/tskZcNGOMmgwOq?server=https://byre-iso.tailcecab.ts.net)
+- Let sample parents add public events
+  On the sample site, anyone but an admin who adds a public event in Helios When gets "you may not add to GROUP". Its Misc and Community categories have no `adding` value, where production's have `approval`. Set it in `sampledata/datagroups/GROUP.csv`, so sharing and approving can be tried there.
+  Source: [Audit of 2628282: Consistency Audit](byre-app://task/tskZcNGOMmgwOq?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Try a real Google Photos pick on the live Gather

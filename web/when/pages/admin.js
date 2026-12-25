@@ -4,6 +4,7 @@ import {popup} from '/modal.js';
 import {saveCategories, setPicture, setStatus, moveEvent} from '../writes.js';
 import {adminPage as buildAdminPage} from '/admin.js';
 import {eventForm} from '../eventform.js';
+import {declineWords} from '../events.js';
 import {imageControl} from '../imagecontrol.js';
 import {load} from '/router.js';
 
@@ -304,7 +305,7 @@ function eventsTool() {
         const actions = el('div', 'admin-pending-actions');
         actions.append(button('Approve', 'check', 'button button-small', () => decide(e, 'approve', 'On the calendar')));
         actions.append(button('Decline', 'close', 'button button-secondary button-small', () => {
-          if (confirm(`Decline ${e.title}? It comes off the calendar; you can approve it later.`)) {
+          if (confirm(declineWords(e))) {
             decide(e, 'decline', 'Declined');
           }
         }));

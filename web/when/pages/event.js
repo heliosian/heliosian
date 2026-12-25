@@ -15,7 +15,7 @@ import {openEditor} from '../eventeditor.js';
 import {andList} from '/andlist.js';
 import {offSaleWords} from '/calendar.js';
 import {personTile} from '/people.js';
-import {audienceChips, partyActionWords} from '../events.js';
+import {audienceChips, declineWords, partyActionWords} from '../events.js';
 import {missingAnswers} from '/questionfields.js';
 import {notesPanel} from '/hostnotes.js';
 import {fetchInvites, familyBand, familyAnswered, householdQuestions, comingCard, guestListSection, inviteHostCall, flyerCard, addFlyerLink, hostsRow, rsvpRow, inviteCall, openGuestSettings} from '/invites.js';
@@ -396,7 +396,7 @@ function pendingBand(e) {
   const who = state.model.names && state.model.names[e.addedBy] ? state.model.names[e.addedBy] : e.addedBy;
   const mine = e.addedBy === me().id;
   const decides = e.can.approve && !mine;
-  words.append(el('div', 'pending-title', 'Waiting for approval'), el('div', 'pending-lead', mine ? 'You shared this event. An admin will approve it onto the calendar; until then it is shared by link, so anyone you send the link to can open it.' : decides ? `Shared by ${who}. Approve it onto the calendar, or decline it.` : `Shared by ${who}. It goes on the calendar once an admin approves it.`));
+  words.append(el('div', 'pending-title', 'Waiting for approval'), el('div', 'pending-lead', mine ? 'You shared this event. It goes on the calendar once an admin approves it; until then nobody at Helios but its hosts and the admins can open its link.' : decides ? `Shared by ${who}. Approve it onto the calendar, or decline it.` : `Shared by ${who}. It goes on the calendar once an admin approves it.`));
   band.append(svg('clock'), words);
   if (e.can.approve) {
     const actions = el('div', 'pending-actions');
@@ -413,7 +413,7 @@ function pendingBand(e) {
     actions.append(button('Approve', 'check', 'button button-small', () => decide('approve', 'On the calendar')));
     if (e.can.decline) {
       actions.append(button('Decline', 'close', 'button button-secondary button-small', () => {
-        if (confirm(`Decline ${e.title}? It comes off the calendar; you can approve it later.`)) {
+        if (confirm(declineWords(e))) {
           decide('decline', 'Declined');
         }
       }));

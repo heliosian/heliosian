@@ -166,8 +166,11 @@ func (mm *MembershipMailer) tickets(ctx context.Context, m *Model, g store.Row, 
 	l := mm.partyLetter(m, g)
 	hi := m.greeting(to[0])
 	by := ""
+	free := centsOf(g["price"]) == 0
 	switch {
-	case !billed && actor != "":
+	case free && one && actor != "":
+		by = fmt.Sprintf(" %s added you.", m.nameOf(actor))
+	case !free && !billed && actor != "":
 		by = fmt.Sprintf(" %s added you at no charge - a gift from the hosts.", m.nameOf(actor))
 	case actor != "" && actor != payer:
 		by = fmt.Sprintf(" %s took them for your family.", m.nameOf(actor))
@@ -243,7 +246,11 @@ func (mm *MembershipMailer) waiting(ctx context.Context, m *Model, g store.Row, 
 	l := mm.partyLetter(m, g)
 	hi := m.greeting(asker)
 	l.Heading = "You're on the waitlist"
-	l.Intro = fmt.Sprintf("%s - %s is full, so your family is on its waitlist for %d %s. Nothing is billed unless a place opens up; the hosts give places as they do, and you'll get a note when it happens.", hi, g["name"], n, tickets)
+	l.Intro = fmt.Sprintf("%s - %s is full, so your family is on its waitlist for %d %s.", hi, g["name"], n, tickets)
+	if centsOf(g["price"]) > 0 {
+		l.Intro += " Nothing is billed unless a place opens up."
+	}
+	l.Intro += " The hosts give places as they open up, and you'll get a note when it happens."
 	l.Rows = [][2]string{{"Waitlist", fmt.Sprintf("%d %s", n, tickets)}}
 	if note != "" {
 		l.Rows = append(l.Rows, [2]string{"Your note", note})

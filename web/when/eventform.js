@@ -87,7 +87,7 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
   choices.append(
     choice('Invite only', 'Only the people you invite. Once it is added, invite families, a classroom, your lists or anyone by email from its page, and see who answered. Nobody else can open it, even with the link.', 'Invite Only'),
     choice('Anyone with the link', 'The people you invite, and anyone you send the link to, who can pass it on. Invite people from its page once it is added.', 'Link'),
-    choice('Public', 'On the calendar for everyone at Helios to discover, filed under classrooms and categories. Public events require admin approval, but you can share the link right away directly.', 'Public'),
+    choice('Public', 'On the calendar for everyone at Helios to discover, filed under classrooms and categories' + (admin ? '.' : ', once an admin approves it. Until then nobody at Helios but its hosts and the admins can open its link.'), 'Public'),
   );
   whoField.append(choices);
   if (!override) {
@@ -346,7 +346,8 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
       await onDone([edit.id], changed);
       return;
     }
-    longToast(body.sharing === 'Public' ? 'Shared - an admin will approve it onto the calendar. It is on yours now, and its link works right away.' : 'Added - invite people from the event\u2019s page, or send them its link.');
+    longToast(body.sharing !== 'Public' ? 'Added - invite people from the event\u2019s page, or send them its link.'
+      : admin ? 'Added - it\u2019s on the calendar now.' : 'Shared - it\u2019s on your calendar now. Everyone else at Helios can open its link once an admin approves it.');
     await onDone([made.id]);
   });
   return wrap;
