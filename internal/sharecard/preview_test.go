@@ -179,3 +179,12 @@ func TestAPictureKeepsItsSeeThroughParts(t *testing.T) {
 		}
 	}
 }
+
+func TestAPictureThatBreaksItsReaderFailsTheCardAlone(t *testing.T) {
+	broken := Picture{Name: "broken", Load: func() ([]byte, error) { panic("broken picture") }}
+	rec := httptest.NewRecorder()
+	ServeInvitation(rec, httptest.NewRequest(http.MethodGet, "/open/share/when/event.png", nil), Invitation{BackdropPicture: broken, DisplayFont: SiteBold, BodyFont: SiteMedium, KickerFont: SiteBold, PlaceFont: SiteMedium})
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("the card answers %d", rec.Code)
+	}
+}

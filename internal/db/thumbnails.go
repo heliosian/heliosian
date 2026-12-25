@@ -15,6 +15,7 @@ import (
 	"heliosian/internal/access"
 	"heliosian/internal/blob"
 	"heliosian/internal/cells"
+	"heliosian/internal/parallel"
 	"heliosian/internal/store"
 	"heliosian/internal/workload"
 )
@@ -77,7 +78,11 @@ func (t *Thumbnailer) run() {
 		for _, doc := range t.pending() {
 			id, key := doc["id"], thumbnailKey(doc)
 			start := time.Now()
-			drawn, err := t.make(doc)
+			drawn := false
+			err := parallel.Caught(func() (err error) {
+				drawn, err = t.make(doc)
+				return err
+			})
 			if err != nil {
 				tries := t.s.Model().services.thumbnails.failed(key)
 				if tries >= thumbnailTries {

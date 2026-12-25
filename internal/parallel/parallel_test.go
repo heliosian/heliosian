@@ -64,3 +64,10 @@ func TestRunWithNoTasks(t *testing.T) {
 		t.Fatalf("got %v", results)
 	}
 }
+
+func TestAPanicFailsOnlyItsOwnInput(t *testing.T) {
+	results := Run([]int{0, 1, 2}, 2, func(i int) (int, error) { return 6 / i, nil })
+	if results[0].Err == nil || results[1].Value != 6 || results[1].Err != nil || results[2].Value != 3 || results[2].Err != nil {
+		t.Fatalf("got %+v", results)
+	}
+}

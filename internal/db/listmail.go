@@ -16,6 +16,7 @@ import (
 	"heliosian/internal/auth"
 	"heliosian/internal/cells"
 	"heliosian/internal/mail"
+	"heliosian/internal/parallel"
 	"heliosian/internal/serve"
 	"heliosian/internal/store"
 )
@@ -80,7 +81,13 @@ func (l *ListMailer) enqueue(id string) {
 
 func (l *ListMailer) run() {
 	for id := range l.work {
-		l.forward(context.Background(), id)
+		err := parallel.Caught(func() error {
+			l.forward(context.Background(), id)
+			return nil
+		})
+		if err != nil {
+			l.finish(context.Background(), id, postFailed, "read: "+err.Error())
+		}
 		l.mu.Lock()
 		delete(l.queued, id)
 		l.mu.Unlock()
@@ -261,6 +268,13 @@ func (l *ListMailer) received(ctx context.Context, raw []byte, lists []string) e
 	return nil
 }
 
+func (l *ListMailer) finish(ctx context.Context, id, state, detail string, edits ...Edit) {
+	edits = append(edits, Edit{Set: id, Cells: map[string]any{"state": state, "detail": detail}})
+	if _, err := serverWrite(ctx, l.s, mailerSystem, edits); err != nil {
+		slog.Error("list mail: post not recorded", "message", id, "state", state, "error", err)
+	}
+}
+
 func (l *ListMailer) forward(ctx context.Context, id string) {
 	m := l.s.Model()
 	post, ok := m.Table("MESSAGE").Get(id)
@@ -268,12 +282,7 @@ func (l *ListMailer) forward(ctx context.Context, id string) {
 		return
 	}
 	log := slog.With("message", id, "group", post["group"])
-	finish := func(state, detail string, edits ...Edit) {
-		edits = append(edits, Edit{Set: id, Cells: map[string]any{"state": state, "detail": detail}})
-		if _, err := serverWrite(ctx, l.s, mailerSystem, edits); err != nil {
-			log.Error("list mail: post not recorded", "state", state, "error", err)
-		}
-	}
+	finish := func(state, detail string, edits ...Edit) { l.finish(ctx, id, state, detail, edits...) }
 	fail := func(step string, err error) {
 		log.Error("list mail: forward failed", "step", step, "error", err)
 		finish(postFailed, step+": "+err.Error())

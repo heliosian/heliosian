@@ -626,7 +626,7 @@ func (x *Searcher) followChanges() {
 			dirty[id] = true
 		}
 	}
-	rows, err := x.rowsFor(m, full, dirty)
+	rows, err := parallel.Read(func() (map[string]SearchRow, error) { return x.rowsFor(m, full, dirty) })
 	if err != nil {
 		slog.Error("search: read the extracts", "error", err)
 		x.mu.Lock()
@@ -801,7 +801,7 @@ func (x *Searcher) index() {
 		vectors[t] = &vectorIndex{}
 	}
 	for range x.reindex {
-		err := x.s.Work.Do(context.Background(), func() error {
+		pass := func() error {
 			start := time.Now()
 			x.mu.RLock()
 			version := x.version
@@ -843,7 +843,8 @@ func (x *Searcher) index() {
 				close(x.ready)
 			}
 			return nil
-		})
+		}
+		err := parallel.Caught(func() error { return x.s.Work.Do(context.Background(), pass) })
 		if err != nil {
 			slog.Error("search: index", "error", err)
 		}
@@ -917,7 +918,8 @@ func (x *Searcher) make() {
 			was = &SearchEntry{}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
-		entry, err := x.entry(ctx, row, was)
+		entry := &SearchEntry{Summary: was.Summary, Chunks: was.Chunks, Fingerprint: was.Fingerprint, Failures: was.Failures}
+		err := parallel.Caught(func() error { return x.fill(ctx, row, entry) })
 		cancel()
 		if err != nil {
 			entry.Failures++
@@ -984,8 +986,7 @@ func (e *SearchEntry) unfinished() bool {
 	return e.Summary == "" && e.Failures < searchAttempts
 }
 
-func (x *Searcher) entry(ctx context.Context, row SearchRow, was *SearchEntry) (*SearchEntry, error) {
-	entry := &SearchEntry{Summary: was.Summary, Chunks: was.Chunks, Fingerprint: was.Fingerprint, Failures: was.Failures}
+func (x *Searcher) fill(ctx context.Context, row SearchRow, entry *SearchEntry) error {
 	if row.Table == "DOCUMENT" && entry.Fingerprint == nil {
 		entry.Fingerprint = fingerprint(row.body())
 	}
@@ -993,24 +994,26 @@ func (x *Searcher) entry(ctx context.Context, row SearchRow, was *SearchEntry) (
 		texts := searchChunks(row.Head, row.body())
 		vectors, err := x.vertex.Embed(ctx, texts, false)
 		if err != nil {
-			return entry, err
+			return err
 		}
+		chunks := []SearchChunk{}
 		for i, text := range texts {
 			normalize(vectors[i])
-			entry.Chunks = append(entry.Chunks, SearchChunk{Text: text, Vector: vectors[i]})
+			chunks = append(chunks, SearchChunk{Text: text, Vector: vectors[i]})
 		}
+		entry.Chunks = chunks
 	}
 	if entry.Summary == "" {
 		answer := &SearchEntry{}
 		if _, err := claude.JSON(ctx, *x.client, SearchSummaryRequest(row.Input), answer); err != nil {
-			return entry, err
+			return err
 		}
 		if utf8.RuneCountInString(strings.TrimSpace(answer.Summary)) < searchShortest {
-			return entry, fmt.Errorf("the summary is too short: %q", answer.Summary)
+			return fmt.Errorf("the summary is too short: %q", answer.Summary)
 		}
 		entry.Summary = strings.TrimSpace(answer.Summary)
 	}
-	return entry, nil
+	return nil
 }
 
 func searchChunks(head, body string) []string {
@@ -1268,13 +1271,18 @@ func (x *Searcher) Search(ctx context.Context, m *Model, env Env, words string, 
 	}
 	done := make(chan embedded, 1)
 	go func() {
-		vectors, err := x.vertex.Embed(ctx, []string{words}, true)
-		if err != nil {
-			done <- embedded{err: err, took: time.Since(start)}
-			return
-		}
-		normalize(vectors[0])
-		done <- embedded{vector: vectors[0], took: time.Since(start)}
+		out := embedded{}
+		out.err = parallel.Caught(func() error {
+			vectors, err := x.vertex.Embed(ctx, []string{words}, true)
+			if err != nil {
+				return err
+			}
+			normalize(vectors[0])
+			out.vector = vectors[0]
+			return nil
+		})
+		out.took = time.Since(start)
+		done <- out
 	}()
 	v := x.snapshot()
 	r := m.newRun(env)

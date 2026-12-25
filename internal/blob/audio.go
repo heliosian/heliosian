@@ -113,7 +113,7 @@ func decodeMP4(content []byte) ([]byte, int, int, error) {
 		return nil, 0, 0, err
 	}
 	frame := 2 * info.Channels
-	start := min(int(info.EncoderDelay)*frame, len(pcm))
+	start := min(int(min(info.EncoderDelay, int64(len(pcm))))*frame, len(pcm))
 	end := min(start+int(math.Ceil(info.Duration.Seconds()*float64(info.SampleRate)))*frame, len(pcm))
 	return pcm[start:end], info.SampleRate, info.Channels, nil
 }

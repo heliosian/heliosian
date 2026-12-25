@@ -14,6 +14,7 @@ import (
 
 	"heliosian/internal/access"
 	"heliosian/internal/blob"
+	"heliosian/internal/parallel"
 	"heliosian/internal/store"
 	"heliosian/internal/workload"
 )
@@ -234,7 +235,7 @@ func (p *Pictures) work(w wake, urgent bool) {
 	for range w {
 		for id, ok := p.next(urgent); ok; id, ok = p.next(urgent) {
 			start := time.Now()
-			err := p.make(workload.WithInteractive(context.Background(), urgent), id)
+			err := parallel.Caught(func() error { return p.make(workload.WithInteractive(context.Background(), urgent), id) })
 			p.mu.Lock()
 			if err != nil && !p.waiting[id] {
 				p.failed[id] = err

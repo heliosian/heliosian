@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 
 	"heliosian/internal/auth"
 	"heliosian/internal/db"
+	"heliosian/internal/parallel"
 	"heliosian/internal/serve"
 	"heliosian/internal/tools"
 )
@@ -40,6 +42,7 @@ Use helios_write for updates the person asks for, after checking the current row
 func Register(mux, api *http.ServeMux, deps Deps) {
 	s := &Server{deps: deps}
 	s.server = sdk.NewServer(&sdk.Implementation{Name: "helios-school", Title: "Helios School", Description: about, Version: "1"}, &sdk.ServerOptions{Instructions: instructions, Capabilities: &sdk.ServerCapabilities{Logging: &sdk.LoggingCapabilities{}, Tools: &sdk.ToolCapabilities{}}})
+	s.server.AddReceivingMiddleware(answered)
 	s.addTools()
 	s.handler = sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return s.server }, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -59,6 +62,12 @@ func Register(mux, api *http.ServeMux, deps Deps) {
 	api.HandleFunc("POST /api/mcp/durable", serve.JSON(s.durable))
 	mux.HandleFunc("POST /{$}", s.guarded(""))
 	mux.HandleFunc("/mcp", s.guarded("/mcp"))
+}
+
+func answered(next sdk.MethodHandler) sdk.MethodHandler {
+	return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
+		return parallel.Read(func() (sdk.Result, error) { return next(ctx, method, req) })
+	}
 }
 
 func NoStream(next http.Handler) http.Handler {

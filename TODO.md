@@ -174,5 +174,13 @@ Last verified: bff8f634
   The permission rules (`PolicySource` in `internal/db/policy.go`) write out by hand which groups only serve another one: managers, waitlist, answers, unsubscribed, co-chair offers, leads, audience and hidden. The lists are in `goes_with`, `counted` and, twice, `implementation_only`. The server's one table of them is `servingGroups` (`internal/db/effective.go`), so a new kind of helper group has to be added in each place. Search had its own list too, and missed co-chair offers.
   Build those lists from `servingGroups`. `goes_with` names only some of the kinds on purpose, so keep that difference. The rules' text is also part of a Claude prompt, so try that prompt again with the new text before landing.
   Source: [Audit of 3b09741: Simplicity Audit](byre-app://task/tsk50uX5xfMZtr?server=https://byre-iso.tailcecab.ts.net)
+- Read long PDFs whose page list is stored separately
+  A PDF over 20 pages can keep its list of pages (`/Kids`) as an object of its own. pdfcpu then splits it into runs that hold no pages, so its text is never read and nothing is logged. Reproduced with a made-up 30-page PDF, before and after the security audit of ed99b733; not seen on a production PDF.
+  Either resolve that list before splitting in `readPDFPages` (`internal/db/pdfpages.go`), or refuse a run that comes out with fewer pages than asked for.
+  Source: [Audit of ed99b73: Security Audit](byre-app://task/tskB86MsIFa8Rz?server=https://byre-iso.tailcecab.ts.net)
+- Let one bad item fail alone in the consent, calendar and search jobs
+  In the consent form job, the Google Calendar import and search's text reading, a panic on one item is caught and logged but still stops the whole job, so none of the other items are processed. With a bad search text in place, a restarted server never becomes ready. No input is known to trigger it.
+  Make only the bad response, event or text fail and be logged while the rest are processed. The catches are around the whole job today: `Consent.loop` (`internal/db/consent.go`), `CalendarWatcher.work` (`internal/db/calendargoogle.go`) and `rowsFor` in `Searcher.followChanges` (`internal/db/search.go`).
+  Source: [Audit of ed99b73: Security Audit](byre-app://task/tskB86MsIFa8Rz?server=https://byre-iso.tailcecab.ts.net)
 
 # Issues

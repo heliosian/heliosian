@@ -100,9 +100,13 @@ func readForms(src string) ([]annotatedForm, error) {
 	}
 }
 
+// Running out of stack ends the server and can't be caught. encoding/json holds a query sent as JSON to the same depth.
+const maxBrackets = 10_000
+
 type reader struct {
 	src      []rune
 	at       int
+	depth    int
 	comments []string
 }
 
@@ -132,6 +136,11 @@ func (p *reader) read() (*sexp, error) {
 	r := p.src[p.at]
 	switch {
 	case r == '(':
+		if p.depth == maxBrackets {
+			return nil, fmt.Errorf("at %d: more than %d brackets inside each other", start+1, maxBrackets)
+		}
+		p.depth++
+		defer func() { p.depth-- }()
 		p.at++
 		out := &sexp{list: []*sexp{}, pos: start}
 		for {

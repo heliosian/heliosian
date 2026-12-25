@@ -14,6 +14,7 @@ import (
 	"golang.org/x/image/math/fixed"
 
 	"heliosian/internal/blob"
+	"heliosian/internal/parallel"
 	"heliosian/internal/serve"
 )
 
@@ -99,12 +100,12 @@ func (v Invitation) load() (loadedInvitation, error) {
 	out := loadedInvitation{Invitation: v}
 	var wg sync.WaitGroup
 	failed := make([]error, 6)
-	wg.Go(func() { out.backdrop, failed[0] = v.BackdropPicture.firstFrame() })
-	wg.Go(func() { out.art, failed[1] = v.CardPicture.firstFrame() })
-	wg.Go(func() { out.display, failed[2] = v.DisplayFont.Load() })
-	wg.Go(func() { out.body, failed[3] = v.BodyFont.Load() })
-	wg.Go(func() { out.kicker, failed[4] = v.KickerFont.Load() })
-	wg.Go(func() { out.place, failed[5] = v.PlaceFont.Load() })
+	wg.Go(func() { out.backdrop, failed[0] = parallel.Read(v.BackdropPicture.firstFrame) })
+	wg.Go(func() { out.art, failed[1] = parallel.Read(v.CardPicture.firstFrame) })
+	wg.Go(func() { out.display, failed[2] = parallel.Read(v.DisplayFont.Load) })
+	wg.Go(func() { out.body, failed[3] = parallel.Read(v.BodyFont.Load) })
+	wg.Go(func() { out.kicker, failed[4] = parallel.Read(v.KickerFont.Load) })
+	wg.Go(func() { out.place, failed[5] = parallel.Read(v.PlaceFont.Load) })
 	wg.Wait()
 	return out, errors.Join(failed...)
 }

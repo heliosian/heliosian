@@ -76,3 +76,17 @@ func TestRememberAnswersWhileAnotherTransactionIsBlocked(t *testing.T) {
 		t.Fatalf("waiting for stock row: %v, want cancellation", err)
 	}
 }
+
+func TestAPreviewThatBreaksItsReaderCanBeAskedForAgain(t *testing.T) {
+	st := NewStock(sample(t), blob.NewMemoryBucket())
+	id := st.Remember([]StockHit{{Source: "Pexels", SourceID: "43", PreviewURL: "https://example.org/thumb"}})[0]
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if _, _, err := st.Preview(ctx, id, func(store.Row) ([]byte, string, error) { panic("broken picture") }); err == nil {
+		t.Error("a broken preview is answered")
+	}
+	data, _, err := st.Preview(ctx, id, func(store.Row) ([]byte, string, error) { return []byte("preview"), "image/png", nil })
+	if err != nil || string(data) != "preview" {
+		t.Errorf("asked for again: %q %v", data, err)
+	}
+}

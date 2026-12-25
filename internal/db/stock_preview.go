@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"heliosian/internal/blob"
+	"heliosian/internal/parallel"
 	"heliosian/internal/store"
 )
 
@@ -40,7 +41,10 @@ func (st *Stock) Preview(ctx context.Context, id string, fetch func(store.Row) (
 			return nil, "", ctx.Err()
 		}
 	}
-	p.data, p.mime, p.err = fetch(row)
+	p.err = parallel.Caught(func() (err error) {
+		p.data, p.mime, err = fetch(row)
+		return err
+	})
 	close(p.done)
 	if p.err != nil {
 		st.mu.Lock()

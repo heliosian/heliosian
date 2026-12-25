@@ -25,6 +25,7 @@ import (
 	"heliosian/internal/blob"
 	"heliosian/internal/cells"
 	"heliosian/internal/claude"
+	"heliosian/internal/parallel"
 )
 
 const (
@@ -278,7 +279,7 @@ func (w *CalendarWatcher) Stop() {
 func (w *CalendarWatcher) work() {
 	for range w.kick {
 		start := time.Now()
-		if err := w.sync(context.Background()); err != nil {
+		if err := parallel.Caught(func() error { return w.sync(context.Background()) }); err != nil {
 			slog.Error("calendar import", "error", err, "took", time.Since(start).Round(time.Millisecond))
 			continue
 		}

@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"heliosian/internal/parallel"
 	"heliosian/internal/vitals"
 )
 
@@ -46,7 +47,7 @@ func (s *Source[T]) Refresh() {
 func (s *Source[T]) run() {
 	ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
 	start := time.Now()
-	value, err := s.fetch(ctx)
+	value, err := parallel.Read(func() (T, error) { return s.fetch(ctx) })
 	cancel()
 	if err != nil {
 		slog.Error("ops: fetch", "source", s.name, "error", err)

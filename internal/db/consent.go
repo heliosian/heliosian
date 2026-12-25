@@ -11,6 +11,7 @@ import (
 
 	"heliosian/internal/data"
 	"heliosian/internal/mail"
+	"heliosian/internal/parallel"
 	"heliosian/internal/store"
 )
 
@@ -231,7 +232,9 @@ func (c *Consent) loop() {
 	tick := time.NewTicker(consentPoll)
 	c.read()
 	for {
-		c.apply()
+		if err := parallel.Caught(c.apply); err != nil {
+			slog.Error("apply the consent form's responses", "error", err)
+		}
 		select {
 		case <-tick.C:
 			c.read()
@@ -250,17 +253,16 @@ func (c *Consent) read() {
 	c.rows = tabs[consentTab].Rows
 }
 
-func (c *Consent) apply() {
+func (c *Consent) apply() error {
 	if c.rows == nil {
-		return
+		return nil
 	}
 	writes, err := c.s.Model().consentWrites(c.rows)
 	if err != nil {
-		slog.Error("work out consent from the form", "error", err)
-		return
+		return fmt.Errorf("work out consent from the form: %w", err)
 	}
 	if len(writes) == 0 {
-		return
+		return nil
 	}
 	done, err := serverBuild(context.Background(), c.s, "consent", func(m *Model, w *pendingWrites) error {
 		var err error
@@ -268,8 +270,8 @@ func (c *Consent) apply() {
 		return err
 	})
 	if err != nil {
-		slog.Error("write consent", "error", err)
-		return
+		return fmt.Errorf("write consent: %w", err)
 	}
 	slog.Info("wrote consent", "people", len(done.ids), "responses", len(c.rows))
+	return nil
 }

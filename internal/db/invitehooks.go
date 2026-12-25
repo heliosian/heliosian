@@ -194,6 +194,31 @@ func (m *Model) broughtGuests(g store.Row, person string) []string {
 	return out
 }
 
+// broughtThrough counts everyone who came to the list through the first outside guest above person. A guest brought by
+// address has a link of their own, so counting each link alone would never end.
+func (m *Model) broughtThrough(group, person string) int {
+	rows := m.Table("MEMBER").Referencing("group", group)
+	bringer := map[string]string{}
+	for _, row := range rows {
+		if by, _ := m.Table("PERSON").Get(row["guest_of"]); by["source"] == "guest" {
+			bringer[row["person"]] = by["id"]
+		}
+	}
+	first := func(p string) string {
+		for seen := map[string]bool{}; bringer[p] != "" && !seen[p]; p = bringer[p] {
+			seen[p] = true
+		}
+		return p
+	}
+	top, brought := first(person), 0
+	for _, row := range rows {
+		if row["person"] != top && first(row["person"]) == top {
+			brought++
+		}
+	}
+	return brought
+}
+
 // guestsMayInvite applies invites_guests to a group and person the caller already resolved.
 // The signed-in query also requires that person to read the group, and an invitation link does not.
 func (m *Model) guestsMayInvite(ctx context.Context, g store.Row, person string, now time.Time) (bool, error) {
@@ -426,6 +451,9 @@ func (c extCopy) bringGuest(ctx context.Context, w *pendingWrites, ask extGuestA
 		}
 	}
 	if guest == "" {
+		if m.broughtThrough(g["id"], c.person) >= visitorPeople {
+			return access.Forbidden("you and the guests you came with have already added %d people, the most this invitation takes; ask the hosts to add anyone else", visitorPeople)
+		}
 		w.edits = guestPersonEdits("guest", name, address, ask.Child)
 		guest = "@guest"
 	} else if m.onList(g, guest) {

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"heliosian/internal/blob"
+	"heliosian/internal/parallel"
 	"heliosian/internal/store"
 )
 
@@ -288,7 +289,7 @@ func fetchFrom(ctx context.Context, doc store.Row, address string, follow bool) 
 	if len(body) > fetchLimit {
 		return fetched{stop: "refused", why: fmt.Sprintf("larger than %d bytes", fetchLimit)}, nil
 	}
-	mimeType, err := keptBody(doc["relation"], body)
+	mimeType, err := parallel.Read(func() (string, error) { return keptBody(doc["relation"], body) })
 	if err != nil {
 		return fetched{stop: "refused", why: err.Error()}, nil
 	}

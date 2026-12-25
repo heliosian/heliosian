@@ -13,6 +13,7 @@ import (
 const (
 	pdfRangePages = 20
 	pdfRangeBytes = 16 << 20
+	pdfObjects    = 200_000
 )
 
 type pageRange struct {
@@ -25,8 +26,13 @@ type pdfPages struct {
 }
 
 func readPDFPages(c context.Context, raw []byte) (pdfPages, error) {
+	// pdfcpu holds a file without an index to no limit, so what its text says it holds is counted first: obj and endobj.
+	if bytes.Count(raw, []byte("obj")) > 2*pdfObjects {
+		return pdfPages{}, fmt.Errorf("the pdf holds more than %d objects", pdfObjects)
+	}
 	conf := model.NewDefaultConfiguration()
 	conf.Cmd = model.EXTRACTPAGES
+	conf.Limits.MaxObjectCount = pdfObjects
 	ctx, err := api.ReadContext(c, bytes.NewReader(raw), conf)
 	if err != nil {
 		return pdfPages{}, fmt.Errorf("read the pdf's pages: %w", err)
@@ -34,8 +40,8 @@ func readPDFPages(c context.Context, raw []byte) (pdfPages, error) {
 	if err := ctx.EnsurePageCount(); err != nil {
 		return pdfPages{}, fmt.Errorf("read the pdf's pages: %w", err)
 	}
-	if err := api.OptimizeContext(c, ctx); err != nil {
-		return pdfPages{}, fmt.Errorf("read the pdf's pages: %w", err)
+	if objects := len(ctx.Table); objects > pdfObjects || ctx.PageCount > objects {
+		return pdfPages{}, fmt.Errorf("the pdf claims %d pages and holds %d objects", ctx.PageCount, objects)
 	}
 	return pdfPages{ctx: ctx}, nil
 }

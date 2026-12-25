@@ -12,6 +12,7 @@ import (
 	"heliosian/internal/auth"
 	"heliosian/internal/blob"
 	"heliosian/internal/googlephotos"
+	"heliosian/internal/parallel"
 	"heliosian/internal/store"
 )
 
@@ -96,7 +97,15 @@ func (h *Highlights) Register(api *http.ServeMux, tokens auth.Tokens) {
 		h.picks[env.Viewer+"/"+ask.Group] = pick
 		h.mu.Unlock()
 		slog.InfoContext(ctx, "opened a google photos picker", "viewer", env.Viewer, "event", ask.Group, "session", session.ID)
-		go h.follow(env, actor, ask.Group, ask.Token, session, pick)
+		go func() {
+			err := parallel.Caught(func() error {
+				h.follow(env, actor, ask.Group, ask.Token, session, pick)
+				return nil
+			})
+			if err != nil {
+				h.fail(pick, ask.Group, err)
+			}
+		}()
 		return map[string]string{"picker": session.Picker}, nil
 	}))
 	api.HandleFunc("POST /api/do/highlights-status", modelAction(h.s, tokens, func(_ context.Context, _ *Model, env Env, _ access.Actor, ask highlightsAsk) (highlightPick, error) {

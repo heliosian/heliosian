@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"heliosian/internal/blob"
+	"heliosian/internal/parallel"
 	"heliosian/internal/store"
 )
 
@@ -29,7 +30,7 @@ func (in *inbox) readDocuments(name string, pending func() []string, read func(i
 			if skipped[id] {
 				continue
 			}
-			err := read(id)
+			err := parallel.Caught(func() error { return read(id) })
 			if errors.Is(err, errAskAgain) {
 				slog.Error(name+": to be asked again", "document", id, "error", err)
 				time.Sleep(askBackoff)
