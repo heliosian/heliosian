@@ -1,4 +1,4 @@
-import {charity, charityName, longDate, mediumDate, emailLink, newsletterText} from '../state.js';
+import {charity, charityName, longDate, mediumDate, emailLink, fallbackLabel, newsletterText} from '../state.js';
 import {el, link, svg, thumb, button, iconButton, copyText} from '/elements.js';
 import {setTitle} from '/shell.js';
 import {openAssign, markContacted, markUsed, useDefault, reuseLast, openDonation, openBirthday, openParticipation} from '../edit.js';
@@ -120,7 +120,7 @@ function steps(sv) {
     [mail, outlined(sv.contactedOn ? 'Mark Not Done' : 'Mark Done', 'circlecheck', () => markContacted(sv, !sv.contactedOn))], stepStatus(sv, 3)));
   const donationActions = sv.donation
     ? [outlined('Edit', 'edit', () => openDonation(sv))]
-    : [outlined('Record Donation', 'gift', () => openDonation(sv)), outlined('Use Default', 'vault', () => useDefault(sv))];
+    : [outlined('Record Donation', 'gift', () => openDonation(sv)), outlined(fallbackLabel(sv), 'vault', () => useDefault(sv))];
   inner.append(step(4, 'Record Response', sv.donation ? `Selected ${charityName(sv.donation.charity)} on ${mediumDate(sv.donation.recordedOn)}` : 'No donation selected', donationActions, stepStatus(sv, 4)));
   if (sv.level === 'No Newsletter') {
     inner.append(step(5, 'Newsletter', 'Not in the newsletter, by request', [], stepStatus(sv, 5)));
@@ -139,12 +139,12 @@ function askBand(sv) {
   band.append(el('div', 'ask-icon', '🎁'));
   const body = el('div', 'row-body');
   body.append(el('div', 'row-title', 'Select Donation'));
-  const whose = sv.lastDonation && sv.lastDonation.charity === sv.fallback.charity ? "last year’s donation" : 'the default';
+  const whose = sv.fallback.repeats ? 'last year’s donation' : 'the default';
   body.append(el('div', 'row-text', `If no donation is specified, we will use ${charityName(sv.fallback.charity)}, ${whose}.`));
   band.append(body);
   const actions = el('div', 'row-actions');
   actions.append(filled('Record Donation', null, () => openDonation(sv)));
-  actions.append(outlined('Use Default Donation', null, () => useDefault(sv)));
+  actions.append(outlined(`${fallbackLabel(sv)} Donation`, null, () => useDefault(sv)));
   band.append(actions);
   return band;
 }
@@ -195,7 +195,7 @@ function donationBand(sv) {
   const cols = el('div', 'year-cards');
   cols.append(donationColumn('This Year', 'mint', sv, sv.donation, sv.donation ? [outlined('Edit Donation', 'edit', () => openDonation(sv))] : []));
   if (sv.lastDonation) {
-    const reuse = outlined('Re-Use Donation', 'sync', () => reuseLast(sv));
+    const reuse = outlined('Use Last Year’s Donation', 'sync', () => reuseLast(sv));
     reuse.disabled = Boolean(sv.donation && sv.donation.charity === sv.lastDonation.charity);
     cols.append(donationColumn('Last Year', 'sky', sv, sv.lastDonation, [reuse]));
   } else {

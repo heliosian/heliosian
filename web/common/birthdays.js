@@ -127,13 +127,15 @@ export async function birthdayWork() {
     const record = records.get(`${b.person}|${b.year}`) || null;
     const last = records.get(`${b.person}|${current - 1}`) || null;
     const lastCharity = last && last.charity && charities[last.charity];
-    const fallback = lastCharity && lastCharity.allowed === 'Yes' ? last.charity : settings['Default Charity'];
+    const repeats = Boolean(lastCharity && lastCharity.allowed === 'Yes');
+    const fallback = repeats ? last.charity : settings['Default Charity'];
     const sv = {
       person: b.person, name: p.name_show, photo: photo[b.person] || '', path: staffPathOf(p), level: levels[p.birthday_participation] || '',
       birthdayThisYear: b.day, newsletterDate: issueOf(b.newsletter), requestBy: b.ask_by, dueBy: b.due_by,
       assignedToId: record ? record.assigned_to || '' : '',
       assignee: record && record.assigned_to && people[record.assigned_to] ? people[record.assigned_to].name_show : '',
       donation: Boolean(record && record.charity),
+      repeats,
       charity: (charities[record && record.charity ? record.charity : fallback] || {}).name || '',
     };
     sv.stage = stageOf(sv, record, today);

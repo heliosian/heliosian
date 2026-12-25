@@ -426,8 +426,13 @@ func (bm *BirthdayMailer) reminder(m *Model, b staffBirthday, step birthdayStep,
 		p("Once it is sent, mark the outreach done on their page so the team can see it.")
 		button("Mark outreach done", link)
 	case "donation":
-		p(fmt.Sprintf("The %s newsletter is two days out and %s's charity is not recorded yet.", mediumDay(m.issueDay(b.row["newsletter"])), name))
-		p("If they answered, record what they chose on their page. There is no need to ask again - whether to reply is their choice, and if they do not, the donation goes to " + m.charityName(m.Setting(birthdayApp, "Default Charity")) + ".")
+		charity, _, repeats := m.fallbackCharity(b)
+		whose := "the default charity"
+		if repeats {
+			whose = "last year's charity"
+		}
+		p(fmt.Sprintf("The %s newsletter is coming up and %s's charity is not recorded yet.", mediumDay(m.issueDay(b.row["newsletter"])), name))
+		p(fmt.Sprintf("If they answered, record what they chose on their page. There is no need to ask again - whether to reply is their choice, and if they do not, the donation goes to %s, %s.", m.charityName(charity), whose))
 		button("Record their charity", link)
 	}
 	thread := m.birthdayThread(b)
@@ -513,13 +518,13 @@ func (m *Model) weekIssue(now time.Time) string {
 	return ""
 }
 
-func (m *Model) fallbackCharity(b staffBirthday) (string, string) {
+func (m *Model) fallbackCharity(b staffBirthday) (charity, note string, repeats bool) {
 	if last := m.lastYearOf(b); last != nil {
 		if c, ok := m.Table("CHARITY").Get(last["charity"]); ok && c["allowed"] == "Yes" {
-			return last["charity"], last["note"]
+			return last["charity"], last["note"], true
 		}
 	}
-	return m.Setting(birthdayApp, "Default Charity"), ""
+	return m.Setting(birthdayApp, "Default Charity"), "", false
 }
 
 type publishedBirthday struct {
@@ -546,7 +551,7 @@ func (bm *BirthdayMailer) weekly(ctx context.Context, now time.Time) {
 			charity, note, selected, contacted = b.record["charity"], b.record["note"], b.record["recorded"], b.record["contacted"]
 		}
 		if charity == "" {
-			charity, note = m.fallbackCharity(b)
+			charity, note, _ = m.fallbackCharity(b)
 			copied.fallback = map[string]any{"charity": charity, "note": note, "recorded": at}
 		}
 		c, _ := m.Table("CHARITY").Get(charity)

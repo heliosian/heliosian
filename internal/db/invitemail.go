@@ -1032,6 +1032,9 @@ func (iv *Invitations) tellAdmins(ctx context.Context, m *Model, g store.Row, by
 	l.Heading = g["name"]
 	l.Intro = fmt.Sprintf("%s added %s to the calendar.", m.nameOf(by), g["name"])
 	l.Button = "See the event"
+	if g["listed"] != "Yes" {
+		l.Intro = fmt.Sprintf("%s added %s for the people they share it with. It isn't on the calendar for everyone.", m.nameOf(by), g["name"])
+	}
 	if g["status"] == "pending" {
 		subject = "Event to approve: " + g["name"]
 		l.Intro = fmt.Sprintf("%s shared %s, and it waits for an admin's approval before it goes on the calendar.", m.nameOf(by), g["name"])

@@ -99,7 +99,7 @@ export async function loadModel() {
       contactedBy: record && record.contacted_by ? nameOf(record.contacted_by) : '',
       donation: donationOf(record),
       lastDonation: donationOf(last),
-      fallback: lastAllowed ? {charity: last.charity, note: last.note || ''} : {charity: defaultCharity, note: ''},
+      fallback: lastAllowed ? {charity: last.charity, note: last.note || '', repeats: true} : {charity: defaultCharity, note: '', repeats: false},
       path: staffPathOf(p),
       me: {mine: Boolean(record && viewer && record.assigned_to === viewer.id)},
     };
@@ -275,6 +275,10 @@ export function team() {
   }
   const others = [...seen].slice(1).sort((x, y) => x[1].localeCompare(y[1]));
   return [{id: me().id, name: 'Me'}, ...others.map(([id, name]) => ({id, name}))];
+}
+
+export function fallbackLabel(sv) {
+  return sv.fallback.repeats ? 'Use Last Year’s' : 'Use Default';
 }
 
 export function matches(sv, query) {

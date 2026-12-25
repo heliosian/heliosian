@@ -1,4 +1,4 @@
-import {longDate, mediumDate, isUnassigned, staffPath, charityPath, stageClass, stageName, emailLink, urgency, urgencyWords} from './state.js';
+import {longDate, mediumDate, isUnassigned, staffPath, charityPath, stageClass, stageName, emailLink, fallbackLabel, urgency, urgencyWords} from './state.js';
 import {menu} from './dom.js';
 import {el, link, svg, thumb, button} from '/elements.js';
 import {assignToMe, markContacted, openDonation, useDefault, markUsed} from './edit.js';
@@ -47,7 +47,7 @@ export function staffRow(sv, options) {
     }
     if (sv.stage === 'Awaiting Response') {
       actions.append(button('Record Donation', 'gift', 'button button-small', () => openDonation(sv)));
-      actions.append(button('Use Default', 'vault', 'button button-secondary button-small', () => useDefault(sv)));
+      actions.append(button(fallbackLabel(sv), 'vault', 'button button-secondary button-small', () => useDefault(sv)));
     }
     if (sv.stage === 'Awaiting Newsletter') {
       actions.append(button('Mark Used', 'circlecheck', 'button button-secondary button-small', () => markUsed(sv, true)));

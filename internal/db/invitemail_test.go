@@ -81,6 +81,23 @@ func TestInvitationWording(t *testing.T) {
 	}
 }
 
+func TestAdminsAreToldWhetherANewEventIsOnTheCalendar(t *testing.T) {
+	for want, cells := range map[string]map[string]any{
+		"added Movie Night to the calendar.": {"listed": true},
+		"added Movie Night for the people they share it with. It isn't on the calendar for everyone.": {"listed": false},
+		"shared Movie Night, and it waits for an admin's approval before it goes on the calendar.":    {"listed": true, "status": "pending"},
+	} {
+		iv, _, recorder, group := queuedInvitations(t, parent)
+		apply(t, iv.s, []Edit{{Set: "app00000000006", Cells: map[string]any{"admins": "grp00000000001"}}, {Set: group, Cells: cells}})
+		m := iv.s.Model()
+		g, _ := m.Table("GROUP").Get(group)
+		iv.tellAdmins(context.Background(), m, g, parent)
+		if sent := recorder.Wait(t, 1); !strings.Contains(sent[0].Text, want) {
+			t.Errorf("with %v the admins read %q, want %q", cells, sent[0].Text, want)
+		}
+	}
+}
+
 func TestThemedInvitationsLinkToGather(t *testing.T) {
 	iv, _, _, group := queuedInvitations(t, parent)
 	m := iv.s.Model()

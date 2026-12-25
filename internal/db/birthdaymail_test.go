@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"heliosian/internal/mail"
 	"heliosian/internal/testkit/mailtest"
 )
 
@@ -110,6 +111,29 @@ func TestAnAssigneeIsRemindedOnTheDayEachStepFallsDue(t *testing.T) {
 	bm.pass(context.Background(), at(t, "2026-10-21 22:00"))
 	if n := len(sender.Messages()); n != 6 {
 		t.Errorf("a pass at night sent %d messages in all, want 6", n)
+	}
+}
+
+func TestTheDonationReminderNamesTheCharityTheWeeklyCopyWouldUse(t *testing.T) {
+	for _, c := range []struct{ last, allowed, want string }{
+		{"", "", "goes to Second Harvest, the default charity."},
+		{"chr00000000003", "Yes", "goes to Birthfund, last year's charity."},
+		{"chr00000000001", "No", "goes to Second Harvest, the default charity."},
+	} {
+		s, bm, sender, _ := birthdayMailer(t)
+		if c.last != "" {
+			hollis, _ := s.Model().Table("BIRTHDAY_YEAR").Get("bdy00000000005")
+			apply(t, s, []Edit{
+				{Insert: "BIRTHDAY_YEAR", Row: map[string]any{"person": hollis["person"], "year": "2025", "charity": c.last}},
+				{Set: c.last, Cells: map[string]any{"allowed": c.allowed == "Yes"}},
+			})
+		}
+		bm.pass(context.Background(), at(t, "2026-10-21 08:00"))
+		if !slices.ContainsFunc(sender.Messages(), func(m mail.Message) bool {
+			return strings.HasPrefix(m.Subject, "Re: Ask Hollis Grant") && strings.Contains(m.Text, c.want)
+		}) {
+			t.Errorf("with last year's charity %q, allowed %q, no reminder says %q: %v", c.last, c.allowed, c.want, sender.Messages())
+		}
 	}
 }
 

@@ -368,7 +368,7 @@ function shortDay(date) {
 }
 
 function birthdayRow(item, i, all) {
-  const charity = (item.chosen ? '' : 'Default: ') + item.charity;
+  const charity = (item.chosen ? '' : item.repeats ? 'Last year’s: ' : 'Default: ') + item.charity;
   const line = all ? ['Birthday ' + shortDay(item.birthday), item.assignee || 'Unassigned', charity] : [stepWords[item.next.step] + ' ' + shortDay(item.next.day), charity];
   const pills = el('span', 'wg-stage-pills');
   pills.append(el('span', 'wg-stage stage-' + item.stage.toLowerCase().replace(/[^a-z]+/g, '-'), stageNames[item.stage] || item.stage));

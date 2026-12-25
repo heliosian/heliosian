@@ -433,7 +433,7 @@ export function openSettings() {
   dueBy.min = 0;
   dueBy.max = 60;
   openModal('Settings', [
-    field('Default charity', defaultCharity, 'Where a donation goes when nobody answers'),
+    field('Default charity', defaultCharity, 'Where a donation goes when nobody answers and there’s no charity from last year to repeat'),
     field('Year start', yearStart, 'Month and day the birthday year turns over, like 08-14'),
     field('Ask-by lead', lead, 'Days before the newsletter to ask'),
     field('Charity due by', dueBy, 'Days before the newsletter that the charity must be in; after that the birthday is late'),

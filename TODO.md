@@ -13,6 +13,10 @@ Last verified: bff8f634
   Source: [Darken HCA-Team's no-picture tiles in dark mode](byre-app://task/tsk4vV4D4g8Wig?server=https://byre-biggie-davis.tailcecab.ts.net)
 
 # Helios Staff Birthdays
+- Show Select Donation's button names on a phone in Staff Birthdays
+  On a staff member's page at phone width, the two buttons beside Select Donation (Record Donation, and Use Last Year's Donation or Use Default Donation) are blank dots. Seen on the sample data on Hollis Grant's page at 390 pixels wide.
+  `web/common/rows.css` hides the words of buttons in `.row-actions` on phones, leaving their icons, and these two have no icon (`askBand` in `web/birthday/pages/staff.js`). Either keep their words there, or give them icons.
+  Source: [Audit of a728995: Consistency Audit](byre-app://task/tsk20ek2hsfqVS?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios When
 - Stop Edit Event discarding classroom and category changes on school events
