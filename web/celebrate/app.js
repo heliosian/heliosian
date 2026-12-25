@@ -1,6 +1,7 @@
 import {loadModel, partiesPath, canHost, celebrationByCode, celebrationPageOf, celebrationPagePath, pageOwner, familyMember, partyAt, fetchParty, me, state, shownInvitation, shownLook, celebrationAt, gradebands} from './state.js';
 import {setGuestHost} from '/guesthost.js';
-import {dayWords, hourWords} from '/invitation.js';
+import {dayWords} from '/invitation.js';
+import {hourWords} from '/datecard.js';
 import {themed, sidebarIn} from '/themes.js';
 import {initChrome} from './chrome.js';
 import {showPage, clearSearch, setTitle} from '/shell.js';

@@ -20,29 +20,6 @@ import {openSignUp, openActivity, saveActivityFields, openPerson, openImageSearc
 const phone = window.matchMedia('(max-width: 900px)');
 phone.addEventListener('change', render);
 
-const weekdayFormat = new Intl.DateTimeFormat('en-US', {weekday: 'short'});
-const fullDate = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
-const clock = new Intl.DateTimeFormat('en-US', {hour: 'numeric', minute: '2-digit'});
-
-function spansDays(node) {
-  const start = parseWhen(node.start);
-  const end = parseWhen(node.end);
-  return Boolean(start && end && end.date.toDateString() !== start.date.toDateString());
-}
-
-function timeRange(node) {
-  const start = parseWhen(node.start);
-  if (!start || !start.hasTime) {
-    return '';
-  }
-  const end = parseWhen(node.end);
-  if (spansDays(node)) {
-    const at = w => `${weekdayFormat.format(w.date)} ${clock.format(w.date)}`;
-    return end.hasTime ? `${at(start)} – ${at(end)}` : at(start);
-  }
-  return end && end.hasTime ? `${clock.format(start.date)} – ${clock.format(end.date)}` : clock.format(start.date);
-}
-
 function heroStamp(act) {
   const start = parseWhen(act.start);
   if (act.timing || !start) {
@@ -53,7 +30,7 @@ function heroStamp(act) {
 }
 
 function factsCard(node) {
-  const rows = [whenRow(node), chairsRow(node)].filter(Boolean);
+  const rows = [timingRow(node), chairsRow(node)].filter(Boolean);
   if (!rows.length) {
     return null;
   }
@@ -62,30 +39,11 @@ function factsCard(node) {
   return card;
 }
 
-function whenLines(node, start) {
-  const when = [];
-  if (node.timing) {
-    when.push(node.timing);
-  } else if (start) {
-    when.push(spansDays(node) ? `${fullDate.format(start.date)} – ${fullDate.format(parseWhen(node.end).date)}` : fullDate.format(start.date));
-    const hours = timeRange(node);
-    if (hours) {
-      when.push(hours);
-    }
-  }
-  if (when.length && node.whenFrom) {
-    when.push(`Same as ${node.whenFrom.title}`);
-  }
-  return when;
-}
-
-function whenRow(node) {
-  const start = parseWhen(node.start);
-  const when = whenLines(node, start);
-  if (!(when.length && !start)) {
+function timingRow(node) {
+  if (!node.timing || parseWhen(node.start)) {
     return null;
   }
-  return sideRow('calendar', 'Date & Time', ...when);
+  return sideRow('calendar', 'Date & Time', node.timing, ...(node.whenFrom ? [`Same as ${node.whenFrom.title}`] : []));
 }
 
 function chairsRow(node) {

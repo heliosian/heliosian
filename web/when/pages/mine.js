@@ -1,7 +1,8 @@
-import {myEvents, eventImage, eventDates, timeLine, answerOf} from '../state.js';
+import {myEvents, eventImage, eventDates} from '../state.js';
 import {parseDate} from '/days.js';
 import {el, link, svg, lazyImage} from '/elements.js';
 import {setTitle} from '/shell.js';
+import {timeLine} from '/calendar.js';
 
 export function minePage(which) {
   const mine = myEvents();
@@ -65,7 +66,7 @@ function eventCard(e, key) {
   title.textContent = e.title;
   body.append(title);
   const when = el('div', 'mine-card-line');
-  when.append(svg('clock'), el('span', '', e.allDay ? 'All day' : timeLine(e, eventDates(e)[0])));
+  when.append(svg('clock'), el('span', '', timeLine(e, eventDates(e)[0])));
   body.append(when);
   if (e.where) {
     const where = el('div', 'mine-card-line');
@@ -81,7 +82,7 @@ function eventCard(e, key) {
   } else if (key === 'hosting') {
     foot.append(link(e.path, 'button button-small', 'Manage'), el('span', 'mine-card-note', 'You host this'));
   } else {
-    foot.append(link(e.path, 'button button-secondary button-small', 'Details'), el('span', 'mine-card-note is-going', answerOf(e) === 'yes' ? '✓ You’re going' : ''));
+    foot.append(link(e.path, 'button button-secondary button-small', 'Details'), el('span', 'mine-card-note is-going', e.answer === 'yes' ? '✓ You’re going' : ''));
   }
   card.append(foot);
   slot.append(card);

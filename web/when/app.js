@@ -1,5 +1,6 @@
-import {loadModel, event, fetchEvent, today, state, eventDates, feedAt, openFeed, me, isParty, gradebands, dayLabel, weekdayLong, timeLine} from './state.js';
+import {loadModel, event, fetchEvent, today, state, eventDates, feedAt, openFeed, me, isParty, gradebands, dayLabel, weekdayLong} from './state.js';
 import {parseDate} from '/days.js';
+import {timeLine} from '/calendar.js';
 import {setGuestHost} from '/guesthost.js';
 import {uploadImage} from './imagecontrol.js';
 

@@ -1,5 +1,5 @@
 import {queries, rowsOf, by} from '/rail.js';
-import {addDays, eventPassed, schoolInstant, utcStamp} from '/days.js';
+import {addDays, clock, eventPassed, parseDate, schoolInstant, utcStamp} from '/days.js';
 import {andList} from '/andlist.js';
 import {keyBetween} from '/order.js';
 import {waitingQuery} from '/waiting.js';
@@ -92,6 +92,53 @@ export function mineWords({source, mine, mineWho}) {
     return names ? names + ' has a ticket' : 'You have a ticket';
   }
   return names ? names + ' signed up' : 'Signed up';
+}
+
+const dayFormat = new Intl.DateTimeFormat('en-US', {weekday: 'short', month: 'short', day: 'numeric'});
+
+export function spansDays(e) {
+  return e.end.slice(0, 10) !== e.start.slice(0, 10);
+}
+
+export function timeRange(from, to) {
+  const a = clock(from);
+  const b = clock(to);
+  if (a.slice(-2) === b.slice(-2)) {
+    return `${a.slice(0, -3)}–${b}`;
+  }
+  return `${a}–${b}`;
+}
+
+export function startTime(e, date) {
+  if (e.allDay) {
+    return 'All day';
+  }
+  if (spansDays(e) && date !== e.start.slice(0, 10)) {
+    return timeLine(e, date);
+  }
+  return clock(e.start.slice(11));
+}
+
+export function timeLine(e, date) {
+  if (e.allDay) {
+    return 'All day';
+  }
+  const from = e.start.slice(11);
+  const to = e.end.slice(11);
+  if (!spansDays(e)) {
+    return to && to !== from ? timeRange(from, to) : clock(from);
+  }
+  if (date === e.start.slice(0, 10)) {
+    return `From ${clock(from)}`;
+  }
+  if (date === e.end.slice(0, 10) && to) {
+    return `Until ${clock(to)}`;
+  }
+  if (date) {
+    return 'All day';
+  }
+  const at = (moment, time) => dayFormat.format(parseDate(moment)) + (time ? ' ' + clock(time) : '');
+  return `${at(e.start, from)} – ${at(e.end, to)}`;
 }
 
 function dayWins(next, held, roles) {
@@ -192,7 +239,8 @@ export function buildCalendar(a) {
     const hidden = joined(g.hidden_for);
     const passed = g.kind === 'event' && eventPassed(g.start, g.end);
     const answer = passed && hidden ? 'hidden' : joined(g.rsvp_yes) ? 'yes' : joined(g.rsvp_maybe) ? 'maybe' : joined(g.rsvp_no) ? 'no' : hidden ? 'hidden' : '';
-    const holders = [...new Set([g.id, ...(g.kind === 'activity' ? below(g.id) : [])].flatMap(id => (mine[id] || []).map(m => m.person)))];
+    const held = g.kind === 'activity' ? [g.id, ...below(g.id)] : g.kind === 'party' ? [g.id] : [];
+    const holders = [...new Set(held.flatMap(id => (mine[id] || []).map(m => m.person)))];
     const waiting = [...new Set((mine[g.waitlist] || []).map(m => m.person))];
     const going = [...new Set((mine[g.rsvp_yes] || []).map(m => m.person))];
     const taken = (places[g.id] || []).length;
@@ -210,12 +258,12 @@ export function buildCalendar(a) {
       mine: holders.length ? 'going' : waiting.length ? 'waitlisted' : '', mineWho: (holders.length ? holders : waiting).map(nameOf),
       hasWaitlistRequest: myWaitlists.has(g.waitlist),
       going: going.length ? andList(going.map(nameOf)) + (going.length > 1 || going[0] === me.id ? ' are going' : ' is going') : '',
-      me: {answer}, waiting: waitsForReply.has(g.id), addedBy: g.added_by || '', added: g.added || '',
+      answer, waiting: waitsForReply.has(g.id), addedBy: g.added_by || '', added: g.added || '',
       passed, maybe: g.maybe === 'Yes', audience: g.audience || '',
       audienceRules: (audiences[g.audience] || []).map(r => r.id), photo: photos[g.id] ? photos[g.id][0].id : '', category: top,
       can: {edit: hosted.has(g.id) || admin, correct: admin, move: superAdmin || !sources[g.id], image: hosted.has(g.id) || admin, approve: admin && g.status === 'pending', decline: admin && g.status === 'pending'},
     };
-    if (e.mine || answer === 'yes') {
+    if (holders.length || going.length) {
       e.tags.push('going');
     }
     if (e.mine === 'waitlisted') {

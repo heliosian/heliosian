@@ -1,4 +1,4 @@
-import {state, eventsOn, today, longDayLabel, weekStart, specials, plan, scheduleOn, isSchoolDay, dayTypeMatches, selectedClassrooms, groupWords, eventTint, timeLine, startTime, isMatch, isHidden, isGray, myEvents, linkedApp} from '../state.js';
+import {state, eventsOn, today, longDayLabel, weekStart, specials, plan, scheduleOn, isSchoolDay, dayTypeMatches, selectedClassrooms, groupWords, eventTint, isMatch, isHidden, isGray, myEvents} from '../state.js';
 import {addDays, parseDate, lastOfMonth, monthLabel, monthOf, shiftMonth, clock} from '/days.js';
 import {dayTypeClass} from '/daytype.js';
 import {feedMark} from '../dom.js';
@@ -14,7 +14,8 @@ import {attachPeek, attachRowPeek, hidePeek} from '../peek.js';
 import {addFeed, refilterFeed, keepFeed} from '../writes.js';
 import {dayColumn, openAddEvent} from '../day.js';
 import {emptyNote} from '../events.js';
-import {answerOf, selectedTags, classroomNames, tagIds, defaultFeedName, showsFeed, allCalendars, feedAt, activeFeed, openFeed, defaultFeed, feedURL, webcalURL, loadModel} from '../state.js';
+import {selectedTags, classroomNames, tagIds, defaultFeedName, showsFeed, allCalendars, feedAt, activeFeed, openFeed, defaultFeed, feedURL, webcalURL, loadModel} from '../state.js';
+import {timeLine, startTime} from '/calendar.js';
 
 let lastDate = '';
 
@@ -30,8 +31,7 @@ function upcomingRow(date, e, group) {
     return dayRow(dayTypeClass(group.name), {title, chips: [], time: ''}, () => title.click());
   }
   const states = [[isMatch(e), 'is-match'], [e.pending, 'is-pending'], [e.sharing !== 'Public', 'is-invite']];
-  const card = {...e, answer: answerOf(e), linkApp: linkedApp(e)};
-  const row = eventRow(card, {time: e.allDay ? 'All day' : startTime(e, date), className: states.filter(([on]) => on).map(([, name]) => name).join(' ')});
+  const row = eventRow(e, {time: startTime(e, date), className: states.filter(([on]) => on).map(([, name]) => name).join(' ')});
   row.style.setProperty('--ink-tint', eventTint(e));
   row.dataset.row = `${date} ${e.id}`;
   attachRowPeek(row, date, e);

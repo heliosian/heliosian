@@ -294,8 +294,8 @@ func (iv *Invitations) visitorAnswer(ctx context.Context, key, address string, a
 		if (g["rsvp_style"] == "party") != (ask.seats != nil) {
 			return access.Invalid("use the RSVP on the invitation")
 		}
-		if ask.Answer != "yes" && ask.Answer != "no" && !(ask.Answer == "maybe" && g["maybe"] == "Yes") {
-			return access.Invalid("answer yes or no, not %q", ask.Answer)
+		if answerColumn(g, ask.Answer) == "" {
+			return access.Invalid("an answer is yes, no, or maybe when offered, not %q", ask.Answer)
 		}
 		ticketGuests := false
 		for i := range ask.Guests {

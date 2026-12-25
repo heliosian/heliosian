@@ -4,6 +4,7 @@ import {setTitle} from '/shell.js';
 import {notFound, load} from '/router.js';
 import {visitor} from '/api.js';
 import {lookWords} from '/themes.js';
+import {answerChoices} from '/answers.js';
 import {asEvent, guestListWords, guestListShown, loadDetails} from '/invitation.js';
 import {fetchInvites} from '/guestlist.js';
 import {comingCard, paintManageList} from '/invites.js';
@@ -18,7 +19,7 @@ function visitorCounts(inv) {
   const wrap = el('div', 'visitor-counts');
   wrap.append(pageHeadMain(guestListWords(inv), inv.name));
   const list = el('div', 'visitor-count-list');
-  for (const [key, label] of [['yes', words.yes], ...(inv.maybe ? [['maybe', words.maybe]] : []), ['guests', 'Invited']]) {
+  for (const [key, label] of [...answerChoices(words, inv.maybe).filter(([word]) => word !== 'no'), ['guests', 'Invited']]) {
     const item = el('div', 'visitor-count');
     item.append(el('span', 'visitor-count-n', String(counts[key] || 0)), el('span', 'visitor-count-label', label));
     list.append(item);

@@ -1,6 +1,6 @@
 import {state, me, family, whenParts, coChairs, shownVolunteers, descendants, canJoin, mySignUp, signUpOf, rootOf, parentOf, category} from './state.js';
 import {plain} from '/markdown.js';
-import {parseWhen} from '/datecard.js';
+import {parseWhen, hourWords} from '/datecard.js';
 import {el, link, svg, imageThumb, imageWide, button, badge} from '/elements.js';
 import {openSignUp} from './edit.js';
 import {navigate} from '/router.js';
@@ -331,8 +331,7 @@ export function priorityRow(node) {
     when.append(day);
     if (start.hasTime && !spans) {
       const time = el('div', 'prio-when-line');
-      const at = d => d.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
-      time.append(svg('clock'), el('span', '', end && end.hasTime ? `${at(start.date)} \u2013 ${at(end.date)}` : at(start.date)));
+      time.append(svg('clock'), el('span', '', hourWords(node)));
       when.append(time);
     }
   }

@@ -64,22 +64,11 @@ export function feed(key) {
 }
 
 export function tint(event) {
-  return event.linkApp === 'celebrate' ? 'is-celebrate' : event.linkApp === 'team' ? 'is-team' : 'is-school';
-}
-
-export function eventCard(e) {
-  const linked = e.source === 'celebrate' || e.source === 'team';
-  return {
-    id: e.id, title: e.title, path: e.whenHref, start: e.start.slice(0, 10), startAt: e.start, endAt: e.end || e.start, allDay: e.allDay,
-    dates: e.dates, link: linked ? e.link : '', linkApp: linked ? (e.source === 'celebrate' ? 'celebrate' : 'team') : '',
-    call: linked ? e.call || '' : '', mine: linked ? e.mine || '' : '', availability: linked ? e.availability || '' : '',
-    answer: e.me.answer || '', going: e.going || '', waiting: e.waiting, hosted: e.hosted,
-    event: e,
-  };
+  return event.source === 'celebrate' ? 'is-celebrate' : event.source === 'team' ? 'is-team' : 'is-school';
 }
 
 function eventsIn(calendar, from, to) {
-  return state.model.events.filter(e => calendar.matching.has(e.id) && e.dates.some(d => d >= from && d <= to)).map(eventCard);
+  return state.model.events.filter(e => calendar.matching.has(e.id) && e.dates.some(d => d >= from && d <= to)).map(e => ({...e, path: e.whenHref}));
 }
 
 export function readMonth(ym, calendar) {

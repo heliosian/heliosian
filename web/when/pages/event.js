@@ -1,4 +1,4 @@
-import {state, me, sourceWords, eventDates, isParty, eventImage, answerOf, answer} from '../state.js';
+import {state, me, sourceWords, eventDates, isParty, eventImage, answer} from '../state.js';
 import {parseDate, monthLabel, monthOf} from '/days.js';
 import {render as markdown} from '/markdown.js';
 import {el, svg, button, toast, copyText, attempt} from '/elements.js';
@@ -10,13 +10,13 @@ import {setTitle} from '/shell.js';
 import {load, render} from '/router.js';
 import {setPicture, setStatus} from '../writes.js';
 import {openGuestForm} from '/guestpopups.js';
-import {answerIcon} from '/inviteparts.js';
+import {answerChoices, answerLabels, isAnswer, ownAnswers} from '/answers.js';
 import {openEditor} from '../eventeditor.js';
 import {andList} from '/andlist.js';
 import {offSaleWords} from '/calendar.js';
 import {personTile} from '/people.js';
 import {sideCard, sideRow} from '/sidecard.js';
-import {audienceChips, declineWords, partyActionWords} from '../events.js';
+import {audienceChips, declineWords, partyActionWords, ownAnswer} from '../events.js';
 import {missingAnswers} from '/questionfields.js';
 import {notesPanel} from '/hostnotes.js';
 import {fetchInvites, familyBand, familyAnswered, householdQuestions, comingCard, guestListSection, inviteHostCall, inviteFlyer, addFlyerLink, hostsRow, rsvpRow, inviteCall, openGuestSettings} from '/invites.js';
@@ -261,8 +261,8 @@ function rsvpCard(e, slot, guest) {
   const paint = () => {
     band.replaceChildren();
     slot.replaceChildren();
-    const word = answerOf(e);
-    const settled = !isParty(e) && (word === 'yes' || word === 'no' || word === 'maybe');
+    const word = e.answer;
+    const settled = !isParty(e) && isAnswer(word);
     band.hidden = settled;
     slot.hidden = !settled;
     const say = async next => {
@@ -279,7 +279,7 @@ function rsvpCard(e, slot, guest) {
       b.addEventListener('click', () => attempt(b, () => say(next)));
       links.append(b);
     };
-    if (!e.passed && (word === 'yes' || word === 'no' || word === 'maybe')) {
+    if (!e.passed && isAnswer(word)) {
       small('Clear my RSVP', '');
     }
     if (word === 'hidden') {
@@ -293,11 +293,7 @@ function rsvpCard(e, slot, guest) {
       band.append(links);
       return;
     }
-    const answers = () => [
-      button('Yes', answerIcon('yes'), 'button rsvp-yes' + (word === 'yes' ? ' is-on' : ''), () => say(word === 'yes' ? '' : 'yes')),
-      ...(e.maybe ? [button('Maybe', answerIcon('maybe'), 'button rsvp-maybe' + (word === 'maybe' ? ' is-on' : ''), () => say(word === 'maybe' ? '' : 'maybe'))] : []),
-      button('No', answerIcon('no'), 'button rsvp-no' + (word === 'no' ? ' is-on' : ''), () => say(word === 'no' ? '' : 'no')),
-    ];
+    const answers = () => ownAnswers(e, (choice, on) => `button rsvp-${choice}` + (on ? ' is-on' : ''), say);
     if (settled) {
       const lines = [];
       if (changing) {
@@ -312,11 +308,7 @@ function rsvpCard(e, slot, guest) {
         links.replaceChildren(links.firstChild, back);
         lines.push(buttons, links);
       } else {
-        const said = el('div', 'invite-said rsvp-compact-said is-' + word);
-        const mark = el('span', 'invite-said-mark');
-        mark.append(svg(answerIcon(word)));
-        said.append(mark, el('strong', '', word === 'yes' ? 'You\u2019re going' : word === 'maybe' ? 'Maybe' : 'Not going'));
-        lines.push(said);
+        lines.push(ownAnswer(e));
         if (word === 'yes') {
           lines.push(el('div', 'side-line rsvp-compact-note', 'The invite is in your email.'));
         }
@@ -415,9 +407,8 @@ function rsvpsCard(rows, host) {
     card.append(el('div', 'side-line', 'Nobody has answered yet.'));
     return card;
   }
-  const yes = rows.filter(r => r.answer === 'yes');
-  const no = rows.filter(r => r.answer === 'no');
-  for (const [label, people] of [['Yes', yes], ['No', no]]) {
+  for (const [word, label] of answerChoices(answerLabels, true)) {
+    const people = rows.filter(r => r.answer === word);
     if (!people.length) {
       continue;
     }

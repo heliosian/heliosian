@@ -29,7 +29,7 @@ export function timeOfDay(when) {
   return h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
 }
 
-export function timeRange(from, to) {
+function timeRange(from, to) {
   const a = clockFormat.format(from);
   const b = clockFormat.format(to);
   const half = t => t.slice(-2);
@@ -41,6 +41,22 @@ export function timeRange(from, to) {
 
 export function sameDay(a, b) {
   return a.toDateString() === b.toDateString();
+}
+
+export function hourWords({start, end, allDay = false}) {
+  const from = parseWhen(start);
+  if (!from || !from.hasTime || allDay) {
+    return '';
+  }
+  const to = parseWhen(end);
+  if (to && to.date > from.date && !sameDay(from.date, to.date)) {
+    const at = d => `${weekdayFormat.format(d)} ${clockFormat.format(d)}`;
+    return to.hasTime ? `${at(from.date)} – ${at(to.date)}` : at(from.date);
+  }
+  if (!to || !to.hasTime || to.date <= from.date) {
+    return clockFormat.format(from.date);
+  }
+  return timeRange(from.date, to.date);
 }
 
 export function googleCalendarLink({title, start, end, allDay = false, location = '', details = ''}) {

@@ -329,8 +329,8 @@ html[data-theme="quan"] .sidebar { background-image: url('/brand/sidebar-camp.we
 
 .rail-event-hours { font-size: 12px; opacity: 0.75; }
 
-/* Under each of the day's events, its answer: small Yes and No (a party's
-   Add to My Calendar or Add Ticket) on the rail's dark ground, the one given
+/* Under each of the day's events, its answer: small Yes, Maybe and No (a
+   party's Add to My Calendar or Add Ticket) on the rail's dark ground, the one given
    filled white. */
 .rail-item { display: flex; flex-direction: column; }
 
@@ -338,7 +338,7 @@ html[data-theme="quan"] .sidebar { background-image: url('/brand/sidebar-camp.we
 
 .rail-rsvp .event-rsvp, .rail-rsvp .button { flex: 0 0 auto; }
 
-.rail-rsvp .button { height: 28px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
+.rail-rsvp .button { height: 28px; padding: 0 9px; gap: 4px; font-size: 12px; border-radius: 8px; }
 
 .rail-rsvp .button svg { width: 14px; height: 14px; }
 
@@ -923,7 +923,7 @@ main {
 
 /* Upcoming Events - the portal's next few, as cards with a date stamp. */
 
-/* Yes and No share one slot, the one given filled. */
+/* The answers share one slot, the one given filled. */
 .event-rsvp { flex: 1 1 0; min-width: 0; display: flex; gap: 6px; }
 
 /* What the viewer said, once they have: a quiet line in the buttons' place. */

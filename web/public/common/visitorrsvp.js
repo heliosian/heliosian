@@ -1,5 +1,6 @@
 import {el, svg} from '/elements.js';
 import {lookWords} from '/themes.js';
+import {answerChoices} from '/answers.js';
 import {replyKey, personBlock, familyBlock, missingNote} from '/questionfields.js';
 import {amountOk, money} from '/addons.js';
 import {visitorTickets, unpaidNotice} from '/visitortickets.js';
@@ -24,7 +25,7 @@ export function visitorRsvp(view, base, look) {
   const panel = el('section', 'visitor-rsvp');
   const state = {name: '', email: '', answer: '', ticket: null, guests: [], replies: {}, sent: false, bought: 0, notes: [], pay: '', error: ''};
   const words = lookWords(look);
-  const answers = [['yes', words.yes], ...(view.maybe ? [['maybe', words.maybe]] : []), ['no', words.no]];
+  const answers = answerChoices(words, view.maybe);
   const asksKids = view.questions.some(q => q.asked === 'kids' || q.asked === 'adults');
   const tickets = visitorTickets(view);
   state.ticket = tickets.fresh(false);

@@ -1,5 +1,6 @@
 import {state, isAdmin, feed, readUpcoming, readToDos, holdsApps, inGrid, widgetGrid, categoryOf, fraction, tint} from './state.js';
 import {clock, parseDate} from '/days.js';
+import {startTime} from '/calendar.js';
 import {appOrigin} from '/origins.js';
 import {searchInput} from '/shell.js';
 import {el, svg, lazyImage, thumbnailOf, attempt} from '/elements.js';
@@ -10,16 +11,8 @@ import {categoryMarkOf} from './dom.js';
 import {dayBar, dayChip, dayRow, eventRow, standing} from '/dayrows.js';
 import {rsvpPanel} from '/rsvps.js';
 
-function startTime(event, date) {
-  const [day, time] = event.startAt.split(' ');
-  if (!time || day !== date) {
-    return 'All day';
-  }
-  return clock(time);
-}
-
 function sortKey(event, date) {
-  const [day, time] = event.startAt.split(' ');
+  const [day, time] = event.start.split(' ');
   return !time || day !== date ? '' : time;
 }
 
@@ -313,7 +306,7 @@ function partyRow(p) {
   const day = parseDate(p.start).toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'});
   return pictureRow({
     href: p.link, image: p.image ? appOrigin(p.imageApp) + p.image : '',
-    title: p.title, line: day + ' · ' + startTime(p, p.start), pill: partyPill(p),
+    title: p.title, line: day + ' · ' + startTime(p, p.start.slice(0, 10)), pill: partyPill(p),
   });
 }
 

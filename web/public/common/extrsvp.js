@@ -1,5 +1,6 @@
 import {el, svg} from '/elements.js';
 import {replyKey, replyRows} from '/questionfields.js';
+import {answerChoices} from '/answers.js';
 
 export const loadFailed = 'Something went wrong loading it. Try again in a moment.';
 
@@ -54,7 +55,7 @@ function answerRow(view, words, p, status, send, load) {
   const row = el('div', 'reply-row');
   row.append(el('span', 'reply-name', own ? `${p.name} (you)` : p.name));
   const choices = el('div', 'reply-choices');
-  for (const [word, label] of [['yes', words.yes], ...(view.maybe ? [['maybe', words.maybe]] : []), ['no', words.no]]) {
+  for (const [word, label] of answerChoices(words, view.maybe)) {
     const on = p.answer === word;
     const b = el('button', `reply-choice is-${word}` + (on ? ' is-on' : ''));
     b.type = 'button';

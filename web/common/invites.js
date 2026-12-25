@@ -6,7 +6,7 @@ import {popup} from '/modal.js';
 import {checkbox, field, select, segmented, slugOnly} from '/form.js';
 import {createPersonPicker} from '/picker.js';
 import {known, firstName} from '/directory.js';
-import {answerChoices, answerLabel, answerIcon, ticketWords, stamp, pickerPeople, answerWords, sendingWords, copiesParents} from '/inviteparts.js';
+import {answerLabel, ticketWords, stamp, pickerPeople, answerWords, sendingWords, copiesParents} from '/inviteparts.js';
 import {openGuestForm, openGuestCard, openPending, sendInvites, openCancel} from '/guestpopups.js';
 import {listFilters, openTable, openMessage} from '/guesttable.js';
 import {openPicker, guestAdders} from '/addpeople.js';
@@ -25,6 +25,7 @@ import {tabbedFields} from '/tabs.js';
 import {writeGuestWords} from '/aiwrite.js';
 import * as guests from '/guestlist.js';
 import {answer, noteOpened} from '/batch.js';
+import {answerChoices, answerIcon} from '/answers.js';
 import {loadQuestions} from '/rsvpquestions.js';
 import {personBlock, familyBlock, missingNote} from '/questionfields.js';
 
@@ -69,7 +70,7 @@ function hideButton(e, refresh) {
 
 function bigChoices(e, r, refresh) {
   const wrap = el('div', 'rsvp-choices');
-  for (const [word, label] of answerChoices(r, e)) {
+  for (const [word, label] of answerChoices(answerWords(e), r.maybe)) {
     const b = el('button', 'rsvp-choice is-' + word + (r.answer === word ? ' is-on' : ''));
     b.type = 'button';
     b.disabled = !r.mine;
@@ -90,7 +91,7 @@ function answerItems(e, r, refresh, clear) {
     await answer(e.id, r.key, next);
     refresh();
   };
-  const items = answerChoices(r, e).map(([word, words]) => ({icon: answerIcon(word), words, word, run: run(word)}));
+  const items = answerChoices(answerWords(e), r.maybe).map(([word, words]) => ({icon: answerIcon(word), words, word, run: run(word)}));
   if (clear) {
     items.push({icon: answerIcon(''), words: clear, word: 'none', run: run('')});
   }

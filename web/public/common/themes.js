@@ -1,3 +1,5 @@
+import {answerLabels} from '/answers.js';
+
 let all = [];
 
 const roles = ['kicker', 'title', 'day', 'hours', 'place', 'message', 'hosts'];
@@ -124,7 +126,7 @@ export function lookFrom({theme = '', envelope = '', seal = '', liner = '', desi
 }
 
 export const standardWords = {
-  coming: 'Who’s coming', yes: 'Yes', maybe: 'Maybe', no: 'No', none: 'No response', support: 'Additional Support', supportNote: 'Help enhance the event experience.',
+  coming: 'Who’s coming', ...answerLabels, none: 'No response', support: 'Additional Support', supportNote: 'Help enhance the event experience.',
   sealHint: 'Tap the seal to open', hostedBy: 'Hosted by', cancelled: 'This event has been cancelled', rsvpAsk: 'Will you be there?', rsvpTitle: 'Your RSVP', rsvpSent: 'RSVP sent', rsvpSentNote: 'Your answers are in. Change them any time.',
 };
 

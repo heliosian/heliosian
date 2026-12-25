@@ -2,6 +2,7 @@ import {el, svg, attempt} from '/elements.js';
 import {listed, relativesOf, emailOf} from '/directory.js';
 import {answer} from '/batch.js';
 import {standardWords} from '/themes.js';
+import {answerChoices, answerIcon} from '/answers.js';
 
 export function copiesParents(rows) {
   const sending = new Set(rows.map(r => r.key));
@@ -21,25 +22,16 @@ export function answerWords(holder) {
   return {...standardWords, ...holder.answerWords};
 }
 
-export function answerChoices(row, e) {
-  const words = answerWords(e);
-  return ['yes', 'maybe', 'no'].filter(word => word !== 'maybe' || row.maybe).map(word => [word, words[word]]);
-}
-
 export function answerLabel(row, view) {
   const words = answerWords(view);
   return row.answer ? words[row.answer] : view.host || row.mine ? words.none : 'Invited';
-}
-
-export function answerIcon(word) {
-  return word === 'yes' ? 'check' : word === 'no' ? 'close' : word === 'maybe' ? 'clock' : 'info';
 }
 
 export function answerButtons(row, e, onChange, {small = true} = {}) {
   const wrap = el('div', 'rsvp-mini' + (small ? ' is-small' : ''));
   const paint = () => {
     wrap.replaceChildren();
-    for (const [word, label] of answerChoices(row, e)) {
+    for (const [word, label] of answerChoices(answerWords(e), row.maybe)) {
       const b = el('button', 'rsvp-mini-choice rsvp-mini-' + word + (row.answer === word ? ' is-on' : ''));
       b.type = 'button';
       b.append(svg(answerIcon(word)), el('span', '', label));

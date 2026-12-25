@@ -1,35 +1,28 @@
 import {state, feed, readMonth, tint} from './state.js';
-import {parseDate, addDays, lastOfMonth, shiftMonth, monthLabel, clock} from '/days.js';
+import {parseDate, addDays, lastOfMonth, shiftMonth, monthLabel} from '/days.js';
+import {timeLine, timeRange} from '/calendar.js';
 import {el, svg} from '/elements.js';
 import {dropdown} from '/dropdown.js';
 import {rsvpButtons, calendarMark, calendarMenu} from './cards.js';
 import {dayTypeClass} from '/daytype.js';
 import {appOrigin} from '/origins.js';
-import {parseWhen, timeRange} from '/datecard.js';
 
 let month = null;
 let selected = '';
 let loaded = null;
-
-function lastDay(event) {
-  return event.endAt.slice(0, 10);
-}
 
 function eventsOn(date) {
   return month.events.filter(e => e.dates.includes(date));
 }
 
 function hours(event, date) {
-  const last = lastDay(event);
-  if (!event.allDay && event.start === last) {
-    const from = parseWhen(event.startAt).date;
-    const to = parseWhen(event.endAt).date;
-    return to > from ? timeRange(from, to) : from.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+  const last = event.end.slice(0, 10);
+  const words = timeLine(event, date);
+  if (last <= date) {
+    return words;
   }
-  if (last > date) {
-    return 'Through ' + parseDate(last).toLocaleDateString('en-US', {weekday: 'short'});
-  }
-  return 'All day';
+  const until = parseDate(last).toLocaleDateString('en-US', {weekday: 'short'});
+  return event.allDay || date > event.start.slice(0, 10) ? `Through ${until}` : `${words}, through ${until}`;
 }
 
 function days() {
@@ -165,15 +158,6 @@ function dayCard() {
   return card;
 }
 
-function span(block) {
-  const from = clock(block.start);
-  const to = clock(block.end);
-  if (from.slice(-2) === to.slice(-2)) {
-    return `${from.slice(0, -3)} – ${to}`;
-  }
-  return `${from} – ${to}`;
-}
-
 const scheduleRows = [['Dropoff', 'car', 'is-dropoff'], ['School', 'school', 'is-school'], ['Pickup', 'car', 'is-pickup'], ['Aftercare', 'ball', 'is-aftercare']];
 
 function minutes(time) {
@@ -267,7 +251,7 @@ function schedule() {
     const mark = el('span', 'hero-schedule-mark ' + tone);
     mark.append(svg(icon));
     const words = el('span', 'hero-schedule-words');
-    words.append(el('span', 'hero-schedule-name', name), el('span', 'hero-schedule-time', span(block)));
+    words.append(el('span', 'hero-schedule-name', name), el('span', 'hero-schedule-time', timeRange(block.start, block.end)));
     row.append(mark, words);
     card.append(row);
   }

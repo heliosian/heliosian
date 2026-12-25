@@ -3,9 +3,14 @@ import {popup} from '/modal.js';
 import {mailList} from '/guestlist.js';
 import {chipToggle, filterControl} from '/rules.js';
 import {dataGrid} from '/datagrid.js';
-import {answerLabel, answerIcon, answerButtons, ticketWords, stamp, answerWords} from '/inviteparts.js';
+import {answerLabel, answerButtons, ticketWords, stamp, answerWords} from '/inviteparts.js';
+import {answerChoices, answerIcon} from '/answers.js';
 import {personRow} from '/personrow.js';
 import {writeGuestWords} from '/aiwrite.js';
+
+function listAnswers(view) {
+  return answerChoices(answerWords(view), view.maybe || view.counts.maybe);
+}
 
 export function listFilters(all, view, onChange, {answer = '', opened = '', rsvp = true} = {}) {
   const bar = el('div', 'guest-table-bar');
@@ -47,8 +52,8 @@ export function listFilters(all, view, onChange, {answer = '', opened = '', rsvp
   }
   const sections = [];
   if (rsvp) {
-    const words = answerWords(view);
-    sections.push({label: 'RSVP', icon: 'check', values: [{value: 'yes', label: words.yes}, ...(view.maybe || view.counts.maybe ? [{value: 'maybe', label: words.maybe}] : []), ...(view.host ? [{value: 'no', label: words.no}] : []), {value: 'none', label: view.host ? words.none : 'Invited'}], chosen: answers});
+    const said = listAnswers(view).filter(([value]) => view.host || value !== 'no').map(([value, label]) => ({value, label}));
+    sections.push({label: 'RSVP', icon: 'check', values: [...said, {value: 'none', label: view.host ? answerWords(view).none : 'Invited'}], chosen: answers});
   }
   if (gradeValues.length) {
     sections.push({label: 'Grade', icon: 'school', values: gradeValues, chosen: grades});
@@ -154,7 +159,6 @@ export function openMessage(e, view, refresh, preset = {}) {
   words.append(el('h2', 'compose-title', preset.title || 'Send a message'), el('p', 'compose-lead', 'Invitations and messages to students are sent to their parents too.'));
   head.append(mark, words);
   box.append(head);
-  const counts = view.counts || {};
   const to = new Set(preset.to || ['yes', 'none']);
   const picked = new Set();
   box.append(el('div', 'compose-label', 'Send to'));
@@ -190,12 +194,9 @@ export function openMessage(e, view, refresh, preset = {}) {
     pickNote.textContent = picked.size ? `${picked.size} picked` : 'Select specific people';
   };
   pickTile.addEventListener('click', () => openPick(e, view, picked, paintPick));
-  const said = answerWords(view);
   tiles.append(
-    tile('yes', said.yes, counts.yes || 0, 'is-yes'),
-    ...(view.maybe || counts.maybe ? [tile('maybe', said.maybe, counts.maybe || 0, 'is-maybe')] : []),
-    tile('no', said.no, counts.no || 0, 'is-no'),
-    tile('none', said.none, view.list.filter(r => r.invited && r.sent && !r.answer).length, 'is-waiting'),
+    ...listAnswers(view).map(([word, label]) => tile(word, label, view.counts[word], 'is-' + word)),
+    tile('none', answerWords(view).none, view.list.filter(r => r.invited && r.sent && !r.answer).length, 'is-waiting'),
     pickTile,
   );
   box.append(tiles);
@@ -255,8 +256,7 @@ function openPick(e, view, picked, onDone) {
   search.placeholder = 'Search the guest list';
   const kinds = new Set();
   const chips = el('div', 'filter-chips picker-roles');
-  const words = answerWords(view);
-  for (const [key, label] of [['yes', words.yes], ['no', words.no], ['none', words.none]]) {
+  for (const [key, label] of [...listAnswers(view), ['none', answerWords(view).none]]) {
     const chip = el('button', 'filter-chip pick-chip is-' + key, label);
     chip.type = 'button';
     chip.addEventListener('click', () => {

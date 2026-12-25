@@ -3,12 +3,13 @@ import {addressed} from '/groupaddress.js';
 import {noteOpened as writeOpened} from '/batch.js';
 import {pictureRoot} from '/api.js';
 import {eventPassed} from '/days.js';
-import {parseWhen, sameDay, timeRange, googleCalendarLink} from '/datecard.js';
+import {parseWhen, sameDay, hourWords, googleCalendarLink} from '/datecard.js';
 import {el, svg, button, avatar} from '/elements.js';
 import {popup} from '/modal.js';
 import {notesInline} from '/hostnotes.js';
 import {host} from '/guesthost.js';
-import {answerButtons, answerWords, answerIcon} from '/inviteparts.js';
+import {answerButtons, answerWords} from '/inviteparts.js';
+import {answerIcon} from '/answers.js';
 import {questionQueries, questionParts} from '/rsvpquestions.js';
 import {personBlock, familyBlock, missingNote, missingAnswers, personDone, givenReplies} from '/questionfields.js';
 import {whereWords} from '/envelope.js';
@@ -140,8 +141,6 @@ export async function noteOpened(inv, details) {
 
 const longDay = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
 const shortDay = new Intl.DateTimeFormat('en-US', {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
-const clock = new Intl.DateTimeFormat('en-US', {hour: 'numeric', minute: '2-digit'});
-const weekday = new Intl.DateTimeFormat('en-US', {weekday: 'short'});
 
 export function dayWords(inv, short) {
   const from = parseWhen(inv.start);
@@ -151,22 +150,6 @@ export function dayWords(inv, short) {
   const to = parseWhen(inv.end);
   const format = short ? shortDay : longDay;
   return to && to.date > from.date && !sameDay(from.date, to.date) ? `${format.format(from.date)} – ${format.format(to.date)}` : format.format(from.date);
-}
-
-export function hourWords(inv) {
-  const from = parseWhen(inv.start);
-  if (!from || !from.hasTime || inv.allDay) {
-    return '';
-  }
-  const to = parseWhen(inv.end);
-  if (to && to.date > from.date && !sameDay(from.date, to.date)) {
-    const at = d => `${weekday.format(d)} ${clock.format(d)}`;
-    return to.hasTime ? `${at(from.date)} – ${at(to.date)}` : at(from.date);
-  }
-  if (!to || !to.hasTime || to.date <= from.date) {
-    return clock.format(from.date);
-  }
-  return timeRange(from.date, to.date);
 }
 
 function calendarLinkOf(inv, url) {

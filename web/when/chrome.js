@@ -1,4 +1,4 @@
-import {state, me, today, gradebands, savedView, searchResults, findSearch, eventTint, timeLine, weekdayShort, selectedClassrooms, toggleClassroom, setClassrooms, showMyClassrooms, classroomNames, myClassrooms, tagIds, selectedTags, toggleTag, setTags, colorOf, hiddenMatches, hiddenClassroomMatches, showsFeed, openFeed, activeFeed, allCalendars, feedAt, defaultFeed, myHeliosian, myEvents} from './state.js';
+import {state, me, today, gradebands, savedView, searchResults, findSearch, eventTint, weekdayShort, selectedClassrooms, toggleClassroom, setClassrooms, showMyClassrooms, classroomNames, myClassrooms, tagIds, selectedTags, toggleTag, setTags, colorOf, hiddenMatches, hiddenClassroomMatches, showsFeed, openFeed, activeFeed, allCalendars, feedAt, defaultFeed, myHeliosian, myEvents} from './state.js';
 import {parseDate} from '/days.js';
 import {feedMark, emojiPicker} from './dom.js';
 import {el, svg, link, button, toast, longToast, attempt, say, submitButton} from '/elements.js';
@@ -12,6 +12,7 @@ import {initResults, openResults, closeResults, resultRow, resultBody} from '/se
 import {load, render, setPath} from '/router.js';
 import {renameFeed, orderFeeds, forgetView} from './writes.js';
 import {write} from '/batch.js';
+import {timeLine} from '/calendar.js';
 
 const primary = [
   {href: '/', icon: 'app', label: 'Calendar'},

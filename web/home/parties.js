@@ -4,7 +4,7 @@ import {partyAvailability, linkedCall, mineWords} from '/calendar.js';
 const upcoming = '(= kind "party") (not (in status "closed" "pending")) (not (blank visible_to)) (not (blank start)) (or (>= start today) (>= end today))';
 
 export const partyQueries = {
-  parties: `(from GROUP (where ${upcoming}) (order start asc) (columns name slug start end status join capacity waitlist visible_to celebrate_href parent))`,
+  parties: `(from GROUP (where ${upcoming}) (order start asc) (columns name slug start end all_day status join capacity waitlist visible_to celebrate_href parent))`,
   partyTickets: `(from MEMBER (where (= member "yes") (or (in group (select GROUP.id ${upcoming})) (in group (select GROUP.waitlist ${upcoming})))) (columns group person guest_of added_by))`,
   partyPhotos: `(from PHOTO (where ready (in group (select GROUP.id ${upcoming}))) (order order asc) (columns group))`,
 };
@@ -31,7 +31,7 @@ export function partiesWidget(data, groups, {me, household}) {
     const waiting = circle(members[g.waitlist] || []);
     const mine = going.length ? 'going' : waiting.length ? 'waitlisted' : '';
     return {
-      id: g.id, title: g.name, link: g.celebrate_href, start: g.start.slice(0, 10), startAt: g.start, endAt: g.end || g.start,
+      id: g.id, title: g.name, link: g.celebrate_href, start: g.start, end: g.end || g.start, allDay: g.all_day === 'Yes',
       image: picture[g.id] ? `/api/blob/${picture[g.id]}/image` : '', imageApp: 'celebrate',
       availability, mine, call: mineWords({source: 'celebrate', mine, mineWho: going.length ? going : waiting}) || linkedCall(availability),
     };

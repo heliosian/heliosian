@@ -1,4 +1,4 @@
-import {eventsOn, today, weekStart, weekdayLong, specials, isSchoolDay, eventTint, timeLine, isMatch, isHidden, isGray, event} from './state.js';
+import {eventsOn, today, weekStart, weekdayLong, specials, isSchoolDay, eventTint, isMatch, isHidden, isGray, event} from './state.js';
 import {addDays, parseDate, lastOfMonth, monthOf, shiftMonth, monthLabel} from '/days.js';
 import {dayTypeClass} from '/daytype.js';
 import {el, link, svg, button} from '/elements.js';
@@ -7,6 +7,7 @@ import {load, navigate} from '/router.js';
 import {eventForm} from './eventform.js';
 import {planFolds} from './events.js';
 import {attachRowPeek} from './peek.js';
+import {timeLine} from '/calendar.js';
 
 const railPaging = {month: '', date: ''};
 

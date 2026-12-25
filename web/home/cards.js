@@ -1,9 +1,10 @@
 import {state, isAdmin, linkCategories, holdsApps} from './state.js';
 import {categoryMarkOf} from './dom.js';
-import {el, svg, lazyImage, thumbnailOf, attempt} from '/elements.js';
+import {el, svg, lazyImage, thumbnailOf} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {plain} from '/markdown.js';
 import {answer as writeAnswer} from '/batch.js';
+import {answerLabels, isAnswer, ownAnswers} from '/answers.js';
 import {load} from '/router.js';
 
 function categoryGlyph(category, className) {
@@ -137,7 +138,7 @@ export function renderCategories(query = '') {
 
 export function rsvpButtons(event) {
   const rsvp = el('div', 'event-rsvp');
-  if (event.linkApp === 'celebrate') {
+  if (event.source === 'celebrate') {
     if (event.mine) {
       rsvp.append(el('div', 'event-said', event.call));
     } else {
@@ -149,15 +150,15 @@ export function rsvpButtons(event) {
     }
     return rsvp;
   }
-  if (event.event.passed) {
+  if (event.passed) {
     return rsvp;
   }
   let changing = false;
   const render = () => {
     rsvp.replaceChildren();
-    if ((event.answer === 'yes' || event.answer === 'no' || event.answer === 'maybe') && !changing) {
+    if (isAnswer(event.answer) && !changing) {
       const said = el('div', 'event-said');
-      said.append(el('span', '', 'You said '), el('strong', '', event.answer === 'yes' ? 'Yes' : event.answer === 'no' ? 'No' : 'Maybe'));
+      said.append(el('span', '', 'You said '), el('strong', '', answerLabels[event.answer]));
       const change = el('button', 'event-said-change');
       change.type = 'button';
       change.textContent = 'Change';
@@ -169,26 +170,15 @@ export function rsvpButtons(event) {
       rsvp.append(said);
       return;
     }
-    const yes = el('button', 'button button-small event-yes');
-    yes.type = 'button';
-    yes.append(svg('check'), el('span', '', 'Yes'));
-    const no = el('button', 'button button-small event-no');
-    no.type = 'button';
-    no.append(svg('close'), el('span', '', 'No'));
-    yes.classList.toggle('button-secondary', event.answer !== 'yes');
-    no.classList.toggle('button-secondary', event.answer !== 'no');
-    yes.title = 'Yes, and send me a calendar invite';
-    const answer = async word => {
-      const next = event.answer === word ? '' : word;
+    const choices = ownAnswers(event, (_, on) => 'button button-small' + (on ? '' : ' button-secondary'), async next => {
       await writeAnswer(event.id, state.model.user.id, next);
       load();
       event.answer = next;
       changing = false;
       render();
-    };
-    yes.addEventListener('click', () => attempt(yes, () => answer('yes')));
-    no.addEventListener('click', () => attempt(no, () => answer('no')));
-    rsvp.append(yes, no);
+    });
+    choices[0].title = 'Yes, and send me a calendar invite';
+    rsvp.append(...choices);
   };
   render();
   return rsvp;

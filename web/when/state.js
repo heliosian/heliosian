@@ -1,12 +1,12 @@
 import {parseWhen} from '/datecard.js';
-import {parseDate, addDays, clock, today as schoolToday} from '/days.js';
+import {parseDate, addDays, today as schoolToday} from '/days.js';
 import {gradebandsOf} from '/gradebands.js';
 import {rowsOf} from '/rail.js';
 import {groupFormerlyAt} from '/groupaddress.js';
 import {api} from '/api.js';
 import {answer as writeAnswer} from '/batch.js';
 import {render} from '/router.js';
-import {loadCalendar, askAhead, askNow, loadBlocks, buildCalendar, builtinSearch, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, roomsOn} from '/calendar.js';
+import {loadCalendar, askAhead, askNow, loadBlocks, buildCalendar, builtinSearch, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, roomsOn, spansDays, timeLine} from '/calendar.js';
 
 const MINE = 'mine';
 
@@ -326,10 +326,6 @@ export function eventDates(e) {
   return e.dates;
 }
 
-export function spansDays(e) {
-  return Boolean(e.end) && e.end.slice(0, 10) !== e.start.slice(0, 10);
-}
-
 const dayFormat = new Intl.DateTimeFormat('en-US', {weekday: 'short', month: 'short', day: 'numeric'});
 const longDayFormat = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
 const monthDayFormat = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric'});
@@ -350,15 +346,6 @@ export function weekdayShort(date) {
   return parseDate(date).toLocaleDateString('en-US', {weekday: 'short'});
 }
 
-export function timeRange(from, to) {
-  const a = clock(from);
-  const b = clock(to);
-  if (a.slice(-2) === b.slice(-2)) {
-    return `${a.slice(0, -3)}–${b}`;
-  }
-  return `${a}–${b}`;
-}
-
 export function whenLine(e) {
   if (e.allDay) {
     return daysLine(e);
@@ -375,45 +362,6 @@ export function daysLine(e) {
     return `${monthDayFormat.format(start.date)} – ${monthDayFormat.format(parseWhen(e.end).date)}`;
   }
   return dayFormat.format(start.date);
-}
-
-export function timeColumn(e, date) {
-  return timeLine(e, date).replace(/^\d:/, '\u2007$&');
-}
-
-export function startTime(e, date) {
-  if (e.allDay) {
-    return 'All day';
-  }
-  if (spansDays(e) && date !== e.start.slice(0, 10)) {
-    return timeLine(e, date);
-  }
-  return clock(e.start.slice(11));
-}
-
-export function timeLine(e, date) {
-  if (e.allDay) {
-    return 'All day';
-  }
-  if (e.end === e.start) {
-    return clock(e.start.slice(11));
-  }
-  if (spansDays(e)) {
-    const first = e.start.slice(0, 10);
-    const last = e.end.slice(0, 10);
-    if (date === first) {
-      return `From ${clock(e.start.slice(11))}`;
-    }
-    if (date === last) {
-      return `Until ${clock(e.end.slice(11))}`;
-    }
-    if (date) {
-      return 'All day';
-    }
-    const at = w => `${dayFormat.format(w.date)} ${clock(w.date.toTimeString().slice(0, 5))}`;
-    return `${at(parseWhen(e.start))} – ${at(parseWhen(e.end))}`;
-  }
-  return timeRange(e.start.slice(11), e.end.slice(11));
 }
 
 export function plan(date, classrooms) {
@@ -507,21 +455,12 @@ export function sourceWords(e) {
   return 'Added by the community';
 }
 
-export function linkedApp(e) {
-  return e.source === 'celebrate' ? 'celebrate' : 'team';
-}
-
-export function answerOf(e) {
-  return e.me.answer || '';
-}
-
 export function isHidden(e) {
-  return answerOf(e) === 'hidden';
+  return e.answer === 'hidden';
 }
 
 export function isGray(e) {
-  const word = answerOf(e);
-  return word === 'hidden' || word === 'no';
+  return e.answer === 'hidden' || e.answer === 'no';
 }
 
 export async function answer(e, word) {
@@ -555,6 +494,6 @@ export function myEvents() {
     hosted: upcoming.filter(e => e.hosted && !pending(e)),
     pending: upcoming.filter(pending),
     waiting: state.model.events.filter(e => e.waiting),
-    going: upcoming.filter(e => !e.hosted && answerOf(e) === 'yes'),
+    going: upcoming.filter(e => !e.hosted && e.answer === 'yes'),
   };
 }

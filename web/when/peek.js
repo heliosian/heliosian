@@ -1,7 +1,8 @@
-import {today, dayLabel, eventTint, timeLine, answerOf, answer} from './state.js';
+import {today, dayLabel, eventTint, answer} from './state.js';
 import {el, link, svg, button, attempt} from '/elements.js';
-import {roomDots, planCards, partyActionWords} from './events.js';
-import {answerIcon} from '/inviteparts.js';
+import {roomDots, planCards, partyActionWords, ownAnswer} from './events.js';
+import {isAnswer, ownAnswers} from '/answers.js';
+import {timeLine} from '/calendar.js';
 
 let peek = null;
 let peekTimer = 0;
@@ -64,7 +65,7 @@ function fillMorePeek(node, date, events) {
     const row = link(e.path, 'day-peek-row day-peek-event day-peek-more');
     row.style.setProperty('--c', eventTint(e));
     const body = el('span', 'day-peek-body');
-    body.append(el('span', 'day-peek-time', e.allDay ? 'All day' : timeLine(e, date)), el('span', 'day-peek-title', e.title));
+    body.append(el('span', 'day-peek-time', timeLine(e, date)), el('span', 'day-peek-title', e.title));
     row.append(el('span', 'day-peek-bar'), body);
     row.addEventListener('click', hidePeek);
     node.append(row);
@@ -84,7 +85,6 @@ function fillEventPeek(node, date, e) {
   if (e.description) {
     node.append(el('div', 'day-peek-words', e.description.length > 160 ? e.description.slice(0, 160).replace(/\s+\S*$/, '') + '…' : e.description));
   }
-  const word = answerOf(e);
   const buttons = el('div', 'day-peek-answer');
   const say = async next => {
     await answer(e, next);
@@ -105,24 +105,17 @@ function fillEventPeek(node, date, e) {
     node.append(buttons);
     return;
   }
-  const hide = el('button', 'day-peek-hide', word === 'hidden' ? 'Show event' : 'Hide event');
+  const hide = el('button', 'day-peek-hide', e.answer === 'hidden' ? 'Show event' : 'Hide event');
   hide.type = 'button';
-  hide.addEventListener('click', () => attempt(hide, () => say(word === 'hidden' ? '' : 'hidden')));
+  hide.addEventListener('click', () => attempt(hide, () => say(e.answer === 'hidden' ? '' : 'hidden')));
   if (e.passed) {
     node.append(hide);
     return;
   }
-  buttons.append(
-    button('Yes', 'check', 'button button-small' + (word === 'yes' ? '' : ' button-secondary'), () => say(word === 'yes' ? '' : 'yes')),
-    button('No', 'close', 'button button-small' + (word === 'no' ? '' : ' button-secondary'), () => say(word === 'no' ? '' : 'no')),
-  );
-  if (word === 'yes' || word === 'maybe' || word === 'no') {
+  buttons.append(...ownAnswers(e, (_, on) => 'button button-small' + (on ? '' : ' button-secondary'), say));
+  if (isAnswer(e.answer)) {
     const row = el('div', 'day-peek-said');
-    const said = el('div', 'invite-said rsvp-compact-said is-' + word);
-    const mark = el('span', 'invite-said-mark');
-    mark.append(svg(answerIcon(word)));
-    said.append(mark, el('strong', '', word === 'yes' ? 'You’re going' : word === 'maybe' ? 'Maybe' : 'Not going'));
-    row.append(said, button('Change', null, 'link-button', () => row.replaceWith(buttons)));
+    row.append(ownAnswer(e), button('Change', null, 'link-button', () => row.replaceWith(buttons)));
     node.append(row);
   } else {
     node.append(buttons);

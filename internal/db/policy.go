@@ -403,9 +403,9 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
   (or (= @p.source "guest")
       (and (person_visible @p) (eligible_for @g @p))))
 
-; the viewer's household holds a ticket, a sign-up or a yes for @e
+; the viewer's household holds a ticket, a sign-up or a yes for @e; a place on an event's guest list is only an invitation
 (define (going @e)
-  (or (in @e (select MEMBER.group (in person (household @viewer)) (= member "yes")))
+  (or (and (!= @e.kind "event") (in @e (select MEMBER.group (in person (household @viewer)) (= member "yes"))))
       (in @e.rsvp_yes (select MEMBER.group (in person (household @viewer)) (= member "yes")))))
 
 ; someone in the viewer's household is on @e's waitlist

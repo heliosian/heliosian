@@ -77,10 +77,6 @@ Last verified: bff8f634
   A cancelled event stays under My Events, Attending for guests who said Yes, with nothing there saying it was cancelled. Reproduced on the sample data (`myEvents` in `web/when/state.js`). By reading the code, the month and the saved calendars' feeds don't leave it out either (`matchingQuery` in `web/common/calendar.js`, `internal/db/savedsearch.go`).
   Either mark it cancelled in each place or leave it out.
   Source: [Audit of 5c7e48d: Consistency Audit](byre-app://task/tskYRx8JjtwCck?server=https://byre-iso.tailcecab.ts.net)
-- Offer Maybe on When's month card and Heliosian's home page
-  When an event's hosts let guests answer Maybe, its page on Helios When offers Yes, Maybe and No. The card that opens over the month offers only Yes and No (`fillEventPeek` in `web/when/peek.js`), and so do the answer buttons on Heliosian's home page (`rsvpButtons` in `web/home/cards.js`). Someone who said Maybe and presses Change there can't pick it again. Found by reading the code.
-  Add Maybe in both when the event's `maybe` is on.
-  Source: [Simplicity audit 41e14fe](byre-app://task/tskPRd6oggurwk?server=https://byre-iso.tailcecab.ts.net)
 - Say When's admins are emailed about an invite-only event
   The Invite only choice in Helios When and Helios Gather says Helios When's admins can open the event, but not that they are emailed its name, time and link as soon as it is added. Someone planning a surprise for an admin wouldn't know the admin has already been told.
   Say so in both choices (`web/when/eventform.js`, `sharingField` in `web/gather/editor.js`). `tellAdmins` in `internal/db/invitemail.go` sends the email, to every When admin but the person adding the event.
@@ -88,6 +84,9 @@ Last verified: bff8f634
 - Use the theme's own answer words on Helios When's event page
   A themed Gather invitation's event page on Helios When shows Yes, No and No response on its Guest list card and table, while Gather shows the theme's words (Beam me down, Can’t make it, Still orbiting). Nothing under `web/when` sets `answerWords` on the event. Seen on the sample spring-gala invitation.
   Source: [Guest list theme answer words](byre-app://task/tskH61ONoFbSyb?server=https://byre-biggie-davis.tailcecab.ts.net)
+- Keep an event on My Heliosian after someone answers Maybe
+  In a category that is off by default (Athletics, Clubs, LARP, Deadline), someone invited by name who answers Maybe loses the event from My Heliosian, on both Helios When and the home page. A Maybe also takes it out of the RSVP panel, so it shows in neither place. Keep it on My Heliosian once the viewer has answered Maybe, even when its category is off by default. No event in production has named guests in those categories today.
+  Source: [Audit of 0001458: Simplicity Audit](byre-app://task/tsktIGVsKOQHaA?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Try a real Google Photos pick on the live Gather
@@ -116,9 +115,6 @@ Last verified: bff8f634
   Guests writing to an event's hosts are told "the admins" can read the note, without saying which. The Invite only choice names Helios When's admins.
   Name them everywhere the note's readers are described: for guests and hosts in `web/common/hostnotes.js`, and on the page for guests outside Helios in `web/public/common/extrsvp.js`. The rule is `runs_list` in `internal/db/policy.go`: Helios When's admins and the super admins, and for a celebration's invitation, Celebrate's admins too.
   Source: [Consistency audit 00014583](byre-app://task/tskwF1oCoIJZlL?server=https://byre-iso.tailcecab.ts.net)
-- Offer Maybe in the message window's Pick & Choose
-  When Guests can answer Maybe is on, the answer chips in the message window's Pick & Choose (`web/common/guesttable.js`, around line 271) offer only yes, no and no response. Found by reading the code; the window was not opened.
-  Source: [Guest list theme answer words](byre-app://task/tskH61ONoFbSyb?server=https://byre-biggie-davis.tailcecab.ts.net)
 - Decide whether unsent guests count as No response
   The Guest list card's No response row leaves out people not yet sent the invitation (0 on the sample spring-gala), while the guest table labels those same 6 people with the unanswered word (Still orbiting). Ordinary invitations do the same with No response.
   Source: [Guest list theme answer words](byre-app://task/tskH61ONoFbSyb?server=https://byre-biggie-davis.tailcecab.ts.net)

@@ -95,6 +95,25 @@ func TestWaitlistedIsAPartyTheHouseholdWaitsFor(t *testing.T) {
 	}
 }
 
+func TestAnInvitationAloneIsNotGoing(t *testing.T) {
+	const gala, tacoNight = "grp00000009101", "grp00000000521"
+	s := sample(t)
+	going := func(viewer string) []string {
+		return ids(as(t, s, viewer, `(from GROUP @e (where (in kind "event" "party" "activity") (going @e)))`), "id")
+	}
+	for viewer, want := range map[string]bool{parent: true, "per00000020067": true, "per00000020062": false, "per00000020091": false} {
+		if row, ok := s.Model().Table("MEMBER").Find(gala, viewer); !ok || row["member"] != "yes" {
+			t.Fatalf("%s is not on the gala's guest list", viewer)
+		}
+		if got := slices.Contains(going(viewer), gala); got != want {
+			t.Errorf("%s going to the gala = %v, want %v", viewer, got, want)
+		}
+	}
+	if !slices.Contains(going(parent), tacoNight) {
+		t.Error("the parent holds a ticket to Taco Night and isn't going")
+	}
+}
+
 func TestAPagesWordsRunAsDefinitionCalls(t *testing.T) {
 	s := sample(t)
 	viewer := s.Model().personAt("rowan.ashdown@example.org")
