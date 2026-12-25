@@ -127,7 +127,7 @@ func TestEachToolAnswersTheSampleParent(t *testing.T) {
 func TestAnEventIsForWhomItsAudienceHolds(t *testing.T) {
 	set, s := sample(t)
 	write(t, s,
-		db.Edit{Insert: "GROUP", As: "e", Row: map[string]any{"kind": "event", "name": "Hummingbirds Hike", "start": "2026-10-05 09:00", "status": "open", "visible_to": "grp00000000004", "posting": "none", "replying": "none"}},
+		db.Edit{Insert: "GROUP", As: "e", Row: map[string]any{"kind": "event", "name": "Hummingbirds Hike", "start": "2026-10-05 09:00", "status": "open", "listed": true, "visible_to": "grp00000000004", "posting": "none", "replying": "none"}},
 		db.Edit{Insert: "GROUP", As: "a", Row: map[string]any{"kind": "group", "parent": "@e", "name": "Hummingbirds Hike Audience", "status": "open", "visible_to": "grp00000000004", "members_visible_to": "grp00000000004", "posting": "none", "replying": "none"}},
 		db.Edit{Set: "@e", Cells: map[string]any{"audience": "@a"}},
 		db.Edit{Insert: "RULE", Row: map[string]any{"group": "@a", "order": "i", "target": "grp00000000010", "replace_with": "household"}},

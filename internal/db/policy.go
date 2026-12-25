@@ -88,13 +88,21 @@ const PolicySource = `
 (define (super_admin)
   (in @viewer (select EFFECTIVE_MEMBER.person (= group.slug "super-admins"))))
 
-; @g is not closed, and the viewer manages it, added it while it is pending or, unless it is pending, is an effective member of the group it is visible to
+; something @g sits under waits for approval, was declined or closed, or was cancelled as it waited, which leaves it shown to its managers alone, and the viewer neither runs that, as its app's admins do, nor added it while it is pending
+(define (under_unapproved @g)
+  (exists GROUP @above (in id (ancestors @g.parent))
+    (or (in status "pending" "closed") (and (= status "cancelled") (blank visible_to)))
+    (not (and (= status "pending") (= added_by @viewer)))
+    (not (runs_list @above))))
+
+; @g is not closed, and the viewer manages it, added it while it is pending or, unless it or something it sits under waits for approval, is an effective member of the group it is visible to
 (define (visible @g)
   (and (!= @g.status "closed")
        (or (manages @g)
            (and (= @g.status "pending") (= @g.added_by @viewer))
            (and (!= @g.status "pending")
-                (in @g.visible_to (select EFFECTIVE_MEMBER.group (= person @viewer)))))))
+                (in @g.visible_to (select EFFECTIVE_MEMBER.group (= person @viewer)))
+                (not (under_unapproved @g))))))
 
 ; the viewer may see @g, and manages it or is an effective member of the group its members are visible to
 (define (shown_members @g)
@@ -452,6 +460,13 @@ const PolicySource = `
       (and (blank @e.audience) (exists PERSON (in id (members (slug w)))))
       (exists GROUP (= id (slug w)) (in id (ancestors @e)))))
 
+; the viewer finds @e on a calendar or in a search: anything but an event shared by its link alone, which only shows to its hosts, the households on its guest list and whoever has answered it
+(define (found @e)
+  (or (!= @e.kind "event") @e.listed (!= @e.visible_to.slug "everyone")
+      (manages @e) (going @e)
+      (exists EFFECTIVE_MEMBER (= group @e) (self_or_household person))
+      (exists MEMBER (= person @viewer) (= member "yes") (or (= group @e.rsvp_no) (= group @e.rsvp_maybe)))))
+
 ; the viewer hid @e from themselves
 (define (hidden_by_viewer @e)
   (in @e.hidden_for (select EFFECTIVE_MEMBER.group (= person @viewer))))
@@ -745,12 +760,13 @@ const PolicySource = `
   (and (in @new.group.kind "event" "party") (= @new.member "cancelled")
        (blank @new.invited) (blank @new.guest_of) (blank @new.opened) (blank @new.note)
        (= @new.added_by @viewer) (visible @new.group) (leaves @new)))
-; a person, someone in their family unless each joins alone, or their host gives up a place, but never one a manager keeps them from; the group's managers set anyone's but who hid something; never in a family, which only super admins change
+; a person, someone in their family unless each joins alone, or their host gives up a place at an event or party, but never one a manager keeps them from; the group's managers set anyone's but who hid something; never in a family, which only super admins change
 (set MEMBER.member
   (and (!= @old.group.kind "family")
-       (or (and (or (= @old.person @viewer)
+       (or (and (in @old.group.kind "event" "party")
+                (or (= @old.person @viewer)
                     (and (!= @old.group.join "self") (self_or_household @old.person))
-                    (and (!= @old.group.kind "activity") (= @old.guest_of @viewer)))
+                    (= @old.guest_of @viewer))
                 (= @new.member "cancelled") (!= @old.member "excluded"))
            (and (manages @old.group) (not (hides @old.group))))))
 ; what the viewer, their household or a ticket of theirs was billed, and what was billed for a group they manage
@@ -1808,6 +1824,8 @@ var (
 	membersKnown cond
 	runsList     cond
 	whenAdmin    cond
+	unapproved   cond
+	foundBy      cond
 )
 
 func init() {
@@ -1821,6 +1839,8 @@ func init() {
 		"(or (sees_members @row) (runs_list @row))": &membersKnown,
 		"(runs_list @row)":                          &runsList,
 		`(admin_of "when")`:                         &whenAdmin,
+		"(under_unapproved @row)":                   &unapproved,
+		"(found @row)":                              &foundBy,
 	} {
 		tree, err := readSexp(src)
 		if err != nil {

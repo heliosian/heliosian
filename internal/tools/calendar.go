@@ -61,6 +61,7 @@ var events = define("helios_events", "Looking at the calendar", "Helios School's
 		tree{"or", eq("kind", "event"), eq("kind", "party"), tree{"and", eq("kind", "activity"), tree{"!=", path("parent.kind"), "activity"}}},
 		tree{"not", tree{"blank", path("start")}},
 		tree{"not", tree{"in", path("status"), "closed", "pending"}},
+		tree{"found", path("@e")},
 	}
 	words := strings.TrimSpace(in.Words)
 	if words != "" {

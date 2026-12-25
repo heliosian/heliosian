@@ -176,12 +176,16 @@ func (p *PartyPages) PreviewHead(r *http.Request) string {
 
 func (m *Model) upcomingParties(at time.Time) []store.Row {
 	today := at.Format(time.DateOnly)
+	r := m.newRun(Env{Now: at})
 	out := []store.Row{}
 	for _, g := range m.Table("GROUP").All() {
 		if g["kind"] != "party" || g["status"] != "open" || g["start"] == "" || cells.Day(g["start"]) < today || !slices.Contains([]string{"direct", "others"}, g["join"]) {
 			continue
 		}
 		if capacity, _ := strconv.Atoi(g["capacity"]); capacity > 0 && m.directMemberCount(g["id"]) >= capacity {
+			continue
+		}
+		if r.groupHolds(unapproved, g) {
 			continue
 		}
 		out = append(out, g)

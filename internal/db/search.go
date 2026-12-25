@@ -1095,6 +1095,11 @@ func readable(r *run, table, id string) bool {
 	return ok && r.readable(t, got)
 }
 
+func finds(r *run, table, id string) bool {
+	g, _ := r.table("GROUP").Get(id)
+	return readable(r, table, id) && (table != "GROUP" || r.groupHolds(foundBy, g))
+}
+
 func (r *run) replacementRef(ref SearchRef) SearchRef {
 	if replacement := r.documentReplacement(ref.Extract); replacement != nil {
 		ref.SupersededBy = replacement["id"]
@@ -1183,7 +1188,7 @@ func (v *searchView) pick(r *run, scores map[string]float64, exact map[string]bo
 				continue
 			}
 			if row.Table != "DOCUMENT" {
-				if len(out[row.Table]) < limits[row.Table] && readable(r, row.Table, id) {
+				if len(out[row.Table]) < limits[row.Table] && finds(r, row.Table, id) {
 					out[row.Table] = append(out[row.Table], SearchResult{ID: id, Name: row.Name, Href: row.Href, Summary: summary, Score: score})
 				}
 				continue

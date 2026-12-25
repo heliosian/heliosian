@@ -491,7 +491,7 @@ func (t *turn) exampleLinks(s schoolData, v *viewer) ([]string, error) {
 	}
 	today := t.today().Format(time.DateOnly)
 	for _, src := range []string{
-		`(from GROUP (where (= kind "event") (>= start %q)) (order start asc) (limit 1))`,
+		`(from GROUP @e (where (= kind "event") (>= start %q) (found @e)) (order start asc) (limit 1))`,
 		`(from GROUP (where (= kind "activity") (>= start %q)) (order start asc) (limit 1))`,
 		`(from GROUP (where (= kind "party") (>= start %q)) (order start asc) (limit 1))`,
 	} {

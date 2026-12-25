@@ -267,7 +267,7 @@ export function wordsCondition(lists) {
     return '';
   }
   const word = w => w === 'going' ? '(going @e)' : w === 'waitlisted' ? '(waitlisted @e)' : `(searched_for @e ${JSON.stringify(w)})`;
-  return [...lists.map(l => `(or ${l.map(word).join(' ')})`), '(not (hidden_by_viewer @e))'].join(' ');
+  return [...lists.map(l => `(or ${l.map(word).join(' ')})`), '(found @e)', '(not (hidden_by_viewer @e))'].join(' ');
 }
 
 export function matchingQuery(condition) {

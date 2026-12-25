@@ -1131,7 +1131,7 @@ func TestEachTableHasItsOwnLimit(t *testing.T) {
 		}
 	}
 	s, _, x := searcher(t)
-	apply(t, s, []Edit{{Insert: "GROUP", Row: map[string]any{"posting": "members", "replying": "members", "kind": "event", "name": "Spring Picnic", "parent": "grp00000000060", "status": "open", "visible_to": "grp00000000004", "start": "2027-04-10 12:00:00"}}})
+	apply(t, s, []Edit{{Insert: "GROUP", Row: map[string]any{"posting": "members", "replying": "members", "kind": "event", "name": "Spring Picnic", "parent": "grp00000000060", "status": "open", "listed": true, "visible_to": "grp00000000004", "start": "2027-04-10 12:00:00"}}})
 	makeAll(t, s, x)
 	env := Env{Viewer: parent, Now: testNow}
 	if all := found(t, x, s.Model(), env, "picnic", testLimits)["GROUP"]; len(all) < 2 {

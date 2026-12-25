@@ -136,7 +136,7 @@ func searchCondition(lists [][]string) string {
 		}
 		clauses = append(clauses, "(or "+strings.Join(words, " ")+")")
 	}
-	return "(and " + strings.Join(append(clauses, "(not (hidden_by_viewer @e))"), " ") + ")"
+	return "(and " + strings.Join(append(clauses, "(found @e)", "(not (hidden_by_viewer @e))"), " ") + ")"
 }
 
 func savedSearchGenerated(row map[string]string, _ func(id string) map[string]string, _ func(app string) string) {

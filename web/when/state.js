@@ -308,9 +308,6 @@ export function categoryTags(e) {
 }
 
 export function eventVisible(e) {
-  if (e.sharing === 'Link' && !answerOf(e) && !e.hosted && !e.mine) {
-    return false;
-  }
   return state.matching.has(e.id);
 }
 
