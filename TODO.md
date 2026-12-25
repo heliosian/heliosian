@@ -55,6 +55,10 @@ Last verified: bff8f634
   The same happens to anyone who opens an event's link and says Yes without being invited, reproduced on the sample data. By reading the code, it also covers Delete event, offered before any invitation goes out, which tells nobody, and a student invited with their parents copied, whose cancellation carries no calendar file.
   Send the calendar cancellation to everyone who was emailed a calendar invite, then drop the exceptions from the two cancel windows (`openCancel` in `web/common/guestpopups.js`, `cancelWithNotice` in `web/gather/editor.js`).
   Source: [Audit of 5c7e48d: Consistency Audit](byre-app://task/tskYRx8JjtwCck?server=https://byre-iso.tailcecab.ts.net)
+- Update students' calendars when an event changes
+  After changing an event, Send the update tells the host that each guest's "calendar invite is replaced with the new one". For a student whose parents are copied on the email, no calendar file is attached, so an event already on the student's calendar keeps its old time. Reproduced on the sample data: the student said Yes and got a calendar invite, then the update came without one.
+  `sendCopy` in `internal/db/invitemail.go` leaves the file off any email with someone copied. Send the student the new calendar file separately, as their first one was. The TODO about sending cancellations to children covers the same gap for cancelled events.
+  Source: [Consistency audit 391e5f9](byre-app://task/tskhsM3GHq77rA?server=https://byre-iso.tailcecab.ts.net)
 - Mark cancelled events in Helios When's lists
   A cancelled event stays under My Events, Attending for guests who said Yes, with nothing there saying it was cancelled. Reproduced on the sample data (`myEvents` in `web/when/state.js`). By reading the code, the month and the saved calendars' feeds don't leave it out either (`matchingQuery` in `web/common/calendar.js`, `internal/db/savedsearch.go`).
   Either mark it cancelled in each place or leave it out.
@@ -106,6 +110,10 @@ Last verified: bff8f634
   Celebrate and HCA-Team show an approved party or activity that was later cancelled as Open: `statusOf` in `web/celebrate/state.js` and `web/team/state.js` has no word for cancelled. The server also still accepts a free sign-up to a cancelled party (`joins` in `internal/db/policy.go` doesn't look at `status`), which reproduces on the sample data.
   Mark it Cancelled in both apps, and refuse new sign-ups and ticket purchases for it.
   Source: [Audit of e2364d5: Security Audit](byre-app://task/tskbG55vmEa6vR?server=https://byre-iso.tailcecab.ts.net)
+- Send waitlist emails to whoever is bringing the guest
+  When a Celebrate waitlist place is for a named guest with no email address, "You're on the waitlist" goes to nobody, and the hosts' notice says a reply reaches the guest directly when it can't.
+  Send the email to the person bringing the guest, name that person in the hosts' notice as the one a reply reaches, and put their address on Reply-To.
+  Source: [Consistency audit 391e5f9](byre-app://task/tskhsM3GHq77rA?server=https://byre-iso.tailcecab.ts.net)
 - Stop one Celebrate payment taking several places
   At a priced party, a member can buy a place, pass the ticket on (Reassign), then take the place again on the same unpaid bill, and repeat. It works only through the write API, not Celebrate's form, and reproduces on the sample data. The rule that takes a paid place (`insert MEMBER` in `internal/db/policy.go`) only asks that an unpaid `PAYMENT` names the person, and passing a ticket on leaves its payment naming the old holder.
   Tie each place to its own bill, so a bill that has been used can't be used again. Checks that infer it from the rows there today were tried, and each was got round:

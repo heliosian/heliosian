@@ -719,7 +719,7 @@ func (iv *Invitations) note(m *Model, g, msg store.Row, from, person, words, lin
 		l.Rows = append(l.Rows, [2]string{name, word})
 	}
 	l.Button = "Open the event"
-	if waiting {
+	if waiting && msg["kind"] != "thanks" {
 		l.Button = "RSVP now"
 		l.Footnote = "Someone in your household has not answered yet - the hosts would love to know."
 	}

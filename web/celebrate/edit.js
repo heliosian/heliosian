@@ -579,7 +579,7 @@ export function openAddTicket(p) {
   const box = el('div', 'ticket-kind');
   const lead = el('p', 'form-lead');
   const guestOf = peoplePicker({placeholder: 'Search for an adult\u2026', allow: person => !isStudent(person)});
-  const guestOfField = field('Guest of', guestOf.mount, 'Optional - who is bringing them. They get the note, and the ticket sits with their family to pass on. Blank means you.');
+  const guestOfField = field('Guest of', guestOf.mount, 'Optional - who is bringing them. They are emailed the ticket, or you are if they have no email address, and it sits with their family to pass on. Blank means you.');
   const raise = p.capacity ? checkbox('Raise the capacity by one', true, `So this ticket takes none of the ${p.capacity} paid places.`) : null;
   const paidPanel = el('div');
   const invoice = peoplePicker({placeholder: 'Search for an adult\u2026', allow: person => !isStudent(person)});

@@ -13,6 +13,8 @@ import (
 
 var celebrateBrand = mail.Brand{Name: "Helios Celebrate", Color: "#0f4e54", Tagline: "the fun(d)raiser parties site"}
 
+const hostsCopied = " The hosts are copied here, so just reply if you have a question."
+
 type partyWrite struct {
 	write       uint64
 	party, what string
@@ -156,24 +158,38 @@ func (mm *MembershipMailer) tickets(ctx context.Context, m *Model, g store.Row, 
 	billed := payer != ""
 	if !billed {
 		payer = actor
+		for _, change := range changes {
+			if m.addressOf(change.bringer) != "" {
+				payer = change.bringer
+				break
+			}
+		}
 	}
 	hosts := m.hostsOfParty(g)
 	to := []string{payer}
 	one := len(holders) == 1 && holders[0] != payer && !m.unnamed(holders[0])
-	if one {
+	reached := one && len(m.addresses(m.withParents(holders[0]))) > 0
+	if reached {
 		to = append(without(m.withParents(holders[0]), payer), payer)
 	}
 	l := mm.partyLetter(m, g)
 	hi := m.greeting(to[0])
-	by := ""
-	free := centsOf(g["price"]) == 0
+	added := "them"
 	switch {
-	case free && one && actor != "":
-		by = fmt.Sprintf(" %s added you.", m.nameOf(actor))
-	case !free && !billed && actor != "":
-		by = fmt.Sprintf(" %s added you at no charge - a gift from the hosts.", m.nameOf(actor))
-	case actor != "" && actor != payer:
-		by = fmt.Sprintf(" %s took them for your family.", m.nameOf(actor))
+	case reached || len(holders) == 1 && holders[0] == payer:
+		added = "you"
+	case len(holders) == 1:
+		added = "it"
+	}
+	by := ""
+	switch {
+	case actor == "" || actor == to[0] || billed && actor == payer:
+	case !billed && centsOf(g["price"]) > 0:
+		by = fmt.Sprintf(" %s added %s at no charge - a gift from the hosts.", m.nameOf(actor), added)
+	case added != "you" && slices.Contains(m.householdOf(payer), actor):
+		by = fmt.Sprintf(" %s took %s for your family.", m.nameOf(actor), added)
+	default:
+		by = fmt.Sprintf(" %s added %s.", m.nameOf(actor), added)
 	}
 	words := fmt.Sprintf("you have %d tickets to %s", len(holders), g["name"])
 	if len(holders) == 1 {
@@ -187,7 +203,15 @@ func (mm *MembershipMailer) tickets(ctx context.Context, m *Model, g store.Row, 
 			l.Heading = first + ", you're going!"
 		}
 	}
-	l.Intro = fmt.Sprintf("%s - %s.%s The hosts are copied here, so just reply if you have a question.", hi, words, by)
+	if one && !reached {
+		words = fmt.Sprintf("%s has a ticket to %s", m.nameOf(holders[0]), g["name"])
+		l.Heading = m.nameOf(holders[0]) + " is going!"
+	}
+	l.Intro = fmt.Sprintf("%s - %s.%s", hi, words, by)
+	cc := without(hosts, to...)
+	if len(cc) > 0 {
+		l.Intro += hostsCopied
+	}
 	l.Rows = [][2]string{{"Tickets", m.names(holders)}}
 	if billed {
 		l.Rows = append(l.Rows, [2]string{"Total", fmt.Sprintf("$%s (%d × $%s)", dollarsOf(total), len(holders), g["price"])}, [2]string{"Billed to", m.nameOf(payer)})
@@ -200,13 +224,12 @@ func (mm *MembershipMailer) tickets(ctx context.Context, m *Model, g store.Row, 
 		l.Rows = append(l.Rows, [2]string{"Total", "Free"})
 	}
 	if changes[0].note != "" {
-		l.Rows = append(l.Rows, [2]string{"Your note", changes[0].note})
+		l.Rows = append(l.Rows, m.noteRow(changes[0], to[0]))
 	}
 	if names := m.names(hosts); names != "" {
 		l.Rows = append(l.Rows, [2]string{"Hosts", names})
 	}
 	l.Button = "See the party"
-	cc := without(hosts, to...)
 	if actor != "" && !slices.Contains(to, actor) && !slices.Contains(cc, actor) {
 		cc = append(cc, actor)
 	}
@@ -253,7 +276,7 @@ func (mm *MembershipMailer) waiting(ctx context.Context, m *Model, g store.Row, 
 	l.Intro += " The hosts give places as they open up, and you'll get a note when it happens."
 	l.Rows = [][2]string{{"Waitlist", fmt.Sprintf("%d %s", n, tickets)}}
 	if note != "" {
-		l.Rows = append(l.Rows, [2]string{"Your note", note})
+		l.Rows = append(l.Rows, m.noteRow(changes[0], asker))
 	}
 	l.Button = "See the party"
 	cc := []string{}
@@ -286,13 +309,17 @@ func (mm *MembershipMailer) passed(ctx context.Context, m *Model, g store.Row, c
 	hosts := m.hostsOfParty(g)
 	to := m.withParents(change.person)
 	cc := without(hosts, to...)
+	copied := len(cc) > 0
 	if change.actor != "" && !slices.Contains(to, change.actor) && !slices.Contains(cc, change.actor) {
 		cc = append(cc, change.actor)
 	}
 	l := mm.partyLetter(m, g)
 	first := m.shortName(change.person)
 	l.Heading = first + ", you're going!"
-	l.Intro = fmt.Sprintf("Hi %s - %s has passed you a ticket to %s. The hosts are copied here, so just reply if you have a question.", first, m.nameOf(change.actor), g["name"])
+	l.Intro = fmt.Sprintf("Hi %s - %s has passed you a ticket to %s.", first, m.nameOf(change.actor), g["name"])
+	if copied {
+		l.Intro += hostsCopied
+	}
 	l.Rows = [][2]string{{"Ticket", m.nameOf(change.person)}}
 	if names := m.names(hosts); names != "" {
 		l.Rows = append(l.Rows, [2]string{"Hosts", names})

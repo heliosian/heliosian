@@ -68,6 +68,13 @@ func TestAThankYouNoteGoesOnceTheEventHasBegun(t *testing.T) {
 	if n := h.mailCount("coach@example.net", "Thank you for coming!"); n != 0 {
 		t.Errorf("someone who never answered was thanked for coming")
 	}
+	picked := guestMailAsk{Group: h.event, Kind: "thanks", People: []string{h.s.Model().personAt("coach@example.net")}, Subject: "We missed you", Text: "Next time!"}
+	if rec := h.do(maya, http.MethodPost, "/api/do/guest-mail", picked); rec.Code != http.StatusOK {
+		t.Fatalf("a thank-you note to someone picked: %d %s", rec.Code, rec.Body)
+	}
+	if missed := h.mailTo("coach@example.net", "We missed you"); strings.Contains(missed.Text, "RSVP now") || strings.Contains(missed.Text, "has not answered yet") {
+		t.Errorf("a note after the event asks for an answer:\n%s", missed.Text)
+	}
 }
 
 func TestRemindersAndResendsGoOnTheirOwn(t *testing.T) {

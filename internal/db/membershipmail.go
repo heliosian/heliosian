@@ -26,7 +26,7 @@ type MembershipMailer struct {
 }
 
 type placeChange struct {
-	what, group, person, actor, note string
+	what, group, person, actor, bringer, note string
 }
 
 const (
@@ -59,7 +59,7 @@ func placeChanges(c Change, env Env) []placeChange {
 		}
 		was := c.Old != nil && c.Old["member"] == "yes"
 		is := c.New != nil && c.New["member"] == "yes"
-		place := placeChange{group: row["group"], person: row["person"], actor: env.Viewer, note: row["note"]}
+		place := placeChange{group: row["group"], person: row["person"], actor: env.Viewer, bringer: row["guest_of"], note: row["note"]}
 		switch {
 		case is && !was:
 			place.what = placeJoined
@@ -220,6 +220,13 @@ func (m *Model) signUpRows(change placeChange) [][2]string {
 	return rows
 }
 
+func (m *Model) noteRow(change placeChange, reader string) [2]string {
+	if change.actor != "" && change.actor != reader {
+		return [2]string{"Note from " + m.nameOf(change.actor), change.note}
+	}
+	return [2]string{"Your note", change.note}
+}
+
 func (m *Model) chain(g store.Row) []store.Row {
 	out := []store.Row{}
 	for row, ok := g, true; ok; row, ok = m.Table("GROUP").Get(row["parent"]) {
@@ -377,11 +384,7 @@ func (mm *MembershipMailer) thank(ctx context.Context, m *Model, g store.Row, ch
 	}
 	l.Rows = [][2]string{{"Your role", "Volunteer"}}
 	if change.note != "" {
-		label := "Your note"
-		if change.actor != "" && change.actor != change.person {
-			label = "Note from " + m.nameOf(change.actor)
-		}
-		l.Rows = append(l.Rows, [2]string{label, change.note})
+		l.Rows = append(l.Rows, m.noteRow(change, change.person))
 	}
 	l.Rows = append(l.Rows, m.chairRows(g)...)
 	l.Button = "See the details"

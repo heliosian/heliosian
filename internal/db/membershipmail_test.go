@@ -232,6 +232,55 @@ func TestMailNamesNoBillingOnAFreePartyNorCoChairsWhereThereAreNone(t *testing.T
 	}
 }
 
+func TestTicketMailSaysWhoAddedThePlaces(t *testing.T) {
+	s := sample(t)
+	bill := func(holder string) Edit {
+		return Edit{Insert: "PAYMENT", Row: map[string]any{"person": parent, "for": holder, "group": tacoNight, "amount": "40", "added": "2026-10-15 09:00"}}
+	}
+	guest := apply(t, s, []Edit{bill(parent), bill(student), {Insert: "PERSON", Row: map[string]any{"source": "guest", "name_long_override": "Wendell Finch"}}})[2]
+	party, _ := s.Model().Table("GROUP").Get(tacoNight)
+	place := func(person, actor string) placeChange {
+		return placeChange{what: placeJoined, person: person, actor: actor}
+	}
+	free := placeChange{what: placeJoined, person: guest, actor: staff, bringer: parent, note: "Free ticket from the hosts"}
+	unreachable, housemate := free, free
+	unreachable.bringer = student
+	housemate.actor = student
+	for _, c := range []struct {
+		name         string
+		changes      []placeChange
+		to           string
+		says, untrue []string
+	}{
+		{"a host's billed ticket", []placeChange{place(parent, staff)}, "rowan.ashdown@example.org", []string{"Maya Lindqvist added you. The hosts are copied here"}, []string{"for your family"}},
+		{"a host's billed tickets", []placeChange{place(parent, staff), place(student, staff)}, "rowan.ashdown@example.org", []string{"Maya Lindqvist added them."}, []string{"for your family"}},
+		{"a family's own tickets", []placeChange{place(parent, student), place(student, student)}, "rowan.ashdown@example.org", []string{"Juni Ashdown took them for your family."}, nil},
+		{"a free ticket for a family's guest", []placeChange{free}, "rowan.ashdown@example.org", []string{"Hi Rowan - Wendell Finch has a ticket to Taco Night. Maya Lindqvist added it at no charge", "Note from Maya Lindqvist: Free ticket"}, []string{"Your note", "you have a ticket", "You're going"}},
+		{"a free ticket for the guest of someone with no address", []placeChange{unreachable}, "maya.lindqvist@example.org", []string{"Hi Maya - Wendell Finch has a ticket"}, nil},
+		{"a free ticket for a housemate's guest", []placeChange{housemate}, "rowan.ashdown@example.org", []string{"Hi Rowan - Wendell Finch has a ticket"}, nil},
+		{"the host's own free ticket", []placeChange{place(staff, staff)}, "maya.lindqvist@example.org", []string{"you have a ticket to Taco Night."}, []string{"added you", "The hosts are copied here"}},
+	} {
+		sender := mailtest.NewRecorder(mailtest.From)
+		mm := &MembershipMailer{s: s, config: MembershipMailConfig{Sender: sender.Mailgun, Celebrate: sender.Mailgun, Origin: testOrigin}}
+		mm.tickets(t.Context(), s.Model(), party, c.changes)
+		got := sender.Messages()
+		if len(got) == 0 || !slices.Contains(got[0].To, c.to) {
+			t.Errorf("%s doesn't mail %s: %v", c.name, c.to, got)
+			continue
+		}
+		for _, want := range c.says {
+			if !strings.Contains(got[0].Text, want) {
+				t.Errorf("%s doesn't say %q:\n%s", c.name, want, got[0].Text)
+			}
+		}
+		for _, untrue := range c.untrue {
+			if strings.Contains(got[0].Text, untrue) {
+				t.Errorf("%s says %q:\n%s", c.name, untrue, got[0].Text)
+			}
+		}
+	}
+}
+
 func TestMailSaysWhenAsThePagesDo(t *testing.T) {
 	s := sample(t)
 	party, _ := s.Model().Table("GROUP").Get(tacoNight)
