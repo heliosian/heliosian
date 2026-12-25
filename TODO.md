@@ -222,6 +222,10 @@ Last verified: bff8f634
   One member makes thousands of lists that each take in a second member's empty list. The second then adds everyone to that one list, and every list fills at once. `checkMemberships` in `internal/db/memberships.go` misses it because it counts only the groups of whoever makes the change and whoever made the changed list. With 541 people, 2,000 lists kept 444 MB of the server's memory and 4,000 kept 904 MB.
   Bound what a change adds across every group it fills, whoever made them.
   Source: [Security audit 5c7e48d](byre-app://task/tskm5JqiUq7mwj?server=https://byre-iso.tailcecab.ts.net)
+- Stop one person's chained lists filling the server's memory
+  A student can make lists that each take in the one before. On the sample data, saved as a student with every list empty, 2,000 of them keep about 107 MB in memory and 4,000 keep about 480 MB, because each list keeps a record of every list it draws from. Saving 4,000 took 52 s of processor time, and nobody else's save goes in meanwhile. A restart works the lists out and fills the memory again.
+  The limit on memberships counts only people, so it never refuses these, and the item about two members together passing that limit wouldn't cover it. Make what chained lists cost stay in proportion to how many there are, and measure 2,000 and 4,000 as a student before and after.
+  Source: [Security audit 816040b](byre-app://task/tskMww24Trhnzh?server=https://byre-iso.tailcecab.ts.net)
 - Follow renamed school lists in the imports and permission rules
   The pages and the server's own lookups now find a list at a past address, but these still compare the current one only:
   1. Permission rules (`internal/db/policy.go`). After Staff is renamed, `role_group` no longer recognizes it as a list the import keeps. That was run on the sample data. By reading, this lifts the rule that stops people who manage such a list from changing its members by hand, and My Heliosian would stop including staff events for staff. `super_admin` finds its group by address too, so renaming super-admins would leave nobody a super admin.

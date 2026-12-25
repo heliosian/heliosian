@@ -14,7 +14,7 @@ import (
 const (
 	MomentFormat    = "2006-01-02 15:04"
 	StampFormat     = time.DateTime
-	maxURLLength    = 1000
+	MaxURLLength    = 1000
 	MaxPrettyLength = 40
 )
 
@@ -41,7 +41,7 @@ func URL(raw string, optional bool) error {
 	if raw == "" && optional {
 		return nil
 	}
-	if len(raw) > maxURLLength {
+	if len(raw) > MaxURLLength {
 		return fmt.Errorf("url is too long")
 	}
 	u, err := url.Parse(raw)

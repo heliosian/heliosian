@@ -553,14 +553,15 @@ func (m *Model) searchInput(table string, row store.Row) string {
 		add("", row["name"])
 		add("", row["subtitle"])
 		add("Kind", row["kind"])
-		above := []string{}
-		for id, seen := row["parent"], map[string]bool{}; id != "" && !seen[id]; {
-			seen[id] = true
+		above, room := []string{}, searchHeadLine
+		for id := row["parent"]; id != "" && room > 0; {
 			g, ok := groups.Get(id)
 			if !ok {
 				break
 			}
-			above = append([]string{g["name"]}, above...)
+			name := clipText(g["name"], room)
+			above = append([]string{name}, above...)
+			room -= utf8.RuneCountInString(name)
 			id = g["parent"]
 		}
 		add("Under", strings.Join(above, " › "))

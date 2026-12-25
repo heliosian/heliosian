@@ -10,9 +10,11 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
+	"heliosian/internal/cells"
 	"heliosian/internal/store"
 )
 
@@ -31,7 +33,6 @@ const (
 var (
 	wikiPicture = regexp.MustCompile(`/api/blob/(` + PhotoPrefix + `[0-9A-Za-z]{11})/image`)
 	wikiSlug    = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	wikiNameRun = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 )
 
 func checkWikiSlug(slug, kind string) error {
@@ -229,10 +230,28 @@ func wikiSegment(row store.Row) string {
 	if row["slug"] != "" {
 		return row["slug"]
 	}
-	if segment := strings.Trim(wikiNameRun.ReplaceAllString(row["name"], "-"), "-"); segment != "" {
-		return segment
+	var segment strings.Builder
+	gap := false
+	for _, r := range row["name"] {
+		if !unicode.IsLetter(r) && !unicode.IsNumber(r) {
+			gap = segment.Len() > 0
+			continue
+		}
+		// The load refuses an address past the limit, so the rest of a title that is past it alone is never read:
+		// every page under it would read and hold the whole of it again.
+		if segment.Len() > cells.MaxURLLength {
+			break
+		}
+		if gap {
+			segment.WriteByte('-')
+			gap = false
+		}
+		segment.WriteRune(r)
 	}
-	return row["id"]
+	if segment.Len() == 0 {
+		return row["id"]
+	}
+	return segment.String()
 }
 
 func (m *Model) wikiPath(parent, segment string) string {
@@ -244,16 +263,16 @@ func (m *Model) wikiPath(parent, segment string) string {
 }
 
 func wikiPathIn(docs func(id string) store.Row, parent, segment string) string {
-	parts := []string{segment}
+	path := segment
 	seen := map[string]bool{}
-	// Hrefs are generated before the load refuses a loop of parents.
-	for at := parent; at != "" && !seen[at]; {
+	// Hrefs are generated before the load refuses a loop of parents, or an address past the limit.
+	for at := parent; at != "" && !seen[at] && len(path) <= cells.MaxURLLength; {
 		seen[at] = true
 		row := docs(at)
-		parts = append([]string{wikiSegment(row)}, parts...)
+		path = wikiSegment(row) + "/" + path
 		at = row["parent"]
 	}
-	return wikiPathPrefix + strings.Join(parts, "/")
+	return wikiPathPrefix + path
 }
 
 func (m *Model) WikiPath(row store.Row) string {

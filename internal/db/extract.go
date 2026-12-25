@@ -199,6 +199,10 @@ func (m *Model) htmlAlongside(doc store.Row) bool {
 }
 
 func (m *Model) roomFor(children []extracted, root, id string) []extracted {
+	if len(children) > 0 && m.Table("DOCUMENT").above(id) == nestMost {
+		slog.Warn("extract: nested too deep, keeping nothing more under it", "root", root, "document", id, "made", len(children))
+		return nil
+	}
 	under := m.Table("DOCUMENT").Referencing("terminal", root)
 	if room := max(0, documentsMost-len(under)); len(children) > room {
 		slog.Warn("extract: too many documents under one, keeping the first", "root", root, "document", id, "made", len(children), "kept", room)

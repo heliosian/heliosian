@@ -601,6 +601,44 @@ func checkPhotos(_, people Sheet) error {
 	return nil
 }
 
+const nestMost = 12
+
+func (r *Rows) above(id string) int {
+	n := 0
+	row, _ := r.Get(id)
+	for i, ok := r.byID[row["parent"]]; ok && n <= nestMost; i, ok = r.byID[r.rows[i]["parent"]] {
+		n++
+	}
+	return n
+}
+
+// Reading anything asks its policies of every row above it, so what is nested without end slows every page for everyone.
+func (r *Rows) checkNesting(prior *Rows) error {
+	for _, at := range r.changedSince(prior) {
+		row := r.rows[at]
+		if prior != nil {
+			if was, ok := prior.Get(row["id"]); ok && was["parent"] == row["parent"] {
+				continue
+			}
+		}
+		deepest := r.above(row["id"])
+		for level := []int{at}; deepest <= nestMost; deepest++ {
+			below := []int{}
+			for _, i := range level {
+				below = append(below, r.by["parent"][r.rows[i]["id"]]...)
+			}
+			if len(below) == 0 {
+				break
+			}
+			level = below
+		}
+		if deepest > nestMost {
+			return fmt.Errorf("%s %s: nothing sits under more than %d others, one inside another; put it or what is under it higher up", r.table.Name, row["id"], nestMost)
+		}
+	}
+	return nil
+}
+
 func checkDocuments(prior, documents Sheet) error {
 	docs := documents["DOCUMENT"]
 	kindOf := func(id string) string {
@@ -659,9 +697,15 @@ func checkDocuments(prior, documents Sheet) error {
 			return fmt.Errorf("DOCUMENT %s: its parents lead back round to %s", row["id"], at)
 		}
 	}
+	if err := docs.checkNesting(prior["DOCUMENT"]); err != nil {
+		return err
+	}
 	slugs := map[[2]string]string{}
 	for _, i := range slices.Sorted(slices.Values(docs.by["kind"]["wiki"])) {
 		row := docs.rows[i]
+		if liveWiki(row) && len(row["href"]) > cells.MaxURLLength {
+			return fmt.Errorf("DOCUMENT %s: a wiki page's address, with the titles of the pages it is under, is at most %d characters; give it or one of those a shorter title", row["id"], cells.MaxURLLength)
+		}
 		if row["slug"] == "" {
 			continue
 		}
@@ -729,6 +773,9 @@ func checkGroupCycles(prior, groups Sheet) error {
 		for _, id := range path {
 			done[id] = true
 		}
+	}
+	if err := rows.checkNesting(prior["GROUP"]); err != nil {
+		return err
 	}
 	regrouped := func(at int) bool {
 		was, ok := prior["GROUP"].Get(rows.rows[at]["id"])
