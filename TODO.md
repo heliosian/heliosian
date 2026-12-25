@@ -80,10 +80,14 @@ Last verified: bff8f634
   Source: [Audit of 80e1a3b: Security Audit](byre-app://task/tskvHjRFbQrRTc?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Loop
-- Show the new address after changing it on an email list that isn't one of your own
-  In Helios Loop, when a super admin opens a list that isn't one of their own by its address, such as hummingbirds-parents on the sample data, and changes that address, Loop says Saved but the page and the browser's address bar keep the old one. The change itself is saved, and either answer to "Keep the old address?" does it. For a list the person manages, Loop goes to the new address. Main does this too.
-  `writeGroup` in `web/loop/pages/group.js` looks the new path up in `state.model.groups`; check whether such a list is missing or stale there.
-  Source: [Audit of 80e1a3b: Consistency Audit](byre-app://task/tskrjBodHVxQcU?server=https://byre-iso.tailcecab.ts.net)
+- Open an email list at its old address in Helios Loop
+  After a list's address changes, its old address shows "Not here" in Loop, even when it was kept as an alias. Pressing Back right after the change lands there too. `docs/loop/loop.md` says past addresses are kept so an old link still finds the list.
+  `fetchGroup` in `web/loop/state.js` looks a list up only by its ID or current address, never by its `ALIAS` rows.
+  Source: [Show new list address](byre-app://task/tsk50OHHo0cV7e?server=https://byre-biggie-davis.tailcecab.ts.net)
+- Stop showing "Not here" for an address that has since been given to a list
+  In Helios Loop, open `/g/egrets-new` on the sample data while no list has that address, go to egrets-parents without reloading, and change its address to egrets-new. That works, but then saving only a description shows "Not here" at the correct address until the page is reloaded.
+  `loadRow` in `web/common/router.js` remembers an address it couldn't find until the page is reloaded, and the save clears the list that was hiding that.
+  Source: [Show new list address](byre-app://task/tsk50OHHo0cV7e?server=https://byre-biggie-davis.tailcecab.ts.net)
 
 # Helios Celebrate
 - Test the Celebrate-hosted guest page

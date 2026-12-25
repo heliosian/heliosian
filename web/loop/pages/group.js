@@ -749,17 +749,18 @@ async function writeGroup(ed, save, status) {
     if (closeModal) {
       closeModal();
     }
-    const pathOf = () => state.model.groups.find(x => x.id === id).path;
     if (isNew) {
       await loadModel();
+      const {path} = await fetchGroup(id);
       toast('Email list made');
-      navigate(pathOf());
+      navigate(path);
       return;
     }
     if (draft.slug !== ed.original.slug) {
       await loadModel();
+      const {path} = await fetchGroup(id);
       toast('Saved');
-      navigate(withTab(pathOf()));
+      navigate(withTab(path));
       return;
     }
     await load();
