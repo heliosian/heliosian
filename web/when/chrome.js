@@ -3,6 +3,7 @@ import {parseDate} from '/days.js';
 import {feedMark, emojiPicker} from './dom.js';
 import {el, svg, link, button, toast, longToast} from '/elements.js';
 import {popup} from '/modal.js';
+import {dragToReorder} from '/reorder.js';
 import {field, text} from '/form.js';
 import {dayColumn} from './day.js';
 import {setPeekRedraw} from './peek.js';
@@ -185,8 +186,8 @@ function calendarRows(nav, top) {
   if (editingNav) {
     acceptDrops(nav);
   }
-  const rail = {nav, all: allCalendars(), chosen: defaultFeed(), working: activeFeed(), dragging: null};
-  for (const f of rail.all) {
+  const rail = {chosen: defaultFeed(), working: activeFeed()};
+  for (const f of allCalendars()) {
     nav.append(feedRow(f, rail));
   }
 }
@@ -216,12 +217,11 @@ function acceptDrops(nav) {
 
 function feedRow(f, rail) {
   const row = el('div', 'nav-sub-row' + (editingNav ? ' is-draggable' : '') + (f.locked ? ' is-locked' : ''));
-  row.dataset.key = f.key;
   if (!editingNav) {
     row.append(feedLink(f, rail));
     return row;
   }
-  draggableRow(row, f, rail);
+  dragToReorder(row, f.key, order => arrangeFeeds(order.map(feedAt)));
   const grip = el('span', 'nav-sub-grip');
   grip.title = 'Drag to reorder - the first is your default calendar';
   grip.append(svg('grip'));
@@ -239,38 +239,6 @@ function feedRow(f, rail) {
     }
   }));
   return row;
-}
-
-function draggableRow(row, f, rail) {
-  row.draggable = true;
-  row.addEventListener('dragstart', e => {
-    rail.dragging = row;
-    row.classList.add('is-dragging');
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', f.key);
-  });
-  row.addEventListener('dragover', e => {
-    if (!rail.dragging) {
-      return;
-    }
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    if (rail.dragging === row) {
-      return;
-    }
-    const box = row.getBoundingClientRect();
-    const after = e.clientY > box.top + box.height / 2;
-    row.parentNode.insertBefore(rail.dragging, after ? row.nextSibling : row);
-  });
-  row.addEventListener('drop', e => e.preventDefault());
-  row.addEventListener('dragend', async () => {
-    row.classList.remove('is-dragging');
-    rail.dragging = null;
-    const order = [...rail.nav.querySelectorAll('.nav-sub-row')].map(r => r.dataset.key);
-    if (order.join() !== rail.all.map(x => x.key).join()) {
-      await arrangeFeeds(order.map(feedAt));
-    }
-  });
 }
 
 function feedLink(f, rail) {

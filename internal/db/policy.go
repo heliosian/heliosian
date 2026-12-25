@@ -12,7 +12,9 @@ import (
 	"heliosian/internal/trace"
 )
 
-const PolicySource = `
+var PolicySource = policyOpening + servingDefinitions() + policyRest
+
+const policyOpening = `
 ;; Definitions
 
 ; the viewer is an effective member of the group that manages @g or a group above it
@@ -301,64 +303,9 @@ const PolicySource = `
 (define (own_group @g)
   (and (= @g.kind "group") (blank @g.parent) (blank @g.url) (blank @g.visible_to)))
 
-; @c is @g's own waitlist, answer, co-chair offers or leads group, which a delete of @g takes with it
-(define (goes_with @c @g)
-  (or (= @g.waitlist @c) (= @g.rsvp_yes @c) (= @g.rsvp_no @c) (= @g.rsvp_maybe @c) (= @g.chair_offers @c) (= @g.leads @c)))
+`
 
-; the row's reference column c names a group other than the row itself, of which the row is not a managers, waitlist, answer, unsubscribed, co-chair offers, leads, audience or hidden group
-(define (counted c)
-  (and (!= c id) (!= c.managed_by id) (!= c.waitlist id) (!= c.rsvp_yes id) (!= c.rsvp_no id) (!= c.rsvp_maybe id) (!= c.unsubscribed id) (!= c.chair_offers id)
-       (!= c.leads id) (!= c.audience id) (!= c.hidden_for id)))
-
-; @g exists only to serve one group: one row names it, as its managers, waitlist, answer, unsubscribed, co-chair offers, leads, audience or hidden group, and nothing else names it
-(define (implementation_only @g)
-  (and (= (tally @g
-                 (select GROUP.managed_by @r (= managed_by @g) (counted managed_by))
-                 (select GROUP.waitlist @r (= waitlist @g) (counted waitlist))
-                 (select GROUP.rsvp_yes @r (= rsvp_yes @g) (counted rsvp_yes))
-                 (select GROUP.rsvp_no @r (= rsvp_no @g) (counted rsvp_no))
-                 (select GROUP.rsvp_maybe @r (= rsvp_maybe @g) (counted rsvp_maybe))
-                 (select GROUP.unsubscribed @r (= unsubscribed @g) (counted unsubscribed))
-                 (select GROUP.chair_offers @r (= chair_offers @g) (counted chair_offers))
-                 (select GROUP.leads @r (= leads @g) (counted leads))
-                 (select GROUP.audience @r (= audience @g) (counted audience))
-                 (select GROUP.hidden_for @r (= hidden_for @g) (counted hidden_for))
-                 (select GROUP.visible_to @r (= visible_to @g) (counted visible_to))
-                 (select GROUP.members_visible_to @r (= members_visible_to @g) (counted members_visible_to))
-                 (select GROUP.guests_invited_by @r (= guests_invited_by @g) (counted guests_invited_by))
-                 (select GROUP.eligible @r (= eligible @g) (counted eligible)))
-          1)
-       (= (tally @g
-                 (select GROUP.managed_by @r (= managed_by @g) (counted managed_by))
-                 (select GROUP.waitlist @r (= waitlist @g) (counted waitlist))
-                 (select GROUP.rsvp_yes @r (= rsvp_yes @g) (counted rsvp_yes))
-                 (select GROUP.rsvp_no @r (= rsvp_no @g) (counted rsvp_no))
-                 (select GROUP.rsvp_maybe @r (= rsvp_maybe @g) (counted rsvp_maybe))
-                 (select GROUP.unsubscribed @r (= unsubscribed @g) (counted unsubscribed))
-                 (select GROUP.chair_offers @r (= chair_offers @g) (counted chair_offers))
-                 (select GROUP.leads @r (= leads @g) (counted leads))
-                 (select GROUP.audience @r (= audience @g) (counted audience))
-                 (select GROUP.hidden_for @r (= hidden_for @g) (counted hidden_for))
-                 (select GROUP.visible_to @r (= visible_to @g) (counted visible_to))
-                 (select GROUP.members_visible_to @r (= members_visible_to @g) (counted members_visible_to))
-                 (select GROUP.guests_invited_by @r (= guests_invited_by @g) (counted guests_invited_by))
-                 (select GROUP.eligible @r (= eligible @g) (counted eligible))
-                 (select GROUP.parent @r (= parent @g) (counted parent))
-                 (select RULE.target (= target @g))
-                 (select RULE.within (= within @g))
-                 (select APP.admins (= admins @g))
-                 (select APP.visible_to (= visible_to @g))
-                 (select WIDGET.group (= group @g))
-                 (select WIDGET.visible_to (= visible_to @g))
-                 (select PERSON.vc_classroom (= vc_classroom @g))
-                 (select PERSON.classroom_override (= classroom_override @g))
-                 (select PERSON.vc_crew (= vc_crew @g))
-                 (select PERSON.crew_override (= crew_override @g))
-                 (select PERSON.vc_department (= vc_department @g))
-                 (select PERSON.department_override (= department_override @g)))
-          1)))
-
-; two rows other than @g's own serving groups name @g as their audience, so @g serves more than one group
+const policyRest = `; two rows other than @g's own serving groups name @g as their audience, so @g serves more than one group
 (define (shared_audience @g)
   (exists GROUP @a (= visible_to @g) (counted visible_to)
     (exists GROUP @b (= visible_to @g) (counted visible_to) (!= id @a))))

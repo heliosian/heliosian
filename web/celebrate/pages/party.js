@@ -1,11 +1,12 @@
 import {state, canApprove, mayTake, whenParts, priceLine, money, partyCalendarLink, partyPath, myTickets} from '../state.js';
-import {el, link, svg, button, toast} from '/elements.js';
+import {el, link, svg, button} from '/elements.js';
 import {render as markdown} from '/markdown.js';
 import {listPath, themedPage} from '../chrome.js';
 import {setTitle} from '/shell.js';
 import {openBuy, payOwed, openParty, openTickets, openAddTicket, openTicket, openPerson, openReassign, removeTicket, givePlace, setPartyStatus, openContacts, savePartyFields, uploadImage, openImageSearch} from '../edit.js';
 import {availabilityBadge, statusBadges} from '../cards.js';
-import {openPhotoLightbox} from '/crop.js';
+import {sideCard, sideRow} from '/sidecard.js';
+import {flyerCard} from '/flyer.js';
 import {detailHero} from '/heroimage.js';
 import {dateCard, parseWhen} from '/datecard.js';
 import {render} from '/router.js';
@@ -242,29 +243,6 @@ function approvalBand(p) {
   return band;
 }
 
-function sideCard(className) {
-  return el('div', 'side-card ' + (className || ''));
-}
-
-function sideRow(icon, title, ...lines) {
-  const row = el('div', 'side-row');
-  const iconBox = el('div', 'side-icon');
-  iconBox.append(svg(icon));
-  const body = el('div', 'side-row-body');
-  body.append(el('div', 'side-title', title));
-  for (const line of lines) {
-    if (typeof line === 'string') {
-      if (line) {
-        body.append(el('div', 'side-line', line));
-      }
-    } else if (line) {
-      body.append(line);
-    }
-  }
-  row.append(iconBox, body);
-  return row;
-}
-
 function factsCard(p) {
   const card = sideCard('facts-card');
   const when = whenParts(p);
@@ -300,53 +278,6 @@ function factsCard(p) {
       line: p.hosts || andList(p.hostPeople.map(h => h.name)),
       tiles: p.hostPeople.map(h => personTile(h, {onClick: () => openPerson(h)})),
     }));
-  }
-  return card;
-}
-
-function flyerCard(p) {
-  if (!p.flyerUrl && !p.can.edit) {
-    return null;
-  }
-  const card = sideCard('flyer-card');
-  card.append(el('div', 'side-title flyer-head', 'Flyer'));
-  if (p.flyerUrl) {
-    const open = el('button', 'flyer-open');
-    open.type = 'button';
-    open.title = 'View full size';
-    const img = el('img', 'flyer-image');
-    img.src = p.flyerUrl;
-    img.alt = `${p.title} flyer`;
-    open.append(img);
-    open.addEventListener('click', () => openPhotoLightbox(p.flyerUrl));
-    card.append(open);
-  } else {
-    card.append(el('div', 'side-line', 'No flyer yet - upload the party’s poster and it shows here.'));
-  }
-  if (p.can.edit) {
-    const bar = el('div', 'flyer-actions');
-    const file = el('input');
-    file.type = 'file';
-    file.accept = 'image/*';
-    file.hidden = true;
-    file.addEventListener('change', async () => {
-      if (!file.files.length) {
-        return;
-      }
-      try {
-        const {name} = await uploadImage(file.files[0]);
-        await savePartyFields(p, {flyer: name});
-      } catch (err) {
-        toast(err.message);
-      }
-    });
-    const upload = el('label', 'button button-secondary button-small');
-    upload.append(svg('up'), el('span', '', p.flyer ? 'Replace' : 'Upload'), file);
-    bar.append(upload);
-    if (p.flyer) {
-      bar.append(button('Remove', 'trash', 'button button-secondary button-small', () => savePartyFields(p, {flyer: ''})));
-    }
-    card.append(bar);
   }
   return card;
 }
@@ -454,7 +385,11 @@ export function partyPage(p) {
     main.append(approvalBand(p));
   }
 
-  for (const card of [inviteCard(p), phone.matches ? null : factsCard(p), flyerCard(p), helpCard(p)]) {
+  const flyer = flyerCard({
+    title: p.title, url: p.flyerUrl, none: 'No flyer yet - upload the party’s poster and it shows here.',
+    edit: p.can.edit ? {uploadImage, save: name => save({flyer: name})} : null,
+  });
+  for (const card of [inviteCard(p), phone.matches ? null : factsCard(p), flyer, helpCard(p)]) {
     if (card) {
       side.append(card);
     }

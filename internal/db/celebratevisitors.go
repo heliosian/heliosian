@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"heliosian/internal/access"
-	"heliosian/internal/blob"
 	"heliosian/internal/mail"
 	"heliosian/internal/ratelimit"
 	"heliosian/internal/serve"
@@ -254,30 +253,13 @@ func (p *PartyPages) visitorPicture(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	name, mimeType, ok := m.BlobCell(trace.New("visitor picture"), Env{System: visitorSystem, Now: time.Now()}, id, column)
+	root := trace.New("visitor picture")
+	name, mimeType, ok := m.BlobCell(root, Env{System: visitorSystem, Now: time.Now()}, id, column)
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	etag := strconv.Quote(name)
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	w.Header().Set("ETag", etag)
-	w.Header().Add("Content-Security-Policy", "sandbox")
-	if r.Header.Get("If-None-Match") == etag {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-	content, _, err := p.bucket.Get(r.Context(), name)
-	if errors.Is(err, blob.ErrNotFound) {
-		http.NotFound(w, r)
-		return
-	}
-	if err != nil {
-		serve.Error(w, r, err)
-		return
-	}
-	w.Header().Set("Content-Type", mimeType)
-	w.Write(content)
+	writeBlob(w, r, p.bucket, root, name, mimeType, "public, max-age=300")
 }
 
 type visitorOrder struct {

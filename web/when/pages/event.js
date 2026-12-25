@@ -15,10 +15,11 @@ import {openEditor} from '../eventeditor.js';
 import {andList} from '/andlist.js';
 import {offSaleWords} from '/calendar.js';
 import {personTile} from '/people.js';
+import {sideCard, sideRow} from '/sidecard.js';
 import {audienceChips, declineWords, partyActionWords} from '../events.js';
 import {missingAnswers} from '/questionfields.js';
 import {notesPanel} from '/hostnotes.js';
-import {fetchInvites, familyBand, familyAnswered, householdQuestions, comingCard, guestListSection, inviteHostCall, flyerCard, addFlyerLink, hostsRow, rsvpRow, inviteCall, openGuestSettings} from '/invites.js';
+import {fetchInvites, familyBand, familyAnswered, householdQuestions, comingCard, guestListSection, inviteHostCall, inviteFlyer, addFlyerLink, hostsRow, rsvpRow, inviteCall, openGuestSettings} from '/invites.js';
 
 function hero(e) {
   return detailHero({
@@ -222,7 +223,7 @@ async function fillInvites(e, ask, answered, {info, linkedLine, guest, ticketCar
   if (view.mine.length) {
     info.append(rsvpRow(e, view, refresh));
   }
-  const flyer = flyerCard(e, view, refresh);
+  const flyer = inviteFlyer(e, view, refresh);
   if (flyer) {
     info.after(flyer);
   }
@@ -307,11 +308,7 @@ function rsvpCard(e, slot, guest) {
       button('No', answerIcon('no'), 'button rsvp-no' + (word === 'no' ? ' is-on' : ''), () => say(word === 'no' ? '' : 'no')),
     ];
     if (settled) {
-      const row = el('div', 'side-row');
-      const icon = el('div', 'side-icon');
-      icon.append(svg('calcheck'));
-      const body = el('div', 'side-row-body');
-      body.append(el('div', 'side-title', 'My RSVP'));
+      const lines = [];
       if (changing) {
         const buttons = el('div', 'rsvp-compact-buttons');
         buttons.append(...answers());
@@ -322,15 +319,15 @@ function rsvpCard(e, slot, guest) {
           paint();
         });
         links.replaceChildren(links.firstChild, back);
-        body.append(buttons, links);
+        lines.push(buttons, links);
       } else {
         const said = el('div', 'invite-said rsvp-compact-said is-' + word);
         const mark = el('span', 'invite-said-mark');
         mark.append(svg(answerIcon(word)));
         said.append(mark, el('strong', '', word === 'yes' ? 'You\u2019re going' : word === 'maybe' ? 'Maybe' : 'Not going'));
-        body.append(said);
+        lines.push(said);
         if (word === 'yes') {
-          body.append(el('div', 'side-line rsvp-compact-note', 'The invite is in your email.'));
+          lines.push(el('div', 'side-line rsvp-compact-note', 'The invite is in your email.'));
         }
         const change = el('button', 'rsvp-clear', 'Change response');
         change.type = 'button';
@@ -340,10 +337,9 @@ function rsvpCard(e, slot, guest) {
         });
         links.replaceChildren(change, links.lastChild);
         guestLink(links);
-        body.append(links);
+        lines.push(links);
       }
-      row.append(icon, body);
-      slot.append(row);
+      slot.append(sideRow('calcheck', 'My RSVP', ...lines));
       return;
     }
     const art = el('div', 'rsvp-art');
@@ -453,12 +449,7 @@ function rsvpsCard(rows, host) {
 }
 
 function sourceCard(e) {
-  const card = el('div', 'side-card side-card-help');
-  const row = el('div', 'side-row');
-  const icon = el('div', 'side-icon');
-  icon.append(svg('info'));
-  const body = el('div', 'side-row-body');
-  body.append(el('div', 'side-title', sourceWords(e)));
+  const card = sideCard('side-card-help');
   const lines = [];
   switch (e.source) {
     case 'pdf':
@@ -481,14 +472,10 @@ function sourceCard(e) {
       break;
     }
   }
-  for (const words of lines.filter(Boolean)) {
-    body.append(el('div', 'side-line', words));
-  }
   if (e.sourceUrl) {
-    body.append(outLink(e.sourceUrl, e.source === 'google' ? 'Open in Google Calendar' : 'Open the school\u2019s year calendar'));
+    lines.push(outLink(e.sourceUrl, e.source === 'google' ? 'Open in Google Calendar' : 'Open the school\u2019s year calendar'));
   }
-  row.append(icon, body);
-  card.append(row);
+  card.append(sideRow('info', sourceWords(e), ...lines));
   return card;
 }
 

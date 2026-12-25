@@ -56,10 +56,6 @@
 
 .search-hit { padding: 0 1px; border-radius: 3px; background: color-mix(in srgb, var(--lime) 55%, transparent); color: inherit; }
 
-.field > small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
-
-.field.is-required > span:first-child::after { content: ' *'; color: var(--alert); }
-
 .field input[type=text], .field textarea {
   width: 100%;
   padding: 10px 12px;
@@ -68,8 +64,6 @@
   font: inherit;
   background: var(--field);
 }
-
-.field textarea { resize: vertical; }
 
 .danger-button { margin-left: auto; background: none; border: 1px solid var(--alert); color: var(--alert); border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; }
 
@@ -91,37 +85,13 @@
 
 .sharing-choice-note { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
 
-.field-toggle { display: flex; align-items: flex-start; gap: 12px; }
-
-.field-toggle > span { margin: 0; }
-
-.field-toggle > span > small { display: block; margin-top: 2px; font-weight: 400; color: var(--muted); }
-
-.switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; margin-top: 1px; }
-
-.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
-
-.switch span { position: absolute; inset: 0; background: #c8d2d3; border-radius: 999px; transition: background 0.15s; }
-
-.switch span::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
-
-.switch input:checked + span { background: var(--accent); }
-
-.switch input:checked + span::after { transform: translateX(18px); }
-
 .field-when { display: flex; flex-wrap: wrap; gap: 14px 24px; margin: 14px 0; }
-
-.field-when-block { display: flex; flex-direction: column; gap: 4px; }
 
 .field-when-block[hidden], .field-when-more[hidden] { display: none; }
 
 .field-when-more { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; padding: 9px 4px; border: 0; background: none; color: var(--brand); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 
 .field-when-more svg { width: 16px; height: 16px; }
-
-.field-when-label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
-
-.field-when-pair { display: flex; gap: 6px; }
 
 .field-when-until .field-when-head { min-height: 26px; }
 
@@ -140,8 +110,6 @@
 .theme-tile { position: relative; }
 
 .editor-end { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
-
-.modal-actions { display: flex; align-items: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 
 .editor-end:empty { display: none; }
 
@@ -608,10 +576,6 @@
 .te-control :is(input:not([type=color]), select, textarea) { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--ink); font: inherit; font-size: 14px; }
 
 .te-control textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; resize: vertical; }
-
-.te-paint { align-items: flex-start; flex-wrap: wrap; }
-
-.te-control.te-paint textarea { order: 1; flex: 1 1 100%; }
 
 .te-chip { flex: none; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 8px; background-attachment: scroll !important; }
 

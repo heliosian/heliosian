@@ -97,26 +97,30 @@ func registerBlobs(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tok
 			http.NotFound(w, r)
 			return
 		}
-		etag := strconv.Quote(name)
-		w.Header().Set("Cache-Control", "private, no-cache")
-		w.Header().Set("ETag", etag)
-		w.Header().Add("Content-Security-Policy", "sandbox")
-		if r.Header.Get("If-None-Match") == etag {
-			w.WriteHeader(http.StatusNotModified)
-			return
-		}
-		fetching := root.Start("bucket")
-		content, _, err := pics.bucket.Get(r.Context(), name)
-		fetching.End()
-		if errors.Is(err, blob.ErrNotFound) {
-			http.NotFound(w, r)
-			return
-		}
-		if err != nil {
-			serve.Error(w, r, err)
-			return
-		}
-		w.Header().Set("Content-Type", mimeType)
-		w.Write(content)
+		writeBlob(w, r, pics.bucket, root, name, mimeType, "private, no-cache")
 	})
+}
+
+func writeBlob(w http.ResponseWriter, r *http.Request, bucket *blob.Bucket, root *trace.Span, name, mimeType, cache string) {
+	etag := strconv.Quote(name)
+	w.Header().Set("Cache-Control", cache)
+	w.Header().Set("ETag", etag)
+	w.Header().Add("Content-Security-Policy", "sandbox")
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	fetching := root.Start("bucket")
+	content, _, err := bucket.Get(r.Context(), name)
+	fetching.End()
+	if errors.Is(err, blob.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		serve.Error(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", mimeType)
+	w.Write(content)
 }

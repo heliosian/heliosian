@@ -1,0 +1,54 @@
+/* One thing's own page: Back and its tools, then the page beside a rail of cards. */
+.detail-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+
+.detail-tools { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+.detail-back { display: inline-flex; align-items: center; gap: 6px; color: var(--brand); text-decoration: none; font-weight: 600; font-size: 14px; }
+
+.detail-back:hover { text-decoration: underline; }
+
+.detail-back svg { width: 16px; height: 16px; }
+
+.detail-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+
+.detail-main { min-width: 0; }
+
+.detail-marks { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+
+.detail-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0; }
+
+.side-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+
+.side-card-help { background: var(--teal-wash, #eaf4f3); border-color: var(--teal-line, #d3e7e5); }
+
+.side-row { display: flex; gap: 12px; }
+
+.side-row + .side-row { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+.side-icon { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; background: var(--input); color: var(--brand); flex-shrink: 0; }
+
+.side-icon svg { width: 18px; height: 18px; }
+
+.side-row-body { min-width: 0; flex: 1; }
+
+.side-title { font-weight: 700; font-size: 14.5px; color: var(--brand); }
+
+.side-line { font-size: 13.5px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+
+.side-button { margin-top: 10px; width: 100%; justify-content: center; }
+
+/* The flyer in the rail: the poster at the rail's width, clickable to see it whole. */
+.flyer-head { margin-bottom: 10px; }
+
+.flyer-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 10px; overflow: hidden; }
+
+a.flyer-open { cursor: pointer; }
+
+.flyer-image { display: block; width: 100%; height: auto; border-radius: 10px; }
+
+.flyer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+@media (max-width: 900px) {
+  .detail-cols { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .detail-side { position: static; }
+}

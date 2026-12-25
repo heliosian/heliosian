@@ -29,23 +29,11 @@
 
 .page-lead { color: var(--muted); font-size: 16px; margin: 0 0 18px; white-space: pre-line; }
 
-.admin-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-
-.admin-row:first-of-type { border-top: 0; }
-
-.admin-row .grow { flex: 1; min-width: 0; }
-
 .add-row input, .add-row .person-picker { flex: 1; min-width: 200px; }
-
-.add-row input { padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
 
 .link-button:disabled { opacity: 0.4; cursor: default; }
 
 .danger-button { margin-left: auto; border: 0; background: none; color: var(--alert); font-weight: 600; cursor: pointer; }
-
-.save-status { font-size: 13px; color: var(--muted); }
-
-.save-status.error { color: var(--alert); }
 
 .rule-lines { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .rule-sign { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; color: #fff; }
@@ -75,8 +63,6 @@
 .group-list > :nth-child(5n+3) { --peek: var(--green-3); }
 .group-list > :nth-child(5n+4) { --peek: var(--gold-1); }
 .group-list > :nth-child(5n+5) { --peek: var(--brand-fill); }
-
-.section-title { font-family: Montserrat, Roboto, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: 24px; font-weight: 400; color: var(--brand); margin: 44px 0 6px; }
 
 .card-slot { position: relative; z-index: 0; display: flex; min-width: 0; }
 
@@ -232,9 +218,9 @@
   .delivery-toggle { gap: 4px; padding-inline: 6px; }
 }
 
-.thumb { flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--input); }
+.thumb { width: 40px; height: 40px; border-radius: 50%; }
 
-.thumb.initial { display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; color: #fff; background: var(--accent); }
+.thumb.initial { font-size: 16px; background: var(--accent); }
 
 /* Every member list runs its full length and the page scrolls; nothing on
    the page hides a scroll of its own. */
@@ -253,13 +239,9 @@
 .alias-clear svg { width: 16px; height: 16px; }
 .alias-add small { flex-basis: 100%; font-size: 12px; color: var(--muted); }
 
-.field > small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
-
 .field input, .field textarea, .field select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--field); }
 
 .field input:disabled { background: var(--input); color: var(--muted); }
-
-.field textarea { resize: vertical; }
 
 /* The subject prefix switch: a box and its words on one line, the note
    under them. */

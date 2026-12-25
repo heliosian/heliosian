@@ -107,17 +107,6 @@
   .rsvp-mini-choice svg { width: 15px; height: 15px; }
 }
 
-/* The invitation's flyer in the rail, as HCA-Team keeps an event's. */
-.flyer-card { margin-bottom: 14px; }
-
-.flyer-open { display: block; margin-top: 10px; border-radius: 10px; overflow: hidden; }
-
-.flyer-image { display: block; width: 100%; height: auto; border-radius: 10px; }
-
-.flyer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-
-.flyer-actions label.button input { display: none; }
-
 .guests-settings { display: flex; flex-direction: column; gap: 14px; }
 
 .link-row { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; background: var(--field); overflow: hidden; }
@@ -456,8 +445,6 @@ button.rsvp-row-said:hover strong { text-decoration: underline; text-underline-o
 
 .hero-image-menu-item .invite-said.is-none .invite-said-mark svg { color: var(--muted); }
 
-.side-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
-
 :is(.invite-backdrop .coming-section, .themed-panel) h2.section-swoosh { padding-bottom: 12px; font-family: var(--title-font); font-weight: var(--title-weight); font-style: var(--title-style); text-transform: var(--title-case); letter-spacing: var(--title-spacing); }
 
 :is(.invite-backdrop .coming-section, .themed-panel) h2.section-swoosh::after { left: 0; right: auto; bottom: 0; width: var(--rule-width); height: 0; background: none; border-top: var(--rule-height) var(--rule-style) var(--rule-color); }
@@ -778,12 +765,6 @@ button.send-tile { font: inherit; text-align: left; }
 
 .compose-message-wrap { position: relative; }
 
-.describe-line { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-
-.describe-status { font-size: 13px; color: var(--muted); }
-
-.describe-status.error { color: var(--alert); }
-
 .compose-message { box-sizing: border-box; width: 100%; padding: 12px 14px 26px; border: 1px solid var(--field-line, var(--line)); border-radius: 10px; font: inherit; font-size: 15px; line-height: 1.5; background: var(--field); }
 
 .compose-count { position: absolute; right: 12px; bottom: 10px; font-size: 12px; color: var(--muted); pointer-events: none; }
@@ -840,20 +821,6 @@ button.send-tile { font: inherit; text-align: left; }
 .guest-card-ticket.is-waitlist { background: var(--maybe-wash, #fff8e8); color: var(--maybe-text, #7a5a00); }
 
 .guest-card-ticket.is-none { background: var(--glass, #f1f1f1); color: var(--muted); }
-
-.side-row { display: flex; gap: 12px; }
-
-.side-row + .side-row { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-
-.side-icon { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; background: var(--input); color: var(--brand); flex-shrink: 0; }
-
-.side-icon svg { width: 18px; height: 18px; }
-
-.side-row-body { min-width: 0; flex: 1; }
-
-.side-title { font-weight: 700; font-size: 14.5px; color: var(--brand); }
-
-.side-line { font-size: 13.5px; color: var(--muted); margin-top: 2px; word-break: break-word; }
 
 .question-list { list-style: none; margin: 0 0 12px; padding: 0; }
 

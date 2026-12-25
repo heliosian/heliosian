@@ -1,5 +1,6 @@
 import {el, svg} from '/elements.js';
 import {face, target} from '/personrow.js';
+import {sideRow} from '/sidecard.js';
 
 const rsvpWords = {yes: 'RSVP: Yes', maybe: 'RSVP: Maybe', no: 'RSVP: No', none: 'No RSVP yet'};
 
@@ -47,22 +48,13 @@ export function personTile(person, opts = {}) {
 }
 
 export function peopleRow({title, line, notes = [], tiles, after = []}) {
-  const row = el('div', 'side-row people-row');
-  const icon = el('div', 'side-icon');
-  icon.append(svg('people'));
-  const body = el('div', 'side-row-body');
-  body.append(el('div', 'side-title', title));
-  if (line) {
-    body.append(el('div', 'side-line', line));
-  }
-  body.append(...notes);
+  let list = null;
   if (tiles.length) {
-    const list = el('div', 'person-tiles');
+    list = el('div', 'person-tiles');
     list.append(...tiles);
-    body.append(list);
   }
-  body.append(...after);
-  row.append(icon, body);
+  const row = sideRow('people', title, line, ...notes, list, ...after);
+  row.classList.add('people-row');
   return row;
 }
 

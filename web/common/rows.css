@@ -1,0 +1,46 @@
+/* A list's rows in a panel: a picture, the words, and what to do with it. */
+.panel-empty { padding: 16px; color: var(--muted); font-size: 14px; }
+
+.row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-top: 1px solid var(--line); text-decoration: none; color: inherit; }
+
+.row:first-child { border-top: 0; }
+
+.row.is-link { cursor: pointer; }
+
+.thumb { flex-shrink: 0; width: 80px; height: 80px; border-radius: 12px; object-fit: cover; background: var(--input); }
+
+.thumb.initial { display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; color: #fff; background: var(--brand-fill); }
+
+.row-body { flex: 1; min-width: 0; }
+
+.row-text { font-size: 14px; color: var(--muted); white-space: pre-line; }
+
+.row-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+.chevron { width: 18px; height: 18px; color: var(--muted); flex-shrink: 0; }
+
+.badge { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 700; color: #fff; background: var(--muted-fill); }
+
+.badge.pending { background: #a95f1b; }
+
+.badge.hidden { background: #555; }
+
+.footnote { color: var(--muted); font-size: 13px; text-align: center; margin-top: 28px; }
+
+/* A row of an Admin Tools list, and the box that adds one. */
+.admin-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+
+.admin-row:first-of-type { border-top: 0; }
+
+.admin-row .grow { flex: 1; min-width: 0; }
+
+.admin-row .sub { font-size: 13px; color: var(--muted); }
+
+.add-row input { flex: 1; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+
+@media (max-width: 900px) {
+  .row { gap: 10px; padding: 10px; }
+  .thumb { width: 60px; height: 60px; }
+  .row-actions .button span { display: none; }
+  .row-actions .button { padding: 8px; }
+}

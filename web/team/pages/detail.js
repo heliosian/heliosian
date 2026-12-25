@@ -8,13 +8,14 @@ import {load, render} from '/router.js';
 import {approvalButtons} from './approvals.js';
 import {dateCard, googleCalendarLink, parseWhen} from '/datecard.js';
 import {childRow, categoryClass, completeBadge} from '../cards.js';
-import {openPhotoLightbox} from '/crop.js';
+import {sideCard, sideRow} from '/sidecard.js';
+import {flyerCard} from '/flyer.js';
 import {detailHero} from '/heroimage.js';
 import {andList} from '/andlist.js';
 import {personTile, peopleRow, offerTile} from '/people.js';
 import {personRow} from '/personrow.js';
 import {reorder, setChair, setOffers, signUp} from '../writes.js';
-import {openSignUp, openActivity, saveActivityFields, openPerson, openImageSearch, uploadAndSave, uploadImage, openVolunteerSettings, openVolunteerGrid} from '../edit.js';
+import {openSignUp, openActivity, saveActivityFields, openPerson, openImageSearch, uploadImage, openVolunteerSettings, openVolunteerGrid} from '../edit.js';
 
 const phone = window.matchMedia('(max-width: 900px)');
 phone.addEventListener('change', render);
@@ -51,24 +52,6 @@ function heroStamp(act) {
   return dateCard({start: act.start, end: act.end, location: act.location || '', add: googleCalendarLink({title: act.title, start: act.start, end: act.end, location: act.location || '', details})});
 }
 
-function sideCard(className) {
-  return el('div', 'side-card ' + (className || ''));
-}
-
-function sideRow(icon, title, lines) {
-  const row = el('div', 'side-row');
-  const mark = el('div', 'side-icon');
-  mark.append(svg(icon));
-  row.append(mark);
-  const body = el('div', 'side-row-body');
-  body.append(el('div', 'side-title', title));
-  for (const line of lines.filter(Boolean)) {
-    body.append(el('div', 'side-line', line));
-  }
-  row.append(body);
-  return row;
-}
-
 function factsCard(node) {
   const rows = [whenRow(node), chairsRow(node)].filter(Boolean);
   if (!rows.length) {
@@ -102,7 +85,7 @@ function whenRow(node) {
   if (!(when.length && !start)) {
     return null;
   }
-  return sideRow('calendar', 'Date & Time', when);
+  return sideRow('calendar', 'Date & Time', ...when);
 }
 
 function chairsRow(node) {
@@ -421,49 +404,6 @@ function priorityButton(node, save) {
   return b;
 }
 
-function flyerCard(node, save) {
-  if (!node.flyerUrl && !node.canEdit) {
-    return null;
-  }
-  const card = sideCard('flyer-card');
-  const head = el('div', 'flyer-head');
-  head.append(el('div', 'side-title', 'Flyer'));
-  card.append(head);
-  if (node.flyerUrl) {
-    const open = el('button', 'flyer-open');
-    open.type = 'button';
-    open.title = 'View full size';
-    const img = el('img', 'flyer-image');
-    img.src = node.flyerUrl;
-    img.alt = `${node.title} flyer`;
-    open.append(img);
-    open.addEventListener('click', () => openPhotoLightbox(node.flyerUrl));
-    card.append(open);
-  } else {
-    card.append(el('div', 'side-line', 'No flyer yet.'));
-  }
-  if (node.canEdit) {
-    const bar = el('div', 'flyer-actions');
-    const file = el('input');
-    file.type = 'file';
-    file.accept = 'image/*';
-    file.hidden = true;
-    file.addEventListener('change', async () => {
-      if (file.files.length) {
-        await uploadAndSave(changes => save({flyer: changes.image}), file.files[0]);
-      }
-    });
-    const upload = el('label', 'button button-secondary button-small');
-    upload.append(svg('up'), el('span', '', node.flyer ? 'Replace' : 'Upload'), file);
-    bar.append(upload);
-    if (node.flyer) {
-      bar.append(button('Remove', 'trash', 'button button-secondary button-small', () => save({flyer: ''})));
-    }
-    card.append(bar);
-  }
-  return card;
-}
-
 function helpCard(node) {
   const chairs = coChairs(node).filter(v => v.email);
   if (!chairs.length) {
@@ -748,7 +688,11 @@ export function activityPage(node) {
   }
 
   const side = el('aside', 'detail-side');
-  for (const card of [phone.matches ? null : facts, flyerCard(node, save), helpCard(node)]) {
+  const flyer = flyerCard({
+    title: node.title, url: node.flyerUrl, none: 'No flyer yet.',
+    edit: node.canEdit ? {uploadImage, save: name => save({flyer: name})} : null,
+  });
+  for (const card of [phone.matches ? null : facts, flyer, helpCard(node)]) {
     if (card) {
       side.append(card);
     }

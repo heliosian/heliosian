@@ -1,7 +1,5 @@
 .brand { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 16px 8px; flex-shrink: 0; }
 
-.button.nav-action { margin: 14px 4px 0; justify-content: center; width: calc(100% - 8px); }
-
 .app-nav a.button.nav-action { color: var(--brand-deep); }
 
 .app-nav a.button.nav-action:hover { background: var(--green-3); border-color: var(--green-3); color: var(--brand-deep); }
@@ -12,9 +10,9 @@
 
 /* A page, laid out as Celebrate lays out a party: Back and the page's tools,
    the picture across the top, then the page beside its headings. */
-.detail-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.detail-top { flex-wrap: wrap; }
 
-.detail-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.detail-tools { align-items: center; }
 
 .detail-tools > .button { height: 34px; box-sizing: border-box; }
 
@@ -22,15 +20,9 @@
 
 .wiki-page .wiki-crumbs { margin: 0; }
 
-.detail-cols { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 28px; align-items: start; }
-
-.detail-main { min-width: 0; }
+.detail-cols { grid-template-columns: minmax(0, 1fr) 280px; gap: 28px; }
 
 .detail-title { font-size: 34px; font-weight: 700; margin: 0 0 14px; color: var(--title, var(--brand)); line-height: 1.15; }
-
-.detail-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0; }
-
-.side-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
 
 .side-card[hidden] { display: none; }
 
@@ -95,37 +87,13 @@
 
 .app-nav a.is-active::after { margin-left: 4px; }
 
-/* The pages under a main item, behind a rule, as HCA-Team lists its sections' rows. */
-.nav-sub { display: flex; flex-direction: column; margin: 2px 0 6px 22px; padding-left: 10px; border-left: 1.5px solid rgba(255, 255, 255, 0.14); }
-
-.app-nav a.nav-sub-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 3px 10px; border-radius: 7px; font-size: 14px; font-weight: 500; }
-
-.app-nav a.nav-sub-item.is-on { background: var(--nav-active); position: relative; font-weight: 700; border-radius: 0 10px 10px 0; overflow: hidden; }
-
-.app-nav a.nav-sub-item.is-on::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--lime); }
-
-.nav-sub-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.nav-sub-count { flex-shrink: 0; min-width: 20px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; }
-
-/* A row in the open section: its own chevron (or a blank of the same width) beside the link. */
-.nav-tree-row { display: flex; align-items: center; gap: 2px; }
-
-.nav-tree-row .nav-tree-item { flex: 1; min-width: 0; }
-
 .nav-tree-row.drop-before { box-shadow: inset 0 2px 0 var(--lime); }
 
 .nav-tree-row.drop-after { box-shadow: inset 0 -2px 0 var(--lime); }
 
-.nav-tree-toggle { flex-shrink: 0; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: none; color: rgba(255, 255, 255, 0.7); cursor: pointer; }
-
 .nav-tree-toggle:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
 
 .nav-tree-toggle:disabled { cursor: default; }
-
-.nav-tree-toggle svg { width: 14px; height: 14px; transition: transform 0.15s; }
-
-.nav-tree-toggle.is-open svg { transform: rotate(90deg); }
 
 .nav-tree-toggle.is-leaf { visibility: hidden; }
 
@@ -294,7 +262,6 @@
   .page-title { font-size: 28px; }
   .page-head { gap: 12px; }
   .detail-cols, .wiki-editor { grid-template-columns: minmax(0, 1fr); }
-  .detail-side { position: static; }
   .detail-title { font-size: 28px; }
   .wiki-text { min-height: 300px; }
 }

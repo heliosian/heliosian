@@ -12,6 +12,8 @@ import {listFilters, openTable, openMessage} from '/guesttable.js';
 import {openPicker, guestAdders} from '/addpeople.js';
 import {andList} from '/andlist.js';
 import {personTile, personCard, peopleRow} from '/people.js';
+import {sideRow} from '/sidecard.js';
+import {flyerCard, flyerPicker} from '/flyer.js';
 import {personRow} from '/personrow.js';
 import {sheetStamp} from '/stamp.js';
 import {familiesOf, familySwitch, familySaid, familyRow} from '/families.js';
@@ -178,12 +180,7 @@ export function familyAnswered(view) {
 }
 
 export function rsvpRow(e, view, refresh) {
-  const row = el('div', 'side-row rsvp-row');
-  const icon = el('div', 'side-icon');
-  icon.append(svg('calcheck'));
-  const body = el('div', 'side-row-body');
-  body.append(el('div', 'side-title', 'My RSVP'));
-  for (const r of view.mine) {
+  const lines = view.mine.map(r => {
     const line = el('div', 'rsvp-row-line' + (r.guestOf ? ' is-guest' : ''));
     const said = el(r.mine ? 'button' : 'span', 'invite-said rsvp-row-said is-' + (r.answer || 'none'));
     const mark = el('span', 'invite-said-mark');
@@ -200,16 +197,16 @@ export function rsvpRow(e, view, refresh) {
     if (r.guestOf && r.mine && !r.volunteer) {
       line.append(removeGuestButton(e, view, r, 'invite-remove rsvp-row-remove', refresh));
     }
-    body.append(line);
-  }
+    return line;
+  });
   const foot = el('div', 'invite-foot');
   const of = ownKey(view);
   if (of && (view.guests || view.host)) {
     foot.append(button('Add a guest', 'plus', 'link-button', () => openGuestForm(e, of, refresh)));
   }
   foot.append(hideButton(e, refresh));
-  body.append(foot);
-  row.append(icon, body);
+  const row = sideRow('calcheck', 'My RSVP', ...lines, foot);
+  row.classList.add('rsvp-row');
   return row;
 }
 
@@ -445,68 +442,23 @@ function openAddHost(e, view, refresh) {
   picker.input.focus();
 }
 
-function flyerFile(e, refresh) {
-  const file = el('input');
-  file.type = 'file';
-  file.accept = 'image/*';
-  file.hidden = true;
-  file.addEventListener('change', async () => {
-    if (!file.files.length) {
-      return;
-    }
-    try {
-      const made = await host.uploadImage(file.files[0]);
-      await guests.setFlyer(e, made.name);
-      toast('Flyer saved');
+function flyerEdit(e, refresh) {
+  return {
+    uploadImage: host.uploadImage,
+    save: async name => {
+      await guests.setFlyer(e, name);
+      toast(name ? 'Flyer saved' : 'Flyer removed');
       refresh();
-    } catch (err) {
-      toast(err.message);
-    }
-  });
-  return file;
+    },
+  };
 }
 
-export function flyerCard(e, view, refresh) {
-  if (!view.flyer) {
-    return null;
-  }
-  const card = el('div', 'side-card flyer-card');
-  card.append(el('div', 'side-title', 'Flyer'));
-  const open = el('a', 'flyer-open');
-  open.href = view.flyer;
-  open.target = '_blank';
-  open.rel = 'noopener';
-  open.title = 'View full size';
-  const img = el('img', 'flyer-image');
-  img.src = view.flyer;
-  img.alt = `${e.title} flyer`;
-  open.append(img);
-  card.append(open);
-  if (view.host) {
-    const bar = el('div', 'flyer-actions');
-    const upload = el('label', 'button button-secondary button-small');
-    upload.append(svg('plus'), el('span', '', 'Replace'), flyerFile(e, refresh));
-    bar.append(upload, button('Remove', 'trash', 'button button-secondary button-small', async () => {
-      try {
-        await guests.setFlyer(e, '');
-        toast('Flyer removed');
-        refresh();
-      } catch (err) {
-        toast(err.message);
-      }
-    }));
-    card.append(bar);
-  }
-  return card;
+export function inviteFlyer(e, view, refresh) {
+  return view.flyer ? flyerCard({title: e.title, url: view.flyer, newTab: true, edit: view.host ? flyerEdit(e, refresh) : null}) : null;
 }
 
 export function addFlyerLink(e, view, refresh) {
-  if (!view.host || view.flyer) {
-    return null;
-  }
-  const link = el('label', 'side-add-flyer');
-  link.append(svg('plus'), el('span', '', 'Add a flyer'), flyerFile(e, refresh));
-  return link;
+  return view.host && !view.flyer ? flyerPicker('side-add-flyer', 'plus', 'Add a flyer', flyerEdit(e, refresh)) : null;
 }
 
 function unsentBanner(e, view, refresh) {

@@ -5,10 +5,6 @@ Last verified: bff8f634
 - Share the image search styles
   Celebrate, When, Wiki, HCA-Team and Heliosian each style the same Find an image window (`imageTools` in `web/common/images.js`) in their own `style.css`. Celebrate, When and Wiki match. HCA-Team and Heliosian draw taller 4:3 tiles and fade the picked one. Pick one look, move it to a shared stylesheet in `web/common`, and drop the five copies.
   Source: [Audit of ffaa5fc: Simplicity Audit](byre-app://task/tskELNuBv9HyVt?server=https://byre-iso.tailcecab.ts.net)
-- Share the styles that Celebrate, HCA-Team and Staff Birthdays copy from each other
-  A scan found 116 CSS rules repeated word for word across stylesheets where at least one copy is in the `style.css` of Celebrate, HCA-Team or Staff Birthdays, not counting the image search ones. The biggest groups are the on/off switches (`.switch`, `.field-toggle`), list rows (`.row`, `.thumb`, `.admin-row`), side cards (`.side-card`, `.side-row`) and the detail page layout (`.detail-cols`, `.detail-side`).
-  Move each group to a shared stylesheet in `web/common`, as `frame.css` and `sidenav.css` were, and compare computed styles before and after. HCA-Team's month calendar had drifted this way: its columns stretched on a phone while Staff Birthdays' did not.
-  Source: [Audit of ed99b73: Simplicity Audit](byre-app://task/tskoeyHBYjY6fx?server=https://byre-iso.tailcecab.ts.net)
 - Darken the shared no-picture tile in dark mode
   The default tile for something with no picture is a pale literal, `#cfe3e2`, in `web/common/cardgrid.css` (cards) and `web/common/heroimage.css` (the picture at the top of a page). Celebrate, Gather, When and Wiki load one or both, so their tiles may stay pale in dark mode. Found by reading the code, not seen on those apps' pages. HCA-Team sets its own category colors over it.
   Source: [Darken HCA-Team's no-picture tiles in dark mode](byre-app://task/tsk4vV4D4g8Wig?server=https://byre-biggie-davis.tailcecab.ts.net)
@@ -156,10 +152,6 @@ Last verified: bff8f634
   Nothing records whether a managers group was made for that one thing or is an existing team, so the server can't safely delete it. Decide how to record that first, or have the page ask when something is deleted.
   Seven groups in production no longer manage anything. Whether to delete them is Ian's call: Carnival (`grpvnFa5BGxxdZ`), Turkey (`grpTtmhyPaorvW`), Run a Booth (`grpsUhuWRdn5jK`), Lower School Activities (`grpjoVRVaPsjtg`), Italy (`grpxDLA24Ii8cN`), Helios Spin Class (`grpxZA0nuwzRq6`) and Make Cocoa (`grp0yCT9q5mtSz`).
   Source: [Audit of c26b93b: Simplicity Audit](byre-app://task/tskcCfwbI1h4bT?server=https://byre-iso.tailcecab.ts.net)
-- Build the permission rules' lists of helper groups from the shared table
-  The permission rules (`PolicySource` in `internal/db/policy.go`) write out by hand which groups only serve another one: managers, waitlist, answers, unsubscribed, co-chair offers, leads, audience and hidden. The lists are in `goes_with`, `counted` and, twice, `implementation_only`. The server's one table of them is `servingGroups` (`internal/db/effective.go`), so a new kind of helper group has to be added in each place. Search had its own list too, and missed co-chair offers.
-  Build those lists from `servingGroups`. `goes_with` names only some of the kinds on purpose, so keep that difference. The rules' text is also part of a Claude prompt, so try that prompt again with the new text before landing.
-  Source: [Audit of 3b09741: Simplicity Audit](byre-app://task/tsk50uX5xfMZtr?server=https://byre-iso.tailcecab.ts.net)
 - Read long PDFs whose page list is stored separately
   A PDF over 20 pages can keep its list of pages (`/Kids`) as an object of its own. pdfcpu then splits it into runs that hold no pages, so its text is never read and nothing is logged. Reproduced with a made-up 30-page PDF, before and after the security audit of ed99b733; not seen on a production PDF.
   Either resolve that list before splitting in `readPDFPages` (`internal/db/pdfpages.go`), or refuse a run that comes out with fewer pages than asked for.

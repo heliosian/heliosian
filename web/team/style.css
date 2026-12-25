@@ -8,51 +8,6 @@
   flex-shrink: 0;
 }
 
-.nav-sub {
-  display: flex;
-  flex-direction: column;
-  margin: 2px 0 6px 22px;
-  padding-left: 10px;
-  border-left: 1.5px solid rgba(255, 255, 255, 0.14);
-}
-
-.nav-sub-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 36px;
-  padding: 3px 10px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  color: #fff;
-  text-align: left;
-  cursor: pointer;
-}
-
-.nav-sub-item:hover { background: rgba(255, 255, 255, 0.1); }
-
-/* The one the page is on: the same wash and lime bar as a section. */
-.nav-sub-item.is-on { background: var(--nav-active); color: #fff; position: relative; font-weight: 700; border-radius: 0 10px 10px 0; overflow: hidden; }
-
-.nav-sub-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.nav-sub-count {
-  flex-shrink: 0;
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 17px;
-  text-align: center;
-}
-
 /* The open event in the rail: its own link in the style of the main items, then
    its committees by category, closed until opened, nested by depth. */
 .nav-event { margin-top: 4px; }
@@ -75,65 +30,17 @@
 
 .nav-event-link.is-active { background: var(--nav-active); color: #fff; position: relative; font-weight: 700; border-radius: 0 10px 10px 0; overflow: hidden; }
 
-/* The generic .app-nav a rule would size these like the main items; they are
-   sub-items - a committee in the open event, or someone in the household
-   under My Sign Ups - so they take the sub-item's type. */
-.app-nav a.nav-tree-item,
-.app-nav a.nav-family-item {
-  min-height: 36px;
-  padding: 3px 10px;
-  gap: 8px;
-  border-radius: 7px;
-  font-size: 14px;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.app-nav a.nav-tree-item.is-on,
-.app-nav a.nav-family-item.is-on { background: var(--nav-active); color: #fff; position: relative; font-weight: 700; border-radius: 0 10px 10px 0; overflow: hidden; }
-
 .nav-tree-group { font-weight: 700; }
 
-/* A committee row: its own chevron (or a blank of the same width) beside the link. */
-.nav-tree-row { display: flex; align-items: center; gap: 2px; }
-
-.nav-tree-row .nav-tree-item { flex: 1; min-width: 0; }
-
-.nav-tree-toggle {
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--brand);
-  cursor: pointer;
-}
+.nav-tree-toggle { color: var(--brand); }
 
 .nav-tree-toggle:hover { background: rgba(255, 255, 255, 0.1); }
-
-.nav-tree-toggle svg { width: 14px; height: 14px; transition: transform 0.15s; }
-
-.nav-tree-toggle.is-open svg { transform: rotate(90deg); }
 
 .nav-tree-toggle.is-leaf { cursor: default; }
 
 .nav-tree-group svg { width: 14px; height: 14px; flex-shrink: 0; transition: transform 0.15s; }
 
 .nav-tree-group.is-open svg { transform: rotate(90deg); }
-
-/* The rail's action is the button every page has, filling the rail. */
-.button.nav-action {
-  margin: 14px 4px 0;
-  justify-content: center;
-  width: calc(100% - 8px);
-}
-
-.drawer .button.nav-action { margin: 16px 20px 0; width: calc(100% - 40px); }
 
 .nav-count {
   margin-left: auto;
@@ -156,38 +63,7 @@
 /* A native <select> under a pill, so keyboard and mobile pickers stay stock:
    the select is transparent and stretched over the pill, with the icon and
    caret drawn beside it. */
-.select-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 42px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--card);
-  color: var(--brand);
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.select-pill:hover { border-color: var(--accent); }
-
-.select-pill svg { width: 17px; height: 17px; flex-shrink: 0; }
-
-.select-pill svg:last-child { color: var(--muted); }
-
-.select-pill select {
-  appearance: none;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  outline: none;
-  padding: 0;
-}
+.select-pill { height: 42px; }
 
 .chip-row {
   display: flex;
@@ -417,46 +293,7 @@
   margin: 12px 0;
 }
 
-.switch { position: relative; width: 40px; height: 22px; }
-
-.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
-
-.switch span {
-  position: absolute;
-  inset: 0;
-  background: #c8d2d3;
-  border-radius: 999px;
-  transition: background 0.15s;
-}
-
-.switch span::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.15s;
-}
-
 .switch input:checked + span { background: var(--brand-fill); }
-
-.switch input:checked + span::after { transform: translateX(18px); }
-
-.year-title { font-size: 44px; font-weight: 700; margin: 12px 0 4px; }
-
-.year-sub {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-
-.year-sub h2 { font-size: 22px; margin: 0; }
 
 .search {
   display: flex;
@@ -485,19 +322,6 @@
 
 .search.light input::placeholder { color: var(--muted); }
 
-.section-title { font-size: 15px; font-weight: 700; margin: 24px 0 8px; }
-
-.section-note { font-size: 14px; margin: -4px 0 8px; color: var(--muted); }
-
-.panel {
-  background: var(--card);
-  color: var(--ink);
-  border-radius: 12px;
-  border: 1px solid var(--line);
-}
-
-.panel-empty { padding: 16px; color: var(--muted); font-size: 14px; }
-
 /* Dragging a row between categories while editing. */
 .row[draggable=true] { cursor: grab; }
 .row.is-dragging { opacity: 0.4; }
@@ -505,46 +329,11 @@
 .panel.is-drop-hint { border-style: dashed; }
 .panel.is-drop-hint .panel-empty { text-align: center; }
 
-.row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-top: 1px solid var(--line);
-  text-decoration: none;
-  color: inherit;
-}
-
-.row:first-child { border-top: 0; }
-
-.row.is-link { cursor: pointer; }
-
 .row.is-link:hover { background: var(--wash, #f8fbfb); }
 
 .row.is-muted .row-body, .row.is-muted .thumb { opacity: 0.55; }
 
-.thumb {
-  flex-shrink: 0;
-  width: 80px;
-  height: 80px;
-  border-radius: 12px;
-  object-fit: cover;
-  background: var(--input);
-}
-
 .thumb.small { width: 56px; height: 56px; }
-
-.thumb.initial {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 28px;
-  font-weight: 700;
-  color: #fff;
-  background: var(--brand-fill);
-}
-
-.row-body { flex: 1; min-width: 0; }
 
 .label {
   font-size: 12px;
@@ -597,38 +386,12 @@
 
 .row-title .chain { color: var(--muted); font-weight: 400; margin: 0 6px; }
 
-.row-text {
-  color: var(--muted);
-  font-size: 14px;
-  white-space: pre-line;
-}
-
 .row-text.clamp {
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-
-.row-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-
-.chevron { width: 18px; height: 18px; color: var(--muted); flex-shrink: 0; }
-
-.badge {
-  display: inline-block;
-  border-radius: 999px;
-  padding: 1px 8px;
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: #fff;
-  background: var(--muted-fill);
-}
-
-.badge.pending { background: #a95f1b; }
-
-.badge.hidden { background: #555; }
 
 .badge.done { background: var(--green-3); }
 
@@ -648,63 +411,15 @@
 
 .badge.chair { background: var(--brand-fill); }
 
-.footnote { color: var(--muted); font-size: 13px; text-align: center; margin-top: 28px; }
-
-.crumb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 13px;
-  margin-bottom: 12px;
-}
-
-.crumb a { color: var(--muted); text-decoration: none; }
-
-.crumb a:hover { text-decoration: underline; }
-
-.crumb .current { color: var(--ink); font-weight: 600; }
-
-.crumb svg { width: 16px; height: 16px; }
-
 /* Activity page: a wide hero with a floating date card, then the write-up and
    its lists beside a rail of facts, resources and who to ask. */
-.detail-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
-}
+.detail-top { gap: 16px; }
 
-.detail-tools { display: flex; align-items: center; gap: 8px; }
+.detail-tools { align-items: center; flex-wrap: nowrap; }
 
-.detail-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--brand);
-  text-decoration: none;
-  font-size: 13.5px;
-  font-weight: 600;
-}
-
-.detail-back:hover { text-decoration: underline; }
-
-.detail-back svg { width: 16px; height: 16px; }
+.detail-back { font-size: 13.5px; }
 
 .detail-hero .thumb.detail-hero-image.initial { background: var(--cat-tile); color: var(--brand-ink, var(--brand-fill)); }
-
-.detail-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 28px;
-  align-items: start;
-}
-
-.detail-main { min-width: 0; }
-
-.detail-marks { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 
 .detail-marks .badge:not(.complete) { padding: 5px 11px; font-size: 11.5px; line-height: 1.3; }
 
@@ -760,59 +475,6 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 
 .detail-title { font-size: 34px; margin: 0 0 12px; color: var(--brand); }
 
-.detail-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 6px; }
-
-.detail-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0; }
-
-.side-card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 16px;
-}
-
-.side-card-help { background: var(--teal-wash, #eaf4f3); border-color: var(--teal-line, #d3e7e5); }
-
-/* A chair's word on the invitation: the card's yellow, so it stands out. */
-.side-card-invite { background: var(--invite-wash, #fff8e1); border: 1.5px solid var(--invite-line, #e8c84a); }
-
-.side-card-invite .side-line { color: var(--soft-ink, #4d4a2e); }
-
-.side-row { display: flex; gap: 12px; }
-
-.side-row + .side-row { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-
-.side-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: var(--input);
-  color: var(--brand);
-  flex-shrink: 0;
-}
-
-.side-icon svg { width: 18px; height: 18px; }
-
-.side-row-body { min-width: 0; flex: 1; }
-
-.side-title { font-weight: 700; font-size: 14.5px; color: var(--brand); }
-
-.side-line { font-size: 13.5px; color: var(--muted); margin-top: 2px; word-break: break-word; }
-
-/* The flyer in the rail: the poster at the rail's width, clickable to see it whole. */
-.flyer-card { padding: 16px; }
-
-.flyer-head { margin-bottom: 10px; }
-
-.flyer-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 10px; overflow: hidden; }
-
-.flyer-image { display: block; width: 100%; height: auto; border-radius: 10px; }
-
-.flyer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-
 .icon-round { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--input); color: var(--brand); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none; }
 
 .icon-round:hover { background: var(--glass-strong, #dfe9e9); }
@@ -829,8 +491,6 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 .appoint-card .setting-text { flex: 1; min-width: 0; }
 
 .appoint-card .button { flex-shrink: 0; }
-
-.field > span > small { font-weight: 400; color: var(--muted); }
 
 .side-need { color: var(--wait-ink, #a95f1b); font-weight: 600; margin-top: 8px; }
 
@@ -939,7 +599,7 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 
 .side-switch input { width: 18px; height: 18px; accent-color: var(--brand); flex-shrink: 0; }
 
-.side-button { width: 100%; justify-content: center; margin-top: 12px; }
+.side-button { margin-top: 12px; }
 
 /* Resources in the main column: the same card, laid out wide - links in a grid
    and the add button back to its natural size. */
@@ -1141,12 +801,6 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 
 .setting-row.is-stacked textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; resize: vertical; }
 
-.describe-line { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-
-.describe-status { font-size: 13px; color: var(--muted); }
-
-.describe-status.error { color: var(--alert); }
-
 .form-tab-body > .field-toggle { padding: 14px 0; margin: 0; border-bottom: 1px solid var(--line); }
 
 .form-tab-body > .field-toggle:last-child { border-bottom: 0; }
@@ -1237,16 +891,13 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
    a time picker does not fit beside a label there. */
 .field-when > .field-when-label:not(:first-child) { margin-top: 8px; }
 
-.field-when-label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
-
 /* Native date and time controls have a hard minimum width of their own; in a
    320px rail there is no room for both plus a clear button on one line, so the
    pair sits on its own row and the clear button tucks under it. */
-.field-when-block { display: flex; flex-direction: column; gap: 4px; }
 
 .field-when > .field-when-block:not(:first-child) { margin-top: 8px; }
 
-.field-when-pair { display: flex; flex-wrap: wrap; gap: 6px; }
+.field-when-pair { flex-wrap: wrap; }
 
 .field-when-pair input[type=date] { flex: 1 1 58%; min-width: 0; padding-left: 10px; padding-right: 8px; }
 
@@ -1326,16 +977,6 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 
 .side-title .edit-icon svg { width: 13px; height: 13px; }
 
-.detail-head { display: flex; gap: 18px; align-items: flex-start; }
-
-.detail-head .thumb { width: 120px; height: 120px; border-radius: 14px; }
-
-.detail-head h1 { font-size: 24px; margin: 2px 0 8px; }
-
-.detail-head .row-text { font-size: 15px; color: #333; }
-
-.center-actions { display: flex; justify-content: center; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
-
 h2.section { font-size: 22px; margin: 24px 0 12px; display: flex; align-items: center; justify-content: space-between; }
 
 h2.section .link-button { font-size: 14px; }
@@ -1359,8 +1000,6 @@ h2.section .link-button { font-size: 14px; }
 }
 
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
-
-.people-grid { display: flex; gap: 12px; flex-wrap: wrap; }
 
 .person-card {
   width: 156px;
@@ -1452,24 +1091,6 @@ h2.section .link-button { font-size: 14px; }
 
 .list-head h1 { margin: 0; }
 
-.year-block { margin: 24px 0; }
-
-.year-block h2 { font-size: 18px; margin: 0 0 8px; }
-
-.admin-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-
-.admin-row:first-of-type { border-top: 0; }
-
-.admin-row .grow { flex: 1; min-width: 0; }
-
-.admin-row .sub { font-size: 13px; color: var(--muted); }
-
 .add-row { display: flex; gap: 10px; margin-top: 16px; }
 
 /* Admin Tools' Redirects: the old address, an arrow, where it goes; each
@@ -1480,8 +1101,6 @@ h2.section .link-button { font-size: 14px; }
 
 .redirect-arrow { color: var(--muted); }
 
-.add-row input { flex: 1; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-
 .notice {
   background: var(--warn-wash, #fdf7c9);
   color: var(--warn-text, #706204);
@@ -1490,8 +1109,6 @@ h2.section .link-button { font-size: 14px; }
   font-size: 13px;
   margin-bottom: 16px;
 }
-
-.field > small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
 
 .field input[type=text], .field input[type=url], .field input[type=email], .field input[type=number], .field textarea, .field select {
   width: 100%;
@@ -1502,19 +1119,7 @@ h2.section .link-button { font-size: 14px; }
   background: var(--field);
 }
 
-.field textarea { resize: vertical; }
-
 .field-static { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--muted); }
-
-.field-toggle { display: flex; align-items: flex-start; gap: 12px; }
-
-.field-toggle .switch { margin-top: 1px; }
-
-.field-toggle > span { margin: 0; }
-
-.field-toggle > span > small { display: block; margin-top: 2px; font-weight: 400; color: var(--muted); }
-
-.field-toggle .switch { flex-shrink: 0; }
 
 /* The address a friendly name makes, with a copy button. */
 .address-line { display: flex; align-items: center; gap: 10px; margin: -6px 0 16px; }
@@ -1526,11 +1131,6 @@ h2.section .link-button { font-size: 14px; }
 .image-row img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; }
 
 .image-placeholder { color: var(--muted); font-size: 13px; flex: 1; }
-
-/* A required field's label carries a mark; a lead-in hint sits under the label. */
-.field.is-required > span:first-child::after { content: ' *'; color: var(--alert); }
-
-.field > small.field-lead { margin: -2px 0 8px; }
 
 /* The large image drop zone. */
 .image-drop {
@@ -1602,31 +1202,17 @@ h2.section .link-button { font-size: 14px; }
 
 .setting-card .image-row .button { align-self: center; }
 
-.modal-actions { display: flex; align-items: center; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+.modal-actions { gap: 8px; margin-top: 20px; }
 
 .danger-button { margin-left: auto; border: 0; background: none; color: var(--danger-ink, var(--alert)); font-weight: 600; cursor: pointer; }
 
-.save-status { font-size: 13px; color: var(--muted); }
-
-.save-status.error { color: var(--alert); }
-
 @media (max-width: 900px) {
   .page-head h1 { font-size: 24px; }
-  .year-title { font-size: 32px; }
-  .row { gap: 10px; padding: 10px; }
-  .thumb { width: 60px; height: 60px; }
-  .row-actions .button span { display: none; }
-  .row-actions .button { padding: 8px; }
-  .detail-head { flex-direction: column; }
-  .detail-cols { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .detail-side { position: static; }
   /* The facts card, moved up into the main column on a phone. */
   .facts-inline { margin: 4px 0 8px; }
   .detail-title { font-size: 26px; }
   .calendar .chip { padding: 1px 4px; }
 }
-
-.emoji-row { display: flex; align-items: flex-start; gap: 12px; }
 
 /* Offering to co-chair, right under the ask for one. */
 .side-offer { margin-top: 10px; }
@@ -1654,27 +1240,7 @@ h2.section .link-button { font-size: 14px; }
 
 .row-under-chip:hover { background: var(--glass-strong, #d8e9e9); }
 
-.nav-sub-item.is-on::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  background: var(--lime);
-}
-
 .nav-event-link.is-active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  background: var(--lime);
-}
-
-.app-nav a.nav-family-item.is-on::before {
   content: '';
   position: absolute;
   left: 0;

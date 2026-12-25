@@ -1,5 +1,6 @@
 import {el, link, svg, button, toast} from '/elements.js';
 import {dropdown} from '/dropdown.js';
+import {dragToReorder} from '/reorder.js';
 import {initShell, appSymbol} from '/shell.js';
 import {me, findInvite, pagesOf, movePage, hasPhotos, state} from './state.js';
 import {invitationHead, topbarLine, guestListWords, guestListShown} from '/invitation.js';
@@ -14,38 +15,9 @@ function navLink(href, label, icon, active) {
   return a;
 }
 
-let dragging = null;
-
-function draggablePage(a, page, inv, list) {
-  a.draggable = true;
-  a.dataset.page = page.id;
+function draggablePage(a, page, inv) {
   a.classList.add('is-draggable');
-  a.addEventListener('dragstart', e => {
-    dragging = a;
-    a.classList.add('is-dragging');
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', page.id);
-  });
-  a.addEventListener('dragover', e => {
-    if (!dragging || dragging.parentNode !== list) {
-      return;
-    }
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    if (dragging === a) {
-      return;
-    }
-    const box = a.getBoundingClientRect();
-    list.insertBefore(dragging, e.clientY > box.top + box.height / 2 ? a.nextSibling : a);
-  });
-  a.addEventListener('drop', e => e.preventDefault());
-  a.addEventListener('dragend', async () => {
-    a.classList.remove('is-dragging');
-    dragging = null;
-    const ids = [...list.children].map(x => x.dataset.page);
-    if (ids.join() === pagesOf(inv).map(p => p.id).join()) {
-      return;
-    }
+  dragToReorder(a, page.id, async ids => {
     try {
       await movePage(inv, page.id, ids);
     } catch (err) {
@@ -53,6 +25,15 @@ function draggablePage(a, page, inv, list) {
     }
     load();
   });
+}
+
+function hostPages(inv, base) {
+  return [
+    ['Manage list', 'groups', `${base}/manage`],
+    ['Questions', 'list', `${base}/questions`],
+    ['Notes from guests', 'chat', `${base}/notes`],
+    ...(inv.money ? [['Money', 'ticket', `${base}/money`]] : []),
+  ];
 }
 
 function hostMenu(key, inv, base) {
@@ -65,15 +46,12 @@ function hostMenu(key, inv, base) {
     });
     menu.append(b);
   };
-  item('Manage list', 'groups', () => navigate(`${base}/manage`));
-  item('Questions', 'list', () => navigate(`${base}/questions`));
-  item('Notes from guests', 'chat', () => navigate(`${base}/notes`));
-  if (inv.money) {
-    item('Money', 'ticket', () => navigate(`${base}/money`));
+  const pages = hostPages(inv, base);
+  for (const [label, icon, href] of pages) {
+    item(label, icon, () => navigate(href));
   }
   item('Add a page', 'plus', () => openPageEditor(inv, null, key));
-  const path = location.pathname;
-  const toggle = button('Host', 'gear', 'tab-button' + (path === `${base}/manage` || path === `${base}/questions` || path === `${base}/notes` || path === `${base}/money` ? ' is-active' : ''));
+  const toggle = button('Host', 'gear', 'tab-button' + (pages.some(([, , href]) => href === location.pathname) ? ' is-active' : ''));
   dropdown(toggle, menu);
   holder.append(menu, toggle);
   return holder;
@@ -113,7 +91,7 @@ function inviteNav(nav, key, inv) {
     const href = `${base}/p/${page.id}`;
     const a = navLink(href, page.title, 'doc', path === href);
     if (inv.host) {
-      draggablePage(a, page, inv, pages);
+      draggablePage(a, page, inv);
     }
     pages.append(a);
   }
@@ -125,12 +103,7 @@ function inviteNav(nav, key, inv) {
     nav.append(navLink(`${base}/guests`, guestListWords(inv), 'groups', path === `${base}/guests`));
   }
   if (inv.host) {
-    nav.append(navLink(`${base}/manage`, 'Manage list', 'groups', path === `${base}/manage`));
-    nav.append(navLink(`${base}/questions`, 'Questions', 'list', path === `${base}/questions`));
-    nav.append(navLink(`${base}/notes`, 'Notes from guests', 'chat', path === `${base}/notes`));
-    if (inv.money) {
-      nav.append(navLink(`${base}/money`, 'Money', 'ticket', path === `${base}/money`));
-    }
+    nav.append(...hostPages(inv, base).map(([label, icon, href]) => navLink(href, label, icon, path === href)));
     nav.append(button('Add a page', 'plus', 'nav-add', () => openPageEditor(inv, null, key)));
   }
 }

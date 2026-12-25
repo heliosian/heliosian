@@ -170,8 +170,8 @@ function pastSwitch(onChange) {
     onChange();
   });
   const track = el('span', 'switch');
-  track.append(el('span', 'switch-knob'));
-  row.append(input, track, el('span', 'switch-label', `Show the ${past} ${past === 1 ? 'issue' : 'issues'} already out`));
+  track.append(input, el('span'));
+  row.append(track, el('span', 'switch-label', `Show the ${past} ${past === 1 ? 'issue' : 'issues'} already out`));
   return row;
 }
 

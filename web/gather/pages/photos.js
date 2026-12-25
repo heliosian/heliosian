@@ -1,6 +1,7 @@
 import {el, svg, button, toast, lazyImage} from '/elements.js';
 import {api} from '/api.js';
 import {pictureMade} from '/images.js';
+import {dragToReorder} from '/reorder.js';
 import {openPhotoLightbox} from '/crop.js';
 import {popup} from '/modal.js';
 import {load as reload} from '/router.js';
@@ -9,46 +10,6 @@ import {loadHighlights, highlightsOf, hasPhotos, setAlbum, uploadHighlight, remo
 const watchEvery = 1500;
 const signInPatience = 30 * 60 * 1000;
 let watching = 0;
-
-let dragging = null;
-
-function draggable(tile, photo, inv, grid, redraw) {
-  tile.draggable = true;
-  tile.dataset.photo = photo.id;
-  tile.addEventListener('dragstart', e => {
-    dragging = tile;
-    tile.classList.add('is-dragging');
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', photo.id);
-  });
-  tile.addEventListener('dragover', e => {
-    if (!dragging || dragging.parentNode !== grid) {
-      return;
-    }
-    e.preventDefault();
-    if (dragging === tile) {
-      return;
-    }
-    const box = tile.getBoundingClientRect();
-    grid.insertBefore(dragging, e.clientX > box.left + box.width / 2 ? tile.nextSibling : tile);
-  });
-  tile.addEventListener('drop', e => e.preventDefault());
-  tile.addEventListener('dragend', async () => {
-    tile.classList.remove('is-dragging');
-    dragging = null;
-    const ids = [...grid.children].map(x => x.dataset.photo);
-    if (ids.join() === highlightsOf(inv).map(p => p.id).join()) {
-      return;
-    }
-    try {
-      await moveHighlight(inv, photo.id, ids);
-      redraw();
-    } catch (err) {
-      toast(err.message);
-      redraw();
-    }
-  });
-}
 
 const tiltShares = [-1, 0.6, -0.4, 1, -0.8, 0.4, -0.6, 0.8];
 
@@ -87,7 +48,14 @@ function editableGrid(inv, redraw) {
       }
     });
     tile.append(remove);
-    draggable(tile, photo, inv, grid, redraw);
+    dragToReorder(tile, photo.id, async ids => {
+      try {
+        await moveHighlight(inv, photo.id, ids);
+      } catch (err) {
+        toast(err.message);
+      }
+      redraw();
+    }, {across: true});
     grid.append(tile);
   });
   return grid;

@@ -2,7 +2,7 @@ import {openImageCrop} from '/crop.js';
 import {popup} from '/modal.js';
 import {api} from '/api.js';
 import {write} from '/batch.js';
-import {el, svg, toast, lazyImage} from '/elements.js';
+import {el, svg, lazyImage} from '/elements.js';
 
 const held = new Map();
 
@@ -85,15 +85,6 @@ export function imageTools() {
       return `/api/images/thumb?id=${name.slice('stock:'.length)}`;
     }
     return held.get(name)?.url || name;
-  }
-
-  async function uploadAndSave(save, file) {
-    try {
-      const {name} = await uploadImage(file);
-      await save({image: name});
-    } catch (err) {
-      toast(err.message);
-    }
   }
 
   function openImageSearch(initial, onPicked) {
@@ -279,5 +270,5 @@ export function imageTools() {
     }};
   }
 
-  return {uploadImage, uploadAndSave, openImageSearch, imagePicker, urlOf};
+  return {uploadImage, openImageSearch, imagePicker, urlOf};
 }
