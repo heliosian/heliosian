@@ -123,9 +123,6 @@ Last verified: bff8f634
 - Stop Edit celebration linking an invitation another celebration already uses
   Add a celebration refuses an invitation that is already a celebration. Edit celebration's Invitation menu still lists every Gather invitation (`openCelebration` in `web/celebrate/edit.js`), so an admin can point two celebrations at one invitation there, and the write API allows it too. Found by reading the code, not tried. A check on the server when `GROUP.invitation` is set would cover both.
   Source: [Audit of 80e1a3b: Consistency Audit](byre-app://task/tskrjBodHVxQcU?server=https://byre-iso.tailcecab.ts.net)
-- Put each payment on one line in Celebrate's Payments
-  In Celebrate's Admin Tools, every payment takes two lines, with its status menu and Who pays button under the date. The row has seven parts but `.invoice-ledger-row` in `web/celebrate/style.css` gives it five columns. Add the two columns, and check rows with a long Stripe ID (`cs_live_…`) and the phone width.
-  Source: [Audit of 3b09741: Consistency Audit](byre-app://task/tskRMj5yRJBZ4O?server=https://byre-iso.tailcecab.ts.net)
 
 # HCA-Team
 - Darken HCA-Team's no-picture tiles in dark mode

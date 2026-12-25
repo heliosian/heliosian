@@ -758,15 +758,15 @@ body.is-admin main { background-image: none; }
 
 .invoice-sum { font-weight: 700; }
 
-.invoice-row { display: grid; grid-template-columns: 1fr 1fr 70px 80px; gap: 10px; width: 100%; padding: 7px 0; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: 13.5px; text-align: left; }
+.invoice-row { display: grid; gap: 10px; width: 100%; padding: 7px 0; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: 13.5px; text-align: left; }
 
-/* The ledger's rows: date, party, guest, amount, and the invoice once
-   accounting has written one. */
-.invoice-ledger-row { grid-template-columns: 90px 1.2fr 1fr 70px 1fr; }
+.invoice-ledger-row { grid-template-columns: 78px minmax(0, 1.4fr) minmax(0, 1fr) 70px 110px 100px 32px; align-items: center; }
+
+.invoice-party, .invoice-who { overflow-wrap: anywhere; }
 
 .invoice-date { color: var(--muted); font-variant-numeric: tabular-nums; }
 
-.invoice-status.invoice-number { text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+.invoice-number { overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 
 .invoice-bar .invoice-search { flex: 1; min-width: 160px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
 
@@ -777,6 +777,17 @@ body.is-admin main { background-image: none; }
 .invoice-status.is-sent { color: #a95f1b; }
 
 .invoice-status.is-paid { color: var(--green-3); }
+
+.invoice-ledger-row .invoice-status { min-height: 32px; }
+
+@media (max-width: 1000px) {
+  .invoice-ledger-row { grid-template: 'party price price' 'who date date' 'number status people' / minmax(0, 1fr) 100px 32px; gap: 4px 10px; }
+  .invoice-party { grid-area: party; font-weight: 600; }
+  .invoice-who { grid-area: who; }
+  .invoice-price { grid-area: price; }
+  .invoice-date { grid-area: date; text-align: right; }
+  .invoice-number { grid-area: number; overflow-wrap: anywhere; white-space: normal; }
+}
 
 @media (max-width: 900px) {
   main { background-image: none; }
@@ -799,7 +810,6 @@ body.is-admin main { background-image: none; }
   .row-actions .button span { display: none; }
   .row-actions .button { padding: 8px; }
   .list-bar { flex-direction: column; align-items: stretch; }
-  .invoice-row { grid-template-columns: 1fr 1fr; }
 }
 
 .sign-in-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px 22px; }

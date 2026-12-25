@@ -231,8 +231,11 @@ function paymentsCard() {
             set.value = x.status || '';
           }
         });
+        const stripeId = x.stripe_checkout || x.stripe_invoice || '';
+        const number = el('span', 'invoice-number', stripeId || (x.status ? '' : 'not paid yet'));
+        number.title = stripeId;
         row.append(el('span', 'invoice-date', (x.added || '').slice(0, 10)), el('span', 'invoice-party', label(x)), el('span', 'invoice-who', x.forName || ''),
-          el('span', 'invoice-price', money(Number(x.amount) || 0)), el('span', 'invoice-number', x.stripe_checkout || x.stripe_invoice || (x.status ? '' : 'not paid yet')), set,
+          el('span', 'invoice-price', money(Number(x.amount) || 0)), number, set,
           button('', 'people', 'edit-icon', () => openPayer(x)));
         table.append(row);
       }
