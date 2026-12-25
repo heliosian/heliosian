@@ -66,6 +66,10 @@ export function addThemes(list) {
   loadFonts(fresh);
 }
 
+export function addShownThemes(list) {
+  addThemes(list.map(t => ({...t.design, addedBy: t.added_by})));
+}
+
 export async function loadThemes(ids) {
   const wanted = [...new Set(ids.filter(id => id && !all.some(t => t.id === id)))];
   if (!wanted.length) {
@@ -75,8 +79,7 @@ export async function loadThemes(ids) {
   if (!res.ok) {
     throw new Error(`themes: ${res.status}`);
   }
-  const {themes: list} = await res.json();
-  addThemes(list.map(t => ({...t.design, addedBy: t.added_by})));
+  addShownThemes((await res.json()).themes);
 }
 
 export function forgetThemes(ids) {

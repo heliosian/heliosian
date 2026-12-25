@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -86,6 +87,45 @@ func TestVisitorsSeeAPublicInvitationWithoutPeople(t *testing.T) {
 	}
 	if got := h.post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "answer": "yes"}); got.Code != http.StatusForbidden {
 		t.Errorf("an invite-only invitation takes a visitor's answer: %d", got.Code)
+	}
+}
+
+func TestTheSignedOutPageHoldsItsInvitationAndTheme(t *testing.T) {
+	h := newVisitorHarness(t)
+	apply(t, h.s, []Edit{{Set: gala, Cells: map[string]any{"description": "</script><!--preview--></head>"}}})
+	art := NewInvitationArt(h.iv.pics)
+	art.RegisterThemes(h.mux)
+	pages := NewWhenPages(h.s, h.iv.pics.bucket, whenStyle(), art).GatherVisitors(h.iv)
+	t.Chdir("../..")
+	get := func(handler http.Handler, path string) string {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s answers %d %s", path, rec.Code, rec.Body)
+		}
+		if handler == pages && rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("a browser may keep %s: %q", path, rec.Header().Get("Cache-Control"))
+		}
+		return rec.Body.String()
+	}
+	_, after, found := strings.Cut(get(pages, "/g/spring-gala"), `<script type="application/json" id="invitation">`)
+	if !found {
+		t.Fatal("the page holds no invitation")
+	}
+	held, _, _ := strings.Cut(after, "</script>")
+	var sent, asked struct{ View, Themes any }
+	if err := json.Unmarshal([]byte(held), &sent); err != nil {
+		t.Fatalf("the page's invitation does not read: %v: %s", err, held)
+	}
+	if err := json.Unmarshal([]byte(get(h.mux, "/open/invitation/spring-gala")), &asked.View); err != nil {
+		t.Fatal(err)
+	}
+	g, _ := h.s.Model().Table("GROUP").Get(gala)
+	if err := json.Unmarshal([]byte(get(h.mux, "/open/themes?ids="+strings.Join([]string{g["theme"], g["envelope"], g["seal"], g["liner"]}, ","))), &asked); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(sent, asked) {
+		t.Errorf("the page holds\n%+v\nand the endpoints answer\n%+v", sent, asked)
 	}
 }
 

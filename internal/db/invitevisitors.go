@@ -135,6 +135,10 @@ func (iv *Invitations) visitorView(r *http.Request, _ serve.None) (extView, erro
 	if !ok {
 		return extView{}, access.Missing("that invitation is not open to everyone")
 	}
+	return iv.publicView(r, m, g), nil
+}
+
+func (iv *Invitations) publicView(r *http.Request, m *Model, g store.Row) extView {
 	base := "/open/invitation/" + g["id"]
 	view := m.eventView(g, time.Now(), func(part string) string { return base + "/picture/" + part + "?c=" + g[part+"_picture"] }, func(p store.Row) string {
 		return base + "/page/" + p["id"] + "/picture?c=" + p["picture"]
@@ -149,7 +153,7 @@ func (iv *Invitations) visitorView(r *http.Request, _ serve.None) (extView, erro
 		view.Questions = m.questionViews(g)
 		view.Sold = m.soldToVisitors(g["id"])
 	}
-	return view, nil
+	return view
 }
 
 func (iv *Invitations) visitorPicture(w http.ResponseWriter, r *http.Request) {

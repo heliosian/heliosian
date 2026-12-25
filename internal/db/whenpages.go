@@ -2,6 +2,7 @@ package db
 
 import (
 	"cmp"
+	"encoding/json"
 	"image/color"
 	"net/http"
 	"os"
@@ -59,33 +60,35 @@ func (p *WhenPages) RegisterCelebrate(mux *http.ServeMux) {
 	mux.HandleFunc("GET /open/envelope/{id}", p.art.envelopePicture)
 }
 
-func (p *WhenPages) GatherVisitors() http.Handler {
+func (p *WhenPages) GatherVisitors(iv *Invitations) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /g/{key}", p.visitorInvitation)
+	mux.HandleFunc("GET /g/{key}", func(w http.ResponseWriter, r *http.Request) {
+		m := p.s.Model()
+		g, ok := m.publicInvitation(r.PathValue("key"))
+		if !ok {
+			auth.SignInPage(w, r)
+			return
+		}
+		p.writeVisitorInvitation(w, r, iv, m, g)
+	})
 	mux.HandleFunc("/", auth.SignInPage)
 	return mux
 }
 
-func (p *WhenPages) visitorInvitation(w http.ResponseWriter, r *http.Request) {
-	g, ok := p.s.Model().publicInvitation(r.PathValue("key"))
-	if !ok {
-		auth.SignInPage(w, r)
-		return
+func (p *WhenPages) SeatInvitations(iv *Invitations) func(next http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		pages := http.NewServeMux()
+		pages.HandleFunc("GET /g/{key}", func(w http.ResponseWriter, r *http.Request) {
+			m := p.s.Model()
+			if g, ok := m.publicInvitation(r.PathValue("key")); ok && g["rsvp_style"] == "party" {
+				p.writeVisitorInvitation(w, r, iv, m, g)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+		pages.Handle("/", next)
+		return pages
 	}
-	p.writeVisitorInvitation(w, r, g)
-}
-
-func (p *WhenPages) SeatInvitations(next http.Handler) http.Handler {
-	pages := http.NewServeMux()
-	pages.HandleFunc("GET /g/{key}", func(w http.ResponseWriter, r *http.Request) {
-		if g, ok := p.s.Model().publicInvitation(r.PathValue("key")); ok && g["rsvp_style"] == "party" {
-			p.writeVisitorInvitation(w, r, g)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-	pages.Handle("/", next)
-	return pages
 }
 
 func (p *WhenPages) SeatInvitationLinks(next http.Handler) http.Handler {
@@ -101,16 +104,34 @@ func (p *WhenPages) SeatInvitationLinks(next http.Handler) http.Handler {
 	return pages
 }
 
-func (p *WhenPages) writeVisitorInvitation(w http.ResponseWriter, r *http.Request, g store.Row) {
+type visitorInvitation struct {
+	View   extView      `json:"view"`
+	Themes []shownTheme `json:"themes"`
+}
+
+func (p *WhenPages) writeVisitorInvitation(w http.ResponseWriter, r *http.Request, iv *Invitations, m *Model, g store.Row) {
 	page, err := os.ReadFile(gatherVisitorShell)
 	if err != nil {
 		serve.Error(w, r, err)
 		return
 	}
-	out := strings.Replace(string(page), `<html lang="en">`, `<html lang="en" data-visitor>`, 1)
+	themes, err := m.shownThemes(g["theme"], g["envelope"], g["seal"], g["liner"])
+	if err != nil {
+		serve.Error(w, r, err)
+		return
+	}
+	shown, err := json.Marshal(visitorInvitation{View: iv.publicView(r, m, g), Themes: themes})
+	if err != nil {
+		serve.Error(w, r, err)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Write([]byte(strings.Replace(out, "<!--preview-->", p.head(g, "https://"+r.Host), 1)))
+	w.Header().Set("Cache-Control", "no-store")
+	strings.NewReplacer(
+		`<html lang="en">`, `<html lang="en" data-visitor>`,
+		"<!--preview-->", p.head(g, "https://"+r.Host),
+		"</head>", `<script type="application/json" id="invitation">`+string(shown)+"</script></head>",
+	).WriteString(w, string(page))
 }
 
 func (p *WhenPages) registerCards(mux *http.ServeMux) {

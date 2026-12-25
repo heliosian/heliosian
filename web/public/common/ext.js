@@ -1,5 +1,5 @@
 import {el, svg} from '/elements.js';
-import {loadThemes, themed, sidebarIn, lookWords, lookFrom} from '/themes.js';
+import {loadThemes, addShownThemes, themed, sidebarIn, lookWords, lookFrom} from '/themes.js';
 import {inviteHead, madeWith} from '/sidebar.js';
 import {andList} from '/andlist.js';
 import {sealedEnvelope, inviteCard, showOpenedCard} from '/envelope.js';
@@ -167,14 +167,20 @@ async function load() {
     paint();
     return;
   }
-  const res = preview
-    ? await fetch('/api/do/preview-invitation', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({group: token})})
-    : await fetch(api);
-  const read = await readView(res, root);
-  if (!read) {
-    return;
+  if (visitor) {
+    const sent = JSON.parse(document.getElementById('invitation').textContent);
+    addShownThemes(sent.themes);
+    view = sent.view;
+  } else {
+    const res = preview
+      ? await fetch('/api/do/preview-invitation', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({group: token})})
+      : await fetch(api);
+    const read = await readView(res, root);
+    if (!read) {
+      return;
+    }
+    view = read;
   }
-  view = read;
   if (view.signIn) {
     const byId = await fetch(view.seatRsvp.replace(/\/seat-rsvp$/, ''));
     if (byId.ok) {

@@ -331,18 +331,26 @@ func (a *InvitationArt) RegisterThemes(mux *http.ServeMux) {
 }
 
 func (a *InvitationArt) themes(w http.ResponseWriter, r *http.Request) {
-	m := a.pics.s.Model()
+	out, err := a.pics.s.Model().shownThemes(strings.Split(r.URL.Query().Get("ids"), ",")...)
+	if err != nil {
+		serve.Error(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+	serve.Write(w, r, http.StatusOK, map[string]any{"themes": out})
+}
+
+func (m *Model) shownThemes(ids ...string) ([]shownTheme, error) {
 	out := []shownTheme{}
 	seen := map[string]bool{"": true}
-	for _, id := range strings.Split(r.URL.Query().Get("ids"), ",") {
+	for _, id := range ids {
 		if seen[id] {
 			continue
 		}
 		seen[id] = true
 		d, err := themeDesign(m, id)
 		if err != nil {
-			serve.Error(w, r, access.Missing("no theme %s", id))
-			return
+			return nil, access.Missing("no theme %s", id)
 		}
 		pictures := map[string]string{}
 		for _, pic := range m.Table("THEME_PICTURE").Referencing("theme", id) {
@@ -351,8 +359,7 @@ func (a *InvitationArt) themes(w http.ResponseWriter, r *http.Request) {
 		row, _ := m.Table("THEME").Get(id)
 		out = append(out, shownTheme{AddedBy: row["added_by"], Design: resolvedPictures(d, pictures).(map[string]any)})
 	}
-	w.Header().Set("Cache-Control", "no-cache")
-	serve.Write(w, r, http.StatusOK, map[string]any{"themes": out})
+	return out, nil
 }
 
 func (a *InvitationArt) themePicture(w http.ResponseWriter, r *http.Request) {
