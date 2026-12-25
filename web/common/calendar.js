@@ -354,12 +354,37 @@ export function loadCalendar(extra = {}) {
   return queries({...calendarQueries, ...extra});
 }
 
-export async function loadBlocks(cal) {
+const aheadKey = 'calendar.ahead';
+
+function lastAsked() {
+  return JSON.parse(localStorage.getItem(aheadKey) || '{}');
+}
+
+function remember(named) {
+  localStorage.setItem(aheadKey, JSON.stringify({...lastAsked(), ...named}));
+}
+
+export function askNow(named) {
+  remember(named);
+  return queries(named);
+}
+
+export function askAhead() {
+  const last = lastAsked();
+  localStorage.removeItem(aheadKey);
+  const answers = Object.keys(last).length ? queries(last).catch(() => null) : null;
+  return async named => {
+    remember(named);
+    return (Object.keys(named).every(name => last[name] === named[name]) && await answers) || queries(named);
+  };
+}
+
+export async function loadBlocks(cal, ask) {
   const sampled = cal.dayTypes.filter(t => t.sample);
   if (!sampled.length) {
     return;
   }
-  const a = await queries({parts: `(from GROUP (where (= kind "day_part") (in parent ${sampled.map(t => JSON.stringify(t.sample)).join(' ')})) (columns name start end parent))`});
+  const a = await ask({parts: `(from GROUP (where (= kind "day_part") (in parent ${sampled.map(t => JSON.stringify(t.sample)).join(' ')})) (columns name start end parent))`});
   const partsOf = by(rowsOf(a.parts, 'GROUP'), 'parent');
   for (const t of sampled) {
     t.blocks = (partsOf[t.sample] || []).map(p => ({name: p.name, start: p.start.slice(11), end: (p.end || p.start).slice(11)}));

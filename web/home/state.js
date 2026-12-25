@@ -3,7 +3,7 @@ import {formatDate, formatMoment, lastOfMonth, shiftMonth} from '/days.js';
 import {teamQueries, teamWidget} from './team.js';
 import {partyQueries, partiesWidget} from './parties.js';
 import {birthdayWork} from '/birthdays.js';
-import {loadCalendar, loadBlocks, buildCalendar, matchingQuery, roomsOn, by} from '/calendar.js';
+import {loadCalendar, askAhead, loadBlocks, buildCalendar, matchingQuery, roomsOn, by} from '/calendar.js';
 
 export const state = {model: null};
 
@@ -254,13 +254,14 @@ export async function loadModel() {
   const now = new Date();
   const today = formatDate(now);
   const since = formatDate(new Date(now.getTime() - mailDays * 86400000));
+  const ask = askAhead();
   const [a, data, work] = await Promise.all([loadCalendar(), queries({...teamQueries, ...partyQueries, ...homeQueries(since)}), birthdayWork()]);
   const cal = buildCalendar(a);
   const calendars = cal.calendars.map(c => ({...c, days: daysFor(cal, c.classrooms)}));
   const asked = calendars.filter(c => c.condition);
   const [matched] = await Promise.all([
-    asked.length ? queries(Object.fromEntries(asked.map((c, i) => ['match' + i, matchingQuery(c.condition)]))) : {},
-    loadBlocks(cal),
+    asked.length ? ask(Object.fromEntries(asked.map((c, i) => ['match' + i, matchingQuery(c.condition)]))) : {},
+    loadBlocks(cal, ask),
   ]);
   for (const c of calendars) {
     const i = asked.indexOf(c);

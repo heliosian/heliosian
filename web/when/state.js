@@ -4,7 +4,7 @@ import {gradebandsOf} from '/gradebands.js';
 import {queries, rowsOf} from '/rail.js';
 import {api} from '/api.js';
 import {render} from '/router.js';
-import {loadCalendar, loadBlocks, buildCalendar, builtinSearch, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, answerEvent, roomsOn} from '/calendar.js';
+import {loadCalendar, askAhead, askNow, loadBlocks, buildCalendar, builtinSearch, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, answerEvent, roomsOn} from '/calendar.js';
 
 const MINE = 'mine';
 
@@ -24,6 +24,7 @@ const byId = new Map();
 const byDate = new Map();
 
 export async function loadModel() {
+  const ask = askAhead();
   const raw = await loadCalendar({photo: '(from PHOTO (where (= person @viewer) ready) (order order asc) (columns person))'});
   const cal = buildCalendar(raw);
   const photo = rowsOf(raw.photo, 'PHOTO')[0];
@@ -41,7 +42,7 @@ export async function loadModel() {
     misc: (cal.tags.find(t => t.slug === 'misc') || {}).id || '',
     calendar: cal,
   });
-  await Promise.all([refreshMatches(), loadBlocks(cal)]);
+  await Promise.all([refreshMatches(ask), loadBlocks(cal, ask)]);
 }
 
 export function wordsFor(rooms, picked) {
@@ -54,21 +55,21 @@ export function searchWords() {
 
 let matchRun = 0;
 
-export async function refreshMatches() {
+async function refreshMatches(ask) {
   const run = ++matchRun;
   const condition = wordsCondition(searchWords());
   if (!condition) {
     state.matching = new Set();
     return;
   }
-  const a = await queries({matching: matchingQuery(condition)});
+  const a = await ask({matching: matchingQuery(condition)});
   if (run === matchRun) {
     state.matching = new Set(a.matching.result);
   }
 }
 
 function rematch() {
-  refreshMatches().then(render);
+  refreshMatches(askNow).then(render);
 }
 
 export async function findSearch(query) {

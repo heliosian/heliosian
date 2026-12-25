@@ -31,7 +31,7 @@ Search is the top bar's box, as in the other apps; `/` puts the cursor in it. It
 
 ## The front page
 
-Heliosian's Upcoming widget and the calendar in its rail read the same events, saved searches and school days as this page, through the same code (`web/common/calendar.js`: `calendarQueries`, `buildCalendar`, `matchingQuery`, `roomsOn`), and their RSVP buttons answer as this page's do (`answerEvent`); `docs/home/home.md` describes them.
+Heliosian's Upcoming widget and the calendar in its rail read the same events, saved searches and school days as this page, through the same code (`web/common/calendar.js`: `calendarQueries`, `buildCalendar`, `matchingQuery`, `roomsOn`), and their RSVP buttons answer as this page's do (`answerEvent`); `docs/home/home.md` describes them. What each page asks once it has read the calendar - the events its filters match and the times of a sample day of each type - it also asks ahead, beside the calendar, in the words it used last time (`calendar.ahead` in local storage, `askAhead`), and asks again only when the words have changed or that answer failed.
 
 ## Sharing an event
 
