@@ -563,9 +563,9 @@ function emailPanel(e, view, refresh) {
     });
   }
   const subjectField = el('label', 'field');
-  subjectField.append(el('span', '', 'Subject'), subject, el('small', '', 'Leave it blank for the standard subject. A reminder to people who haven’t opened it says Reminder: before it.'));
+  subjectField.append(el('span', '', 'Subject'), subject, el('small', '', 'Leave it blank for the standard subject. When it’s resent to people who haven’t opened it, it says Reminder: before it.'));
   const messageField = el('label', 'field');
-  messageField.append(el('span', '', 'Message'), message, writeGuestWords(message, e.id, 'mail', () => `The invitation email: ${subject.value.trim() || `[${e.title}] You’re invited!`}`), el('small', '', 'Your own words at the top of the invitation email, above the card. It goes with reminders and updates too.'));
+  messageField.append(el('span', '', 'Message'), message, writeGuestWords(message, e.id, 'mail', () => `The invitation email: ${subject.value.trim() || `[${e.title}] You’re invited!`}`), el('small', '', 'Your own words at the top of the invitation email, above the card. They go with resent and updated invitations too, but not with reminders to people who haven’t answered.'));
   const foot = el('div', 'modal-actions');
   foot.append(save, status);
   box.append(subjectField, messageField);
@@ -814,7 +814,7 @@ function settingsPanel(e, view, refresh) {
     });
     box.append(toggle.wrap);
   };
-  setting('Show the guest list to everyone', !view.listPrivate, 'Everyone who can open the event sees who said yes, and who has not answered. Only the hosts see who said no.',
+  setting('Show the guest list to everyone', !view.listPrivate, 'Everyone who can open the event sees who said yes or maybe, and who has not answered. Only the hosts see who said no.',
     on => guests.setPublicList(e, on), on => (on ? 'Everyone who opens the event sees who is coming now.' : 'Only the hosts see who is coming now.'));
   setting('People can invite others', view.guests, 'Anyone invited may invite more people and bring guests of their own. Off, only the hosts add to the list.',
     on => guests.setGuestsInvite(e, view, on), on => (on ? 'People can invite others now.' : 'Only the hosts add to the list now.'));

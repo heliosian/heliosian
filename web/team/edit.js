@@ -274,8 +274,8 @@ export function openActivity(act, options) {
     const policy = opts.category ? categoryOf(opts.category) : opts.parent;
     const live = under && ((opts.parent && opts.parent.canEdit) || (policy && policy.allowAdding === ADDING.yes));
     const lead = el('p', 'field-lead suggest-lead', under
-      ? `Adding to ${root.title}. ${live ? 'It will go live right away.' : 'The co-chairs will take a look before it goes live.'}`
-      : 'Have an idea for something the HCA could do? Tell us about it and a co-chair will take a look.');
+      ? `Adding to ${root.title}. ${live ? 'It will go live right away.' : 'A co-chair or an admin will take a look before it goes live.'}`
+      : 'Have an idea for something the HCA could do? Tell us about it and an admin will take a look.');
     fields.unshift(lead);
   } else {
     if (under) {
@@ -351,7 +351,7 @@ export function openActivity(act, options) {
       fields.push(suggestImage.wrap);
     } else {
       timing.placeholder = 'Spring, a Friday in March, a few times a year…';
-      fields.push(field('When (optional)', timing, 'Roughly - the co-chairs will pin it down with you.'));
+      fields.push(field('When (optional)', timing, 'Roughly - an admin will pin it down with you.'));
     }
     fields.push(signMeRow);
     body = fields;
@@ -962,8 +962,8 @@ export function openCategory(category, eventId, after) {
     {dropzone: true, hint: 'Add an image to represent this category (optional).'});
   const policies = [
     {label: 'Yes - people can add, and it goes live', value: ADDING.yes},
-    {label: 'Approval needed - people can add, a co-chair approves', value: ADDING.approval},
-    {label: 'No - only co-chairs add here', value: ADDING.no},
+    {label: 'Approval needed - people can add, an admin approves', value: ADDING.approval},
+    {label: 'No - only admins add here', value: ADDING.no},
   ];
   const adding = select(policies, category ? category.allowAdding : ADDING.no);
   const addingWrap = el('div', 'status-select policy-select');
@@ -1007,7 +1007,7 @@ export function openCategory(category, eventId, after) {
 }
 
 function addingWords(category) {
-  return {[ADDING.yes]: 'People can add here', [ADDING.approval]: 'People can suggest here', [ADDING.no]: 'Only co-chairs add here'}[category.allowAdding] || '';
+  return {[ADDING.yes]: 'People can add here', [ADDING.approval]: 'People can suggest here', [ADDING.no]: category.eventId ? 'Only co-chairs add here' : 'Only admins add here'}[category.allowAdding] || '';
 }
 
 async function moveCategory(eventId, list, from, to, after) {

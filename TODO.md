@@ -50,6 +50,19 @@ Last verified: bff8f634
   Closing the Staff list in Helios Loop leaves both apps blank for a parent. Reproduced on the sample data, on main too. Their queries use `(slug "staff")`, which fails when the list can't be seen (`calendarQueries` in `web/common/calendar.js`, `loadModel` in `web/birthday/state.js`).
   `roleGroup` in `web/common/groupaddress.js` finds the same list without failing. `internal/db/page_test.go` reads the calendar's queries as plain text, so it has to learn to read that.
   Source: [Simplicity audit 00079d8](byre-app://task/tskexAnaGmAOXF?server=https://byre-iso.tailcecab.ts.net)
+- Send the cancellation to children whose parent said Yes for them
+  When an invited parent answers Yes for a child, the child is emailed a calendar invite. If the host then cancels and notifies guests, the email goes only to people who were sent the invitation (`mailedBy` in `internal/db/invitations.go`), so the child isn't told and keeps the event on their calendar. In production, 13 students across three upcoming Gather parties are down as Yes this way: Greetings, Earthlings!, Halcon Winter Party and Jayvens' Winter Par-Tee. The first of the three, Halcon Winter Party, is on January 16.
+  The same happens to anyone who opens an event's link and says Yes without being invited, reproduced on the sample data. By reading the code, it also covers Delete event, offered before any invitation goes out, which tells nobody, and a student invited with their parents copied, whose cancellation carries no calendar file.
+  Send the calendar cancellation to everyone who was emailed a calendar invite, then drop the exceptions from the two cancel windows (`openCancel` in `web/common/guestpopups.js`, `cancelWithNotice` in `web/gather/editor.js`).
+  Source: [Audit of 5c7e48d: Consistency Audit](byre-app://task/tskYRx8JjtwCck?server=https://byre-iso.tailcecab.ts.net)
+- Mark cancelled events in Helios When's lists
+  A cancelled event stays under My Events, Attending for guests who said Yes, with nothing there saying it was cancelled. Reproduced on the sample data (`myEvents` in `web/when/state.js`). By reading the code, the month and the saved calendars' feeds don't leave it out either (`matchingQuery` in `web/common/calendar.js`, `internal/db/savedsearch.go`).
+  Either mark it cancelled in each place or leave it out.
+  Source: [Audit of 5c7e48d: Consistency Audit](byre-app://task/tskYRx8JjtwCck?server=https://byre-iso.tailcecab.ts.net)
+- Count a Yes from someone with no family as going
+  Helios When's Going filter misses events that someone with no family in the directory said Yes to, so one filed under a category that is off by default never shows on their calendar. Reproduced on the sample data with Theo Marchetti. In production 62 staff have no family, and people with none have given 7 Yes answers.
+  The `going` and `waitlisted` rules in `internal/db/policy.go` look only at `(household @viewer)`, which is empty for them; `self_or_household` includes the person. The rules' text is also part of the Query page's Claude prompt, so changing it means trying that prompt again.
+  Source: [Audit of 5c7e48d: Consistency Audit](byre-app://task/tskYRx8JjtwCck?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Try a real Google Photos pick on the live Gather

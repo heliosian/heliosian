@@ -8,14 +8,14 @@ import {setSearch, searchInput} from '/shell.js';
 const comingUp = 'Coming up';
 const past = 'Past';
 const noDate = 'No date';
-const hasShortName = 'Has a short name';
-const noShortName = 'No short name';
+const hasAddress = 'Has an address';
+const noAddress = 'No address';
 
 const filters = {
   excluded: new Set(),
   when: new Set([comingUp, noDate]),
   partOf: new Set(),
-  shortName: new Set(),
+  address: new Set(),
   query: '',
 };
 
@@ -47,8 +47,8 @@ export function shown(g) {
   const relationOK = (g.run && !filters.excluded.has('manager')) || (g.member && !filters.excluded.has('member'));
   const whenOK = !filters.when.size || filters.when.has(whenOf(g));
   const partOfOK = !filters.partOf.size || ancestorsOf(g).some(id => filters.partOf.has(id));
-  const shortNameOK = !filters.shortName.size || filters.shortName.has(g.slug ? hasShortName : noShortName);
-  return relationOK && whenOK && partOfOK && shortNameOK && matchesQuery(g);
+  const addressOK = !filters.address.size || filters.address.has(g.address ? hasAddress : noAddress);
+  return relationOK && whenOK && partOfOK && addressOK && matchesQuery(g);
 }
 
 function partOfOptions() {
@@ -96,7 +96,7 @@ export function groupFilters(rerender) {
   const sections = [
     {label: 'When', values: [comingUp, past, noDate], chosen: filters.when},
     {label: 'Part of', values: partOfOptions(), chosen: filters.partOf},
-    {label: 'Short name', values: [hasShortName, noShortName], chosen: filters.shortName},
+    {label: 'Address', values: [hasAddress, noAddress], chosen: filters.address},
   ];
   const facets = el('div', 'facet-filters');
   for (const s of sections) {

@@ -285,7 +285,7 @@ export async function deleteInvitation(e) {
 export function openCancel(e, view, refresh) {
   const box = el('div', 'cancel-box');
   const sent = view.list.filter(r => r.invited && r.sent && r.email).length;
-  box.append(el('p', 'hint', `${sent} ${sent === 1 ? 'person has' : 'people have'} been sent the invitation. Cancelling takes the event off everyone’s calendar and lists; its page stays, saying it was cancelled.`));
+  box.append(el('p', 'hint', `${sent} ${sent === 1 ? 'person' : 'people'} on the guest list ${sent === 1 ? 'has' : 'have'} been sent the invitation. The email goes to everyone who was sent it, even if they’ve since been taken off the list. It can take the event off their calendars, but some guests, such as a child whose parent said Yes for them, will have to remove it themselves. Without the email, everyone will. The event’s page stays, saying it was cancelled.`));
   const choices = el('div', 'cancel-choices');
   const noteWrap = el('div', 'cancel-note');
   noteWrap.hidden = true;
@@ -295,8 +295,8 @@ export function openCancel(e, view, refresh) {
   const status = el('span', 'save-status');
   let shut = null;
   const cancel = notify => attempt(box, async () => {
-    await cancelEvent(e, notify, note.value);
-    longToast(notify ? `Cancelled - ${sent} ${sent === 1 ? 'person' : 'people'} told` : 'Cancelled');
+    const made = await cancelEvent(e, notify, note.value);
+    longToast(notify ? `Cancelled - ${made.sent} ${made.sent === 1 ? 'person' : 'people'} told` : 'Cancelled');
     shut();
     refresh();
   }, status);

@@ -76,7 +76,7 @@ export function eventPage(e) {
   if (e.cancelled) {
     const band = el('div', 'pending-band is-declined');
     const words = el('div', 'pending-words');
-    words.append(el('div', 'pending-title', 'Cancelled'), el('div', 'pending-lead', 'The hosts called this event off. It is no longer on anyone\u2019s calendar.'));
+    words.append(el('div', 'pending-title', 'Cancelled'), el('div', 'pending-lead', 'The hosts called this event off. If it\u2019s still on your own calendar, remove it there.'));
     band.append(svg('close'), words);
     page.append(band);
   } else if (e.pending) {

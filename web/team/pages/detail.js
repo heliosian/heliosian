@@ -146,7 +146,7 @@ function coChairAsk(node) {
     nodes.push(button('Offer to Co-Chair', 'people', 'button button-small side-offer', async () => {
       await signUp(node, {position: 'Open to Co-Chair', note: mine ? mine.note : ''});
       await load();
-      toast('Thank you - the co-chairs will be in touch.');
+      toast('Thank you - a co-chair or an admin will be in touch.');
     }));
   }
   return nodes;

@@ -171,6 +171,21 @@ func TestAnOfferToCoChairNotifiesAndThanksNobody(t *testing.T) {
 	if got := len(sender.Messages()); got != 1 {
 		t.Errorf("an offer sent %d messages, want the notice alone", got)
 	}
+	if want := "Its co-chairs can make them one."; !strings.Contains(notice.Text, want) {
+		t.Errorf("an offer's notice doesn't say %q:\n%s", want, notice.Text)
+	}
+	bare := apply(t, s, []Edit{
+		{Insert: "GROUP", As: "bare", Row: map[string]any{"parent": year, "kind": "activity", "status": "open", "name": "Carnival", "visible_to": "grp00000000004", "members_visible_to": "grp00000000004", "posting": "members", "replying": "members", "join": "others"}},
+		{Insert: "MEMBER", Row: map[string]any{"group": "@bare", "person": student, "member": "yes"}},
+		{Insert: "GROUP", As: "o", Row: map[string]any{"parent": "@bare", "kind": "group", "status": "open", "name": "Carnival Co-Chair Offers", "visible_to": "grp00000000004", "posting": "none", "replying": "none", "join": "direct", "eligible": "@bare", "added_by": parent}},
+		{Set: "@bare", Cells: map[string]any{"chair_offers": "@o"}},
+	})
+	sent := len(sender.Messages())
+	write(student, Edit{Insert: "MEMBER", Row: map[string]any{"group": bare[2], "person": student, "member": "yes", "added_by": student}})
+	notice = sender.Wait(t, sent+1)[sent]
+	if want := "It has no co-chairs yet, so an HCA-Team admin needs to make them one."; !strings.Contains(notice.Text, want) {
+		t.Errorf("an offer to an activity with no co-chairs doesn't say %q:\n%s", want, notice.Text)
+	}
 }
 
 func TestMailNamesNoBillingOnAFreePartyNorCoChairsWhereThereAreNone(t *testing.T) {

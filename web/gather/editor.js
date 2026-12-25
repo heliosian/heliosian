@@ -495,7 +495,7 @@ function cancelWithNotice(inv, sent) {
   const subject = text(`${inv.name} is cancelled`, {required: true});
   const message = textarea(`We’re sorry: ${inv.name} on ${dayWords(inv)} is cancelled.`, 6);
   openModal('Cancel and notify guests', [
-    el('p', 'theme-hint', `${sent} ${sent === 1 ? 'person has' : 'people have'} been sent the invitation. They each get this email, and the invitation comes off their calendars and lists; its page stays, saying it was cancelled.`),
+    el('p', 'theme-hint', `${sent} ${sent === 1 ? 'person' : 'people'} on the guest list ${sent === 1 ? 'has' : 'have'} been sent the invitation. This email goes to everyone who was sent it, even if they’ve since been taken off the list. It can take the event off their calendars, but some guests, such as a child whose parent said Yes for them, will have to remove it themselves. Its page stays, saying it was cancelled.`),
     field('Subject', subject, '', true),
     field('Message', withLine(message, writeGuestWords(message, inv.id, 'mail', () => 'A cancellation: ' + subject.value.trim())), 'The email’s words under the heading saying it’s cancelled.', true),
   ], {
@@ -515,7 +515,7 @@ function cancelWithNotice(inv, sent) {
 }
 
 async function cancelQuietly(inv) {
-  if (!confirm(`Cancel ${inv.name} without telling anyone? It comes off guests’ calendars and lists; its page stays, saying it was cancelled.`)) {
+  if (!confirm(`Cancel ${inv.name} without telling anyone? Its page stays, saying it was cancelled. The calendar invite guests were sent stays on their own calendars.`)) {
     return;
   }
   await cancelEvent(asEvent(inv), false);

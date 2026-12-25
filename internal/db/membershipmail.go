@@ -114,8 +114,12 @@ func (mm *MembershipMailer) mail(ctx context.Context, change placeChange) {
 	switch change.what {
 	case placeJoined:
 		if served, ok := m.servedBy("chair_offers", g); ok {
+			next := "Its co-chairs can make them one."
+			if len(m.managersAbove(served)) == 0 {
+				next = "It has no co-chairs yet, so an HCA-Team admin needs to make them one."
+			}
 			mm.notice(ctx, m, served, change.actor, change.person, fmt.Sprintf("Offer to co-chair: %s for %s", m.nameOf(change.person), served["name"]),
-				fmt.Sprintf("%s offered to co-chair %s", m.nameOf(change.person), served["name"]), "Its co-chairs can make them one.", m.signUpRows(change))
+				fmt.Sprintf("%s offered to co-chair %s", m.nameOf(change.person), served["name"]), next, m.signUpRows(change))
 			return
 		}
 		if served, ok := m.servedBy("leads", g); ok {
