@@ -285,7 +285,7 @@ function sharingField(anyoneWithLink) {
     return b;
   };
   choices.append(
-    choice('Invite only', 'Only the people you invite. Nobody else can open it, even with the link.', false),
+    choice('Invite only', 'Only the people you invite. Nobody else but Helios When’s admins can open it, even with the link.', false),
     choice('Anyone with the link', 'The people you invite, and anyone you send the link to, who can pass it on.', true),
   );
   wrap.append(el('span', '', 'Who can see it'), choices);

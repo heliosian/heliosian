@@ -57,8 +57,8 @@ export function notesPanel(e, hosting) {
   const panel = el('section', 'invite-panel host-notes');
   fillNotes(panel, e, hosting, threads => [
     el('h2', 'invite-panel-title', hosting ? 'Notes from guests' : 'Write the hosts'),
-    ...(hosting && !threads.length ? [el('p', 'invite-panel-note', 'When a guest writes you a note, it shows here for you to reply to. Only you and your co-hosts see them.')] : []),
-    ...(hosting ? [] : [el('p', 'invite-panel-note', 'A question or a note just for the hosts. Other guests don’t see it.')]),
+    ...(hosting && !threads.length ? [el('p', 'invite-panel-note', 'When a guest writes you a note, it shows here for you to reply to. Your co-hosts and the admins see them too; other families don’t.')] : []),
+    ...(hosting ? [] : [el('p', 'invite-panel-note', 'A question or a note for the hosts. The admins can read it too; guests outside your family can’t.')]),
   ]);
   return panel;
 }
@@ -67,7 +67,7 @@ export function notesInline(e) {
   const holder = el('div', 'reply-notes host-notes');
   fillNotes(holder, e, false, () => [
     el('div', 'reply-notes-title', 'Questions or comments for the hosts'),
-    el('p', 'reply-notes-hint', 'Just for the hosts; other guests don’t see it.'),
+    el('p', 'reply-notes-hint', 'The hosts and the admins can read it; guests outside your family can’t.'),
   ]);
   return holder;
 }

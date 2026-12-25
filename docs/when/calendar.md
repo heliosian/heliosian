@@ -37,7 +37,7 @@ Heliosian's Upcoming widget and the calendar in its rail read the same events, s
 
 Anyone can put an event on the calendar: **Add Event**, over the month, opens a form (`eventform.js`) - the title, when (a start time sets the end two hours on until the end is set by hand), where, a source, the words and the category - and the choice of who can find it, which the write turns into the event's cells (`addEvent` in `writes.js`):
 
-- **Invite only** (the default) - `visible_to` the event itself, so its guest list alone sees it; open at once.
+- **Invite only** (the default) - `visible_to` the event itself, so its guest list sees it, and nobody else but its hosts and When's admins; open at once.
 - **Anyone with the link** - `visible_to` Everyone and `listed` No; open at once.
 - **Public** - `visible_to` Everyone and `listed` Yes, with an audience group under it holding a rule per classroom chosen (`replace_with` household), or one on Everyone; `status` pending until an admin approves it, but an admin's own goes live. While it waits its `/g/` link opens for its hosts and the admins alone, and an outside guest's own `/ext/` link works. The server holds to it (`authorizeCalendar`, `docs/datamodel.md`, Permissions): only listing takes approval. A host can open their own event again after it was declined, or cancelled while it waited, as long as it stays off the calendar; putting it on sends it for approval.
 

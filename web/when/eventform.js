@@ -85,8 +85,8 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
     return b;
   };
   choices.append(
-    choice('Invite only', 'Only the people you invite. Once it is added, invite families, a classroom, your lists or anyone by email from its page, and see who answered. Nobody else can open it, even with the link.', 'Invite Only'),
-    choice('Anyone with the link', 'The people you invite, and anyone you send the link to, who can pass it on. Invite people from its page once it is added.', 'Link'),
+    choice('Invite only', 'Only the people you invite. Once it is added, invite families, a classroom, your lists or anyone by email from its page, and see who answered. Nobody else but Helios When’s admins can open it, even with the link.', 'Invite Only'),
+    choice('Anyone with the link', 'The people you invite, and anyone at Helios you send the link to, who can pass it on. Invite anyone outside Helios from its page once it is added.', 'Link'),
     choice('Public', 'On the calendar for everyone at Helios to discover, filed under classrooms and categories' + (admin ? '.' : ', once an admin approves it. Until then nobody at Helios but its hosts and the admins can open its link.'), 'Public'),
   );
   whoField.append(choices);

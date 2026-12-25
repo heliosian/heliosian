@@ -221,7 +221,7 @@ export function comingCard(e, view, refresh, kicker = '') {
   }
   card.append(head);
   if (view.host) {
-    card.append(el('div', 'side-line coming-privacy', view.listPrivate ? 'Only the hosts see this list.' : 'Everyone who opens the event sees this list.'));
+    card.append(el('div', 'side-line coming-privacy', view.listPrivate ? 'Only the hosts and the admins see this list.' : 'Everyone at Helios who opens the event sees this list, except who said no.'));
   }
   const grid = el('div', 'coming-grid');
   let byFamily = false;
@@ -815,8 +815,8 @@ function settingsPanel(e, view, refresh) {
     });
     box.append(toggle.wrap);
   };
-  setting('Show the guest list to everyone', !view.listPrivate, 'Everyone who can open the event sees who said yes or maybe, and who has not answered. Only the hosts see who said no.',
-    on => guests.setPublicList(e, on), on => (on ? 'Everyone who opens the event sees who is coming now.' : 'Only the hosts see who is coming now.'));
+  setting('Show the guest list to everyone', !view.listPrivate, 'Everyone at Helios who can open the event sees who said yes or maybe, and who has not answered. Only the hosts, the admins and whoever can answer for a guest see their no.',
+    on => guests.setPublicList(e, on), on => (on ? 'Everyone at Helios who opens the event sees who is coming now.' : 'Only the hosts and the admins see who is coming now.'));
   setting('People can invite others', view.guests, 'Anyone invited may invite more people and bring guests of their own. Off, only the hosts add to the list.',
     on => guests.setGuestsInvite(e, view, on), on => (on ? 'People can invite others now.' : 'Only the hosts add to the list now.'));
   setting('Send new guests their invitation', view.autoInvite, 'Whoever comes onto the list later - a family joining a class, someone a rule now takes in - is sent the invitation as they come. Off, they wait in Pending for you to send.',

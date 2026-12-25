@@ -130,7 +130,7 @@ function rsvpPanel(view, words, send, load) {
 
 function notesPanel(view, send, load) {
   const panel = el('section', 'invite-panel');
-  panel.append(el('h2', 'invite-panel-title', 'Write the hosts'), el('p', 'invite-panel-note', 'A question or a note just for the hosts. Other guests don’t see it.'));
+  panel.append(el('h2', 'invite-panel-title', 'Write the hosts'), el('p', 'invite-panel-note', 'A question or a note for the hosts. The admins can read it too; guests outside your family can’t.'));
   for (const n of view.notes) {
     const line = el('div', 'note' + (n.host ? ' is-reply' : ''));
     line.append(el('strong', '', n.host ? n.by : 'You'), el('p', '', n.text));

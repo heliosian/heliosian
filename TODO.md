@@ -78,6 +78,10 @@ Last verified: bff8f634
   When an event's hosts let guests answer Maybe, its page on Helios When offers Yes, Maybe and No. The card that opens over the month offers only Yes and No (`fillEventPeek` in `web/when/peek.js`), and so do the answer buttons on Heliosian's home page (`rsvpButtons` in `web/home/cards.js`). Someone who said Maybe and presses Change there can't pick it again. Found by reading the code.
   Add Maybe in both when the event's `maybe` is on.
   Source: [Simplicity audit 41e14fe](byre-app://task/tskPRd6oggurwk?server=https://byre-iso.tailcecab.ts.net)
+- Say When's admins are emailed about an invite-only event
+  The Invite only choice in Helios When and Helios Gather says Helios When's admins can open the event, but not that they are emailed its name, time and link as soon as it is added. Someone planning a surprise for an admin wouldn't know the admin has already been told.
+  Say so in both choices (`web/when/eventform.js`, `sharingField` in `web/gather/editor.js`). `tellAdmins` in `internal/db/invitemail.go` sends the email, to every When admin but the person adding the event.
+  Source: [Consistency audit 00014583](byre-app://task/tskwF1oCoIJZlL?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Try a real Google Photos pick on the live Gather
@@ -105,6 +109,10 @@ Last verified: bff8f634
   On a public event whose host has answer notices on, five signed-out RSVPs from different addresses, each followed by 60 calendar replies, sent that host 305 emails within seconds on the sample site. Calendar replies count only toward each guest's own 60 an hour (`replies` in `internal/db/invitehooks.go`), and every new address gets another 60.
   Bound the answer emails one event can send its hosts across signed-out RSVPs, guest links and calendar replies together, while still leaving hosts with each person's latest answer.
   Source: [Security audit 391e5f9](byre-app://task/tsktT3NtOukemD?server=https://byre-iso.tailcecab.ts.net)
+- Say which admins can read a note to the hosts
+  Guests writing to an event's hosts are told "the admins" can read the note, without saying which. The Invite only choice names Helios When's admins.
+  Name them everywhere the note's readers are described: for guests and hosts in `web/common/hostnotes.js`, and on the page for guests outside Helios in `web/public/common/extrsvp.js`. The rule is `runs_list` in `internal/db/policy.go`: Helios When's admins and the super admins, and for a celebration's invitation, Celebrate's admins too.
+  Source: [Consistency audit 00014583](byre-app://task/tskwF1oCoIJZlL?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Celebrate
 - Test the Celebrate-hosted guest page
