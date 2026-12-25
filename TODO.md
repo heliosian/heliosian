@@ -2,6 +2,9 @@
 
 Last verified: bff8f634
 
+- Show "Uploading…" on the Flyer card
+  While a flyer uploads and its picture is made, the Flyer card in Celebrate, HCA-Team and When keeps saying "No flyer yet" with Upload still live, so someone could think nothing happened and upload again. Five photos uploaded in production since December 21 took 2 to 7 seconds each to process, and flyers go through the same step. Cover a first flyer as well as a replacement.
+  Source: [Add Flyer upload TODO](byre-app://task/tsk5XjSyDCuG35?server=https://byre-iso.tailcecab.ts.net)
 - Share the image search styles
   Celebrate, When, Wiki, HCA-Team and Heliosian each style the same Find an image window (`imageTools` in `web/common/images.js`) in their own `style.css`. Celebrate, When and Wiki match. HCA-Team and Heliosian draw taller 4:3 tiles and fade the picked one. Pick one look, move it to a shared stylesheet in `web/common`, and drop the five copies.
   Source: [Audit of ffaa5fc: Simplicity Audit](byre-app://task/tskELNuBv9HyVt?server=https://byre-iso.tailcecab.ts.net)
