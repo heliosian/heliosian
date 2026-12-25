@@ -841,7 +841,7 @@ function partyEdits(p, f, curates) {
   const cells = changed({
     name: f.title.trim(), subtitle: f.subtitle.trim(), description: f.description.trim(), slug: f.prettyId.trim().toLowerCase(),
     location: f.location.trim(), address_override: f.address.trim(), start: f.start, end: f.end,
-  }, p.row);
+  }, {...p.row, address_override: p.address});
   if (curates) {
     const parent = parentOf(f.celebration, f.category);
     if (parent !== p.row.parent) {
@@ -907,11 +907,11 @@ export function openParty(p) {
   // Named place, not location: window.location is what the address hint
   // under the friendly-address field reads.
   const place = text(p ? p.location : '', {maxLength: 120, placeholder: heliosPlace});
-  const address = addressSuggest(text(p ? p.row.address_override || '' : '', {maxLength: 200, placeholder: heliosAddressLine}));
+  const address = addressSuggest(text(p ? p.address : '', {maxLength: 200, placeholder: heliosAddressLine}));
   const when = [
     field('When', whenWrap),
     field('Where, in words', place, 'Shown to everyone: the neighborhood or the venue, not the street.'),
-    field('Street address', address, 'Shown only to signed-in Helios members, with a map link.'),
+    field('Street address', address, 'On the party’s page, only signed-in Helios members see it. Ticket and waitlist emails include it, even to people outside Helios.'),
   ];
 
   const tickets = adding ? ticketFields(null, curates) : null;
@@ -1323,7 +1323,7 @@ export function openCelebration(c) {
   const whenWrap = el('div', 'field-when');
   whenWrap.append(start.wrap, end.wrap);
   const place = text(c.location, {maxLength: 120});
-  const address = text(c.row.address_override || '', {maxLength: 200});
+  const address = text(c.address, {maxLength: 200});
   const description = textarea(c.description, 4);
   const hosting = checkbox('Takes parties', c.adding === 'approval', 'Anyone may host a party under it, which waits for an admin’s approval, until its date has passed. Off, only admins add parties.');
   const onSale = checkbox('Tickets are on sale', !c.salesClosed, 'Turn this off to close ticket sales and waitlist requests for families. Party hosts and admins can still add attendees.');
@@ -1358,7 +1358,7 @@ export function openCelebration(c) {
           location: place.value.trim(), address_override: address.value.trim(), description: description.value.trim(),
         }),
       };
-      const diff = changed(cells, c.row);
+      const diff = changed(cells, {...c.row, address_override: c.address});
       const opened = diff.invitation ? publicEdits(await invitationRow(diff.invitation)) : [];
       if (Object.keys(diff).length) {
         await write([{set: c.id, cells: diff}, ...opened]);

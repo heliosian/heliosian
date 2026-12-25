@@ -259,7 +259,7 @@ function factsCard(p) {
       mapLink.target = '_blank';
       mapLink.rel = 'noopener';
       mapLink.append(svg('open'), el('span', '', p.address));
-      note = el('div', 'side-note', 'Address shown to signed-in Helios members only');
+      note = el('div', 'side-note', 'On this page, only signed-in Helios members see the address');
     }
     card.append(sideRow('map', 'Where', p.location || '', mapLink, note));
   }

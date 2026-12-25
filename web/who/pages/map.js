@@ -90,10 +90,10 @@ export function initFamilyMap(canvas, familyMatches) {
     }
     missing.replaceChildren();
     if (withoutAddress.size > 10) {
-      missing.textContent = `${withoutAddress.size} of ${allPeople.size} people not shown — no street address on file`;
+      missing.textContent = `${withoutAddress.size} of ${allPeople.size} people not on the map — street address not shared, or not placed yet`;
     } else if (withoutAddress.size) {
       const names = [...withoutAddress.values()].map(p => p.name_show).sort((a, b) => a.localeCompare(b));
-      missing.textContent = `Not shown, no street address on file: ${names.join(', ')}`;
+      missing.textContent = `Not on the map, street address not shared or not placed yet: ${names.join(', ')}`;
     }
   }
 

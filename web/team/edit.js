@@ -142,15 +142,28 @@ function signUpForm(node, existing, someoneElse) {
     position.hidden = fixed;
     fixedPosition.hidden = !fixed;
   };
-  refreshAvailability();
+  const readers = el('small');
+  const refreshReaders = () => {
+    const target = where ? activity(where.value) : node;
+    readers.textContent = target.volunteersHidden
+      ? 'On the site, only the co-chairs, the admins and the volunteer’s family can read it. Sign-up emails include it too.'
+      : 'Everyone who can see who’s signed up can read it, not just the co-chairs.';
+  };
+  const refreshTarget = () => {
+    refreshAvailability();
+    refreshReaders();
+  };
+  refreshTarget();
   if (where) {
-    where.addEventListener('change', refreshAvailability);
+    where.addEventListener('change', refreshTarget);
   }
   fields.push(availability);
-  note.placeholder = 'Anything the co-chairs and whoever is signed up should know';
+  note.placeholder = 'Anything the co-chairs should know';
   const noteLabel = el('span', '', 'Note ');
   noteLabel.append(el('small', '', '(optional)'));
-  fields.push(field(noteLabel, note));
+  const noteField = field(noteLabel, note);
+  noteField.append(readers);
+  fields.push(noteField);
   if (existing && editor) {
     const card = el('div', 'appoint-card');
     const icon = el('div', 'appoint-icon');

@@ -229,5 +229,21 @@ Last verified: bff8f634
   Saves that arrive while a write is running are joined into one write with no ceiling. On the sample data, nine 15.5 MB saves sent together by one signed-in parent became a 15.5 MB write followed by one of 124 MB. A 16 MB write took about 30 seconds on a scratch spreadsheet, and Google ends a request after 180 seconds, so a write that size would probably fail every retry and end the server. That failure is an estimate; no joined write has been sent to Sheets.
   Split joined writes by size in the shared write path (`flush` in `internal/store/book.go`), and measure one of several joined 16 MB saves on a scratch spreadsheet before and after.
   Source: [Security audit 9f18ec5](byre-app://task/tskEylZEzHSsOd?server=https://byre-iso.tailcecab.ts.net)
+- Keep a party's street address from people outside Helios until they pay
+  Anyone who joins a full party's waitlist signed out, or takes a ticket and hasn't paid, is emailed the host's street address without signing in. Reproduced on the sample data. `partyLetter` and `partyEvent` in `internal/db/partymail.go` put the address in every party email and its calendar invite.
+  For people outside Helios, leave the address out of both the waitlist email and the unpaid-ticket email, with its calendar invite, and send it once they have paid. Then update the Street address hint in `web/celebrate/edit.js` to match.
+  Source: [Consistency audit 41e14fe](byre-app://task/tskO7ddUc8uWym?server=https://byre-iso.tailcecab.ts.net)
+- Keep a celebration's address when its invitation is removed
+  In Celebrate's Edit Celebration, setting Invitation to None and saving must not change the celebration's address. Greetings, Earthlings! has a two-line address, and the form's one-line Address field drops the line break, so the save counts it as an edit and stores the changed address.
+  Keep the stored address unless the admin edits the field (`openCelebration` in `web/celebrate/edit.js`), and check it in a browser.
+  Source: [Consistency audit 41e14fe](byre-app://task/tskO7ddUc8uWym?server=https://byre-iso.tailcecab.ts.net)
+- Don't remind guests who were only just invited
+  With Remind people who haven't answered set to 7 days before, someone invited 3 days before gets the invitation and then, within about five minutes, "We haven't heard from you yet". Reproduced in a test. Two upcoming parties use the setting: Halcon Winter Party on January 16 and Jayvens' Winter Par-Tee on February 7.
+  `remindersDue` in `internal/db/autoremind.go` checks only the event's date. Also leave out anyone whose invitation went out after the reminder day.
+  Source: [Consistency audit 41e14fe](byre-app://task/tskO7ddUc8uWym?server=https://byre-iso.tailcecab.ts.net)
+- Copy the HCA on birthday emails started from the page
+  Staff Birthdays' reminder email opens the outreach message with the CC on outreach address filled in, which is hca@heliosschool.org in production. Compose Email on the staff member's page and in the lists opens the same message without it. Found by reading the code.
+  Add the CC to `emailLink` in `web/birthday/state.js`, and change the setting's hint in `web/birthday/edit.js`, which mentions only reminders.
+  Source: [Consistency audit 41e14fe](byre-app://task/tskO7ddUc8uWym?server=https://byre-iso.tailcecab.ts.net)
 
 # Issues
