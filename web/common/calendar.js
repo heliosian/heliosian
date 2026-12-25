@@ -5,11 +5,35 @@ import {parseWhen} from '/datecard.js';
 import {addDays} from '/days.js';
 import {andList} from '/andlist.js';
 import {keyBetween} from '/order.js';
-import {eventPassed} from '/stamp.js';
+import {eventPassed, sheetStamp} from '/stamp.js';
 
 export const eventKinds = '(in kind "event" "party" "activity")';
 
 const myHeliosian = 'my-heliosian';
+const schoolCalendar = 'heliosns.org_cidjj9plktli1gdm2hrkj7gqks@group.calendar.google.com';
+
+function schoolInstant(wall) {
+  const shown = at => Date.parse(sheetStamp(new Date(at)).replace(' ', 'T') + 'Z');
+  let at = wall;
+  for (let i = 0; i < 2; i++) {
+    at = wall - (shown(at) - at);
+  }
+  return at;
+}
+
+export function googleEventUrl(key) {
+  const m = /^([^/]+)@google\.com(?:\/(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d))?)?$/.exec(key);
+  if (!m) {
+    return '';
+  }
+  let id = m[1];
+  if (m[5]) {
+    id += '_' + new Date(schoolInstant(Date.UTC(+m[2], m[3] - 1, +m[4], +m[5], +m[6], +m[7]))).toISOString().replace(/[-:]|\.\d{3}/g, '');
+  } else if (m[2]) {
+    id += '_' + m[2] + m[3] + m[4];
+  }
+  return 'https://www.google.com/calendar/event?eid=' + btoa(`${id} ${schoolCalendar}`).replace(/=+$/, '');
+}
 
 export const builtinSearch = JSON.stringify([[myHeliosian]]);
 
@@ -194,7 +218,7 @@ export function buildCalendar(a) {
     const ticketStatus = g.kind === 'party' ? ticketAvailability(availabilityOf(g, taken, now), partySalesClosed(g, tree)) : '';
     const e = {
       id: g.id, address: g.slug || '', path: g.path, whenHref: g.when_href, title: g.name, start: g.start, end: g.end || g.start, allDay: g.all_day === 'Yes', dates: datesBetween(g.start, g.end),
-      location: g.location || '', place: g.place || '', where: [g.place, g.location].filter(Boolean).join(', '), description: g.description || '', source, sourceTitle: ((sources[g.id] || [])[0] || {}).name || '', sourceUrl: pdf ? pdfUrls[pdf.document] || '' : '',
+      location: g.location || '', place: g.place || '', where: [g.place, g.location].filter(Boolean).join(', '), description: g.description || '', source, sourceTitle: ((sources[g.id] || [])[0] || {}).name || '', sourceUrl: pdf ? pdfUrls[pdf.document] || '' : source === 'google' ? googleEventUrl(sources[g.id].find(c => c.calendar_event).calendar_event) : '',
       classrooms: rooms, tags: [top, ...(audiences[g.audience] || []).map(r => r.target).filter(t => classroomName[t])].filter(Boolean),
       sharing: g.visible_to === everyone ? (g.listed === 'Yes' || g.kind !== 'event' ? 'Public' : 'Link') : 'Invite Only',
       status: g.status, pending: g.status === 'pending', cancelled: g.status === 'cancelled',

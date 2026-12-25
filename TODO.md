@@ -19,10 +19,6 @@ Last verified: bff8f634
 # Helios Staff Birthdays
 
 # Helios When
-- Restore the Google Calendar link on When events
-  When's event page used to link a Google-sourced event to its Google Calendar event. The link was lost in the data-model migration. The old model built it with `GoogleEventURL(key)`, which turned the event's UID (and, for a repeating event, its instance start) into a `calendar/event?eid=` address.
-  Rebuild it from `GROUP_SOURCE.calendar_event` in `buildCalendar` (`web/common/calendar.js`) as the event's `sourceUrl`, and show it in `sourceCard` (`web/when/pages/event.js`) for `source === 'google'`, beside the PDF link that already works.
-  Source: [Simplicity audit a96c8b0](byre-app://task/tsk1bTp8aoGjQp?server=https://byre-iso.tailcecab.ts.net)
 - Stop Edit Event discarding classroom and category changes on school events
   On an event the calendar import brings, Helios When's Edit Event form has a Who tab where an admin can change the classrooms and the category. Saving drops both (`eventForm` in `web/when/eventform.js` calls `editEvent` with `classrooms: null, category: ''`) and still says "Saved over the school's version".
   Either save those changes or don't offer the tab on these events.

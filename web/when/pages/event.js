@@ -485,7 +485,7 @@ function sourceCard(e) {
     body.append(el('div', 'side-line', words));
   }
   if (e.sourceUrl) {
-    body.append(outLink(e.sourceUrl, 'Open the school\u2019s year calendar'));
+    body.append(outLink(e.sourceUrl, e.source === 'google' ? 'Open in Google Calendar' : 'Open the school\u2019s year calendar'));
   }
   row.append(icon, body);
   card.append(row);
