@@ -112,6 +112,12 @@ html[data-theme="dark"] {
   --chip-tint-3: #32351a;
   --chip-tint-4: #12393b;
   --chip-tint-5: #2d2540;
+  --cat-tint-1: #66342b;
+  --cat-tint-2: #0c5553;
+  --cat-tint-3: #635410;
+  --cat-tint-4: #454f16;
+  --cat-tint-5: #2c4a58;
+  --cat-tint-none: #3a4547;
   --chip-disc: #e9f1f0;
   --rsvps-wash: rgba(46, 138, 69, 0.16);
   --rsvps-ink: #7fd497;

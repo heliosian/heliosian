@@ -299,14 +299,12 @@
   .prio-action .button { width: 100%; justify-content: center; }
 }
 
-.card-slot.cat-1, .card-slot.cat-2, .card-slot.cat-3, .card-slot.cat-4, .card-slot.cat-5, .card-slot.cat-none { background: none; }
-
-.cat-1 { background: #f6cfc7; }
-.cat-2 { background: #bfe6e4; }
-.cat-3 { background: #fbeeae; }
-.cat-4 { background: #dfe3ac; }
-.cat-5 { background: #cfe3e2; }
-.cat-none { background: #e3e7e6; }
+.cat-1 { --cat-tile: var(--cat-tint-1, #f6cfc7); }
+.cat-2 { --cat-tile: var(--cat-tint-2, #bfe6e4); }
+.cat-3 { --cat-tile: var(--cat-tint-3, #fbeeae); }
+.cat-4 { --cat-tile: var(--cat-tint-4, #dfe3ac); }
+.cat-5 { --cat-tile: var(--cat-tint-5, #cfe3e2); }
+.cat-none { --cat-tile: var(--cat-tint-none, #e3e7e6); }
 
 .card-chip.cat-1 { background: #ee523c; }
 .card-chip.cat-2 { background: var(--cat-teal); }
@@ -368,15 +366,7 @@
 
 .card-media .thumb.card-image { height: 150px; display: block; }
 
-.card-media .thumb.card-image.initial { font-size: 44px; }
-
-.card-media .thumb.initial.cat-1 { background: #f6cfc7; }
-.card-media .thumb.initial.cat-2 { background: #bfe6e4; }
-.card-media .thumb.initial.cat-3 { background: #fbeeae; }
-.card-media .thumb.initial.cat-4 { background: #dfe3ac; }
-.card-media .thumb.initial.cat-5 { background: #cfe3e2; }
-.card-media .thumb.initial.cat-none { background: #e3e7e6; }
-.cat-none { background: #e3e7e6; }
+.card-media .thumb.card-image.initial { font-size: 44px; background: var(--cat-tile); color: var(--brand-ink, var(--brand-fill)); }
 
 .card-chip { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 84px); padding: 5px 11px; letter-spacing: normal; text-transform: none; box-shadow: none; }
 
@@ -703,13 +693,7 @@
 
 .detail-back svg { width: 16px; height: 16px; }
 
-.detail-hero .thumb.initial.cat-1 { background: #f6cfc7; }
-.detail-hero .thumb.initial.cat-2 { background: #bfe6e4; }
-.detail-hero .thumb.initial.cat-3 { background: #fbeeae; }
-.detail-hero .thumb.initial.cat-4 { background: #dfe3ac; }
-.detail-hero .thumb.initial.cat-5 { background: #cfe3e2; }
-.detail-hero .thumb.initial.cat-none { background: #e3e7e6; }
-.cat-none { background: #e3e7e6; }
+.detail-hero .thumb.detail-hero-image.initial { background: var(--cat-tile); color: var(--brand-ink, var(--brand-fill)); }
 
 .detail-cols {
   display: grid;
@@ -1446,7 +1430,7 @@ h2.section .link-button { font-size: 14px; }
 .calendar .chip { background: #0c4c54; color: #fff; border-radius: 5px; padding: 2px 6px; }
 
 /* Entries take their event's category color; things under an event the
-   lighter tint with dark text; the viewer's own, yellow with a star. */
+   category's tile tint; the viewer's own, yellow with a star. */
 .calendar .chip.cat-1 { background: #ee523c; }
 .calendar .chip.cat-2 { background: var(--cat-teal); }
 .calendar .chip.cat-3 { background: #d7bb06; }
@@ -1454,14 +1438,7 @@ h2.section .link-button { font-size: 14px; }
 .calendar .chip.cat-5 { background: #4b8a8d; }
 .calendar .chip.cat-none { background: #5f6f6e; }
 
-.calendar .chip.role { color: var(--brand-deep); }
-
-.calendar .chip.role.cat-1 { background: #f6cfc7; }
-.calendar .chip.role.cat-2 { background: #bfe6e4; }
-.calendar .chip.role.cat-3 { background: #fbeeae; }
-.calendar .chip.role.cat-4 { background: #dfe3ac; }
-.calendar .chip.role.cat-5 { background: #cfe3e2; }
-.calendar .chip.role.cat-none { background: #e3e7e6; }
+.calendar .chip.role { background: var(--cat-tile); color: var(--brand-ink, var(--brand-deep)); }
 
 .calendar .chip.mine { background: var(--yellow); color: var(--brand-deep); font-weight: 700; }
 

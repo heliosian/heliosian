@@ -12,6 +12,9 @@ Last verified: bff8f634
   A scan found 116 CSS rules repeated word for word across stylesheets where at least one copy is in the `style.css` of Celebrate, HCA-Team or Staff Birthdays, not counting the image search ones. The biggest groups are the on/off switches (`.switch`, `.field-toggle`), list rows (`.row`, `.thumb`, `.admin-row`), side cards (`.side-card`, `.side-row`) and the detail page layout (`.detail-cols`, `.detail-side`).
   Move each group to a shared stylesheet in `web/common`, as `frame.css` and `sidenav.css` were, and compare computed styles before and after. HCA-Team's month calendar had drifted this way: its columns stretched on a phone while Staff Birthdays' did not.
   Source: [Audit of ed99b73: Simplicity Audit](byre-app://task/tskoeyHBYjY6fx?server=https://byre-iso.tailcecab.ts.net)
+- Darken the shared no-picture tile in dark mode
+  The default tile for something with no picture is a pale literal, `#cfe3e2`, in `web/common/cardgrid.css` (cards) and `web/common/heroimage.css` (the picture at the top of a page). Celebrate, Gather, When and Wiki load one or both, so their tiles may stay pale in dark mode. Found by reading the code, not seen on those apps' pages. HCA-Team sets its own category colors over it.
+  Source: [Darken HCA-Team's no-picture tiles in dark mode](byre-app://task/tsk4vV4D4g8Wig?server=https://byre-biggie-davis.tailcecab.ts.net)
 
 # Helios Staff Birthdays
 
@@ -125,9 +128,6 @@ Last verified: bff8f634
   Source: [Audit of 80e1a3b: Consistency Audit](byre-app://task/tskrjBodHVxQcU?server=https://byre-iso.tailcecab.ts.net)
 
 # HCA-Team
-- Darken HCA-Team's no-picture tiles in dark mode
-  Tiles for activities with no picture stay pale in dark mode because the category colors in `web/team/style.css` (`.cat-1` to `.cat-none`) are pale literals. The activity's own page and the calendar's role chips use the same colors.
-  Source: [Audit of c26b93b: Consistency Audit](byre-app://task/tskR0dTlEtJPuE?server=https://byre-iso.tailcecab.ts.net)
 - Keep the whole week in view on HCA-Team's Calendar on a computer
   Each column grows to fit its longest activity name, so a month with many long names runs past the right edge and the last days can't be seen. With production's dated activities loaded into the sample site, November 2025 did this at 1440 pixels wide, and eight months did at 901. The live page may show fewer activities than that.
   Letting names wrap onto a second line would keep them readable in full with even columns (`.calendar` in `web/team/style.css` and `web/common/monthgrid.css`).
