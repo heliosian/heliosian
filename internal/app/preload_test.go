@@ -11,6 +11,7 @@ import (
 )
 
 var (
+	blockScript = regexp.MustCompile(`<script src="([^"]+)"`)
 	entryScript = regexp.MustCompile(`<script type="module" src="([^"]+)"`)
 	preloaded   = regexp.MustCompile(`<link rel="modulepreload" href="([^"]+)"`)
 	bareImport  = regexp.MustCompile(`(?m)^\s*import\s*['"]([^'"]+)['"]`)
@@ -89,6 +90,15 @@ func TestEveryPagePreloadsItsWholeModuleGraph(t *testing.T) {
 		listed := map[string]bool{}
 		for _, m := range preloaded.FindAllStringSubmatch(string(html), -1) {
 			listed[resolve(at, m[1])] = true
+		}
+		last := strings.LastIndex(string(html), `<link rel="modulepreload"`)
+		for _, m := range blockScript.FindAllStringSubmatchIndex(string(html), -1) {
+			if m[0] < last {
+				t.Errorf("%s loads %s above its modulepreloads, which Safari doesn't read until that script has run", rel, html[m[2]:m[3]])
+			}
+		}
+		if strings.Contains(string(html), `<link rel="stylesheet" href="https://`) {
+			t.Errorf("%s loads a stylesheet from another site, which its scripts wait for; host it under web/public/common", rel)
 		}
 		for _, m := range entryScript.FindAllStringSubmatch(string(html), -1) {
 			entry := resolve(at, m[1])
