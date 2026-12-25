@@ -1,6 +1,7 @@
 import {el, svg, link} from '/elements.js';
 import {appOrigin, currentApp} from '/origins.js';
 import {api, signedIn} from '/api.js';
+import {today} from '/days.js';
 
 export async function q(text) {
   const res = await signedIn(await fetch('/api/q', {method: 'QUERY', headers: {'Content-Type': 'text/plain'}, body: text}));
@@ -108,10 +109,6 @@ export function rowsOf(answer, table) {
 
 export function all(answer, table) {
   return Object.values(answer.resources[table] || {});
-}
-
-export function today() {
-  return new Date().toLocaleDateString('en-CA');
 }
 
 export function datedFrom(g, groups) {

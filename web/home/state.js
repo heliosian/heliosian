@@ -1,12 +1,11 @@
 import {queries, rowsOf} from '/rail.js';
+import {formatDate, formatMoment, lastOfMonth, shiftMonth} from '/days.js';
 import {teamQueries, teamWidget} from './team.js';
 import {partyQueries, partiesWidget} from './parties.js';
 import {birthdayWork} from '/birthdays.js';
-import {loadCalendar, loadBlocks, buildCalendar, builtinWords, wordsFor, wordsCondition, matchingQuery, roomsOn, by} from '/calendar.js';
+import {loadCalendar, loadBlocks, buildCalendar, matchingQuery, roomsOn, by} from '/calendar.js';
 
 export const state = {model: null};
-
-const pad = n => String(n).padStart(2, '0');
 
 export const layouts = ['1/3 1/3 1/3', '2/3 1/3', '1/3 2/3', '1/2 1/2', '1'];
 
@@ -42,11 +41,6 @@ export function fraction(share) {
   return top / (bottom || 1);
 }
 
-export function clock(time) {
-  const [h, m] = time.split(':').map(Number);
-  return new Date(2000, 0, 1, h, m).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
-}
-
 export function widgetGrid() {
   const layout = state.model.layout;
   const keys = state.model.widgets.map(w => w.key);
@@ -61,28 +55,8 @@ export function widgetGrid() {
   return rows;
 }
 
-export function feed(id) {
-  return state.model.calendars.find(c => c.id === id);
-}
-
-export function lastOfMonth(ym) {
-  const [y, m] = ym.split('-').map(Number);
-  return `${ym}-${pad(new Date(y, m, 0).getDate())}`;
-}
-
-export function shiftMonth(ym, by) {
-  const [y, m] = ym.split('-').map(Number);
-  const d = new Date(y, m - 1 + by, 1);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-}
-
-function dateOf(d) {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-export function parseDate(date) {
-  const [y, m, d] = date.split('-').map(Number);
-  return new Date(y, m - 1, d);
+export function feed(key) {
+  return state.model.calendars.find(c => c.key === key);
 }
 
 export function tint(event) {
@@ -122,23 +96,6 @@ function daysFor(cal, rooms) {
     }));
   }
   return out;
-}
-
-function calendarsOf(cal) {
-  const all = cal.classrooms.map(c => c.name);
-  const builtinRooms = cal.home.classrooms.length ? cal.home.classrooms : cal.mineRooms.length ? cal.mineRooms : all;
-  const home = cal.home.id ? cal.saved.find(s => s.id === cal.home.id) : null;
-  const list = [{
-    id: home ? home.id : 'my-heliosian', key: 'my-heliosian', name: cal.home.name || 'My Heliosian', emoji: cal.home.emoji || '', locked: true,
-    condition: home ? home.condition : wordsCondition(builtinWords(cal)), rooms: builtinRooms,
-  }];
-  for (const s of cal.saved.filter(s => !s.locked)) {
-    list.push({id: s.id, key: s.key, name: s.name, emoji: s.emoji, locked: false, condition: s.condition || wordsCondition(wordsFor(cal, s.classrooms.length ? s.classrooms : all, s.tags.length ? s.tags : cal.tags.map(t => t.id))), rooms: s.classrooms.length ? s.classrooms : all});
-  }
-  for (const c of list) {
-    c.days = daysFor(cal, c.rooms);
-  }
-  return list;
 }
 
 const homeQueries = since => ({
@@ -242,7 +199,7 @@ function mailModel(h, today) {
   const docs = h.todos.resources.DOCUMENT || {};
   const marks = Object.fromEntries(rowsOf(h.marks, 'TODO_MARK').map(m => [m.todo, m]));
   const recent = new Set(h.recentTodos.result);
-  const since = dateOf(new Date(Date.now() - mailDays * 86400000));
+  const since = formatDate(new Date(Date.now() - mailDays * 86400000));
   const todos = rowsOf(h.todos, 'TODO').map(t => {
     const doc = docs[t.document] || {};
     return {
@@ -287,7 +244,7 @@ function birthdayLists(work) {
 }
 
 export async function readToDos() {
-  const since = dateOf(new Date(Date.now() - mailDays * 86400000));
+  const since = formatDate(new Date(Date.now() - mailDays * 86400000));
   const {marks, recentTodos, todos, sentTo, mail} = homeQueries(since);
   const h = await queries({marks, recentTodos, todos, sentTo, mail});
   state.model.todos = mailModel(h, state.model.today).todos;
@@ -295,11 +252,11 @@ export async function readToDos() {
 
 export async function loadModel() {
   const now = new Date();
-  const today = dateOf(now);
-  const since = dateOf(new Date(now.getTime() - mailDays * 86400000));
+  const today = formatDate(now);
+  const since = formatDate(new Date(now.getTime() - mailDays * 86400000));
   const [a, data, work] = await Promise.all([loadCalendar(), queries({...teamQueries, ...partyQueries, ...homeQueries(since)}), birthdayWork()]);
   const cal = buildCalendar(a);
-  const calendars = calendarsOf(cal);
+  const calendars = cal.calendars.map(c => ({...c, days: daysFor(cal, c.classrooms)}));
   const asked = calendars.filter(c => c.condition);
   const [matched] = await Promise.all([
     asked.length ? queries(Object.fromEntries(asked.map((c, i) => ['match' + i, matchingQuery(c.condition)]))) : {},
@@ -323,7 +280,7 @@ export async function loadModel() {
     layoutSetting: home.layoutSetting,
     layouts,
     today,
-    now: `${today} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    now: formatMoment(now),
     categories: home.categories,
     apps: home.apps,
     widgets: home.widgets,
@@ -342,6 +299,6 @@ export async function loadModel() {
     todos: mail.todos,
     birthday: birthdayLists(work),
   };
-  state.model.month = readMonth(today.slice(0, 7), calendars[0].id);
-  state.model.upcoming = readUpcoming(calendars[0].id);
+  state.model.month = readMonth(today.slice(0, 7), calendars[0].key);
+  state.model.upcoming = readUpcoming(calendars[0].key);
 }

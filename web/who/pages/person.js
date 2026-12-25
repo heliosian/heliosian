@@ -1,5 +1,6 @@
 import {render, notFound} from '/router.js';
-import {state, viewerId, emailOf, isStudent, isStaff, familiesOf, photosOf, photoUrl, fullOf, pronunciationUrl, classroomOf, groupById, canEdit, today} from '../state.js';
+import {state, viewerId, emailOf, isStudent, isStaff, familiesOf, photosOf, photoUrl, fullOf, pronunciationUrl, classroomOf, groupById, canEdit} from '../state.js';
+import {today} from '/days.js';
 import {copyButton, pronouncePill, contactRow, aboutMeText, paletteColor} from '../dom.js';
 import {el, svg, link, iconLink, editToggle} from '/elements.js';
 import {personByKey, baseRole, gradeChain, photoOrInitials, formatPronouns, familyPhoto, tintChip} from '../people.js';

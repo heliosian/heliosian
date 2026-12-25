@@ -1,4 +1,5 @@
 import {parseWhen, sameDay} from '/datecard.js';
+import {formatDate, formatMoment} from '/days.js';
 import {api} from '/api.js';
 import {queries, rowsOf} from '/rail.js';
 import {directory, emailOf, photoOf} from '/directory.js';
@@ -362,12 +363,6 @@ export function whenLabel(node) {
   return w.words || (w.time ? `${w.day} @ ${w.time}` : w.day || '');
 }
 
-export function formatWhen(date, withTime) {
-  const two = n => String(n).padStart(2, '0');
-  const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-  return withTime ? `${day} ${two(date.getHours())}:${two(date.getMinutes())}` : day;
-}
-
 export function shiftedEnd(was, now, end, withTime) {
   const from = parseWhen(was);
   const to = parseWhen(now);
@@ -375,7 +370,8 @@ export function shiftedEnd(was, now, end, withTime) {
   if (!from || !to || !current) {
     return '';
   }
-  return formatWhen(new Date(current.date.getTime() + (to.date - from.date)), withTime);
+  const date = new Date(current.date.getTime() + (to.date - from.date));
+  return withTime ? formatMoment(date) : formatDate(date);
 }
 
 export function defaultEnd(start) {
@@ -384,9 +380,9 @@ export function defaultEnd(start) {
     return '';
   }
   if (!s.hasTime) {
-    return formatWhen(s.date, false);
+    return formatDate(s.date);
   }
-  return formatWhen(new Date(s.date.getTime() + 2 * 60 * 60 * 1000), true);
+  return formatMoment(new Date(s.date.getTime() + 2 * 60 * 60 * 1000));
 }
 
 export function longDate(s) {

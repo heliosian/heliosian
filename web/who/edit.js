@@ -1,7 +1,7 @@
 import {el, svg} from '/elements.js';
 import {load} from '/router.js';
 import {api} from '/api.js';
-import {today} from './state.js';
+import {today} from '/days.js';
 import {write} from '/batch.js';
 import {keyBetween} from '/order.js';
 

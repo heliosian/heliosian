@@ -14,9 +14,16 @@ import (
 )
 
 const (
-	goingWord      = "going"
-	waitlistedWord = "waitlisted"
+	goingWord       = "going"
+	waitlistedWord  = "waitlisted"
+	myHeliosianWord = "my-heliosian"
 )
+
+var wordCalls = map[string]string{
+	goingWord:       "(going @e)",
+	waitlistedWord:  "(waitlisted @e)",
+	myHeliosianWord: "(my_heliosian @e)",
+}
 
 func searchWords(raw string) ([][]string, error) {
 	var lists [][]string
@@ -35,8 +42,8 @@ func checkWords(lists [][]string) error {
 			return fmt.Errorf("has an empty list of words")
 		}
 		for _, w := range list {
-			if w != goingWord && w != waitlistedWord && (w == "" || cells.CheckPretty(w) != nil) {
-				return fmt.Errorf("holds %q, which is not a word: a word is going, waitlisted or a group's slug", w)
+			if wordCalls[w] == "" && (w == "" || cells.CheckPretty(w) != nil) {
+				return fmt.Errorf("holds %q, which is not a word: a word is going, waitlisted, my-heliosian or a group's slug", w)
 			}
 		}
 	}
@@ -118,11 +125,8 @@ func parseMoment(s string) (time.Time, error) {
 }
 
 func wordCondition(w string) string {
-	switch w {
-	case goingWord:
-		return "(going @e)"
-	case waitlistedWord:
-		return "(waitlisted @e)"
+	if call := wordCalls[w]; call != "" {
+		return call
 	}
 	return fmt.Sprintf("(searched_for @e %q)", w)
 }
@@ -157,7 +161,7 @@ func savedSearchSlugs(m *Model, c Change) ([]Edit, error) {
 	}
 	for _, list := range lists {
 		for _, w := range list {
-			if w == goingWord || w == waitlistedWord {
+			if wordCalls[w] != "" {
 				continue
 			}
 			if _, ok := m.Table("GROUP").Distinct("slug", w); !ok {

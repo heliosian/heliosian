@@ -1,4 +1,5 @@
-import {myEvents, eventImage, eventDates, parseDate, timeLine, answerOf} from '../state.js';
+import {myEvents, eventImage, eventDates, timeLine, answerOf} from '../state.js';
+import {parseDate} from '/days.js';
 import {el, link, svg, lazyImage} from '/elements.js';
 import {setTitle} from '/shell.js';
 

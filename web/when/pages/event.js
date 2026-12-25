@@ -1,4 +1,5 @@
-import {state, me, sourceWords, eventDates, isParty, eventImage, parseDate, monthLabel, monthOf, answerOf, answer} from '../state.js';
+import {state, me, sourceWords, eventDates, isParty, eventImage, answerOf, answer} from '../state.js';
+import {parseDate, monthLabel, monthOf} from '/days.js';
 import {render as markdown} from '/markdown.js';
 import {el, svg, button, toast, copyText} from '/elements.js';
 import {dateCard, googleCalendarLink} from '/datecard.js';

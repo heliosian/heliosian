@@ -464,6 +464,24 @@ const PolicySource = `
       (and (blank @e.audience) (exists PERSON (in id (members (slug w)))))
       (exists GROUP (= id (slug w)) (in id (ancestors @e)))))
 
+; @k is a student in the viewer's household with a classroom
+(define (household_student @k)
+  (and (in @k.id (household @viewer)) (!= @k.id @viewer) (not (blank @k.grade)) (not (blank @k.classroom))))
+
+; @e is in the view My Heliosian has unless its owner kept another: for the classrooms of the viewer's students, or for staff when the viewer is staff, or for anyone when the viewer has no students, and in a category that is on by default, or one the viewer is going to or waitlisted for
+(define (my_heliosian @e)
+  (and (or (not (exists PERSON @k (household_student @k)))
+           (blank @e.audience)
+           (exists PERSON @k (household_student @k)
+             (or (covers @e.audience (members @k.classroom))
+                 (covers @e.audience (members @k.classroom "parents"))
+                 (in @k.classroom (ancestors @e))))
+           (exists GROUP @s (= @s.slug "staff") (exists EFFECTIVE_MEMBER (= group @s) (= person @viewer))
+             (or (covers @e.audience (members @s)) (in @s.id (ancestors @e)))))
+       (or (going @e) (waitlisted @e)
+           (exists GROUP @c (in @c.id (ancestors @e)) (= @c.kind "category") (blank @c.parent) @c.default)
+           (not (exists GROUP @c (= @c.kind "category") (blank @c.parent) (not @c.default))))))
+
 ; the viewer finds @e on a calendar or in a search: anything but an event shared by its link alone, which only shows to its hosts, the households on its guest list and whoever has answered it
 (define (found @e)
   (or (!= @e.kind "event") @e.listed (!= @e.visible_to.slug "everyone")
@@ -581,7 +599,7 @@ const PolicySource = `
 (set SAVED_SEARCH.emoji (= @old.person @viewer))
 ; move one's own saved search among one's others
 (set SAVED_SEARCH.order (= @old.person @viewer))
-; make one's own saved search the one When opens to, or not
+; make one's own saved search their My Heliosian, or not
 (set SAVED_SEARCH.default (= @old.person @viewer))
 ; change the words of one's own saved search
 (set SAVED_SEARCH.search (= @old.person @viewer))

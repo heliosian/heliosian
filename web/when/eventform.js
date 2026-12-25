@@ -1,4 +1,5 @@
-import {state, gradebands, classroomNames, eventDates, addDays, parseDate} from './state.js';
+import {state, gradebands, classroomNames, eventDates} from './state.js';
+import {addDays, parseDate} from '/days.js';
 import {addressSuggest} from '/address.js';
 import {queries} from '/rail.js';
 import {addEvent, editEvent, setPicture} from './writes.js';

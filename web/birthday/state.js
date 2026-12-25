@@ -1,4 +1,5 @@
 import {queries, rowsOf} from '/rail.js';
+import {parseDate, formatDate} from '/days.js';
 import {directory, emailOf, photoOf, firstName} from '/directory.js';
 import {birthdayTeam, birthdaySchoolYear, stageOf, urgencyOf, levels, staffPathOf} from '/birthdays.js';
 
@@ -7,8 +8,6 @@ export const state = {model: null};
 const byHandle = new Map();
 
 export const levelValues = {'Skip': 'skip', 'No Newsletter': 'no_newsletter'};
-
-const two = n => String(n).padStart(2, '0');
 
 function dayOf(moment) {
   return (moment || '').slice(0, 10);
@@ -35,12 +34,12 @@ export async function loadModel() {
     settings[s.key] = s.value;
     settingIds[s.key] = s.id;
   }
-  const today = dateCell(new Date());
+  const today = formatDate(new Date());
   const start = settings['Year Start'];
   const current = birthdaySchoolYear(today, start);
   const end = parseDate(`${current + 1}-${start}`);
   end.setDate(end.getDate() - 1);
-  const yearInfo = {number: current, current: `${current} - ${current + 1}`, start: `${current}-${start}`, end: dateCell(end)};
+  const yearInfo = {number: current, current: `${current} - ${current + 1}`, start: `${current}-${start}`, end: formatDate(end)};
   const charities = rowsOf(a.charities, 'CHARITY').map(c => ({...c, allowed: c.allowed === 'Yes', about: c.description || '', donationLink: c.url || '', whyNotAllowed: c.not_allowed_reason || '', addedOn: dayOf(c.added), path: `/charities/${encodeURIComponent(c.name)}`}));
   const charityById = new Map(charities.map(c => [c.id, c]));
   const issues = rowsOf(a.issues, 'GROUP').map(g => ({id: g.id, date: dayOf(g.start)}));
@@ -201,15 +200,6 @@ export function stageName(stage) {
 
 export function stageClass(stage) {
   return 'stage-' + stage.toLowerCase().replace(/[^a-z]+/g, '-');
-}
-
-export function parseDate(s) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
-  return m ? new Date(+m[1], m[2] - 1, +m[3]) : null;
-}
-
-export function dateCell(d) {
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 
 const longFormat = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});

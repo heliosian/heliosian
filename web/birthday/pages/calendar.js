@@ -1,4 +1,5 @@
-import {state, parseDate, staffPath, stageClass, stageName, stages} from '../state.js';
+import {state, staffPath, stageClass, stageName, stages} from '../state.js';
+import {parseDate} from '/days.js';
 import {el, svg, button} from '/elements.js';
 import {setTitle} from '/shell.js';
 import {monthGrid} from '/monthgrid.js';

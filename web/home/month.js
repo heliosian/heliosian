@@ -1,4 +1,5 @@
-import {state, feed, readMonth, shiftMonth, clock, parseDate, tint} from './state.js';
+import {state, feed, readMonth, tint} from './state.js';
+import {parseDate, addDays, lastOfMonth, shiftMonth, monthLabel, clock} from '/days.js';
 import {el, svg} from '/elements.js';
 import {rsvpButtons, calendarMark, calendarMenu, dropdown} from './cards.js';
 import {dayTypeClass} from '/daytype.js';
@@ -8,8 +9,6 @@ import {parseWhen, timeRange} from '/datecard.js';
 let month = null;
 let selected = '';
 let loaded = null;
-
-const pad = n => String(n).padStart(2, '0');
 
 function lastDay(event) {
   return event.endAt.slice(0, 10);
@@ -30,10 +29,6 @@ function hours(event, date) {
     return 'Through ' + parseDate(last).toLocaleDateString('en-US', {weekday: 'short'});
   }
   return 'All day';
-}
-
-function monthLabel(ym) {
-  return parseDate(ym + '-01').toLocaleDateString('en-US', {month: 'long', year: 'numeric'});
 }
 
 function days() {
@@ -63,7 +58,7 @@ function picker() {
   toggle.type = 'button';
   toggle.title = current.locked ? 'The calendar’s own view, for everyone' : 'The saved calendar this month is read under';
   toggle.append(calendarMark(current), el('span', 'mini-calendar-name', current.name), svg('chevron-right'));
-  const menu = calendarMenu(list, current, chosen, c => fetchMonth(month.month, c.id));
+  const menu = calendarMenu(list, current, chosen, c => fetchMonth(month.month, c.key));
   dropdown(toggle, menu);
   wrap.append(toggle, menu);
   return wrap;
@@ -92,10 +87,9 @@ function grid() {
   for (let i = 0; i < first.getDay(); i++) {
     cells.append(el('span', 'mini-blank'));
   }
-  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const last = lastOfMonth(month.month);
   const kinds = days();
-  for (let n = 1; n <= last; n++) {
-    const date = `${month.month}-${pad(n)}`;
+  for (let date = month.month + '-01'; date <= last; date = addDays(date, 1)) {
     const day = kinds[date];
     const cell = el('button', 'mini-day');
     cell.type = 'button';
@@ -110,7 +104,7 @@ function grid() {
     } else if (day.length) {
       cell.classList.add(dayTypeClass(day[0].name));
     }
-    cell.append(el('span', 'mini-number', String(n)));
+    cell.append(el('span', 'mini-number', String(Number(date.slice(8)))));
     const dots = el('span', 'mini-dots');
     const seen = new Set();
     for (const e of eventsOn(date)) {
@@ -226,11 +220,10 @@ function nextSchoolDay() {
 
 function dayName(date) {
   const today = parseDate(state.model.today);
-  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   if (date === state.model.today) {
     return 'Today';
   }
-  if (date === `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}`) {
+  if (date === addDays(state.model.today, 1)) {
     return 'Tomorrow';
   }
   const day = parseDate(date);

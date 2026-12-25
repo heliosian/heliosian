@@ -1,4 +1,5 @@
-import {state, me, team, isAdmin, settings, charity, charityNamed, charityName, issueDates, newsletterOn, longDate, dateCell, parseDate, year, levelValues} from './state.js';
+import {state, me, team, isAdmin, settings, charity, charityNamed, charityName, issueDates, newsletterOn, longDate, year, levelValues} from './state.js';
+import {formatDate, parseDate} from '/days.js';
 import {sheetStamp} from '/stamp.js';
 import {el, button, toast} from '/elements.js';
 import {appOrigin} from '/origins.js';
@@ -314,7 +315,7 @@ export function openNewsletterDate() {
   const dates = issueDates();
   const last = dates.length ? parseDate(dates[dates.length - 1]) : parseDate(year().start);
   last.setDate(last.getDate() + 7);
-  const date = text(dateCell(last), {type: 'date', required: true});
+  const date = text(formatDate(last), {type: 'date', required: true});
   openModal('Add Newsletter Date', [field('Date', date)], {
     saveLabel: 'Add',
     submit: () => {
@@ -337,7 +338,7 @@ export function openChangeNewsletterDate(original) {
 export function addNextWeek(after) {
   const next = parseDate(after);
   next.setDate(next.getDate() + 7);
-  return run(() => addIssues([dateCell(next)]), `Added ${longDate(dateCell(next))}`);
+  return run(() => addIssues([formatDate(next)]), `Added ${longDate(formatDate(next))}`);
 }
 
 function weekly(weekday, from, to) {
@@ -345,7 +346,7 @@ function weekly(weekday, from, to) {
   const day = parseDate(from);
   day.setDate(day.getDate() + (weekday - day.getDay() + 7) % 7);
   for (const end = parseDate(to); day <= end; day.setDate(day.getDate() + 7)) {
-    out.push(dateCell(day));
+    out.push(formatDate(day));
   }
   return out;
 }
@@ -353,9 +354,9 @@ function weekly(weekday, from, to) {
 export function openCreateNewsletterDates() {
   const dates = issueDates();
   const last = dates.length ? parseDate(dates[dates.length - 1]) : null;
-  const start = last && dateCell(last) >= state.model.today ? new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1) : parseDate(state.model.today);
+  const start = last && formatDate(last) >= state.model.today ? new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1) : parseDate(state.model.today);
   const weekday = select([['0', 'Sunday'], ['1', 'Monday'], ['2', 'Tuesday'], ['3', 'Wednesday'], ['4', 'Thursday'], ['5', 'Friday'], ['6', 'Saturday']].map(([value, label]) => ({value, label})), String(last ? last.getDay() : 5));
-  const from = text(dateCell(start), {type: 'date', required: true});
+  const from = text(formatDate(start), {type: 'date', required: true});
   const to = text(year().end, {type: 'date', required: true});
   openModal('Create Newsletter Dates', [
     field('Every', weekday),

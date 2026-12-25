@@ -1,4 +1,5 @@
 import {queries, rowsOf} from '/rail.js';
+import {formatDate} from '/days.js';
 
 export const birthdayTeam = 'bday';
 
@@ -79,10 +80,6 @@ export function staffPathOf(p) {
   return `/staff/${encodeURIComponent(p.slug || p.id)}`;
 }
 
-function day(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 export async function birthdayWork() {
   const a = await queries({
     viewer: '(from PERSON (where (= id @viewer)) (columns name_show))',
@@ -108,7 +105,7 @@ export async function birthdayWork() {
   for (const s of rowsOf(a.settings, 'SETTING')) {
     settings[s.key] = s.value;
   }
-  const today = day(new Date());
+  const today = formatDate(new Date());
   const current = birthdaySchoolYear(today, settings['Year Start']);
   const people = a.people.resources.PERSON;
   const issueOf = id => (a.newsletters.resources.GROUP[id].start || '').slice(0, 10);

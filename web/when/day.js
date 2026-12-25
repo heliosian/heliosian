@@ -1,4 +1,5 @@
-import {eventsOn, today, addDays, parseDate, formatDate, monthOf, shiftMonth, monthLabel, weekStart, weekdayLong, specials, isSchoolDay, eventTint, timeLine, isMatch, isGray, event} from './state.js';
+import {eventsOn, today, weekStart, weekdayLong, specials, isSchoolDay, eventTint, timeLine, isMatch, isGray, event} from './state.js';
+import {addDays, parseDate, lastOfMonth, monthOf, shiftMonth, monthLabel} from '/days.js';
 import {dayTypeClass} from '/daytype.js';
 import {el, link, svg, button} from '/elements.js';
 import {popup} from '/modal.js';
@@ -34,7 +35,7 @@ function miniMonth(date, paging) {
       grid.append(el('span', 'mini-dow', letter));
     }
     const first = month + '-01';
-    const last = formatDate(new Date(parseDate(first).getFullYear(), parseDate(first).getMonth() + 1, 0));
+    const last = lastOfMonth(month);
     let d = weekStart(first);
     while (d <= last || parseDate(d).getDay() !== 0) {
       const cell = link('/day/' + d, 'mini-day' + (monthOf(d) === month ? '' : ' is-outside') + (d === date ? ' is-on' : '') + (d === today() ? ' is-today' : '') + (isSchoolDay(d) ? '' : ' is-off'));

@@ -1,4 +1,5 @@
-import {state, isAdmin, year, staffFor, charity, issueDates, longDate, mediumDate, monthDay, dateCell, parseDate, newsletterPath} from '../state.js';
+import {state, isAdmin, year, staffFor, charity, issueDates, longDate, mediumDate, monthDay, newsletterPath} from '../state.js';
+import {formatDate, parseDate} from '/days.js';
 import {menu, copyRich} from '../dom.js';
 import {pageHead} from '/shell.js';
 import {el, link, svg, thumb, button} from '/elements.js';
@@ -238,7 +239,7 @@ export function newsletterPage(date) {
   markAll.disabled = !unused.length;
   markAll.title = unused.length ? '' : recorded.length ? 'Every recorded donation is marked used' : 'No donations recorded yet';
   page.append(pageHead(longDate(date), [markAll, copyAll, issueMenu(date)].filter(Boolean)));
-  page.append(el('div', 'section-note', `${people.length} staff ${people.length === 1 ? 'birthday is' : 'birthdays are'} announced in this issue. The day to ask is ${mediumDate(dateCell(requestBy))}.`));
+  page.append(el('div', 'section-note', `${people.length} staff ${people.length === 1 ? 'birthday is' : 'birthdays are'} announced in this issue. The day to ask is ${mediumDate(formatDate(requestBy))}.`));
   if (!people.length) {
     page.append(emptyPanel('No birthdays land in this issue.'));
     return page;

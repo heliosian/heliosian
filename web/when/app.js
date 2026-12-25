@@ -1,4 +1,5 @@
-import {loadModel, event, fetchEvent, today, parseDate, state, eventDates, allCalendars, setActiveFeed, setClassrooms, setTags, feedClassrooms, feedTags, me, isParty, gradebands, dayLabel, weekdayLong, timeLine} from './state.js';
+import {loadModel, event, fetchEvent, today, state, eventDates, feedAt, openFeed, me, isParty, gradebands, dayLabel, weekdayLong, timeLine} from './state.js';
+import {parseDate} from '/days.js';
 import {setGuestHost} from '/guesthost.js';
 import {answerEvent} from '/calendar.js';
 import {uploadImage} from './imagecontrol.js';
@@ -48,15 +49,13 @@ function eventRoute(parts) {
 const routes = {
   '': () => homePage(today()),
   c: parts => {
-    const f = allCalendars().find(x => x.key === parts[1]);
+    const f = feedAt(parts[1]);
     if (!f) {
       return notFound('That calendar');
     }
     if (state.appliedCalendar !== location.pathname) {
       state.appliedCalendar = location.pathname;
-      setActiveFeed(f.key);
-      setClassrooms(feedClassrooms(f));
-      setTags(feedTags(f));
+      openFeed(f.key);
     }
     return homePage(today());
   },

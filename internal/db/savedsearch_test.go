@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -208,5 +209,72 @@ func BenchmarkSavedSearchFeed(b *testing.B) {
 		if err != nil || !ok || len(body) == 0 {
 			b.Fatalf("feed: %t, %v, %d bytes", ok, err, len(body))
 		}
+	}
+}
+
+func TestMyHeliosianFollowsTheHousehold(t *testing.T) {
+	const picnic = "grp00000000040"
+	s := sample(t)
+	apply(t, s, []Edit{
+		{Insert: "GROUP", As: "audience", Row: map[string]any{"kind": "group", "parent": picnic, "name": "Fall Picnic Audience", "status": "open", "visible_to": "grp00000000004", "members_visible_to": "grp00000000004", "posting": "none", "replying": "none"}},
+		{Set: picnic, Cells: map[string]any{"audience": "@audience"}},
+		{Insert: "RULE", Row: map[string]any{"group": "@audience", "order": "i", "target": "grp00000000010", "replace_with": "household"}},
+		{Set: "grp00000000060", Cells: map[string]any{"default": true}},
+		{Set: "grp00000000062", Cells: map[string]any{"default": false}},
+	})
+	holds := func(search, viewer string) []string {
+		t.Helper()
+		lists, err := searchWords(search)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := s.Model().Run(t.Context(), mustParse(t, `(from GROUP @e (where (in kind "event" "party" "activity") `+searchCondition(lists)+`))`), Env{Viewer: viewer, Now: testNow})
+		if got.Err != nil {
+			t.Fatal(got.Err)
+		}
+		slices.Sort(got.IDs)
+		return got.IDs
+	}
+	words := func(viewer string) string {
+		m := s.Model()
+		kids := m.Run(t.Context(), mustParse(t, `(from PERSON (where (in id (household @viewer)) (!= id @viewer) (not (blank grade)) (not (blank classroom))) (include classroom))`), Env{Viewer: viewer, Now: testNow})
+		rooms := []string{}
+		for _, id := range kids.IDs {
+			slug := kids.Resources["GROUP"][kids.Resources["PERSON"][id]["classroom"]]["slug"]
+			rooms = append(rooms, slug, slug+"-parents")
+		}
+		lists := [][]string{{"community", "going", "waitlisted"}}
+		if len(rooms) > 0 {
+			if slices.Contains(m.membersOf(m.slugGroup("staff")), viewer) {
+				rooms = append(rooms, "staff")
+			}
+			lists = append(lists, rooms)
+		}
+		raw, err := json.Marshal(lists)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	differing := map[string]bool{}
+	for _, p := range s.Model().Table("PERSON").All() {
+		if s.Model().SignedIn(s.Model().addressOf(p["id"])) != p["id"] {
+			continue
+		}
+		got, want := holds(`[["my-heliosian"]]`, p["id"]), holds(words(p["id"]), p["id"])
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: my-heliosian holds %v; %s holds %v", p["id"], got, words(p["id"]), want)
+		}
+		differing[strings.Join(got, " ")] = true
+	}
+	if len(differing) < 3 {
+		t.Errorf("everyone's My Heliosian holds the same: %v", differing)
+	}
+	if !slices.Contains(holds(`[["my-heliosian"]]`, parent), picnic) {
+		t.Fatal("a hummingbird's parent misses the picnic for hummingbirds")
+	}
+	apply(t, s, []Edit{{Set: student, Cells: map[string]any{"classroom_override": "grp00000020026"}}})
+	if slices.Contains(holds(`[["my-heliosian"]]`, parent), picnic) {
+		t.Error("the picnic for hummingbirds is still there once the student has moved to another classroom")
 	}
 }

@@ -2,10 +2,16 @@ import {queries, rowsOf} from '/rail.js';
 import {write} from '/batch.js';
 import {api} from '/api.js';
 import {parseWhen} from '/datecard.js';
+import {addDays} from '/days.js';
 import {andList} from '/andlist.js';
+import {keyBetween} from '/order.js';
 import {eventPassed} from '/stamp.js';
 
 export const eventKinds = '(in kind "event" "party" "activity")';
+
+const myHeliosian = 'my-heliosian';
+
+export const builtinSearch = JSON.stringify([[myHeliosian]]);
 
 const dayRoles = {'Regular': 'regular', 'No School': 'no-school', 'Early Dismissal': 'early-dismissal'};
 
@@ -20,16 +26,10 @@ export function by(rows, key) {
   return out;
 }
 
-function addDay(date, n) {
-  const [y, m, d] = date.split('-').map(Number);
-  const next = new Date(y, m - 1, d + n);
-  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
-}
-
 function datesBetween(start, end) {
   const out = [];
   const last = (end || start).slice(0, 10);
-  for (let d = start.slice(0, 10); d <= last; d = addDay(d, 1)) {
+  for (let d = start.slice(0, 10); d <= last; d = addDays(d, 1)) {
     out.push(d);
   }
   return out;
@@ -218,8 +218,12 @@ export function buildCalendar(a) {
     e.call = e.mineWords || linkedCall(ticketStatus || availability);
     return e;
   });
-  const wordsOf = search => {
-    const lists = JSON.parse(search || '[]');
+  const mineRooms = [...new Set(household.filter(p => p.id !== me.id && p.grade && p.classroom).map(p => classroomName[p.classroom]).filter(Boolean))];
+  const builtin = {classrooms: mineRooms.length ? mineRooms : classrooms.map(c => c.name), tags: tags.filter(t => t.default).map(t => t.id)};
+  const wordsOf = lists => {
+    if (JSON.stringify(lists) === builtinSearch) {
+      return builtin;
+    }
     const tagOf = Object.fromEntries(tags.map(t => [t.slug, t.id]));
     const roomOf = Object.fromEntries(classrooms.map(c => [c.slug, c.name]));
     const out = {classrooms: [], tags: []};
@@ -232,22 +236,22 @@ export function buildCalendar(a) {
         }
       }
     }
-    return out;
+    return {classrooms: out.classrooms.length ? out.classrooms : classrooms.map(c => c.name), tags: out.tags.length ? out.tags : tags.map(t => t.id)};
+  };
+  const cal = {
+    me, email: (rowsOf(a.email, 'PERSON_EMAIL')[0] || {}).address || '', staff: a.staff.result.length > 0, everyone, household,
+    classrooms, classroomRows, tags, dayTypes, dayMap, events, adders, admin, mineRooms,
   };
   const savedRows = rowsOf(a.saved, 'SAVED_SEARCH');
-  const saved = savedRows.map((s, i) => ({id: s.id, key: s.id, name: s.name, emoji: s.emoji || '', order: s.order || '', position: i, locked: s.default === 'Yes', url: `/open/feed/${s.token}.ics`, condition: s.condition || '', ...wordsOf(s.search)}));
-  const home = saved.find(s => s.locked) || {id: '', name: 'My Heliosian', emoji: '', position: 0, url: '', classrooms: [], tags: []};
-  const mineRooms = [...new Set(household.filter(p => p.id !== me.id && p.grade && p.classroom).map(p => classroomName[p.classroom]).filter(Boolean))];
-  return {
-    me, email: (rowsOf(a.email, 'PERSON_EMAIL')[0] || {}).address || '', staff: a.staff.result.length > 0, everyone, household,
-    classrooms, classroomRows, tags, dayTypes, dayMap, events, adders, admin, saved, savedRows, home, mineRooms,
-  };
-}
-
-export function builtinWords(cal) {
-  const rooms = cal.home.classrooms.length ? cal.home.classrooms : cal.mineRooms.length ? cal.mineRooms : cal.classrooms.map(c => c.name);
-  const picked = cal.home.id ? cal.home.tags : cal.tags.filter(t => t.default).map(t => t.id);
-  return wordsFor(cal, rooms, picked);
+  const home = savedRows.find(s => s.default === 'Yes');
+  cal.calendars = savedRows.map(s => {
+    const lists = JSON.parse(s.search);
+    return {id: s.id, key: s === home ? myHeliosian : s.id, name: s.name, emoji: s.emoji || '', order: s.order, locked: s === home, url: `/open/feed/${s.token}.ics`, search: JSON.stringify(lists), condition: s.condition, ...wordsOf(lists)};
+  });
+  if (!home) {
+    cal.calendars.unshift({id: '', key: myHeliosian, name: 'My Heliosian', emoji: '', order: keyBetween(undefined, cal.calendars[0]?.order), locked: true, url: '', search: builtinSearch, condition: wordsCondition([[myHeliosian]]), ...builtin});
+  }
+  return cal;
 }
 
 export function wordsFor(cal, rooms, picked) {
@@ -266,7 +270,7 @@ export function wordsCondition(lists) {
   if (lists.some(l => !l.length)) {
     return '';
   }
-  const word = w => w === 'going' ? '(going @e)' : w === 'waitlisted' ? '(waitlisted @e)' : `(searched_for @e ${JSON.stringify(w)})`;
+  const word = w => w === 'going' ? '(going @e)' : w === 'waitlisted' ? '(waitlisted @e)' : w === myHeliosian ? '(my_heliosian @e)' : `(searched_for @e ${JSON.stringify(w)})`;
   return [...lists.map(l => `(or ${l.map(word).join(' ')})`), '(found @e)', '(not (hidden_by_viewer @e))'].join(' ');
 }
 

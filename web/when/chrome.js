@@ -1,4 +1,5 @@
-import {state, me, today, gradebands, defaultTags, savedView, searchResults, findSearch, eventTint, timeLine, weekdayShort, parseDate, selectedClassrooms, toggleClassroom, setClassrooms, classroomNames, myClassrooms, tagIds, selectedTags, toggleTag, setTags, resetFilters, filtersAreDefault, colorOf, hiddenMatches, hiddenClassroomMatches, feedClassrooms, feedTags, showsFeed, setActiveFeed, activeFeed, allCalendars, defaultFeed, myEvents} from './state.js';
+import {state, me, today, gradebands, savedView, searchResults, findSearch, eventTint, timeLine, weekdayShort, selectedClassrooms, toggleClassroom, setClassrooms, showMyClassrooms, classroomNames, myClassrooms, tagIds, selectedTags, toggleTag, setTags, colorOf, hiddenMatches, hiddenClassroomMatches, showsFeed, openFeed, activeFeed, allCalendars, feedAt, defaultFeed, myHeliosian, myEvents} from './state.js';
+import {parseDate} from '/days.js';
 import {feedMark, emojiPicker} from './dom.js';
 import {el, svg, link, button, toast, longToast} from '/elements.js';
 import {popup} from '/modal.js';
@@ -7,7 +8,7 @@ import {dayColumn} from './day.js';
 import {initShell, appSymbol, onSlash, searchInput} from '/shell.js';
 import {initResults, openResults, closeResults, resultRow, resultBody} from '/searchmenu.js';
 import {load, render, setPath} from '/router.js';
-import {saveFeed, makeDefault, orderFeeds as orderSaved, forgetView} from './writes.js';
+import {renameFeed, orderFeeds, forgetView} from './writes.js';
 import {write} from '/batch.js';
 
 const primary = [
@@ -96,9 +97,8 @@ export function editFeedPopup(f) {
     submit.disabled = true;
     status.classList.remove('error');
     status.textContent = 'Saving\u2026';
-    const body = {name: name.value.trim(), emoji: input.value.trim(), classrooms: f.classrooms, tags: f.tags};
     try {
-      await saveFeed(f, body);
+      await renameFeed(f, name.value.trim(), input.value.trim());
     } catch (err) {
       status.textContent = err.message;
       status.classList.add('error');
@@ -114,19 +114,14 @@ export function editFeedPopup(f) {
 }
 
 export async function makeDefaultFeed(f) {
-  try {
-    await makeDefault(f);
-  } catch (err) {
-    toast(err.message);
-    return;
+  if (await arrangeFeeds([f, ...allCalendars().filter(other => other !== f)])) {
+    longToast(`${f.name} is your default calendar now.`);
   }
-  longToast(`${f.name} is your default calendar now.`);
-  await load();
 }
 
-async function orderFeeds(keys) {
+async function arrangeFeeds(feeds) {
   try {
-    await orderSaved(keys.map(key => allCalendars().find(f => f.key === key).id));
+    await orderFeeds(feeds);
   } catch (err) {
     toast(err.message);
     return false;
@@ -140,7 +135,7 @@ export function calendarMenu(onPick) {
   const chosen = defaultFeed();
   const working = activeFeed();
   for (const f of allCalendars()) {
-    const item = el('button', 'calendar-menu-item' + (working && working.key === f.key ? ' is-on' : ''));
+    const item = el('button', 'calendar-menu-item' + (working.key === f.key ? ' is-on' : ''));
     item.type = 'button';
     item.append(feedMark(f), el('span', 'calendar-menu-name', f.name));
     const tail = el('span', 'calendar-menu-tail');
@@ -183,7 +178,7 @@ function fillNav(nav) {
 }
 
 function calendarRows(nav, top) {
-  if ((state.model.feeds || []).length) {
+  if (allCalendars().length > 1) {
     top.append(editPencil());
   }
   if (editingNav) {
@@ -272,13 +267,13 @@ function draggableRow(row, f, rail) {
     rail.dragging = null;
     const order = [...rail.nav.querySelectorAll('.nav-sub-row')].map(r => r.dataset.key);
     if (order.join() !== rail.all.map(x => x.key).join()) {
-      await orderFeeds(order);
+      await arrangeFeeds(order.map(feedAt));
     }
   });
 }
 
 function feedLink(f, rail) {
-  const a = el('a', 'nav-sub' + (active('/') && showsFeed(f) ? ' is-active' : active('/') && rail.working && rail.working.key === f.key ? ' is-working' : ''));
+  const a = el('a', 'nav-sub' + (active('/') && showsFeed(f) ? ' is-active' : active('/') && rail.working.key === f.key ? ' is-working' : ''));
   a.href = '/c/' + f.key;
   a.append(feedMark(f), el('span', '', f.name));
   a.title = f.locked ? 'The calendar\u2019s own view, for everyone' : 'Show the calendar as ' + f.name + ' sees it';
@@ -335,9 +330,7 @@ function refresh() {
 }
 
 function pickFeed(f) {
-  setActiveFeed(f.key);
-  setClassrooms(feedClassrooms(f));
-  setTags(feedTags(f));
+  openFeed(f.key);
   state.appliedCalendar = '';
   carriedQuery = typed();
   setPath('/c/' + f.key);
@@ -420,7 +413,7 @@ function filterSummary() {
   const tags = selectedTags();
   const chosen = state.model.tags.filter(t => tags.includes(t.id));
   parts.push(!chosen.length ? 'No categories' : chosen.length === state.model.tags.length ? 'All categories' : chosen.map(t => t.name).join(', '));
-  const saved = savedView() && filtersAreDefault() ? ' · your saved view' : '';
+  const saved = savedView() && showsFeed(myHeliosian()) ? ' · your saved view' : '';
   return parts.join(' · ') + saved;
 }
 
@@ -462,14 +455,14 @@ export function fillFilters(wrap, opts = {}) {
   })];
   if (myClassrooms().length) {
     roomActions.push(action('Mine', selectedClassrooms().join() === myClassrooms().join(), () => {
-      setClassrooms(null);
+      showMyClassrooms();
       refresh();
     }));
   }
   rows.append(filterRow('Classrooms', roomActions, classroomChips()));
   const pick = list => {
     const ordered = tagIds().filter(t => list.includes(t));
-    setTags(ordered.join() === defaultTags().join() ? null : ordered);
+    setTags(ordered.join() === activeFeed().tags.join() ? null : ordered);
   };
   rows.append(filterRow('Categories', [
     action('All', selectedTags().length === tagIds().length, () => {
@@ -498,17 +491,12 @@ export function fillFilters(wrap, opts = {}) {
     }));
   }
   const working = activeFeed();
-  if (working ? !showsFeed(working) : !filtersAreDefault()) {
+  if (!showsFeed(working)) {
     foot.append(button('Reset filters', null, 'button button-secondary button-small', () => {
-      if (working) {
-        setClassrooms(feedClassrooms(working));
-        setTags(feedTags(working));
-      } else {
-        resetFilters();
-      }
+      openFeed(working.key);
       refresh();
     }));
-  } else if (working && working.locked && savedView()) {
+  } else if (working.locked && savedView()) {
     foot.append(button('Forget my saved view', null, 'button button-secondary button-small', async () => {
       try {
         await forgetView();

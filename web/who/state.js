@@ -1,8 +1,6 @@
 import {api} from '/api.js';
 import {me as whoAmI} from '/data.js';
-import {tagCondition, navQueries, listKinds, today, datedFrom, liveLists, queries, fetchGroups, q, rowsOf, all} from '/rail.js';
-
-export {today};
+import {tagCondition, navQueries, listKinds, datedFrom, liveLists, queries, fetchGroups, q, rowsOf, all} from '/rail.js';
 
 function pageState() {
   return {editing: '', tab: 'everyone', classTab: 'by-classroom', rosterTab: 'students', rosterSectionExcluded: new Set(), q: '', filterGrades: new Set(), filterClassrooms: new Set(), filterRoles: new Set(), filterRoleExcluded: new Set(), filterCities: new Set(), filterPronouns: new Set(), filterTags: new Set(), filterTagRelations: new Set(), staffDeptExcluded: new Set(), tagListView: 'faces', gvGreeting: '', gvSiblings: true, gvKidEmail: false, gvInviteBy: 'group', gvSystem: ''};

@@ -1,4 +1,5 @@
-import {state, isAdmin, feed, readUpcoming, readToDos, holdsApps, inGrid, widgetGrid, categoryOf, fraction, clock, parseDate, tint} from './state.js';
+import {state, isAdmin, feed, readUpcoming, readToDos, holdsApps, inGrid, widgetGrid, categoryOf, fraction, tint} from './state.js';
+import {clock, parseDate} from '/days.js';
 import {appOrigin} from '/origins.js';
 import {searchInput} from '/shell.js';
 import {el, svg, toast, lazyImage, thumbnailOf} from '/elements.js';
@@ -50,7 +51,7 @@ function calendarPick(upcoming) {
   toggle.type = 'button';
   toggle.title = current.locked ? 'The calendar\u2019s own view, for everyone' : 'The saved calendar these events come from';
   toggle.append(calendarMark(current), el('span', '', current.name), svg('chevron-right'));
-  const menu = calendarMenu(list, current, list[0], c => pick(c.id));
+  const menu = calendarMenu(list, current, list[0], c => pick(c.key));
   dropdown(toggle, menu);
   wrap.append(toggle, menu);
   return wrap;

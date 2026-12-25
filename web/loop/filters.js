@@ -1,7 +1,8 @@
 import {state} from './state.js';
 import {el, svg} from '/elements.js';
 import {chipToggle, facetDropdown, filterControl} from '/rules.js';
-import {today, datedFrom} from '/rail.js';
+import {datedFrom} from '/rail.js';
+import {today} from '/days.js';
 import {setSearch, searchInput} from '/shell.js';
 
 const comingUp = 'Coming up';

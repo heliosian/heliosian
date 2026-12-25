@@ -1,25 +1,23 @@
 import {parseWhen} from '/datecard.js';
+import {parseDate, formatDate, addDays, clock} from '/days.js';
 import {gradebandsOf} from '/gradebands.js';
 import {queries, rowsOf} from '/rail.js';
 import {api} from '/api.js';
 import {render} from '/router.js';
-import {loadCalendar, loadBlocks, buildCalendar, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, answerEvent, roomsOn} from '/calendar.js';
+import {loadCalendar, loadBlocks, buildCalendar, builtinSearch, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, answerEvent, roomsOn} from '/calendar.js';
+
+const MINE = 'mine';
 
 const remembered = readFilters();
-export const state = {model: null, filters: {classrooms: remembered.classrooms, tags: remembered.tags}, query: '', day: '', month: '', activeFeed: remembered.active, appliedCalendar: '', matching: new Set(), found: new Set()};
-
-export function setActiveFeed(key) {
-  state.activeFeed = key;
-  saveFilters();
-}
+export const state = {model: null, filters: {classrooms: remembered.classrooms, tags: remembered.tags}, query: '', day: '', month: '', opened: remembered.opened, appliedCalendar: '', matching: new Set(), found: new Set()};
 
 function readFilters() {
   const raw = JSON.parse(localStorage.getItem('calendar.filters') || '{}');
-  return {classrooms: Array.isArray(raw.classrooms) ? raw.classrooms : null, tags: Array.isArray(raw.tags) ? raw.tags : null, active: typeof raw.active === 'string' ? raw.active : ''};
+  return {classrooms: Array.isArray(raw.classrooms) || raw.classrooms === MINE ? raw.classrooms : null, tags: Array.isArray(raw.tags) ? raw.tags : null, opened: typeof raw.opened === 'string' ? raw.opened : ''};
 }
 
 function saveFilters() {
-  localStorage.setItem('calendar.filters', JSON.stringify({...state.filters, active: state.activeFeed}));
+  localStorage.setItem('calendar.filters', JSON.stringify({...state.filters, opened: state.opened}));
 }
 
 const byId = new Map();
@@ -30,7 +28,7 @@ export async function loadModel() {
   const cal = buildCalendar(raw);
   const photo = rowsOf(raw.photo, 'PHOTO')[0];
   applyModel({
-    user: {id: cal.me.id, email: cal.email, name: cal.me.name_show, initial: (cal.me.name_show || '?')[0].toUpperCase(), photoUrl: photo ? `/api/blob/${photo.id}/thumbnail` : '', classrooms: cal.mineRooms, saved: cal.home.id ? {classrooms: cal.home.classrooms, tags: cal.home.tags} : null, home: cal.home, staff: cal.staff},
+    user: {id: cal.me.id, email: cal.email, name: cal.me.name_show, initial: (cal.me.name_show || '?')[0].toUpperCase(), photoUrl: photo ? `/api/blob/${photo.id}/thumbnail` : '', classrooms: cal.mineRooms},
     today: formatDate(new Date()),
     classrooms: cal.classrooms,
     colors: Object.fromEntries(cal.classroomRows.map(c => [c.name, c.color || ''])),
@@ -38,8 +36,6 @@ export async function loadModel() {
     dayTypes: cal.dayTypes,
     events: cal.events,
     names: cal.adders,
-    feeds: cal.saved.filter(s => !s.locked),
-    saved: cal.savedRows,
     admin: cal.admin,
     everyone: cal.everyone,
     misc: (cal.tags.find(t => t.slug === 'misc') || {}).id || '',
@@ -100,7 +96,7 @@ function applyModel(model) {
     }
   }
   const names = classroomNames();
-  if (state.filters.classrooms) {
+  if (Array.isArray(state.filters.classrooms)) {
     state.filters.classrooms = state.filters.classrooms.filter(c => names.includes(c));
   }
   const tags = tagIds();
@@ -133,7 +129,7 @@ export function defaultFeedName() {
 }
 
 export function unusedFeedName(name) {
-  const taken = new Set((state.model.feeds || []).map(f => f.name.toLowerCase()));
+  const taken = new Set(allCalendars().map(f => f.name.toLowerCase()));
   if (!taken.has(name.toLowerCase())) {
     return name;
   }
@@ -152,32 +148,16 @@ export function webcalURL(path) {
   return `webcal://${location.host}${path}`;
 }
 
-export const MY_HELIOSIAN = 'my-heliosian';
+export function allCalendars() {
+  return state.model.calendar.calendars;
+}
+
+export function feedAt(key) {
+  return allCalendars().find(f => f.key === key);
+}
 
 export function myHeliosian() {
-  const home = me().home;
-  return {id: home.id, url: home.url || '', key: MY_HELIOSIAN, name: home.name || 'My Heliosian', emoji: home.emoji || '', order: home.order || '', locked: true, position: home.position || 0, classrooms: [], tags: []};
-}
-
-export function allCalendars() {
-  const feeds = [...(state.model.feeds || [])];
-  const home = myHeliosian();
-  feeds.splice(Math.min(Math.max(home.position, 0), feeds.length), 0, home);
-  return feeds;
-}
-
-export function feedClassrooms(f) {
-  if (f.locked) {
-    return builtinClassrooms();
-  }
-  return f.classrooms.length ? f.classrooms : classroomNames();
-}
-
-export function feedTags(f) {
-  if (f.locked) {
-    return builtinTags();
-  }
-  return f.tags.length ? f.tags : tagIds();
+  return allCalendars().find(f => f.locked);
 }
 
 function sameSet(a, b) {
@@ -185,19 +165,30 @@ function sameSet(a, b) {
 }
 
 export function showsFeed(f) {
-  return sameSet(selectedClassrooms(), feedClassrooms(f)) && sameSet(selectedTags(), feedTags(f));
+  return sameSet(selectedClassrooms(), f.classrooms) && sameSet(selectedTags(), f.tags);
+}
+
+function openedFeed() {
+  return feedAt(state.opened) || defaultFeed();
+}
+
+export function openFeed(key) {
+  state.opened = key;
+  state.filters = {classrooms: null, tags: null};
+  saveFilters();
+  rematch();
 }
 
 export function activeFeed() {
-  const feeds = allCalendars();
-  const shown = feeds.find(showsFeed);
-  if (shown) {
-    if (state.activeFeed !== shown.key) {
-      setActiveFeed(shown.key);
-    }
-    return shown;
+  if (showsFeed(openedFeed())) {
+    return openedFeed();
   }
-  return feeds.find(f => f.key === state.activeFeed) || defaultFeed();
+  const shown = allCalendars().find(showsFeed);
+  if (shown) {
+    state.opened = shown.key;
+    saveFilters();
+  }
+  return openedFeed();
 }
 
 export function classroomNames() {
@@ -231,35 +222,18 @@ export function myClassrooms() {
 }
 
 export function savedView() {
-  return me().saved || null;
+  return myHeliosian().search !== builtinSearch;
 }
 
 export function defaultFeed() {
   return allCalendars()[0];
 }
 
-export function builtinClassrooms() {
-  const saved = savedView();
-  if (saved && saved.classrooms.length) {
-    return saved.classrooms;
-  }
-  return myClassrooms().length ? myClassrooms() : classroomNames();
-}
-
-export function builtinTags() {
-  const saved = savedView();
-  if (saved) {
-    return saved.tags;
-  }
-  return state.model.tags.filter(t => t.default).map(t => t.id);
-}
-
-export function defaultClassrooms() {
-  return feedClassrooms(defaultFeed());
-}
-
 export function selectedClassrooms() {
-  return state.filters.classrooms || defaultClassrooms();
+  if (state.filters.classrooms === MINE) {
+    return myClassrooms().length ? myClassrooms() : classroomNames();
+  }
+  return state.filters.classrooms || openedFeed().classrooms;
 }
 
 export function setClassrooms(list) {
@@ -268,17 +242,17 @@ export function setClassrooms(list) {
   rematch();
 }
 
+export function showMyClassrooms() {
+  setClassrooms(MINE);
+}
+
 export function toggleClassroom(name) {
   const current = selectedClassrooms();
   setClassrooms(current.includes(name) ? current.filter(c => c !== name) : classroomNames().filter(c => c === name || current.includes(c)));
 }
 
-export function defaultTags() {
-  return feedTags(defaultFeed());
-}
-
 export function selectedTags() {
-  return state.filters.tags || defaultTags();
+  return state.filters.tags || openedFeed().tags;
 }
 
 export function setTags(list) {
@@ -290,16 +264,6 @@ export function setTags(list) {
 export function toggleTag(id) {
   const current = selectedTags();
   setTags(current.includes(id) ? current.filter(t => t !== id) : tagIds().filter(t => t === id || current.includes(t)));
-}
-
-export function filtersAreDefault() {
-  return !state.filters.classrooms && !state.filters.tags;
-}
-
-export function resetFilters() {
-  state.filters = {classrooms: null, tags: null};
-  saveFilters();
-  rematch();
 }
 
 export function categoryTags(e) {
@@ -349,36 +313,8 @@ export function searchResults(query) {
   return state.model.events.filter(e => state.found.has(e.id)).sort((a, b) => a.start.localeCompare(b.start)).map(e => ({event: e, hidden: !eventVisible(e)}));
 }
 
-export function parseDate(s) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || '');
-  if (!m) {
-    return null;
-  }
-  return new Date(+m[1], m[2] - 1, +m[3]);
-}
-
-export function formatDate(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-export function addDays(date, n) {
-  const d = parseDate(date);
-  d.setDate(d.getDate() + n);
-  return formatDate(d);
-}
-
 export function today() {
   return state.model.today;
-}
-
-export function monthOf(date) {
-  return date.slice(0, 7);
-}
-
-export function shiftMonth(month, n) {
-  const d = parseDate(month + '-01');
-  d.setMonth(d.getMonth() + n);
-  return formatDate(d).slice(0, 7);
 }
 
 export function weekStart(date) {
@@ -396,8 +332,6 @@ export function spansDays(e) {
 const dayFormat = new Intl.DateTimeFormat('en-US', {weekday: 'short', month: 'short', day: 'numeric'});
 const longDayFormat = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
 const monthDayFormat = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric'});
-const monthFormat = new Intl.DateTimeFormat('en-US', {month: 'long', year: 'numeric'});
-const timeFormat = new Intl.DateTimeFormat('en-US', {hour: 'numeric', minute: '2-digit'});
 
 export function dayLabel(date) {
   return dayFormat.format(parseDate(date));
@@ -411,23 +345,13 @@ export function weekdayLong(date) {
   return parseDate(date).toLocaleDateString('en-US', {weekday: 'long'});
 }
 
-export function monthLabel(month) {
-  return monthFormat.format(parseDate(month + '-01'));
-}
-
 export function weekdayShort(date) {
   return parseDate(date).toLocaleDateString('en-US', {weekday: 'short'});
 }
 
-export function clock(hhmm) {
-  const [h, m] = hhmm.split(':').map(Number);
-  const out = timeFormat.format(new Date(2000, 0, 1, h, m));
-  return out.length < 8 ? ' ' + out : out;
-}
-
 export function timeRange(from, to) {
   const a = clock(from);
-  const b = clock(to).trimStart();
+  const b = clock(to);
   if (a.slice(-2) === b.slice(-2)) {
     return `${a.slice(0, -3)}–${b}`;
   }
@@ -452,8 +376,8 @@ export function daysLine(e) {
   return dayFormat.format(start.date);
 }
 
-export function timeLine(e, date) {
-  return timeColumn(e, date).trimStart();
+export function timeColumn(e, date) {
+  return timeLine(e, date).replace(/^\d:/, '\u2007$&');
 }
 
 export function startTime(e, date) {
@@ -463,10 +387,10 @@ export function startTime(e, date) {
   if (spansDays(e) && date !== e.start.slice(0, 10)) {
     return timeLine(e, date);
   }
-  return clock(e.start.slice(11)).trimStart();
+  return clock(e.start.slice(11));
 }
 
-export function timeColumn(e, date) {
+export function timeLine(e, date) {
   if (e.allDay) {
     return 'All day';
   }
@@ -477,15 +401,15 @@ export function timeColumn(e, date) {
     const first = e.start.slice(0, 10);
     const last = e.end.slice(0, 10);
     if (date === first) {
-      return `From ${clock(e.start.slice(11)).trimStart()}`;
+      return `From ${clock(e.start.slice(11))}`;
     }
     if (date === last) {
-      return `Until ${clock(e.end.slice(11)).trimStart()}`;
+      return `Until ${clock(e.end.slice(11))}`;
     }
     if (date) {
       return 'All day';
     }
-    const at = w => `${dayFormat.format(w.date)} ${clock(w.date.toTimeString().slice(0, 5)).trimStart()}`;
+    const at = w => `${dayFormat.format(w.date)} ${clock(w.date.toTimeString().slice(0, 5))}`;
     return `${at(parseWhen(e.start))} – ${at(parseWhen(e.end))}`;
   }
   return timeRange(e.start.slice(11), e.end.slice(11));

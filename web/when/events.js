@@ -1,4 +1,5 @@
-import {timeColumn, whenLine, timeRange, clock, audienceWords, categoryTags, tagName, eventColors, plan, selectedClassrooms, classroomNames} from './state.js';
+import {timeColumn, whenLine, timeRange, audienceWords, categoryTags, tagName, eventColors, plan, selectedClassrooms, classroomNames} from './state.js';
+import {clock} from '/days.js';
 import {dayTypeClass} from '/daytype.js';
 import {el, link, svg} from '/elements.js';
 import {linkedCall} from '/calendar.js';
@@ -86,7 +87,7 @@ export function blocks(type) {
     icon.append(svg(blockIcons[name]));
     const body = el('span', 'block-body');
     body.append(el('span', 'block-name', name));
-    body.append(el('span', 'block-hours', block ? timeRange(block.start, block.end).trimStart() : '—'));
+    body.append(el('span', 'block-hours', block ? timeRange(block.start, block.end) : '—'));
     cell.append(icon, body);
     strip.append(cell);
   }
@@ -128,7 +129,7 @@ export function planFolds(date, groups = plan(date)) {
   }
   for (const g of groups) {
     const school = g.type.blocks.find(b => b.name === 'School');
-    const words = [school ? clock(school.end).trimStart() : ''];
+    const words = [school ? clock(school.end) : ''];
     if (g.classrooms.length !== all.length || all.length !== classroomNames().length) {
       words.push(g.classrooms.join(', '));
     }

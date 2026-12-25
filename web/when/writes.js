@@ -1,42 +1,45 @@
 import {write, managersEdits} from '/batch.js';
 import {postPhoto} from '/images.js';
 import {keyBetween} from '/order.js';
-import {state, me, wordsFor, classroomNames, tagIds} from './state.js';
+import {builtinSearch} from '/calendar.js';
+import {state, me, wordsFor, classroomNames, allCalendars, myHeliosian} from './state.js';
 
-export async function saveFeed(f, {name, emoji, classrooms, tags}) {
-  const search = JSON.stringify(wordsFor(classrooms.length ? classrooms : classroomNames(), tags.length ? tags : tagIds()));
-  if (f && f.id) {
-    await write([{set: f.id, cells: {name, emoji, search}}]);
-    return f;
+function feedEdit(f, cells) {
+  if (f.id) {
+    return {set: f.id, cells};
   }
-  const feeds = state.model.feeds;
-  const last = feeds.length ? feeds[feeds.length - 1].order : '';
-  const {id} = await write([{insert: 'SAVED_SEARCH', as: 'id', row: {person: me().id, name, emoji, order: keyBetween(last || undefined, undefined), default: false, search}}]);
-  return {id};
+  return {insert: 'SAVED_SEARCH', as: 'id', row: {person: me().id, name: f.name, emoji: f.emoji, order: f.order, default: f.locked, search: f.search, ...cells}};
 }
 
-export async function makeDefault(f) {
-  const home = state.model.user.home;
-  const batch = home.id && home.id !== f.id ? [{set: home.id, cells: {default: false}}] : [];
-  batch.push({set: f.id, cells: {default: true}});
-  await write(batch);
+export async function renameFeed(f, name, emoji) {
+  await write([feedEdit(f, {name, emoji})]);
 }
 
-export async function orderFeeds(ids) {
+export async function refilterFeed(f, filters) {
+  await write([feedEdit(f, {search: JSON.stringify(wordsFor(filters.classrooms, filters.tags))})]);
+}
+
+export async function addFeed(name, filters) {
+  const {id} = await write([feedEdit({id: '', name, emoji: '', order: keyBetween(allCalendars().at(-1).order, undefined), locked: false, search: JSON.stringify(wordsFor(filters.classrooms, filters.tags))})]);
+  return id;
+}
+
+export async function keepFeed(f) {
+  await write([feedEdit(f)]);
+}
+
+export async function orderFeeds(feeds) {
   const batch = [];
   let last;
-  for (const id of ids) {
+  for (const f of feeds) {
     last = keyBetween(last, undefined);
-    batch.push({set: id, cells: {order: last}});
+    batch.push(feedEdit(f, {order: last}));
   }
   await write(batch);
 }
 
 export async function forgetView() {
-  const home = state.model.user.home;
-  const rooms = state.model.user.classrooms.length ? state.model.user.classrooms : classroomNames();
-  const tags = state.model.tags.filter(t => t.default).map(t => t.id);
-  await write([{set: home.id, cells: {search: JSON.stringify(wordsFor(rooms, tags))}}]);
+  await write([feedEdit(myHeliosian(), {search: builtinSearch})]);
 }
 
 function moreInformation(source) {

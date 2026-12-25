@@ -12,6 +12,7 @@ import {openPicker, guestAdders} from '/addpeople.js';
 import {andList} from '/andlist.js';
 import {personTile, personCard, peopleRow} from '/people.js';
 import {personRow} from '/personrow.js';
+import {sheetStamp} from '/stamp.js';
 import {familiesOf, familySwitch, familySaid, familyRow} from '/families.js';
 import {countList} from '/countlist.js';
 import {openPersonCard} from '/personcard.js';
@@ -1086,10 +1087,7 @@ function sendMenu(e, view, refresh) {
 }
 
 function begun(e) {
-  const pad = n => String(n).padStart(2, '0');
-  const d = new Date();
-  const now = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  return !e.cancelled && Boolean(e.start) && e.start <= now;
+  return !e.cancelled && Boolean(e.start) && e.start <= sheetStamp();
 }
 
 function guestCounts(e, view, refresh) {

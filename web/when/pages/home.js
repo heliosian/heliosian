@@ -1,4 +1,5 @@
-import {state, eventsOn, today, addDays, parseDate, formatDate, longDayLabel, monthLabel, monthOf, shiftMonth, weekStart, specials, plan, clock, scheduleOn, isSchoolDay, dayTypeMatches, selectedClassrooms, groupWords, eventTint, timeLine, startTime, isMatch, isHidden, isGray, myEvents, linkedApp} from '../state.js';
+import {state, eventsOn, today, longDayLabel, weekStart, specials, plan, scheduleOn, isSchoolDay, dayTypeMatches, selectedClassrooms, groupWords, eventTint, timeLine, startTime, isMatch, isHidden, isGray, myEvents, linkedApp} from '../state.js';
+import {addDays, parseDate, lastOfMonth, monthLabel, monthOf, shiftMonth, clock} from '/days.js';
 import {dayTypeClass} from '/daytype.js';
 import {feedMark} from '../dom.js';
 import {el, link, svg, button, toast, longToast, copyText} from '/elements.js';
@@ -9,10 +10,10 @@ import {load, render, setPath} from '/router.js';
 import {dayBar, dayChip, dayRow, eventRow} from '/dayrows.js';
 import {rsvpPanel} from '/rsvps.js';
 import {attachPeek, attachRowPeek, hidePeek} from '../peek.js';
-import {saveFeed} from '../writes.js';
+import {addFeed, refilterFeed, keepFeed} from '../writes.js';
 import {dayColumn, openAddEvent} from '../day.js';
 import {emptyNote} from '../events.js';
-import {answerOf, selectedTags, classroomNames, tagIds, defaultFeedName, showsFeed, activeFeed, setActiveFeed, defaultFeed, feedURL, webcalURL, loadModel} from '../state.js';
+import {answerOf, selectedTags, classroomNames, tagIds, defaultFeedName, showsFeed, allCalendars, feedAt, activeFeed, openFeed, defaultFeed, feedURL, webcalURL, loadModel} from '../state.js';
 
 let lastDate = '';
 
@@ -99,7 +100,7 @@ function dayCell(date) {
     cell.classList.add('has-' + kind);
   };
   for (const end of [...new Set(groups.map(g => schoolEnd(g.type)).filter(end => end && end !== standard))]) {
-    alert('early', clock(end).trimStart(), state.query && groups.some(g => schoolEnd(g.type) === end && dayTypeMatches(g.name, state.query)));
+    alert('early', clock(end), state.query && groups.some(g => schoolEnd(g.type) === end && dayTypeMatches(g.name, state.query)));
   }
   for (const g of groups.filter(g => !schoolEnd(g.type))) {
     alert('closed', groupWords(g), state.query && dayTypeMatches(g.name, state.query));
@@ -194,14 +195,10 @@ function saveCalendar() {
     submit.disabled = true;
     status.classList.remove('error');
     status.textContent = 'Saving\u2026';
-    const body = {
-      name: name.value.trim() || defaultFeedName(),
-      classrooms: rooms.length === classroomNames().length ? [] : classroomNames().filter(c => rooms.includes(c)),
-      tags: tags.length === tagIds().length ? [] : tagIds().filter(t => tags.includes(t)),
-    };
+    const called = name.value.trim() || defaultFeedName();
     let made;
     try {
-      made = await saveFeed(null, body);
+      made = await addFeed(called, {classrooms: rooms, tags});
     } catch (err) {
       status.textContent = err.message;
       status.classList.add('error');
@@ -210,9 +207,9 @@ function saveCalendar() {
       submit.disabled = false;
     }
     shut();
-    longToast(`Saved. ${body.name} is under Calendar in the sidebar.`);
+    longToast(`Saved. ${called} is under Calendar in the sidebar.`);
     await loadModel();
-    setActiveFeed(state.model.feeds.find(f => f.id === made.id).key);
+    openFeed(made);
     render();
   });
   name.focus();
@@ -220,7 +217,12 @@ function saveCalendar() {
 }
 
 async function feedPath(f) {
-  return f.url;
+  if (f.id) {
+    return f.url;
+  }
+  await keepFeed(f);
+  await load();
+  return feedAt(f.key).url;
 }
 
 const brandMarks = {
@@ -274,22 +276,20 @@ function subscribeMenu(f) {
 }
 
 function saveButton() {
-  const feeds = state.model.feeds || [];
-  if (!feeds.length) {
+  if (allCalendars().length === 1) {
     const feed = button('Save Calendar', 'save', 'button button-secondary button-small pager-feed', saveCalendar);
     feed.title = 'Keep what the filters show, by name, under Calendar in the sidebar';
     return feed;
   }
-  const active = activeFeed();
-  const working = active && !active.locked ? active : null;
-  if (!working) {
+  const working = activeFeed();
+  if (working.locked) {
     const fresh = button('Save New Calendar', 'save', 'button button-secondary button-small pager-feed', saveCalendar);
     fresh.title = 'Keep what the filters show under a new name';
     return fresh;
   }
   const split = el('div', 'split-button pager-feed');
-  const main = button('Save Calendar', 'save', 'button button-secondary button-small', () => working ? saveOnto(working) : saveCalendar());
-  main.title = working ? `Save these filters onto ${working.name}` : 'Keep what the filters show, by name, under Calendar in the sidebar';
+  const main = button('Save Calendar', 'save', 'button button-secondary button-small', () => saveOnto(working));
+  main.title = `Save these filters onto ${working.name}`;
   const caret = button('', 'chevron-down', 'button button-secondary button-small split-caret', () => {
     menu.hidden = !menu.hidden;
     if (!menu.hidden) {
@@ -301,13 +301,11 @@ function saveButton() {
   caret.setAttribute('aria-label', 'More ways to save');
   const menu = el('div', 'split-menu');
   menu.hidden = true;
-  if (working) {
-    const onto = el('button', 'split-item is-working');
-    onto.type = 'button';
-    onto.append(el('span', 'split-item-title', `Save onto ${working.name}`), el('span', 'split-item-note', 'Replace what it shows with these filters'));
-    onto.addEventListener('click', () => saveOnto(working));
-    menu.append(onto);
-  }
+  const onto = el('button', 'split-item is-working');
+  onto.type = 'button';
+  onto.append(el('span', 'split-item-title', `Save onto ${working.name}`), el('span', 'split-item-note', 'Replace what it shows with these filters'));
+  onto.addEventListener('click', () => saveOnto(working));
+  menu.append(onto);
   const fresh = el('button', 'split-item');
   fresh.type = 'button';
   fresh.append(el('span', 'split-item-title', 'Save New Calendar\u2026'), el('span', 'split-item-note', 'Keep these filters under a new name'));
@@ -324,20 +322,16 @@ async function saveOnto(f) {
     toast('Pick at least one classroom and one category first.');
     return;
   }
-  const body = {
-    name: f.name, emoji: f.emoji || '',
-    classrooms: rooms.length === classroomNames().length ? [] : classroomNames().filter(c => rooms.includes(c)),
-    tags: tags.length === tagIds().length ? [] : tagIds().filter(t => tags.includes(t)),
-  };
   try {
-    await saveFeed(f, body);
+    await refilterFeed(f, {classrooms: rooms, tags});
   } catch (err) {
     toast(err.message);
     return;
   }
-  setActiveFeed(f.key);
+  await loadModel();
+  openFeed(f.key);
   longToast(`Saved onto ${f.name}.`);
-  await load();
+  render();
 }
 
 function goToday() {
@@ -371,7 +365,7 @@ function monthGrid() {
       grid.append(el('div', 'month-dow', name));
     }
     const first = month + '-01';
-    const last = formatDate(new Date(parseDate(first).getFullYear(), parseDate(first).getMonth() + 1, 0));
+    const last = lastOfMonth(month);
     let d = weekStart(first);
     while (d <= last || parseDate(d).getDay() !== 0) {
       grid.append(dayCell(d));
@@ -406,59 +400,57 @@ export function homePage(date) {
   const grid = el('div', 'home-grid');
   grid.append(month.node, upcoming.node);
   const shown = activeFeed();
-  if (shown) {
-    const headline = el('div', 'calendar-headline');
-    const mark = el('button', 'calendar-headline-mark');
-    mark.type = 'button';
-    mark.title = 'Change the name or emoji';
-    mark.setAttribute('aria-label', 'Change the name or emoji');
-    mark.append(feedMark(shown, true));
-    mark.addEventListener('click', () => editFeedPopup(shown));
-    const pick = el('div', 'calendar-pick');
-    const name = el('button', 'calendar-headline-name');
-    name.type = 'button';
-    name.title = 'Switch calendar';
-    name.append(el('h1', '', shown.name), svg('chevron-down'));
-    const menu = calendarMenu(() => {
-      menu.hidden = true;
-    });
+  const headline = el('div', 'calendar-headline');
+  const mark = el('button', 'calendar-headline-mark');
+  mark.type = 'button';
+  mark.title = 'Change the name or emoji';
+  mark.setAttribute('aria-label', 'Change the name or emoji');
+  mark.append(feedMark(shown, true));
+  mark.addEventListener('click', () => editFeedPopup(shown));
+  const pick = el('div', 'calendar-pick');
+  const name = el('button', 'calendar-headline-name');
+  name.type = 'button';
+  name.title = 'Switch calendar';
+  name.append(el('h1', '', shown.name), svg('chevron-down'));
+  const menu = calendarMenu(() => {
     menu.hidden = true;
-    name.addEventListener('click', e => {
-      e.stopPropagation();
-      menu.hidden = !menu.hidden;
-      if (!menu.hidden) {
-        document.addEventListener('click', () => {
-          menu.hidden = true;
-        }, {once: true});
-      }
-    });
-    menu.addEventListener('click', e => e.stopPropagation());
-    pick.append(name, menu);
-    headline.append(mark, pick);
-    if (shown.locked) {
-      const lock = el('span', 'calendar-lock');
-      lock.title = 'This calendar keeps its own filters. Save a new calendar to keep different filters.';
-      lock.append(svg('lock'));
-      headline.append(lock);
+  });
+  menu.hidden = true;
+  name.addEventListener('click', e => {
+    e.stopPropagation();
+    menu.hidden = !menu.hidden;
+    if (!menu.hidden) {
+      document.addEventListener('click', () => {
+        menu.hidden = true;
+      }, {once: true});
     }
-    if (!showsFeed(shown)) {
-      const changed = el('span', 'calendar-changed', 'Filters changed \u00b7 not saved');
-      changed.title = shown.locked ? 'My Heliosian keeps its own filters; save these under a new name' : 'Save Calendar saves these filters onto ' + shown.name;
-      headline.append(changed, saveButton());
-    }
-    headline.append(subscribeMenu(shown));
-    if (shown.key === defaultFeed().key) {
-      const badge = el('span', 'calendar-default');
-      badge.append(svg('pin'), el('span', '', 'Default Calendar'));
-      badge.title = 'The calendar this page opens to, and Heliosian reads';
-      headline.append(badge);
-    } else {
-      const make = button('Make Default', 'pin', 'calendar-make-default', () => makeDefaultFeed(shown));
-      make.title = 'Open the calendar and Heliosian to ' + shown.name + ' from now on';
-      headline.append(make);
-    }
-    page.append(headline);
+  });
+  menu.addEventListener('click', e => e.stopPropagation());
+  pick.append(name, menu);
+  headline.append(mark, pick);
+  if (shown.locked) {
+    const lock = el('span', 'calendar-lock');
+    lock.title = 'This calendar keeps its own filters. Save a new calendar to keep different filters.';
+    lock.append(svg('lock'));
+    headline.append(lock);
   }
+  if (!showsFeed(shown)) {
+    const changed = el('span', 'calendar-changed', 'Filters changed \u00b7 not saved');
+    changed.title = shown.locked ? 'My Heliosian keeps its own filters; save these under a new name' : 'Save Calendar saves these filters onto ' + shown.name;
+    headline.append(changed, saveButton());
+  }
+  headline.append(subscribeMenu(shown));
+  if (shown.key === defaultFeed().key) {
+    const badge = el('span', 'calendar-default');
+    badge.append(svg('pin'), el('span', '', 'Default Calendar'));
+    badge.title = 'The calendar this page opens to, and Heliosian reads';
+    headline.append(badge);
+  } else {
+    const make = button('Make Default', 'pin', 'calendar-make-default', () => makeDefaultFeed(shown));
+    make.title = 'Open the calendar and Heliosian to ' + shown.name + ' from now on';
+    headline.append(make);
+  }
+  page.append(headline);
   page.append(day.node, filters.node, grid);
   setSearch('Search the year…', q => {
     state.query = q;
