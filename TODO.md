@@ -215,5 +215,13 @@ Last verified: bff8f634
   On the page for a guest from outside (`/ext/{token}`), a past party or activity says "This event has passed" above working Yes and No buttons, and the server saves the answer. Seen on the sample data, before and after the simplicity audit of 5c7e48de.
   Stop offering and accepting answers there, as events do. `takesAnswers` in `internal/db/invitehooks.go` decides both, and lets every kind but `event` through whatever its date.
   Source: [Simplicity audit 5c7e48d](byre-app://task/tskykt0Cf8lGhy?server=https://byre-iso.tailcecab.ts.net)
+- Stop a failed list email going out again after a restart
+  When sending a Helios Loop email fails for hundreds of people at once, such as while Mailgun is down, the list of failures can pass the 50,000 characters a cell takes. The save is then refused, so the email stays marked as not sent on, and the next restart sends it to everyone again, including those who already got it. At about 160 characters for each failure, roughly 310 failures are enough, and the largest lists have over 500 people. Found by reading the code, not reproduced.
+  Shorten the list of failures before saving it (`forward` in `internal/db/listmail.go`), keeping how many failed and the first few.
+  Source: [Security audit 9f18ec5](byre-app://task/tskEylZEzHSsOd?server=https://byre-iso.tailcecab.ts.net)
+- Limit how much text one write to Google Sheets carries
+  Saves that arrive while a write is running are joined into one write with no ceiling. On the sample data, nine 15.5 MB saves sent together by one signed-in parent became a 15.5 MB write followed by one of 124 MB. A 16 MB write took about 30 seconds on a scratch spreadsheet, and Google ends a request after 180 seconds, so a write that size would probably fail every retry and end the server. That failure is an estimate; no joined write has been sent to Sheets.
+  Split joined writes by size in the shared write path (`flush` in `internal/store/book.go`), and measure one of several joined 16 MB saves on a scratch spreadsheet before and after.
+  Source: [Security audit 9f18ec5](byre-app://task/tskEylZEzHSsOd?server=https://byre-iso.tailcecab.ts.net)
 
 # Issues

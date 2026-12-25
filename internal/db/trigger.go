@@ -21,6 +21,7 @@ type committedTrigger struct {
 }
 
 var stagedTriggers = []stagedTrigger{
+	{table: "PERSON", fire: guestNameFits},
 	{table: "PERSON", fire: schoolGroups},
 	{table: "MEMBER", fire: studentSchoolGroups},
 	{table: "PERSON", fire: personFamilyNames},

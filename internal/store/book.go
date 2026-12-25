@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
+	"unicode/utf16"
 
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
@@ -19,6 +19,15 @@ import (
 type Row = map[string]string
 
 const CellLimit = 50000
+
+// CellLength counts as Google Sheets does, where an emoji is two characters.
+func CellLength(value string) int {
+	n := 0
+	for _, r := range value {
+		n += utf16.RuneLen(r)
+	}
+	return n
+}
 
 type Tables map[string][]Row
 
@@ -148,7 +157,7 @@ func (b *Book) Plan(ctx context.Context, tables Tables, actor string, ops []Op) 
 			return Plan{}, fmt.Errorf("%s: tab %s is append-only", b.app, op.tab)
 		}
 		for column, value := range op.cells {
-			if n := utf8.RuneCountInString(value); n > CellLimit {
+			if n := CellLength(value); n > CellLimit {
 				return Plan{}, access.Invalid("%s.%s would hold %d characters, more than the %d a spreadsheet cell takes", op.tab, column, n, CellLimit)
 			}
 		}

@@ -90,7 +90,7 @@ func TestOneEmailsTextMakesOnlySoMuchToSearch(t *testing.T) {
 	s := sample(t)
 	bucket := blob.NewMemoryBucket()
 	x := &Extractor{s: s, bucket: bucket, asked: map[string]int{}}
-	long := strings.Repeat("😀", 49_000)
+	long := strings.Repeat("😀", 25_000)
 	raw := "Subject: Hello\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n"
 	for _, name := range []string{long, "a.txt"} {
 		raw += "--b\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=\"" + name + "\"\r\n\r\n" + strings.Repeat(strings.Repeat("é", 380)+"\n\n", 2000) + "\r\n"
@@ -187,5 +187,25 @@ func TestLargeFilesAreFetchedOneAtATime(t *testing.T) {
 	}
 	if most := files.most.Load(); most != 1 {
 		t.Errorf("%d large files were read at once, want one", most)
+	}
+}
+
+func TestAnAttachmentsNameLongerThanASheetTakesIsRefused(t *testing.T) {
+	s := sample(t)
+	bucket := blob.NewMemoryBucket()
+	x := &Extractor{s: s, bucket: bucket, asked: map[string]int{}}
+	raw := "Subject: Hello\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=\"" + strings.Repeat("😀", 25_001) + "\"\r\n\r\nHello\r\n--b--\r\n"
+	if _, err := bucket.Put(t.Context(), "content/m", mailType, []byte(raw), 0); err != nil {
+		t.Fatal(err)
+	}
+	root := apply(t, s, []Edit{
+		{Insert: "CONTENT", As: "m", Row: map[string]any{"hash": "m", "blob": "content/m", "mime": mailType, "size": fmt.Sprint(len(raw))}},
+		{Insert: "DOCUMENT", Row: map[string]any{"kind": "mail", "content": "@m", "name": "Hello"}},
+	})[1]
+	if err := x.read(root); err == nil || !strings.Contains(err.Error(), "50002 characters, more than the 50000 a spreadsheet cell takes") {
+		t.Errorf("reading the email answers %.200v", err)
+	}
+	if got := children(s, root); len(got) != 0 {
+		t.Errorf("the refused email made %d documents", len(got))
 	}
 }

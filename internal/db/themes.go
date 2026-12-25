@@ -17,7 +17,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"heliosian/internal/access"
 	"heliosian/internal/auth"
@@ -598,7 +597,7 @@ func readThemeUpload(r *http.Request) (themeUpload, error) {
 		if (field.required && v == "") || (d[field.name] != nil && !isText) {
 			return themeUpload{}, access.Invalid("the theme's file needs %s as text", field.name)
 		}
-		if utf8.RuneCountInString(v) > store.CellLimit {
+		if store.CellLength(v) > store.CellLimit {
 			return themeUpload{}, access.Invalid("the theme's %s is longer than %d characters", field.name, store.CellLimit)
 		}
 		*field.into = v
@@ -624,7 +623,7 @@ func (t *themeUpload) withPictures(files []droppedFile, kept []string) error {
 	if err != nil {
 		return err
 	}
-	if n := utf8.RuneCount(whole); n > store.CellLimit {
+	if n := store.CellLength(string(whole)); n > store.CellLimit {
 		return access.Invalid("the design is %d characters long, even with its pictures moved into files; a theme's design holds at most %d - make its inline drawings smaller, or save them as PNG files beside theme.json", n, store.CellLimit)
 	}
 	named, _ := pictureNames(t.design)

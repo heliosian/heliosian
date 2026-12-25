@@ -10,6 +10,16 @@ import (
 	"heliosian/internal/store"
 )
 
+const guestNameMax = 200
+
+func guestNameFits(_ *Model, c Change) ([]Edit, error) {
+	name := c.New["name_long_override"]
+	if c.New["source"] == "guest" && name != c.Old["name_long_override"] && len([]rune(name)) > guestNameMax {
+		return nil, access.Invalid("a guest's name is at most %d characters", guestNameMax)
+	}
+	return nil, nil
+}
+
 func guestPersonEdits(as, name, address string, child bool) []Edit {
 	row := map[string]any{"source": "guest"}
 	if name != "" {

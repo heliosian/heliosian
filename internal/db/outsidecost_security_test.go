@@ -239,3 +239,56 @@ func TestAMembersRequestHoldsOnlySoManyEdits(t *testing.T) {
 		t.Errorf("one person named many times makes %d memberships, not a place and an answer", got)
 	}
 }
+
+func TestAnOutsideGuestsNameIsShortHoweverItArrives(t *testing.T) {
+	const refusal = "a guest's name is at most 200 characters"
+	long := strings.Repeat("😀", guestNameMax+1)
+	v := newVisitorHarness(t)
+	people := v.s.Model().Table("PERSON").Len()
+	for what, order := range map[string]map[string]any{
+		"their own name": {"name": long, "email": "a@example.org", "answer": "yes"},
+		"a guest's name": {"name": "Ada", "email": "b@example.org", "answer": "yes", "guests": []map[string]any{{"name": long}}},
+	} {
+		if rec := v.post(order); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), refusal) {
+			t.Errorf("%s typed signed out answers %d %.100s", what, rec.Code, rec.Body)
+		}
+	}
+	if got := v.s.Model().Table("PERSON").Len(); got != people {
+		t.Errorf("the refused names made %d people", got-people)
+	}
+	if rec := v.post(map[string]any{"name": strings.Repeat("é", guestNameMax), "email": "c@example.org", "answer": "yes"}); rec.Code != http.StatusOK {
+		t.Errorf("a name at the limit answers %d %s", rec.Code, rec.Body)
+	}
+
+	h := newInviteHarness(t)
+	h.setup([]Edit{{Set: h.event, Cells: map[string]any{"join": "others"}}})
+	if rec := h.do(maya, http.MethodPost, "/api/do/add-guests", map[string]any{"group": h.event, "send": true, "people": []map[string]string{{"name": "Coach Pat", "email": "coach@example.net"}}}); rec.Code != http.StatusOK {
+		t.Fatalf("the host adds someone from outside: %d %s", rec.Code, rec.Body)
+	}
+	path := "/open/ext/" + h.copyOf(h.s.Model().personAt("coach@example.net"))["token"] + "/guest"
+	for name, want := range map[string]int{long: http.StatusBadRequest, "Lee": http.StatusNoContent} {
+		if rec := h.do("", http.MethodPost, path, map[string]string{"name": name}); rec.Code != want {
+			t.Errorf("a guest's link adding %.20s answers %d %.100s, want %d", name, rec.Code, rec.Body, want)
+		}
+	}
+	if rec := h.do(maya, http.MethodPost, "/api/do/add-guests", map[string]any{"group": h.event, "people": []map[string]string{{"name": long}}}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), refusal) {
+		t.Errorf("a host adding a long name answers %d %.100s", rec.Code, rec.Body)
+	}
+}
+
+func TestAGuestsAnswerIsMeasuredAsASheetMeasuresIt(t *testing.T) {
+	h := newInviteHarness(t)
+	h.setup([]Edit{{Insert: "QUESTION", Row: map[string]any{"group": h.event, "order": "a", "text": "Any dietary needs?", "kind": "text", "asked": "everyone"}}})
+	if rec := h.do(maya, http.MethodPost, "/api/do/add-guests", map[string]any{"group": h.event, "send": true, "people": []map[string]string{{"name": "Coach Pat", "email": "coach@example.net"}}}); rec.Code != http.StatusOK {
+		t.Fatalf("the host adds someone from outside: %d %s", rec.Code, rec.Body)
+	}
+	coach := h.s.Model().personAt("coach@example.net")
+	path := "/open/ext/" + h.copyOf(coach)["token"] + "/reply"
+	reply := map[string]string{"question": h.s.Model().Table("QUESTION").Referencing("group", h.event)[0]["id"], "person": coach}
+	for size, want := range map[int]int{25_000: http.StatusNoContent, 25_001: http.StatusBadRequest} {
+		reply["value"] = strings.Repeat("😀", size)
+		if rec := h.do("", http.MethodPost, path, reply); rec.Code != want {
+			t.Errorf("an answer of %d emoji answers %d %.100s, want %d", size, rec.Code, rec.Body, want)
+		}
+	}
+}

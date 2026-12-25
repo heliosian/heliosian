@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"heliosian/internal/cells"
 	"heliosian/internal/store"
@@ -40,7 +39,7 @@ func (c Column) Check(raw string) error {
 }
 
 func (c Column) check(raw string) error {
-	if n := utf8.RuneCountInString(raw); n > store.CellLimit {
+	if n := store.CellLength(raw); n > store.CellLimit {
 		return fmt.Errorf("%d characters, more than the %d a spreadsheet cell takes", n, store.CellLimit)
 	}
 	v := strings.TrimSpace(raw)

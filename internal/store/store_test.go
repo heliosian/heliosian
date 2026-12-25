@@ -314,6 +314,13 @@ func TestACellTooLongForASheetIsRefusedBeforeItIsWritten(t *testing.T) {
 	if err := commitAndWait(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Update("Things", "hat", Row{"Color": strings.Repeat("é", CellLimit)})); err != nil {
 		t.Fatalf("a cell at the limit was refused: %v", err)
 	}
+	emoji := strings.Repeat("😀", CellLimit/2)
+	if err := commitAndWait(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Update("Things", "hat", Row{"Color": emoji + "😀"})); err == nil || !strings.Contains(err.Error(), "Things.Color would hold 50002 characters") {
+		t.Fatalf("a cell of more emoji than a sheet takes answered %v", err)
+	}
+	if err := commitAndWait(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Update("Things", "hat", Row{"Color": emoji})); err != nil {
+		t.Fatalf("a cell of as many emoji as a sheet takes was refused: %v", err)
+	}
 }
 
 func TestATransactionCommitsEveryStageOrNone(t *testing.T) {
