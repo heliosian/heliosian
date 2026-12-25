@@ -27,9 +27,6 @@ Last verified: bff8f634
 - Load the calendar's events by period instead of all at once
   Every load of When and of Heliosian's home page downloads every event, party and activity ever added (874 today, most of the remaining 283 KB compressed), and When does it again after each RSVP. It grows every year. `calendarQueries` in `web/common/calendar.js` could fetch the current school year first and older or later months when someone pages to them. Search, links to old events and saved calendars all read the full list today, so they need to keep working.
   Source: [Audit of e2364d5: Performance Audit](byre-app://task/tskFQ6APrndBZ8?server=https://byre-iso.tailcecab.ts.net)
-- Darken Helios When's month event pills in dark mode
-  The event pills on the month grid stay near-white in dark mode: `.month-pip` in `web/when/style.css` mixes each event's color into `#fff`, which `docs/who/design.md` (Palette) rules out. Mixing 14% into the dark card instead made them nearly vanish, with a contrast of 1.03 against the selected day for the blue used by most events. Pick a stronger dark shade that keeps the words readable for every classroom color, and cover the search match, pending and hover states too.
-  Source: [Audit of c26b93b: Consistency Audit](byre-app://task/tskR0dTlEtJPuE?server=https://byre-iso.tailcecab.ts.net)
 - Keep Helios When working after a class's parents list changes address
   Renaming a class's parents list in Helios Loop (hummingbirds-parents to hummers on the sample data) leaves Helios When empty for that class's families, with either answer to "Keep the old address?". The page error is: no group has the slug "hummingbirds-parents".
   The calendar builds the list's address from the class's own, adding `-parents` (`wordsFor` in `web/common/calendar.js`), so it keeps asking for the original one. Reproduced by viewing the sample site as Rowan Ashdown after the rename.

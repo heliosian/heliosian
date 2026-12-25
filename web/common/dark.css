@@ -122,6 +122,17 @@ html[data-theme="dark"] {
   --rsvps-wash: rgba(46, 138, 69, 0.16);
   --rsvps-ink: #7fd497;
   --tint-share: 45%;
+  --pip-share: 30%;
+  --pip-hover-share: 40%;
+  --pip-ink: #fff;
+  --pip-time-opacity: 1;
+  --pip-quiet-share: 10%;
+  --pip-quiet-band: var(--card);
+  --pip-quiet-opacity: 1;
+  --pip-ring: inset 0 0 0 1px color-mix(in srgb, var(--muted) 70%, var(--card));
+  --pip-match: var(--early-mark);
+  --pip-match-ink: var(--on-tint);
+  --pip-match-gray: var(--match-wash);
   --yes-text: #8fe0b6;
   --maybe-text: #f0c674;
   --no-text: #f0a49a;

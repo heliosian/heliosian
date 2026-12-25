@@ -590,9 +590,13 @@ summary.plan-fold-head { cursor: pointer; }
 
 /* While there are words, what they find wears amber wherever it is drawn,
    and the month's other pills step back so the matches stand out. */
-.month-pip.is-match { box-shadow: 0 0 0 2px var(--amber); background: color-mix(in srgb, var(--amber) 22%, #fff); color: var(--early); }
+.month-pip.is-match { box-shadow: 0 0 0 2px var(--amber); background: var(--pip-match, color-mix(in srgb, var(--amber) 22%, #fff)); color: var(--pip-match-ink, var(--early)); --amber-band: var(--pip-match); --pip-dash: var(--pip-match-ink); }
 
-body.is-searching .month-pip:not(.is-match), body.is-searching .month-alert:not(.is-match) { opacity: 0.4; }
+.month-pip.is-match.is-hidden { --pip-gray: var(--pip-match-gray); --amber-band: var(--pip-match-gray); --pip-dash: initial; }
+
+body.is-searching .month-alert:not(.is-match) { opacity: 0.4; }
+
+body.is-searching .month-pip:not(.is-match) { --pip-share: var(--pip-quiet-share); --amber-band: var(--pip-quiet-band); opacity: var(--pip-quiet-opacity, 0.4); }
 
 .timeline-row.is-match .timeline-title, .wg-row.is-match .wg-title { background: var(--match-wash, color-mix(in srgb, var(--amber) 28%, #fff)); box-shadow: 0 0 0 3px var(--match-wash, color-mix(in srgb, var(--amber) 28%, #fff)); border-radius: 3px; }
 
@@ -902,19 +906,23 @@ body.is-searching .month-pip:not(.is-match), body.is-searching .month-alert:not(
 .month-cell.is-today .month-cell-num { background: var(--amber); color: #fff; border-radius: 999px; padding: 1px 8px; }
 
 /* An event is a pill in a wash of its color - its title, then its hours. */
-.month-pip { display: flex; flex-direction: column; gap: 1px; padding: 3px 7px 4px; border-radius: 6px; font-size: 11.5px; background: color-mix(in srgb, var(--c) 14%, #fff); color: color-mix(in srgb, var(--c) 55%, #0d0d0d); overflow: hidden; text-decoration: none; }
+.month-pip { display: flex; flex-direction: column; gap: 1px; padding: 3px 7px 4px; border-radius: 6px; font-size: 11.5px; background: color-mix(in srgb, var(--c) var(--pip-share, 14%), var(--card-wash, #fff)); color: color-mix(in srgb, var(--c) var(--tint-share, 55%), var(--pip-ink, #0d0d0d)); overflow: hidden; text-decoration: none; }
 
-.month-pip:hover { background: color-mix(in srgb, var(--c) 26%, #fff); }
+.month-pip:where(:not(.is-match, .is-hidden, .is-pending, .is-invite)) { box-shadow: var(--pip-ring, none); }
+
+.month-pip:hover { background: color-mix(in srgb, var(--c) var(--pip-hover-share, 26%), var(--card-wash, #fff)); }
+
+.month-pip:hover:where(.is-match) { background: var(--pip-match, color-mix(in srgb, var(--c) 26%, #fff)); }
 
 /* An event the viewer hid: gray words, no pill. */
-.month-pip.is-hidden { background: none; color: #a3adaf; font-weight: 500; }
+.month-pip.is-hidden { background: var(--pip-gray, none); color: #a3adaf; font-weight: 500; }
 
-.month-pip.is-hidden:hover { background: var(--input); }
+.month-pip.is-hidden:hover { background: var(--pip-gray, var(--input)); }
 
 .timeline-row.is-hidden { opacity: 0.5; }
 
 /* An event waiting for approval: dashed, wherever it is listed. */
-.month-pip.is-pending { outline: 1.5px dashed var(--amber); outline-offset: -1.5px; background: #fff8e8; }
+.month-pip.is-pending { outline: 1.5px dashed var(--pip-dash, var(--amber)); outline-offset: -1.5px; background: var(--amber-band, #fff8e8); }
 
 .timeline-row.is-pending, .wg-row.is-pending { outline: 1.5px dashed var(--amber); outline-offset: -1.5px; border-radius: 10px; }
 
@@ -952,7 +960,7 @@ body.is-searching .month-pip:not(.is-match), body.is-searching .month-alert:not(
 
 .pending-band.is-declined > svg { color: var(--no-text, #b3261e); }
 
-.month-pip.is-invite, .timeline-row.is-invite, .wg-row.is-invite { outline: 1.5px dotted var(--accent); outline-offset: -1.5px; }
+.month-pip.is-invite, .timeline-row.is-invite, .wg-row.is-invite { outline: 1.5px dotted var(--pip-dash, var(--accent)); outline-offset: -1.5px; }
 
 .pending-band.is-invite { border-style: dotted; border-color: var(--accent); background: var(--teal-wash, #eef6f5); color: var(--brand); }
 
@@ -1062,7 +1070,7 @@ body.is-searching .month-pip:not(.is-match), body.is-searching .month-alert:not(
 
 .month-pip-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.month-pip-time { font-size: 11px; opacity: 0.85; white-space: nowrap; }
+.month-pip-time { font-size: 11px; opacity: var(--pip-time-opacity, 0.85); white-space: nowrap; }
 
 /* A day's events: what fits, and under the pointer a scroll to the rest. */
 .month-pips { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-height: 0; overflow: hidden; }
