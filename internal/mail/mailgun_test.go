@@ -57,26 +57,26 @@ func TestMailgunReportsRefusal(t *testing.T) {
 	}
 }
 
-func TestVerifyMailgun(t *testing.T) {
+func TestVerify(t *testing.T) {
 	at := time.Date(2026, 9, 17, 10, 0, 0, 0, time.UTC)
 	stamp := strconv.FormatInt(at.Unix(), 10)
 	sig := mailgunSignature("signing-key", stamp, "token-1")
-	if err := VerifyMailgun("signing-key", stamp, "token-1", sig, at.Add(time.Minute)); err != nil {
+	if err := verify("signing-key", signature{stamp, "token-1", sig}, at.Add(time.Minute)); err != nil {
 		t.Errorf("good call refused: %v", err)
 	}
-	if err := VerifyMailgun("signing-key", stamp, "token-1", strings.ToUpper(sig), at); err != nil {
+	if err := verify("signing-key", signature{stamp, "token-1", strings.ToUpper(sig)}, at); err != nil {
 		t.Errorf("uppercase hex refused: %v", err)
 	}
-	if err := VerifyMailgun("signing-key", stamp, "token-2", sig, at); err == nil {
+	if err := verify("signing-key", signature{stamp, "token-2", sig}, at); err == nil {
 		t.Errorf("a changed token was taken")
 	}
-	if err := VerifyMailgun("other-key", stamp, "token-1", sig, at); err == nil {
+	if err := verify("other-key", signature{stamp, "token-1", sig}, at); err == nil {
 		t.Errorf("another key's call was taken")
 	}
-	if err := VerifyMailgun("signing-key", stamp, "token-1", sig, at.Add(time.Hour)); err == nil {
+	if err := verify("signing-key", signature{stamp, "token-1", sig}, at.Add(time.Hour)); err == nil {
 		t.Errorf("a stale call was taken")
 	}
-	if err := VerifyMailgun("", stamp, "token-1", sig, at); err == nil {
+	if err := verify("", signature{stamp, "token-1", sig}, at); err == nil {
 		t.Errorf("a call was taken with no key")
 	}
 }

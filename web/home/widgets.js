@@ -3,8 +3,9 @@ import {clock, parseDate} from '/days.js';
 import {appOrigin} from '/origins.js';
 import {searchInput} from '/shell.js';
 import {el, svg, toast, lazyImage, thumbnailOf} from '/elements.js';
+import {dropdown} from '/dropdown.js';
 import {markToDo} from './writes.js';
-import {calendarMark, calendarMenu, categoryItems, dropdown, opensOutside, shownTo} from './cards.js';
+import {calendarMark, calendarMenu, categoryItems, opensOutside, shownTo} from './cards.js';
 import {categoryMarkOf} from './dom.js';
 import {dayBar, dayChip, dayRow, eventRow, standing} from '/dayrows.js';
 import {rsvpPanel} from '/rsvps.js';
@@ -517,7 +518,6 @@ function typePick(school) {
   toggle.title = 'Show one kind of email';
   toggle.append(el('span', '', schoolType || 'All'), svg('chevron-right'));
   const menu = el('div', 'category-calendar-menu');
-  menu.hidden = true;
   for (const [type, n] of [[null, school.length], ...counts]) {
     const item = el('button', 'category-calendar-item' + (type === schoolType ? ' is-on' : ''));
     item.type = 'button';

@@ -1,7 +1,8 @@
 import {state, feed, readMonth, tint} from './state.js';
 import {parseDate, addDays, lastOfMonth, shiftMonth, monthLabel, clock} from '/days.js';
 import {el, svg} from '/elements.js';
-import {rsvpButtons, calendarMark, calendarMenu, dropdown} from './cards.js';
+import {dropdown} from '/dropdown.js';
+import {rsvpButtons, calendarMark, calendarMenu} from './cards.js';
 import {dayTypeClass} from '/daytype.js';
 import {appOrigin} from '/origins.js';
 import {parseWhen, timeRange} from '/datecard.js';

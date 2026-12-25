@@ -6,7 +6,8 @@ import {themes, lookTheme, themed, wrapped, sealMark, fontChoices, kickerWords, 
 import {writeWithAI, writeGuestWords} from '/aiwrite.js';
 import {createInvite, editInvite, setDesignPicture, clearDesignPicture, uploadTheme, removeTheme, me, state} from './state.js';
 import {asEvent, dayWords, hourWords} from '/invitation.js';
-import {offerUpdate, hostsRow, menuButton} from '/invites.js';
+import {offerUpdate, hostsRow} from '/invites.js';
+import {menuButton} from '/dropdown.js';
 import {fetchInvites as fetchGuestList, cancelEvent} from '/guestlist.js';
 import {deleteInvitation} from '/guestpopups.js';
 import {andList} from '/andlist.js';

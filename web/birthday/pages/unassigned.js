@@ -5,14 +5,12 @@ import {el, link, svg, thumb, button} from '/elements.js';
 import {setTitle} from '/shell.js';
 import {emptyPanel} from '../cards.js';
 import {assignToMe} from '../edit.js';
-import {monthNav, showToggle} from './calendar.js';
-import {monthGrid} from '/monthgrid.js';
+import {showToggle} from './calendar.js';
+import {monthView} from '/monthgrid.js';
 
-let month = null;
+const on = {month: ''};
 let picked = '';
 let showBy = 'ask';
-
-const monthFormat = new Intl.DateTimeFormat('en-US', {month: 'long', year: 'numeric'});
 
 const tints = ['orange', 'sky', 'green', 'yellow', 'red', 'teal'];
 
@@ -82,7 +80,7 @@ function list(rows, rerender) {
   return panel;
 }
 
-function grid(rows, rerender) {
+function chips(rows, rerender) {
   const items = [];
   for (const {date} of state.model.newsletterDates) {
     const day = parseDate(date);
@@ -111,7 +109,7 @@ function grid(rows, rerender) {
       }});
     }
   }
-  return monthGrid(month, items, 'compact picker');
+  return items;
 }
 
 function pickCard(sv) {
@@ -135,10 +133,6 @@ function pickCard(sv) {
 
 export function unassignedPage() {
   setTitle('Unassigned');
-  if (!month) {
-    const now = new Date();
-    month = new Date(now.getFullYear(), now.getMonth(), 1);
-  }
   const page = el('div', 'list-page');
   const rows = unassigned();
   const head = pageHead('Unassigned');
@@ -149,23 +143,19 @@ export function unassignedPage() {
   const right = el('div', 'split-calendar');
   const calCard = el('div', 'card-panel');
   const calHead = el('div', 'split-calendar-head');
-  const title = el('h2', '', monthFormat.format(month));
+  const title = el('h2');
   const rerender = () => {
     left.replaceChildren(list(rows, rerender));
-    calCard.querySelector('.calendar').replaceWith(grid(rows, rerender));
+    redraw();
   };
-  calHead.append(title, monthNav(n => {
-    const now = new Date();
-    month = n ? new Date(month.getFullYear(), month.getMonth() + n, 1) : new Date(now.getFullYear(), now.getMonth(), 1);
-    title.textContent = monthFormat.format(month);
-    calCard.querySelector('.calendar').replaceWith(grid(rows, rerender));
-  }));
   picked = (pickedOne(rows) || {}).email || '';
+  const {nav, grid, redraw} = monthView(on, {title, items: () => chips(rows, rerender), className: 'compact picker'});
+  calHead.append(title, nav);
   left.append(list(rows, rerender));
   calCard.append(calHead, showToggle(showBy, key => {
     showBy = key;
     rerender();
-  }), grid(rows, rerender));
+  }), grid);
   right.append(calCard);
   columns.append(left, right);
   page.append(columns);

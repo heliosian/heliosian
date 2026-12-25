@@ -1,18 +1,19 @@
-import {el, link} from '/elements.js';
+import {el, link, button, iconButton} from '/elements.js';
+import {parseDate, monthLabel, monthOf, shiftMonth, today} from '/days.js';
 
-export function monthGrid(month, items, className) {
+function monthGrid(month, items, className) {
   const cal = el('div', 'calendar' + (className ? ' ' + className : ''));
   for (const d of ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']) {
     cal.append(el('div', 'dow', d));
   }
-  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const first = parseDate(month + '-01');
   const start = new Date(first);
   start.setDate(1 - first.getDay());
-  const today = new Date().toDateString();
+  const now = new Date().toDateString();
   for (let i = 0; i < 42; i++) {
     const day = new Date(start);
     day.setDate(start.getDate() + i);
-    const cell = el('div', 'day' + (day.getMonth() !== month.getMonth() ? ' other' : '') + (day.toDateString() === today ? ' today' : ''));
+    const cell = el('div', 'day' + (day.getMonth() !== first.getMonth() ? ' other' : '') + (day.toDateString() === now ? ' today' : ''));
     cell.append(el('div', 'num', String(day.getDate())));
     for (const item of items.filter(e => e.key === day.toDateString())) {
       const words = item.label || item.title;
@@ -51,4 +52,29 @@ export function monthGrid(month, items, className) {
     cal.append(cell);
   }
   return cal;
+}
+
+export function monthView(shown, {title, items, className}) {
+  shown.month = shown.month || monthOf(today());
+  let grid = null;
+  const redraw = () => {
+    title.textContent = monthLabel(shown.month);
+    const next = monthGrid(shown.month, items(), className);
+    if (grid) {
+      grid.replaceWith(next);
+    }
+    grid = next;
+  };
+  const go = month => {
+    shown.month = month;
+    redraw();
+  };
+  const nav = el('div', 'calendar-nav');
+  nav.append(
+    button('Today', null, 'button button-secondary button-small', () => go(monthOf(today()))),
+    iconButton('chevron-left', 'Previous month', '', () => go(shiftMonth(shown.month, -1))),
+    iconButton('chevron-right', 'Next month', '', () => go(shiftMonth(shown.month, 1))),
+  );
+  redraw();
+  return {nav, grid, redraw};
 }

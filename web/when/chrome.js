@@ -130,7 +130,7 @@ async function arrangeFeeds(feeds) {
   return true;
 }
 
-export function calendarMenu(onPick) {
+export function calendarMenu() {
   const menu = el('div', 'calendar-menu');
   const chosen = defaultFeed();
   const working = activeFeed();
@@ -151,7 +151,7 @@ export function calendarMenu(onPick) {
     }
     item.append(tail);
     item.addEventListener('click', () => {
-      onPick();
+      menu.hidden = true;
       pickFeed(f);
     });
     menu.append(item);

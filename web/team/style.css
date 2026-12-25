@@ -1435,52 +1435,15 @@ h2.section .link-button { font-size: 14px; }
 
 .calendar-head h2 { margin: 0; font-size: 18px; }
 
-.calendar {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--card);
+@media (min-width: 691px) {
+  .calendar { grid-template-columns: repeat(7, 1fr); }
 }
-
-.calendar .dow {
-  padding: 8px 0;
-  text-align: center;
-  font-size: 13px;
-  color: var(--muted);
-  border-bottom: 1px solid var(--line);
-}
-
-.calendar .day {
-  min-height: 110px;
-  padding: 6px;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-}
-
-.calendar .day:nth-child(7n) { border-right: 0; }
-
-.calendar .day .num { text-align: right; font-weight: 600; }
 
 .calendar .day.other .num { color: #bbb; }
 
 .calendar .day.today { background: var(--input); }
 
-.calendar .chip {
-  display: block;
-  background: #0c4c54;
-  color: #fff;
-  border-radius: 5px;
-  padding: 2px 6px;
-  margin-top: 4px;
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-decoration: none;
-}
+.calendar .chip { background: #0c4c54; color: #fff; border-radius: 5px; padding: 2px 6px; }
 
 /* Entries take their event's category color; things under an event the
    lighter tint with dark text; the viewer's own, yellow with a star. */
@@ -1683,8 +1646,7 @@ h2.section .link-button { font-size: 14px; }
   /* The facts card, moved up into the main column on a phone. */
   .facts-inline { margin: 4px 0 8px; }
   .detail-title { font-size: 26px; }
-  .calendar .day { min-height: 72px; padding: 3px; }
-  .calendar .chip { font-size: 10px; padding: 1px 4px; }
+  .calendar .chip { padding: 1px 4px; }
 }
 
 .emoji-row { display: flex; align-items: flex-start; gap: 12px; }

@@ -2,9 +2,7 @@ package db
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -67,40 +65,10 @@ func (m *Model) sendShared(ctx context.Context, s *Store, sender *mail.Mailgun, 
 }
 
 func (d *Deliveries) events(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxEventBody))
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	e, ok := mail.Delivery(w, r, d.signingKey)
+	if !ok {
 		return
 	}
-	var event struct {
-		Signature struct {
-			Timestamp string `json:"timestamp"`
-			Token     string `json:"token"`
-			Signature string `json:"signature"`
-		} `json:"signature"`
-		Data struct {
-			Event     string            `json:"event"`
-			Timestamp float64           `json:"timestamp"`
-			Severity  string            `json:"severity"`
-			Recipient string            `json:"recipient"`
-			Reason    string            `json:"reason"`
-			Variables map[string]string `json:"user-variables"`
-			Status    struct {
-				Message     string `json:"message"`
-				Description string `json:"description"`
-			} `json:"delivery-status"`
-		} `json:"event-data"`
-	}
-	if err := json.Unmarshal(body, &event); err != nil {
-		http.Error(w, "bad request body", http.StatusBadRequest)
-		return
-	}
-	if err := mail.VerifyMailgun(d.signingKey, event.Signature.Timestamp, event.Signature.Token, event.Signature.Signature, time.Now()); err != nil {
-		slog.WarnContext(r.Context(), "deliveries: event call refused", "error", err)
-		http.Error(w, "signature", http.StatusNotAcceptable)
-		return
-	}
-	e := event.Data
 	detail := e.Status.Description
 	if detail == "" {
 		detail = e.Status.Message

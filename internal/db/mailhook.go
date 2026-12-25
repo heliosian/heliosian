@@ -7,7 +7,6 @@ import (
 	netmail "net/mail"
 	"slices"
 	"strings"
-	"time"
 
 	"heliosian/internal/mail"
 )
@@ -60,14 +59,8 @@ func vouch(lines []mail.HeaderLine, channel string, newsletter bool) string {
 
 func RegisterMailHook(mux *http.ServeMux, s *Store, pics *Pictures, signingKey string) {
 	mux.HandleFunc("POST /hooks/mail/mime", func(w http.ResponseWriter, r *http.Request) {
-		fields, err := mail.Notification(w, r)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		if err := mail.VerifyNotification(signingKey, fields, time.Now()); err != nil {
-			slog.WarnContext(r.Context(), "mail hook: inbound call refused", "error", err)
-			http.Error(w, "signature", http.StatusNotAcceptable)
+		fields, ok := mail.Notification(w, r, signingKey)
+		if !ok {
 			return
 		}
 		raw := []byte(fields["body-mime"])

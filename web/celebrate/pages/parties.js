@@ -2,7 +2,7 @@ import {state, parties, whenParts, highlightYears, currentCelebration, celebrati
 import {el, svg, button, toast, lazyImage} from '/elements.js';
 import {visitorRsvp} from '/visitorrsvp.js';
 import {appOrigin} from '/origins.js';
-import {dropMenu} from '/invites.js';
+import {dropMenu} from '/dropdown.js';
 import {openCelebration, openPages, openSidebarButtons} from '../edit.js';
 import {selectPill} from '/form.js';
 import {tabStrip} from '/tabs.js';

@@ -2,7 +2,7 @@ import {el, svg, toast, button} from '/elements.js';
 import {api, visitor} from '/api.js';
 import {signIn} from '/shell.js';
 import {addonRow, centsOf, money, amountOk, ticketLabel} from '/addons.js';
-import {sellable, loadSales} from '/tickets.js';
+import {sellable, loadSales, standing, tentative, owedButton} from '/tickets.js';
 
 async function signedOut(inv) {
   const view = await api('GET', `/open/invitation/${inv.id}/support`);
@@ -16,10 +16,6 @@ function input(label, type) {
   node.maxLength = 120;
   wrap.append(el('span', '', label), node);
   return {wrap, node};
-}
-
-function standing(pay) {
-  return !pay ? 'Free' : pay.status === 'paid' ? 'Paid' : 'Not paid yet';
 }
 
 function ticketCard(t, d, tally, amounts, taken) {
@@ -48,7 +44,7 @@ function ticketCard(t, d, tally, amounts, taken) {
   }
   const who = el('div', 'page-ticket-who');
   const household = new Set(d.people.map(p => p.id));
-  const replaceable = h => Boolean(h.pay) && !h.pay.status && !h.pay.stripe_invoice && d.off.has(h.group) && household.has(h.pay.person);
+  const replaceable = h => tentative(h.pay) && d.off.has(h.group) && household.has(h.pay.person);
   const holds = id => d.everyHeld.some(h => h.person === id && !replaceable(h));
   const guests = d.guests.filter(g => !household.has(g.id));
   for (const person of [...d.people, ...guests].filter(p => d.may(t, p.id) && !holds(p.id))) {
@@ -175,15 +171,9 @@ function paint(box, inv, refs, d) {
       box.append(el('div', 'tickets-slot-held', `You gave: ${item.name} · ${money(centsOf(p.amount))} · ${standing(p)}`));
     }
   }
-  const owed = mine.filter(p => !p.status && !p.stripe_invoice && !d.soldOut.has(p.group) && (types.some(t => t.id === p.group) || items.some(i => i.id === p.group)));
+  const owed = mine.filter(p => tentative(p) && !d.soldOut.has(p.group) && (types.some(t => t.id === p.group) || items.some(i => i.id === p.group)));
   if (owed.length) {
-    box.append(button(`Pay ${money(owed.reduce((n, p) => n + centsOf(p.amount), 0))} owed`, '', 'button button-secondary tickets-owed', async () => {
-      try {
-        location.href = (await api('POST', '/api/do/checkout', {payments: owed.map(p => p.id)})).pay;
-      } catch (err) {
-        toast(err.message);
-      }
-    }));
+    box.append(owedButton(owed));
   }
 }
 

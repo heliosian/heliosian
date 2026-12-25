@@ -1,14 +1,12 @@
 import {state, descendants, mySignUp, rootOf, parentOf, revealed} from '../state.js';
 import {parseWhen} from '/datecard.js';
-import {el, svg, button} from '/elements.js';
+import {el} from '/elements.js';
 import {setTitle} from '/shell.js';
-import {monthGrid} from '/monthgrid.js';
+import {monthView} from '/monthgrid.js';
 import {categoryClass} from '../cards.js';
 
-let month = null;
+const on = {month: ''};
 let filter = '';
-
-const monthFormat = new Intl.DateTimeFormat('en-US', {month: 'long', year: 'numeric'});
 
 function shown(node) {
   return revealed(node);
@@ -90,48 +88,25 @@ function chipRow(onChange) {
   return row;
 }
 
-function grid() {
-  return monthGrid(month, entries().map(e => ({
+function chips() {
+  return entries().map(e => ({
     key: e.key,
     title: e.title,
     label: (e.mine ? '⭐ ' : '') + e.title,
     href: e.href,
     className: e.mine ? 'mine' : categoryClass(e.category) + (e.isChild ? ' role' : ''),
-  })));
+  }));
 }
 
 export function calendarPage() {
   setTitle('HCA Calendar');
-  if (!month) {
-    const now = new Date();
-    month = new Date(now.getFullYear(), now.getMonth(), 1);
-  }
   const page = el('div', 'list-page');
   page.append(el('h1', '', 'Calendar'));
-  page.append(chipRow(() => page.querySelector('.calendar').replaceWith(grid())));
   const head = el('div', 'calendar-head');
-  const title = el('h2', '', monthFormat.format(month));
-  const nav = el('div', 'row-actions');
-  const step = n => {
-    month = new Date(month.getFullYear(), month.getMonth() + n, 1);
-    title.textContent = monthFormat.format(month);
-    page.querySelector('.calendar').replaceWith(grid());
-  };
-  nav.append(button('Today', null, 'button button-secondary button-small', () => {
-    const now = new Date();
-    month = new Date(now.getFullYear(), now.getMonth(), 1);
-    step(0);
-  }));
-  const prev = el('button', 'icon-button');
-  prev.type = 'button';
-  prev.append(svg('chevron-left'));
-  prev.addEventListener('click', () => step(-1));
-  const next = el('button', 'icon-button');
-  next.type = 'button';
-  next.append(svg('chevron-right'));
-  next.addEventListener('click', () => step(1));
-  nav.append(prev, next);
+  const title = el('h2');
+  const {nav, grid, redraw} = monthView(on, {title, items: chips});
+  page.append(chipRow(redraw));
   head.append(title, nav);
-  page.append(head, grid());
+  page.append(head, grid);
   return page;
 }

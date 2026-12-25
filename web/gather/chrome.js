@@ -1,4 +1,5 @@
 import {el, link, svg, button, toast} from '/elements.js';
+import {dropdown} from '/dropdown.js';
 import {initShell, appSymbol} from '/shell.js';
 import {me, findInvite, pagesOf, movePage, hasPhotos, state} from './state.js';
 import {invitationHead, topbarLine, guestListWords, guestListShown} from '/invitation.js';
@@ -57,7 +58,6 @@ function draggablePage(a, page, inv, list) {
 function hostMenu(key, inv, base) {
   const holder = el('div', 'tab-host');
   const menu = el('div', 'tab-host-menu');
-  menu.hidden = true;
   const item = (label, icon, run) => {
     const b = button(label, icon, 'tab-host-item', () => {
       menu.hidden = true;
@@ -73,21 +73,11 @@ function hostMenu(key, inv, base) {
   }
   item('Add a page', 'plus', () => openPageEditor(inv, null, key));
   const path = location.pathname;
-  const toggle = button('Host', 'gear', 'tab-button' + (path === `${base}/manage` || path === `${base}/questions` || path === `${base}/notes` || path === `${base}/money` ? ' is-active' : ''), () => {
-    menu.hidden = !menu.hidden;
-  });
+  const toggle = button('Host', 'gear', 'tab-button' + (path === `${base}/manage` || path === `${base}/questions` || path === `${base}/notes` || path === `${base}/money` ? ' is-active' : ''));
+  dropdown(toggle, menu);
   holder.append(menu, toggle);
-  openHost = holder;
   return holder;
 }
-
-let openHost = null;
-
-document.addEventListener('click', ev => {
-  if (openHost && !openHost.contains(ev.target)) {
-    openHost.querySelector('.tab-host-menu').hidden = true;
-  }
-});
 
 function phoneNav(nav, key, inv) {
   const base = `/g/${encodeURIComponent(key)}`;

@@ -5,6 +5,7 @@ import {keyBetween, movedKey} from '/order.js';
 import {popup} from '/modal.js';
 import {field, text, textarea, checkbox, segmented} from '/form.js';
 import {amountOk, centsOf} from '/addons.js';
+import {tentative} from '/tickets.js';
 import {lookWords} from '/themes.js';
 import {load as reload} from '/router.js';
 import {me} from './state.js';
@@ -137,7 +138,7 @@ export function openTicketsWindow(inv) {
     const head = el('div', 'tickets-window-holders-head');
     if (g.kind === 'ticket') {
       const mine = held.filter(h => h.group === g.id);
-      const unpaid = mine.filter(h => h.pay && !h.pay.status && !h.pay.stripe_invoice).length;
+      const unpaid = mine.filter(h => tentative(h.pay)).length;
       const words = [mine.length - unpaid ? `${mine.length - unpaid} held` : '', unpaid ? `${unpaid} picked, not paid` : ''].filter(Boolean).join(' · ');
       head.append(svg('groups'), el('span', '', words || 'None held yet'));
       box.append(head);

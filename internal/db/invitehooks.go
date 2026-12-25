@@ -508,14 +508,8 @@ func (m *Model) replyRecipient(tag string) (store.Row, bool) {
 }
 
 func (iv *Invitations) replies(w http.ResponseWriter, r *http.Request) {
-	fields, err := mail.Notification(w, r)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if err := mail.VerifyNotification(iv.config.SigningKey, fields, time.Now()); err != nil {
-		slog.WarnContext(r.Context(), "invitations: reply notification refused", "error", err)
-		http.Error(w, "signature", http.StatusNotAcceptable)
+	fields, ok := mail.Notification(w, r, iv.config.SigningKey)
+	if !ok {
 		return
 	}
 	tag, ok := iv.replyTag(fields["recipient"])

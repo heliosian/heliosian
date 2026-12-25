@@ -1,6 +1,7 @@
 import {host} from '/guesthost.js';
 import {el, svg, link, button, iconButton, toast, longToast, fileDrop} from '/elements.js';
 import {appOrigin} from '/origins.js';
+import {dropMenu, menuButton} from '/dropdown.js';
 import {popup} from '/modal.js';
 import {checkbox, field, select, segmented, slugOnly} from '/form.js';
 import {createPersonPicker} from '/picker.js';
@@ -442,54 +443,6 @@ function openAddHost(e, view, refresh) {
   });
   shut = popup('Add a co-host', form).shut;
   picker.input.focus();
-}
-
-export function menuButton(label, icon, items) {
-  const toggle = el('button', 'button button-secondary button-small');
-  toggle.type = 'button';
-  toggle.append(svg(icon), el('span', '', label), svg('chevron-down'));
-  return dropMenu(toggle, items);
-}
-
-export function dropMenu(toggle, items, below = false) {
-  const holder = el('div', below ? 'rsvp-member-holder' : 'hero-image-menu-holder');
-  toggle.setAttribute('aria-haspopup', 'menu');
-  const menu = el('div', 'hero-image-menu' + (below ? ' rsvp-member-menu' : ''));
-  menu.hidden = true;
-  for (const item of items) {
-    const b = el('button', 'hero-image-menu-item' + (item.cls ? ' ' + item.cls : ''));
-    b.type = 'button';
-    if (item.word) {
-      const said = el('span', 'invite-said is-' + item.word);
-      const mark = el('span', 'invite-said-mark');
-      mark.append(svg(item.icon));
-      said.append(mark, el('span', '', item.words));
-      b.append(said);
-    } else if (item.note) {
-      const words = el('span', 'hero-image-menu-words');
-      words.append(el('span', '', item.words), el('span', 'hero-image-menu-note', item.note));
-      b.append(item.mark || svg(item.icon), words);
-    } else {
-      b.append(svg(item.icon), el('span', '', item.words));
-    }
-    b.addEventListener('click', () => {
-      menu.hidden = true;
-      item.run();
-    });
-    menu.append(b);
-  }
-  toggle.addEventListener('click', ev => {
-    ev.stopPropagation();
-    menu.hidden = !menu.hidden;
-    if (!menu.hidden) {
-      document.addEventListener('click', () => {
-        menu.hidden = true;
-      }, {once: true});
-    }
-  });
-  menu.addEventListener('click', ev => ev.stopPropagation());
-  holder.append(toggle, menu);
-  return holder;
 }
 
 function flyerFile(e, refresh) {

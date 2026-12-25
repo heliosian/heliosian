@@ -1,0 +1,46 @@
+.calendar-nav { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.calendar .dow {
+  padding: 8px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.calendar .day {
+  min-height: 110px;
+  padding: 6px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.calendar .day:nth-child(7n) { border-right: 0; }
+
+.calendar .day .num { text-align: right; font-weight: 600; }
+
+.calendar .chip {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .calendar .day { min-height: 72px; padding: 3px; }
+
+  .calendar .chip { font-size: 10px; padding: 1px 4px; }
+}

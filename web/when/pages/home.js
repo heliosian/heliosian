@@ -3,6 +3,7 @@ import {addDays, parseDate, lastOfMonth, monthLabel, monthOf, shiftMonth, clock}
 import {dayTypeClass} from '/daytype.js';
 import {feedMark} from '../dom.js';
 import {el, link, svg, button, toast, longToast, copyText} from '/elements.js';
+import {dropdown} from '/dropdown.js';
 import {popup} from '/modal.js';
 import {setSearch, fillFilters, renderRailDay, editFeedPopup, makeDefaultFeed, calendarMenu} from '../chrome.js';
 import {setTitle} from '/shell.js';
@@ -232,18 +233,10 @@ const brandMarks = {
 
 function subscribeMenu(f) {
   const wrap = el('div', 'subscribe');
-  const open = button('Subscribe', 'calendar', 'button button-secondary button-small subscribe-button', () => {
-    menu.hidden = !menu.hidden;
-    if (!menu.hidden) {
-      document.addEventListener('click', () => {
-        menu.hidden = true;
-      }, {once: true});
-    }
-  });
+  const open = button('Subscribe', 'calendar', 'button button-secondary button-small subscribe-button');
   open.append(svg('chevron-down'));
   const menu = el('div', 'subscribe-menu');
-  menu.hidden = true;
-  menu.addEventListener('click', e => e.stopPropagation());
+  dropdown(open, menu);
   menu.append(el('div', 'subscribe-title', `Subscribe to ${f.name}`), el('p', 'subscribe-lead', 'Keep this calendar in sync with your calendar app. Changes to it update there on their own.'));
   const item = (icon, words, onClick) => {
     const b = el('button', 'subscribe-item');
@@ -290,26 +283,23 @@ function saveButton() {
   const split = el('div', 'split-button pager-feed');
   const main = button('Save Calendar', 'save', 'button button-secondary button-small', () => saveOnto(working));
   main.title = `Save these filters onto ${working.name}`;
-  const caret = button('', 'chevron-down', 'button button-secondary button-small split-caret', () => {
-    menu.hidden = !menu.hidden;
-    if (!menu.hidden) {
-      setTimeout(() => document.addEventListener('click', () => {
-        menu.hidden = true;
-      }, {once: true}), 0);
-    }
-  });
+  const caret = button('', 'chevron-down', 'button button-secondary button-small split-caret');
   caret.setAttribute('aria-label', 'More ways to save');
   const menu = el('div', 'split-menu');
-  menu.hidden = true;
+  dropdown(caret, menu);
+  const pick = run => () => {
+    menu.hidden = true;
+    run();
+  };
   const onto = el('button', 'split-item is-working');
   onto.type = 'button';
   onto.append(el('span', 'split-item-title', `Save onto ${working.name}`), el('span', 'split-item-note', 'Replace what it shows with these filters'));
-  onto.addEventListener('click', () => saveOnto(working));
+  onto.addEventListener('click', pick(() => saveOnto(working)));
   menu.append(onto);
   const fresh = el('button', 'split-item');
   fresh.type = 'button';
   fresh.append(el('span', 'split-item-title', 'Save New Calendar\u2026'), el('span', 'split-item-note', 'Keep these filters under a new name'));
-  fresh.addEventListener('click', saveCalendar);
+  fresh.addEventListener('click', pick(saveCalendar));
   menu.append(fresh);
   split.append(main, caret, menu);
   return split;
@@ -412,20 +402,8 @@ export function homePage(date) {
   name.type = 'button';
   name.title = 'Switch calendar';
   name.append(el('h1', '', shown.name), svg('chevron-down'));
-  const menu = calendarMenu(() => {
-    menu.hidden = true;
-  });
-  menu.hidden = true;
-  name.addEventListener('click', e => {
-    e.stopPropagation();
-    menu.hidden = !menu.hidden;
-    if (!menu.hidden) {
-      document.addEventListener('click', () => {
-        menu.hidden = true;
-      }, {once: true});
-    }
-  });
-  menu.addEventListener('click', e => e.stopPropagation());
+  const menu = calendarMenu();
+  dropdown(name, menu);
   pick.append(name, menu);
   headline.append(mark, pick);
   if (shown.locked) {

@@ -200,7 +200,6 @@ export function calendarMark(c) {
 
 export function calendarMenu(list, current, chosen, onPick) {
   const menu = el('div', 'category-calendar-menu');
-  menu.hidden = true;
   for (const c of list) {
     const item = el('button', 'category-calendar-item' + (c.key === current.key ? ' is-on' : ''));
     item.type = 'button';
@@ -222,19 +221,6 @@ export function calendarMenu(list, current, chosen, onPick) {
     menu.append(item);
   }
   return menu;
-}
-
-export function dropdown(toggle, menu) {
-  toggle.addEventListener('click', e => {
-    e.stopPropagation();
-    menu.hidden = !menu.hidden;
-    if (!menu.hidden) {
-      document.addEventListener('click', () => {
-        menu.hidden = true;
-      }, {once: true});
-    }
-  });
-  menu.addEventListener('click', e => e.stopPropagation());
 }
 
 async function answer(event, word) {

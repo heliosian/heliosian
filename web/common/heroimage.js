@@ -1,5 +1,6 @@
 import {openImageCrop, openPhotoLightbox} from '/crop.js';
 import {el, svg, toast, imageWide, copyText} from '/elements.js';
+import {dropMenu} from '/dropdown.js';
 
 function heroButton(icon, label, onClick) {
   const node = el('button', 'hero-action');
@@ -61,40 +62,18 @@ export function heroImageBar({image, imageUrl, query, tools, save}) {
       put(file.files[0]);
     }
   });
-  const holder = el('div', 'hero-image-menu-holder');
   const toggle = el('button', 'hero-image-action');
   toggle.type = 'button';
-  toggle.setAttribute('aria-haspopup', 'menu');
   toggle.append(svg('image'), el('span', '', 'Edit image'), svg('chevron-down'));
-  const menu = el('div', 'hero-image-menu');
-  menu.hidden = true;
-  const item = (icon, words, onClick) => {
-    const b = el('button', 'hero-image-menu-item');
-    b.type = 'button';
-    b.append(svg(icon), el('span', '', words));
-    b.addEventListener('click', () => {
-      menu.hidden = true;
-      onClick();
-    });
-    menu.append(b);
-  };
-  item('up', 'Upload image', () => file.click());
-  item('search', 'Find an image', () => tools.openImageSearch(query, picked => save(picked.name)));
+  const items = [
+    {icon: 'up', words: 'Upload image', run: () => file.click()},
+    {icon: 'search', words: 'Find an image', run: () => tools.openImageSearch(query, picked => save(picked.name))},
+  ];
   if (image) {
-    item('crop', 'Crop', () => openImageCrop(imageUrl, put));
-    item('trash', 'Remove', () => save(''));
+    items.push({icon: 'crop', words: 'Crop', run: () => openImageCrop(imageUrl, put)}, {icon: 'trash', words: 'Remove', run: () => save('')});
   }
-  toggle.addEventListener('click', ev => {
-    ev.stopPropagation();
-    menu.hidden = !menu.hidden;
-    if (!menu.hidden) {
-      document.addEventListener('click', () => {
-        menu.hidden = true;
-      }, {once: true});
-    }
-  });
-  menu.addEventListener('click', ev => ev.stopPropagation());
-  holder.append(toggle, menu, file);
+  const holder = dropMenu(toggle, items);
+  holder.append(file);
   bar.append(holder);
   return bar;
 }

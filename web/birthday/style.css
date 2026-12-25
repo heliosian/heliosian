@@ -383,50 +383,13 @@ a.fact-value { color: var(--brand); }
 
 h2.section { font-size: 20px; margin: 24px 0 12px; }
 
-.calendar {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--card);
-}
-
-.calendar .dow {
-  padding: 8px 0;
-  text-align: center;
-  font-size: 13px;
-  color: var(--muted);
-  border-bottom: 1px solid var(--line);
-}
-
-.calendar .day {
-  min-height: 110px;
-  padding: 6px;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-}
-
-.calendar .day:nth-child(7n) { border-right: 0; }
-
-.calendar .day .num { text-align: right; font-weight: 600; }
+.calendar-nav { padding-bottom: 14px; }
 
 .calendar .day.other .num { color: var(--other-day, #bbb); }
 
 .calendar .day.today { background: var(--today-glass, #eef1f3); box-shadow: var(--today-ring, none); }
 
 .calendar .day.today .num { color: var(--today-num, var(--ink)); }
-
-.calendar .chip {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-decoration: none;
-}
 
 .field > small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
 
@@ -499,8 +462,6 @@ h2.section { font-size: 20px; margin: 24px 0 12px; }
   .issue { flex-wrap: wrap; }
   .issue-side { margin-left: auto; }
   .summary-next { border-left: 0; padding-left: 0; }
-  .calendar .day { min-height: 72px; padding: 3px; }
-  .calendar .chip { font-size: 10px; padding: 1px 4px; }
 }
 
 /* The Process page: the pipeline of stage tiles, the band for the stage in

@@ -93,11 +93,11 @@ function takesGuests(inv) {
   return inv.bringsGuests && inv.status === 'open' && !inv.passed && Boolean(inv.rsvpYes);
 }
 
-function paid(pay) {
+export function standing(pay) {
   return !pay ? 'Free' : pay.status === 'paid' ? 'Paid' : 'Not paid yet';
 }
 
-function tentative(pay) {
+export function tentative(pay) {
   return Boolean(pay) && !pay.status && !pay.stripe_invoice;
 }
 
@@ -105,9 +105,9 @@ function payable(d) {
   return d.owed.filter(p => !(tentative(p) && p.for && d.soldOut.has(p.group)));
 }
 
-function owedButton(d, owed) {
+export function owedButton(owed, icon) {
   const due = owed.reduce((n, p) => n + centsOf(p.amount), 0);
-  return button(`Pay ${money(due)} owed`, 'ticket', 'button button-secondary tickets-owed', async () => {
+  return button(`Pay ${money(due)} owed`, icon, 'button button-secondary tickets-owed', async () => {
     try {
       location.href = (await api('POST', '/api/do/checkout', {payments: owed.map(p => p.id)})).pay;
     } catch (err) {
@@ -123,7 +123,7 @@ function paint(box, inv, loaded, slots, details, changed) {
   const typeOf = id => d.types.find(t => t.id === id);
   const heldType = id => typeOf(id) || d.retired.find(t => t.id === id);
   const itemOf = id => d.addons.find(t => t.id === id);
-  const gave = () => d.extras.map(x => el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${paid(x)}`));
+  const gave = () => d.extras.map(x => el('div', 'tickets-slot-held', `You gave: ${(itemOf(x.group) || {name: 'Add-on'}).name} · ${money(centsOf(x.amount))} · ${standing(x)}`));
   for (const node of slots.values()) {
     node.replaceChildren();
   }
@@ -154,7 +154,7 @@ function paint(box, inv, loaded, slots, details, changed) {
     total.replaceChildren(label, el('strong', 'tickets-total-sum', money(sum)));
     go.querySelector('span').textContent = count && sum ? 'Continue to Payment' : 'Get Tickets';
     go.disabled = !count;
-    owed.replaceChildren(...(due.length && !count ? [owedButton(d, due)] : []));
+    owed.replaceChildren(...(due.length && !count ? [owedButton(due, 'ticket')] : []));
   };
   const amountInput = cents => {
     const input = el('input', 'tickets-amount');
@@ -296,7 +296,7 @@ function paint(box, inv, loaded, slots, details, changed) {
         node.append(...who, unpaidRow(has, redraw));
       } else if (has) {
         const t = heldType(has.group);
-        node.append(el('div', 'tickets-slot-held', `${name ? `${name} · ` : ''}${t ? t.name : 'Ticket'} ticket · ${paid(has.pay)}`));
+        node.append(el('div', 'tickets-slot-held', `${name ? `${name} · ` : ''}${t ? t.name : 'Ticket'} ticket · ${standing(has.pay)}`));
       } else {
         const choices = d.closed ? [] : d.types.filter(t => d.may(t, person));
         if (choices.length) {

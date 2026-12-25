@@ -2,6 +2,7 @@ import {shiftedEnd, defaultEnd, whenLabel, parentOf} from './state.js';
 import {parseWhen} from '/datecard.js';
 import {whenPickers} from '/form.js';
 import {el, svg} from '/elements.js';
+import {dropdown} from '/dropdown.js';
 
 export function treeFilter(node, below, onChange, start) {
   const chosen = new Set(start || [node.id]);
@@ -12,7 +13,6 @@ export function treeFilter(node, below, onChange, start) {
   const summary = el('span', '', self);
   opener.append(summary, svg('chevron-down'));
   const menu = el('div', 'side-filter-menu');
-  menu.hidden = true;
   const depthOf = n => {
     let d = 0;
     for (let p = parentOf(n); p && p !== node; p = parentOf(p)) {
@@ -72,14 +72,7 @@ export function treeFilter(node, below, onChange, start) {
     menu.append(option(n, n.title));
   }
   paint();
-  opener.addEventListener('click', e => {
-    e.stopPropagation();
-    menu.hidden = !menu.hidden;
-  });
-  menu.addEventListener('click', e => e.stopPropagation());
-  document.addEventListener('click', () => {
-    menu.hidden = true;
-  });
+  dropdown(opener, menu);
   filter.append(opener, menu);
   return {wrap: filter, sources, self};
 }

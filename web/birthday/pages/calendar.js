@@ -1,16 +1,14 @@
 import {state, staffPath, stageClass, stageName, stages} from '../state.js';
 import {parseDate} from '/days.js';
-import {el, svg, button} from '/elements.js';
+import {el} from '/elements.js';
 import {setTitle} from '/shell.js';
-import {monthGrid} from '/monthgrid.js';
+import {monthView} from '/monthgrid.js';
 
-let month = null;
+const on = {month: ''};
 let showBy = 'birthday';
 
 const kinds = [...stages.map(s => ({key: stageClass(s), label: stageName(s)})), {key: 'newsletter', label: 'Newsletter'}];
 let shown = new Set();
-
-const monthFormat = new Intl.DateTimeFormat('en-US', {month: 'long', year: 'numeric'});
 
 function entries() {
   const out = [];
@@ -46,42 +44,14 @@ export function showToggle(value, onPick) {
   return wrap;
 }
 
-export function monthNav(step) {
-  const nav = el('div', 'page-actions calendar-nav');
-  nav.append(button('Today', null, 'button button-secondary button-small', () => step(0)));
-  const prev = el('button', 'icon-button');
-  prev.type = 'button';
-  prev.append(svg('chevron-left'));
-  prev.addEventListener('click', () => step(-1));
-  const next = el('button', 'icon-button');
-  next.type = 'button';
-  next.append(svg('chevron-right'));
-  next.addEventListener('click', () => step(1));
-  nav.append(prev, next);
-  return nav;
-}
-
-function grid() {
-  return monthGrid(month, entries().filter(e => !shown.size || shown.has(e.className)));
-}
-
 export function calendarPage() {
   setTitle('Calendar');
-  if (!month) {
-    const now = new Date();
-    month = new Date(now.getFullYear(), now.getMonth(), 1);
-  }
   const page = el('div', 'list-page');
   const head = el('div', 'page-head');
   const main = el('div', 'page-head-main');
-  const title = el('h1', 'page-title', monthFormat.format(month));
+  const title = el('h1', 'page-title');
   main.append(title);
-  const nav = monthNav(n => {
-    const now = new Date();
-    month = n ? new Date(month.getFullYear(), month.getMonth() + n, 1) : new Date(now.getFullYear(), now.getMonth(), 1);
-    title.textContent = monthFormat.format(month);
-    page.querySelector('.calendar').replaceWith(grid());
-  });
+  const {nav, grid, redraw} = monthView(on, {title, items: () => entries().filter(e => !shown.size || shown.has(e.className))});
   head.append(main, nav);
   const legend = el('div', 'legend');
   const paint = () => {
@@ -104,7 +74,7 @@ export function calendarPage() {
         shown.clear();
       }
       paint();
-      page.querySelector('.calendar').replaceWith(grid());
+      redraw();
     });
     legend.append(chip);
   }
@@ -112,8 +82,8 @@ export function calendarPage() {
   const controls = el('div', 'calendar-controls');
   controls.append(legend, showToggle(showBy, key => {
     showBy = key;
-    page.querySelector('.calendar').replaceWith(grid());
+    redraw();
   }));
-  page.append(head, controls, grid());
+  page.append(head, controls, grid);
   return page;
 }

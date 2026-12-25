@@ -30,7 +30,6 @@ const (
 	postSent         = "sent"
 	postDropped      = "dropped"
 	postFailed       = "failed"
-	maxEventBody     = 1 << 20
 )
 
 type ListMailConfig struct {
@@ -178,14 +177,8 @@ func (m *Model) postOf(group, content string) bool {
 }
 
 func (l *ListMailer) inbound(w http.ResponseWriter, r *http.Request) {
-	fields, err := mail.Notification(w, r)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if err := mail.VerifyNotification(l.mail.SigningKey, fields, time.Now()); err != nil {
-		slog.WarnContext(r.Context(), "list mail: inbound call refused", "error", err)
-		http.Error(w, "signature", http.StatusNotAcceptable)
+	fields, ok := mail.Notification(w, r, l.mail.SigningKey)
+	if !ok {
 		return
 	}
 	m := l.s.Model()
