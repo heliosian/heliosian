@@ -534,3 +534,67 @@ func TestCalendarInviteIsBrandedForItsApp(t *testing.T) {
 		}
 	}
 }
+
+func TestQueuedAutomaticMailStopsOnceTheGuestAnswers(t *testing.T) {
+	cases := []struct {
+		kind, from string
+		answered   bool
+		sends      bool
+	}{
+		{"reminder", "", true, false},
+		{"resend", "", true, false},
+		{"reminder", "", false, true},
+		{"resend", "", false, true},
+		{"reminder", staff, true, true},
+		{"resend", staff, true, true},
+		{"update", staff, true, true},
+		{"invitation", "", true, true},
+	}
+	for _, c := range cases {
+		t.Run(fmt.Sprintf("%s/from=%q/answered=%t", c.kind, c.from, c.answered), func(t *testing.T) {
+			iv, _, recorder, group := queuedInvitations(t, parent)
+			if c.kind == "invitation" {
+				original := iv.s.Model().copiesOf(group)[parent]
+				apply(t, iv.s, []Edit{{Set: original["id"], Cells: map[string]any{"failed": stamp(time.Now()), "detail": "replaced by the automatic one"}}})
+			} else {
+				iv.sendQueued(t.Context())
+			}
+			before := len(recorder.Raws())
+			ids := apply(t, iv.s, invitationEdits(group, c.from, c.kind, []string{parent}, time.Now()))
+			if c.answered {
+				g, _ := iv.s.Model().Table("GROUP").Get(group)
+				if edits := answerGroupEdits(g); len(edits) > 0 {
+					apply(t, iv.s, edits)
+					g, _ = iv.s.Model().Table("GROUP").Get(group)
+				}
+				apply(t, iv.s, iv.s.Model().answerEdits(g, parent, "yes", parent, time.Now()))
+				if got := iv.s.Model().answerOf(g, parent); got != "yes" {
+					t.Fatalf("the seeded answer reads %q", got)
+				}
+			}
+			iv.sendQueued(t.Context())
+			iv.sendQueued(t.Context())
+			want := before
+			if c.sends {
+				want++
+			}
+			if got := len(recorder.Raws()); got != want {
+				t.Fatalf("sent %d messages, want %d", got, want)
+			}
+			copy, _ := iv.s.Model().Table("RECIPIENT").Get(ids[1])
+			if c.sends {
+				if copy["sent"] == "" || copy["failed"] != "" {
+					t.Fatalf("the copy was not sent: %v", copy)
+				}
+				return
+			}
+			if copy["sent"] != "" || copy["failed"] == "" || copy["detail"] != "the person answered before it went" {
+				t.Fatalf("the queued copy was not stopped: %v", copy)
+			}
+			g, _ := iv.s.Model().Table("GROUP").Get(group)
+			if !iv.s.Model().autoSentTo(g, c.kind)[parent] {
+				t.Fatalf("the stopped %s no longer counts as the automatic one", c.kind)
+			}
+		})
+	}
+}

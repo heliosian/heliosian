@@ -136,10 +136,6 @@ Last verified: bff8f634
   If someone recorded a guest's Yes or No and was later hidden, a host who removes that guest is refused with "remove guest[0]: no MEMBER …". Main does the same.
   `stageGuestRemoval` in `internal/db/guest_writes.go` clears the answers as the host's own write, which can't see a row naming a hidden person. Making the clearing the server's write would fix it, but would also skip the check that stops answers changing after the event has passed, so keep that check.
   Source: [Audit of 4161d93: Simplicity Audit](byre-app://task/tskULXEtDUmeLT?server=https://byre-iso.tailcecab.ts.net)
-- Stop queued reminders to guests who have answered
-  Automatic reminders and resends already in the outbox still go to a guest who answers before their copy is sent.
-  The sending step (`sendQueued` in `internal/db/invitemail.go`) checks whether the guest was taken off the list and whether the event is closed, cancelled or past, but not whether they answered. Choosing who to mail (`autoMail` in `internal/db/autoremind.go`) does check, so this is only the time between queueing and sending.
-  Source: [Audit of 5a55358: Simplicity Audit](byre-app://task/tsk78MMccRyXaG?server=https://byre-iso.tailcecab.ts.net)
 - Limit Heliosian audience rules to groups the admin can see
   A Heliosian admin can add a rule to a front-page audience group that names any group by its ID, such as a private event, and then read who is in it (`insert RULE` under Home admins in `internal/db/policy.go`). It reproduces on the sample data. It needs a Heliosian admin who knows the ID.
   Loop's rules already ask that the author sees the members of each group a rule names. Ask the same here, still allowing the plain and admins groups a Heliosian admin may read, and cover `target`, `within` and `under`.
@@ -170,5 +166,9 @@ Last verified: bff8f634
 - Limit how much an attached PDF can unpack to
   A 179 KB email with one small PDF can still run the server out of memory: nothing limits how far a PDF unpacks when the server splits it into page runs, and the PDF library's own limit is 512 MB. A made-up email whose 21-page PDF has a compressed object stream that unpacks to 64 MB of "0 0 0…" arrays took 2.4 GB in that step, and production has about 2 GB free. In a scratch copy, setting the library's `MaxDecodeBytes` to 16 MB beside `MaxObjectCount` in `readPDFPages` refused it with about 35 MB used. Reproduce it first, check the limit against the PDFs stored in production, and add a test beside the other hostile email tests.
   Source: [Audit of 2628282: Security Audit](byre-app://task/tskB1JyW92SCzu?server=https://byre-iso.tailcecab.ts.net)
+- Stop queued resends when the event is cancelled
+  A resend already in the outbox still goes to an unanswered guest after a host cancels the event: they get "Reminder: you're invited". Reminders and invitations are stopped.
+  The cancelled check in `sendQueued` (`internal/db/invitemail.go`) names `invitation` and `reminder` but not `resend`. Reproduced on the code before and after the answered check was added.
+  Source: [Stop queued reminders to guests who have answered](byre-app://task/tskd4gMtBoRnvp?server=https://byre-biggie-davis.tailcecab.ts.net)
 
 # Issues

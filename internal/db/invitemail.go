@@ -157,6 +157,8 @@ func (iv *Invitations) sendQueued(ctx context.Context) {
 				cells = map[string]any{"failed": stamp(now), "detail": "the event was closed or cancelled before it went"}
 			case current.ended(g, now) && (g["status"] != "cancelled" || !shown) && msg["kind"] != "thanks":
 				cells = map[string]any{"failed": stamp(now), "detail": "the event had passed before it went"}
+			case (msg["kind"] == "reminder" || msg["kind"] == "resend") && msg["from_person"] == "" && current.answerOf(g, r["person"]) != "":
+				cells = map[string]any{"failed": stamp(now), "detail": "the person answered before it went"}
 			case !shown:
 				continue
 			default:
