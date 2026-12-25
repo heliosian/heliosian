@@ -1,6 +1,7 @@
 package db
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -58,6 +59,25 @@ func (m *Model) birthdayRows() []store.Row {
 		}
 	}
 	return out
+}
+
+func checkBirthdaySettings(_, config Sheet) error {
+	for _, row := range config["SETTING"].rows {
+		if row["app"] != birthdayApp {
+			continue
+		}
+		switch row["key"] {
+		case "Year Start":
+			if _, err := time.Parse("01-02", row["value"]); err != nil {
+				return fmt.Errorf("Staff Birthdays' Year Start is a month and day like 08-14, not %q", row["value"])
+			}
+		case "Request Lead Days", "Due By Lead Days":
+			if _, err := strconv.Atoi(row["value"]); err != nil {
+				return fmt.Errorf("Staff Birthdays' %s is a whole number, not %q", row["key"], row["value"])
+			}
+		}
+	}
+	return nil
 }
 
 func leadDays(cell string) int {

@@ -17,7 +17,7 @@ func centsOf(cell string) int {
 func amountCents(text string) (int, bool) {
 	clean := strings.NewReplacer("$", "", ",", "", " ", "").Replace(strings.TrimSpace(text))
 	f, err := strconv.ParseFloat(clean, 64)
-	if err != nil || f < 0 || f > 1e6 {
+	if err != nil || !(f >= 0 && f <= 1e6) {
 		return 0, false
 	}
 	return int(f*100 + 0.5), true

@@ -14,7 +14,7 @@ Names, titles, departments and photos are the person's own in the data model.
 
 ## The birthday year
 
-A birthday year turns over on the day the `Year Start` setting names, and is written as both calendar years, `2026 - 2027`; the data model keeps it as the first, `2026`. A birthday's occurrence in the year is its month and day placed inside it, and February 29 lands on the 28th when there is no 29th.
+A birthday year turns over on the day the `Year Start` setting names, and is written as both calendar years, `2026 - 2027`; the data model keeps it as the first, `2026`. A birthday's occurrence in the year is its month and day placed inside it, and February 29 lands on the 28th when there is no 29th. The birthday mail works it out in the background of the server every app shares, where a setting it can't read would stop them all, so `checkBirthdaySettings` in `internal/db/birthdays.go` refuses a `Year Start` or a lead-days setting that isn't one, on a write and on a load.
 
 ## Derived dates
 

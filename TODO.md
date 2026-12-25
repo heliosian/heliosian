@@ -26,6 +26,10 @@ Last verified: bff8f634
   On a staff member's page at phone width, the two buttons beside Select Donation (Record Donation, and Use Last Year's Donation or Use Default Donation) are blank dots. Seen on the sample data on Hollis Grant's page at 390 pixels wide.
   `web/common/rows.css` hides the words of buttons in `.row-actions` on phones, leaving their icons, and these two have no icon (`askBand` in `web/birthday/pages/staff.js`). Either keep their words there, or give them icons.
   Source: [Audit of a728995: Consistency Audit](byre-app://task/tsk20ek2hsfqVS?server=https://byre-iso.tailcecab.ts.net)
+- Refuse to leave Staff Birthdays without a setting its mail needs
+  Refuse a write or a sheet load that leaves Staff Birthdays without its Year Start, Request Lead Days or Due By Lead Days setting. Deleting one of those `SETTING` rows, or renaming its key, is still accepted from a super admin or a direct sheet edit, and the birthday mailer still crashes on it, which ends the server behind every app. Found by reading the code.
+  `checkBirthdaySettings` in `internal/db/birthdays.go` already refuses a value the server can't read, on a write and on a load, but only looks at the rows that are there. `birthdayRows` and `birthdayYearOf` panic when one is missing.
+  Source: [Security audit 41e14fe](byre-app://task/tskkkKXiKKiAta?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios When
 - Stop Edit Event discarding classroom and category changes on school events

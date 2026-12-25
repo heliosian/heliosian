@@ -2067,7 +2067,7 @@ func (g grant) fills(t *Table, row store.Row) bool {
 		return true
 	}
 	return !slices.ContainsFunc(t.Columns, func(c Column) bool {
-		return c.Kind != ID && !c.Generated && strings.TrimSpace(row[c.Name]) != "" && row[c.Name] != c.Default && !slices.Contains(g.columns, c.Name)
+		return c.Kind != ID && !c.Generated && row[c.Name] != "" && row[c.Name] != c.Default && !slices.Contains(g.columns, c.Name)
 	})
 }
 
@@ -2265,6 +2265,10 @@ func (r *run) guardedCell(t *Table, row store.Row, c Column) string {
 	return raw
 }
 
+func (r *run) sees(t *Table, row store.Row, c Column) bool {
+	return !c.Private && r.readable(t, row) && r.columnReadable(t, row, c) && (c.Kind != Ref || row[c.Name] == "" || r.idReadable(row[c.Name]))
+}
+
 func (r *run) redact(t *Table, row store.Row, columns []Column) store.Row {
 	if columns == nil {
 		columns = t.Columns
@@ -2287,6 +2291,7 @@ type Change struct {
 	New      store.Row
 	Before   []Change
 	uploaded string
+	named    store.Row
 }
 
 func (m *Model) authorizeServingGroups(viewer string, c Change) error {
@@ -2377,6 +2382,27 @@ func (m *Model) Authorize(env Env, c Change) error {
 	if env.System != "" {
 		return nil
 	}
+	r := m.newRun(env)
+	old := &frame{table: t, row: c.Old, name: "old", run: r}
+	changed := &frame{table: t, row: c.New, name: "new", outer: old, run: r}
+	maySet := func(col Column) error {
+		grants := policies.set[t.Name+"."+col.Name]
+		if holds(grants, changed, nil) {
+			return nil
+		}
+		if m.onlyPassed(env, t, c, grants) {
+			return errPartyOver
+		}
+		return access.Forbidden("you may not change %s.%s", t.Name, col.Name)
+	}
+	// Taking a cell that matches one the writer can't read would confirm a guess at it, as would refusing it in other words.
+	for _, col := range t.Columns {
+		if _, named := c.named[col.Name]; named && !r.sees(t, c.Old, col) {
+			if err := maySet(col); err != nil {
+				return err
+			}
+		}
+	}
 	if c.Table == "PERSON" && c.New != nil && (c.New["google_subject"] != c.Old["google_subject"] || c.New["google_email"] != c.Old["google_email"]) {
 		return access.Forbidden("only a verified Google sign-in assigns an RSVP account")
 	}
@@ -2404,7 +2430,6 @@ func (m *Model) Authorize(env Env, c Change) error {
 			}
 		}
 	}
-	r := m.newRun(env)
 	if c.New != nil && !m.superAdmin(env.Viewer) {
 		for _, col := range t.Columns {
 			if col.Made && c.New[col.Name] != "" && c.New[col.Name] != c.Old[col.Name] {
@@ -2425,8 +2450,6 @@ func (m *Model) Authorize(env Env, c Change) error {
 			}
 		}
 	}
-	old := &frame{table: t, row: c.Old, name: "old", run: r}
-	changed := &frame{table: t, row: c.New, name: "new", outer: old, run: r}
 	switch {
 	case c.Old == nil:
 		grants := slices.DeleteFunc(slices.Clone(policies.insert[t.Name]), func(g grant) bool { return !g.fills(t, c.New) })
@@ -2453,14 +2476,11 @@ func (m *Model) Authorize(env Env, c Change) error {
 		}
 	default:
 		for _, col := range t.Columns {
-			if col.Generated || strings.TrimSpace(c.Old[col.Name]) == strings.TrimSpace(c.New[col.Name]) {
+			if col.Generated || c.Old[col.Name] == c.New[col.Name] {
 				continue
 			}
-			if grants := policies.set[t.Name+"."+col.Name]; !holds(grants, changed, nil) {
-				if m.onlyPassed(env, t, c, grants) {
-					return errPartyOver
-				}
-				return access.Forbidden("you may not change %s.%s", t.Name, col.Name)
+			if err := maySet(col); err != nil {
+				return err
 			}
 		}
 	}

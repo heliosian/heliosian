@@ -428,7 +428,7 @@ func stageWrite(s *Store, tx *store.Tx[Model], w Edit, where string, names map[s
 		if err := t.Check(updated); err != nil {
 			return "", Change{}, access.Invalid("%s: %v", where, err)
 		}
-		c := Change{Table: t.Name, Old: old, New: updated, uploaded: uploaded}
+		c := Change{Table: t.Name, Old: old, New: updated, uploaded: uploaded, named: set}
 		if err := authorize(m, c); err != nil {
 			return "", Change{}, err
 		}

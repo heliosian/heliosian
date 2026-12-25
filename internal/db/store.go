@@ -66,6 +66,7 @@ var sheetChecks = []struct {
 	{[]string{"RULE"}, checkRuleProperties},
 	{[]string{"GROUP", "RULE"}, checkGroupCycles},
 	{[]string{"DOCUMENT"}, checkDocuments},
+	{[]string{"SETTING"}, checkBirthdaySettings},
 }
 
 func build(sheet string, index *SearchIndex, sv *services, origin func(app string) string) func(context.Context, store.Tables, *Model) error {
