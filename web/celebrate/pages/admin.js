@@ -1,6 +1,6 @@
 import {state, me, money, whenLine, celebration, categoriesOf, parties, party, celebrationLabel} from '../state.js';
 import {write} from '/batch.js';
-import {el, button} from '/elements.js';
+import {el, button, toast} from '/elements.js';
 import {openCelebration, openCategory, openSettings, openCelebrationPage, pageList} from '../edit.js';
 import {load} from '/router.js';
 import {movedKey} from '/order.js';
@@ -221,11 +221,14 @@ function paymentsCard() {
           set.append(o);
         }
         set.addEventListener('change', async () => {
+          const picked = set.value;
           try {
-            await write([{set: x.id, cells: {status: set.value}}]);
+            await write([{set: x.id, cells: {status: picked}}]);
+            x.status = picked;
             await load();
           } catch (err) {
-            alert(err.message);
+            toast(err.message);
+            set.value = x.status || '';
           }
         });
         row.append(el('span', 'invoice-date', (x.added || '').slice(0, 10)), el('span', 'invoice-party', label(x)), el('span', 'invoice-who', x.forName || ''),

@@ -5,6 +5,7 @@ import {el, svg, link, button, toast, longToast} from '/elements.js';
 import {popup} from '/modal.js';
 import {field, text} from '/form.js';
 import {dayColumn} from './day.js';
+import {setPeekRedraw} from './peek.js';
 import {initShell, appSymbol, onSlash, searchInput} from '/shell.js';
 import {initResults, openResults, closeResults, resultRow, resultBody} from '/searchmenu.js';
 import {load, render, setPath} from '/router.js';
@@ -328,6 +329,15 @@ function refresh() {
   carriedQuery = typed();
   render();
 }
+
+setPeekRedraw(() => {
+  if (!onSearch) {
+    refresh();
+    return;
+  }
+  renderNav();
+  onSearch(state.query);
+});
 
 function pickFeed(f) {
   openFeed(f.key);

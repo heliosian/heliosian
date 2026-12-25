@@ -44,7 +44,7 @@ func TestASignUpMailsTheVolunteerTheirChairsAndWhoeverIsNotified(t *testing.T) {
 	for _, m := range messages {
 		switch m.Subject {
 		case "Thanks for volunteering for Decor":
-			if !slices.Contains(m.To, "rowan.ashdown@example.org") || !strings.Contains(m.Text, "I can bring tape") || !strings.Contains(m.Text, "Event Chairs: Rowan Ashdown") {
+			if !slices.Contains(m.To, "rowan.ashdown@example.org") || !strings.Contains(m.Text, "I can bring tape") || !strings.Contains(m.Text, "Event co-chairs: Rowan Ashdown") {
 				t.Errorf("the thank-you goes to %q and says:\n%s", m.To, m.Text)
 			}
 		case "Calendar invite: Decor":

@@ -33,6 +33,7 @@ function upcomingRow(date, e, group) {
   const card = {...e, answer: answerOf(e), linkApp: linkedApp(e)};
   const row = eventRow(card, {time: e.allDay ? 'All day' : startTime(e, date), className: states.filter(([on]) => on).map(([, name]) => name).join(' ')});
   row.style.setProperty('--ink-tint', eventTint(e));
+  row.dataset.row = `${date} ${e.id}`;
   attachRowPeek(row, date, e);
   return row;
 }
@@ -41,6 +42,22 @@ function upcomingPanel(date) {
   const panel = el('aside', 'home-upcoming');
   const head = el('div', 'upcoming-head', 'Upcoming Events');
   const body = el('div', 'upcoming-body');
+  const tops = () => [...body.querySelectorAll('[data-row]')].map(n => [n.dataset.row, n.getBoundingClientRect().top]);
+  const hold = () => {
+    const scrolled = body.scrollTop;
+    const before = scrolled ? tops().filter(([, top]) => top >= body.getBoundingClientRect().top) : [];
+    return () => {
+      if (!scrolled) {
+        return;
+      }
+      body.scrollTop = scrolled;
+      const now = new Map(tops());
+      const kept = before.find(([row]) => now.has(row));
+      if (kept) {
+        body.scrollTop += now.get(kept[0]) - kept[1];
+      }
+    };
+  };
   const paint = () => {
     body.replaceChildren();
     const waiting = myEvents().waiting.filter(e => !e.cancelled).sort((a, b) => a.start.localeCompare(b.start));
@@ -54,9 +71,9 @@ function upcomingPanel(date) {
     let later = false;
     const until = addDays(from, 400);
     for (let d = from; d < until; d = addDays(d, 1)) {
-      const events = eventsOn(d);
+      const events = eventsOn(d).filter(e => !isHidden(e));
       const groups = days ? specials(d) : [];
-      if (!events.some(e => !isHidden(e)) && !groups.length) {
+      if (!events.length && !groups.length) {
         continue;
       }
       if (!later && d >= soon) {
@@ -64,11 +81,7 @@ function upcomingPanel(date) {
         body.append(el('div', 'upcoming-later', 'Later This Year'));
       }
       any = true;
-      const shown = events.filter(e => !isHidden(e));
-      const rows = shown.length ? shown.map(e => upcomingRow(d, e)) : events.length ? [] : [upcomingRow(d, null, groups[0])];
-      if (!rows.length) {
-        continue;
-      }
+      const rows = events.length ? events.map(e => upcomingRow(d, e)) : [upcomingRow(d, null, groups[0])];
       const day = el('div', 'up-day');
       const list = el('ol', 'wg-list');
       list.append(...rows);
@@ -81,7 +94,7 @@ function upcomingPanel(date) {
   };
   paint();
   panel.append(head, body);
-  return {node: panel, paint};
+  return {node: panel, paint, hold};
 }
 
 function schoolEnd(type) {
@@ -155,6 +168,7 @@ function dayCell(date) {
       more.textContent = `+${out.length} more`;
       more.peekMore = out.map(p => p.peekEvent);
     };
+    pips.fit = count;
     new ResizeObserver(count).observe(pips);
     pips.addEventListener('scroll', count, {passive: true});
     cell.append(more);
@@ -432,11 +446,19 @@ export function homePage(date) {
   page.append(day.node, filters.node, grid);
   setSearch('Search the year…', q => {
     state.query = q;
+    const restore = upcoming.hold();
     day.paint();
     renderRailDay();
     filters.paint();
     upcoming.paint();
+    const pips = () => [...month.node.querySelectorAll('.month-pips')];
+    const scrolled = pips().map(n => n.scrollTop);
     month.paint();
+    pips().forEach((n, i) => {
+      n.fit?.();
+      n.scrollTop = scrolled[i];
+    });
+    restore();
   });
   return page;
 }

@@ -1,5 +1,5 @@
 import {today, dayLabel, eventTint, timeLine, answerOf, answer} from './state.js';
-import {el, link, svg, button} from '/elements.js';
+import {el, link, svg, button, toast} from '/elements.js';
 import {roomDots, planCards, partyActionWords} from './events.js';
 import {answerIcon} from '/inviteparts.js';
 
@@ -7,6 +7,21 @@ let peek = null;
 let peekTimer = 0;
 let peekCell = null;
 let peekEvent = null;
+let redraw = null;
+
+export function setPeekRedraw(run) {
+  redraw = run;
+}
+
+let settling = 0;
+
+// Redrawing puts each list's scroll back, and the scroll events that fires a frame later must not close the card.
+function settle(frames) {
+  settling = frames;
+  if (frames) {
+    requestAnimationFrame(() => settle(frames - 1));
+  }
+}
 
 function peekNode() {
   if (!peek) {
@@ -74,9 +89,13 @@ function fillEventPeek(node, date, e) {
   const say = async next => {
     try {
       await answer(e, next);
+      const over = node.matches(':hover');
+      redraw();
+      settle(2);
       fillPeek(date, e);
+      node.hidden = !over;
     } catch (err) {
-      alert(err.message);
+      toast(err.message);
     }
   };
   if (e.source === 'celebrate') {
@@ -201,7 +220,7 @@ export function attachRowPeek(row, date, e) {
 }
 
 document.addEventListener('scroll', () => {
-  if (peek && !peek.hidden) {
+  if (!settling && peek && !peek.hidden) {
     hidePeek();
   }
 }, {capture: true, passive: true});

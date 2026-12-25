@@ -249,7 +249,7 @@ export function buildCalendar(a) {
     return {id: s.id, key: s === home ? myHeliosian : s.id, name: s.name, emoji: s.emoji || '', order: s.order, locked: s === home, url: `/open/feed/${s.token}.ics`, search: JSON.stringify(lists), condition: s.condition, ...wordsOf(lists)};
   });
   if (!home) {
-    cal.calendars.unshift({id: '', key: myHeliosian, name: 'My Heliosian', emoji: '', order: keyBetween(undefined, cal.calendars[0]?.order), locked: true, url: '', search: builtinSearch, condition: wordsCondition([[myHeliosian]]), ...builtin});
+    cal.calendars.unshift({id: '', key: myHeliosian, name: 'My Heliosian', emoji: '', order: keyBetween(undefined, cal.calendars[0]?.order), locked: true, url: '', search: builtinSearch, condition: `${wordsCondition([[myHeliosian]])} (not (hidden_by_viewer @e))`, ...builtin});
   }
   return cal;
 }
@@ -271,7 +271,7 @@ export function wordsCondition(lists) {
     return '';
   }
   const word = w => w === 'going' ? '(going @e)' : w === 'waitlisted' ? '(waitlisted @e)' : w === myHeliosian ? '(my_heliosian @e)' : `(searched_for @e ${JSON.stringify(w)})`;
-  return [...lists.map(l => `(or ${l.map(word).join(' ')})`), '(found @e)', '(not (hidden_by_viewer @e))'].join(' ');
+  return [...lists.map(l => `(or ${l.map(word).join(' ')})`), '(found @e)'].join(' ');
 }
 
 export function matchingQuery(condition) {

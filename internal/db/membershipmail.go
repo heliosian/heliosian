@@ -293,9 +293,9 @@ func (m *Model) chairRows(g store.Row) [][2]string {
 		label := level["name"] + " Leads"
 		switch {
 		case len(levels) == 1:
-			label = "Chairs"
+			label = "Co-chairs"
 		case i == len(levels)-1:
-			label = "Event Chairs"
+			label = "Event co-chairs"
 		}
 		rows = append(rows, [2]string{label, strings.Join(names, ", ")})
 	}
@@ -372,7 +372,7 @@ func (mm *MembershipMailer) thank(ctx context.Context, m *Model, g store.Row, ch
 		by = fmt.Sprintf(" %s signed you up.", m.nameOf(change.actor))
 	}
 	l.Heading = "Thank you for volunteering!"
-	l.Intro = fmt.Sprintf("%s - you're signed up for %s.%s The chairs are copied here, so just reply if you have a question.", hi, g["name"], by)
+	l.Intro = fmt.Sprintf("%s - you're signed up for %s.%s The co-chairs are copied here, so just reply if you have a question.", hi, g["name"], by)
 	l.Rows = [][2]string{{"Your role", "Volunteer"}}
 	if change.note != "" {
 		label := "Your note"
@@ -411,7 +411,7 @@ func (mm *MembershipMailer) removed(ctx context.Context, m *Model, g store.Row, 
 	l.Heading = "You're no longer signed up"
 	l.Intro = fmt.Sprintf("You removed your sign-up for %s, so it comes off your calendar.", g["name"])
 	if change.actor != "" && change.actor != change.person {
-		l.Intro = fmt.Sprintf("%s removed your sign-up for %s, so it comes off your calendar. If that's a surprise, the chairs can put you back - just reply.", m.nameOf(change.actor), g["name"])
+		l.Intro = fmt.Sprintf("%s removed your sign-up for %s, so it comes off your calendar. If that's a surprise, the co-chairs can put you back - just reply.", m.nameOf(change.actor), g["name"])
 	}
 	l.Button = "See the details"
 	chairs := without(m.managersAbove(g), change.person)

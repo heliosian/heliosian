@@ -183,7 +183,7 @@ export function imageTools() {
     if (dropzone) {
       placeholder.append(svg('image'), el('strong', '', 'Drag and drop an image here'), el('small', '', 'or click to choose a file'));
     } else {
-      placeholder.append(svg('image'), el('strong', '', 'No image'), el('small', '', 'JPG, PNG or GIF'));
+      placeholder.append(svg('image'), el('strong', '', 'No image'), el('small', '', 'JPEG, PNG, GIF or WebP'));
     }
     const choose = el('label', 'button button-secondary button-small', dropzone ? 'Choose image' : 'Choose');
     const file = el('input');
@@ -268,7 +268,7 @@ export function imageTools() {
       });
       const buttons = el('div', 'image-drop-buttons');
       buttons.append(choose, find);
-      row.append(preview, placeholder, buttons, el('small', 'image-drop-note', 'JPG, PNG or GIF (max 8 MB)'), crop, remove);
+      row.append(preview, placeholder, buttons, el('small', 'image-drop-note', 'JPEG, PNG, GIF or WebP, up to 30 MB'), crop, remove);
     } else {
       row.append(preview, placeholder, choose, find, crop, remove);
     }

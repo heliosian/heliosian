@@ -63,7 +63,7 @@ function hideButton(e, refresh) {
   hide.addEventListener('click', async () => {
     try {
       await host.answer(e, 'hidden');
-      toast('Hidden - it shows on the month in gray');
+      toast('Hidden - if it’s still on your calendar, it shows in gray');
       refresh();
     } catch (err) {
       toast(err.message);

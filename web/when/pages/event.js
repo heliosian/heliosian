@@ -273,7 +273,7 @@ function rsvpCard(e, slot, guest) {
       try {
         await answer(e, next);
         changing = false;
-        toast(next === 'yes' ? 'A calendar invite is on its way to your email' : next === 'no' ? 'Marked as not going' : next === 'maybe' ? 'Marked as maybe' : next === 'hidden' ? 'Hidden - it shows on the month in gray' : word === 'hidden' ? 'Shown again' : 'Answer cleared');
+        toast(next === 'yes' ? 'A calendar invite is on its way to your email' : next === 'no' ? 'Marked as not going' : next === 'maybe' ? 'Marked as maybe' : next === 'hidden' ? 'Hidden - if it’s still on your calendar, it shows in gray' : word === 'hidden' ? 'Shown again' : 'Answer cleared');
         paint();
         render();
       } catch (err) {
@@ -357,7 +357,7 @@ function rsvpCard(e, slot, guest) {
       add.append(svg('ticket'), el('span', '', partyActionWords(e)));
       buttons.append(add);
     } else {
-      words.append(el('div', 'rsvp-title', word === 'hidden' ? 'Hidden' : 'Are you going?'), el('div', 'rsvp-lead', word === 'hidden' ? 'On the month in gray.' : 'Yes sends you a calendar invite.'));
+      words.append(el('div', 'rsvp-title', word === 'hidden' ? 'Hidden' : 'Are you going?'), el('div', 'rsvp-lead', word === 'hidden' ? 'If it’s still on your calendar, it shows there in gray.' : 'Yes sends you a calendar invite.'));
       buttons.append(...answers());
     }
     if (!isParty(e)) {

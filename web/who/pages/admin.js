@@ -1,7 +1,7 @@
 import {model} from '../state.js';
 import {queries, rowsOf, all} from '/rail.js';
 import {write} from '/batch.js';
-import {el} from '/elements.js';
+import {el, toast} from '/elements.js';
 import {adminPage as buildAdminPage} from '/admin.js';
 import {api} from '/api.js';
 import {dataGrid} from '/datagrid.js';
@@ -452,7 +452,7 @@ function hiddenPanel() {
       try {
         await write([{set: p.id, cells: {hidden: false}}]);
       } catch (err) {
-        alert(err.message);
+        toast(err.message);
         unhide.disabled = false;
         return;
       }

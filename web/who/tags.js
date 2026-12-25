@@ -1,6 +1,6 @@
 import {state, tags, lists, listAt, byId, tagKey, viewerId, tagPeople, tagManagers, groupPath, loadMembers} from './state.js';
 import {loadLastTag, saveLastTag, loadTagUsage, recordTagUsage} from './storage.js';
-import {el, svg} from '/elements.js';
+import {el, svg, toast} from '/elements.js';
 import {photoOrInitials, personPhotoUrl} from './people.js';
 import {clampFilterPanel} from '/rules.js';
 import {groupApp, q, rowsOf} from '/rail.js';
@@ -111,7 +111,7 @@ export async function deleteTag(key) {
   try {
     await write(closing(tags[key]));
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
     return false;
   }
   delete tags[key];
@@ -123,7 +123,7 @@ export async function renameTag(key, to) {
   try {
     await write([{set: tags[key].id, cells: {name: to}}]);
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
     return false;
   }
   tags[key].name = to;
@@ -149,7 +149,7 @@ export async function copyTag(key, to) {
   try {
     made = await makeTag(to, [...members(key)]);
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
     return null;
   }
   changed();
@@ -188,7 +188,7 @@ async function setTag(id, key, on) {
       }
     }
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
   }
   changed();
 }
@@ -198,7 +198,7 @@ async function addToNewTag(id, name) {
   try {
     key = await makeTag(name, [id]);
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
     return null;
   }
   saveLastTag(key);
@@ -218,7 +218,7 @@ export async function shareTag(key, manager, on) {
       delete t.managerRows[manager];
     }
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
     return false;
   }
   return true;
@@ -229,7 +229,7 @@ export async function leaveTag(key) {
   try {
     await write([{delete: t.managerRows[viewerId()]}]);
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
     return false;
   }
   delete tags[key];

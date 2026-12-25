@@ -1,4 +1,4 @@
-import {eventsOn, today, weekStart, weekdayLong, specials, isSchoolDay, eventTint, timeLine, isMatch, isGray, event} from './state.js';
+import {eventsOn, today, weekStart, weekdayLong, specials, isSchoolDay, eventTint, timeLine, isMatch, isHidden, isGray, event} from './state.js';
 import {addDays, parseDate, lastOfMonth, monthOf, shiftMonth, monthLabel} from '/days.js';
 import {dayTypeClass} from '/daytype.js';
 import {el, link, svg, button} from '/elements.js';
@@ -40,7 +40,7 @@ function miniMonth(date, paging) {
     while (d <= last || parseDate(d).getDay() !== 0) {
       const cell = link('/day/' + d, 'mini-day' + (monthOf(d) === month ? '' : ' is-outside') + (d === date ? ' is-on' : '') + (d === today() ? ' is-today' : '') + (isSchoolDay(d) ? '' : ' is-off'));
       cell.append(el('span', 'mini-num', String(parseDate(d).getDate())));
-      const events = eventsOn(d);
+      const events = eventsOn(d).filter(e => !isHidden(e));
       const groups = specials(d);
       if (events.length) {
         const dot = el('span', 'mini-dot');
