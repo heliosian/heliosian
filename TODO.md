@@ -26,13 +26,6 @@ Last verified: bff8f634
   On a staff member's page at phone width, the two buttons beside Select Donation (Record Donation, and Use Last Year's Donation or Use Default Donation) are blank dots. Seen on the sample data on Hollis Grant's page at 390 pixels wide.
   `web/common/rows.css` hides the words of buttons in `.row-actions` on phones, leaving their icons, and these two have no icon (`askBand` in `web/birthday/pages/staff.js`). Either keep their words there, or give them icons.
   Source: [Audit of a728995: Consistency Audit](byre-app://task/tsk20ek2hsfqVS?server=https://byre-iso.tailcecab.ts.net)
-- Refuse to leave Staff Birthdays without a setting its mail needs
-  Refuse a write or a sheet load that leaves Staff Birthdays without its Year Start, Request Lead Days or Due By Lead Days setting. Deleting one of those `SETTING` rows, or renaming its key, is still accepted from a super admin or a direct sheet edit, and then no birthday mail goes out: the mailer panics on every pass, which is caught and logged. Opening Staff Birthdays fails too. Found by reading the code.
-  `checkBirthdaySettings` in `internal/db/birthdays.go` already refuses a value the server can't read, on a write and on a load, but only looks at the rows that are there. `birthdayRows` and `birthdayYearOf` panic when one is missing.
-  Source: [Security audit 41e14fe](byre-app://task/tskkkKXiKKiAta?server=https://byre-iso.tailcecab.ts.net)
-- Make each birthday email fail on its own
-  A panic while writing one birthday email stops the round before the emails already sent are recorded, so every later round (at least every five minutes) sends those again. With a failure forced on the fourth email, three rounds sent the first three people three copies each. Nothing known triggers it today, and only the server log would show it. Isolate each birthday email the way each invitation already is.
-  Source: [Security audit 0001458](byre-app://task/tske8InkAsNsHz?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios When
 - Stop Edit Event discarding classroom and category changes on school events
@@ -56,10 +49,6 @@ Last verified: bff8f634
 - Let sample parents add public events
   On the sample site, anyone but an admin who adds a public event in Helios When gets "you may not add to GROUP". Its Misc and Community categories have no `adding` value, where production's have `approval`. Set it in `sampledata/datagroups/GROUP.csv`, so sharing and approving can be tried there.
   Source: [Audit of 2628282: Consistency Audit](byre-app://task/tskZcNGOMmgwOq?server=https://byre-iso.tailcecab.ts.net)
-- Keep When and Staff Birthdays working if the Staff list is closed
-  Closing the Staff list in Helios Loop leaves both apps blank for a parent. Reproduced on the sample data, on main too. Their queries use `(slug "staff")`, which fails when the list can't be seen (`calendarQueries` in `web/common/calendar.js`, `loadModel` in `web/birthday/state.js`).
-  `roleGroup` in `web/common/groupaddress.js` finds the same list without failing. `internal/db/page_test.go` reads the calendar's queries as plain text, so it has to learn to read that.
-  Source: [Simplicity audit 00079d8](byre-app://task/tskexAnaGmAOXF?server=https://byre-iso.tailcecab.ts.net)
 - Send the cancellation to children whose parent said Yes for them
   When an invited parent answers Yes for a child, the child is emailed a calendar invite. If the host then cancels and notifies guests, the email goes only to people who were sent the invitation (`mailedBy` in `internal/db/invitations.go`), so the child isn't told and keeps the event on their calendar. In production, 13 students across three upcoming Gather parties are down as Yes this way: Greetings, Earthlings!, Halcon Winter Party and Jayvens' Winter Par-Tee. The first of the three, Halcon Winter Party, is on January 16.
   The same happens to anyone who opens an event's link and says Yes without being invited, reproduced on the sample data. By reading the code, it also covers Delete event, offered before any invitation goes out, which tells nobody, and a student invited with their parents copied, whose cancellation carries no calendar file.
@@ -159,6 +148,11 @@ Last verified: bff8f634
   Heliosian's home page and Celebrate count a ticket as yours if you bought it for a guest or added the person. Helios When counts only tickets held by you or your family. So after buying only a guest's ticket, the home page says "You have a ticket" and When says "Get tickets". The wider rule also tells a host who gave someone a ticket that they have one. Found by reading the code.
   Pick one rule, then build the home page's party list from the calendar it already loads (`partiesWidget` in `web/home/parties.js`, `buildCalendar` in `web/common/calendar.js`), which would drop five queries.
   Source: [Simplicity audit 391e5f9](byre-app://task/tskbhOcjPO7ZY3?server=https://byre-iso.tailcecab.ts.net)
+- Keep Celebrate working if the Students list is closed
+  Closing the Students list in Helios Loop stops Helios Celebrate loading for a parent, with "students: no group has the slug "students"". Reproduced on the sample data. Closing Staff or Adults no longer does this.
+  Celebrate's invitation and ticket questions (`web/common/invitation.js`, `web/common/tickets.js`) ask the permission rule `student` in `internal/db/policy.go`, which finds the list with `(slug "students")` and fails when the viewer can't see it. Gather and When ask the same rule, so check them too.
+  The rules' text is also part of the Query page's Claude prompt, so changing it means trying that prompt again. The TODO about following renamed school lists changes the same rules.
+  Source: [Audit of 816040b: Simplicity Audit](byre-app://task/tsk1u3PavntHXj?server=https://byre-iso.tailcecab.ts.net)
 
 # HCA-Team
 - Keep the whole week in view on HCA-Team's Calendar on a computer
@@ -243,10 +237,6 @@ Last verified: bff8f634
 - Stop the stock preview test failing at random
   `TestAPreviewThatBreaksItsReaderCanBeAskedForAgain` (`internal/db/stock_async_test.go`) fails about 2 times in 60 with "no such object", on main too. Its sample picture has no `url`, so the background save is refused ("STOCK: url is required"), and the picture is probably dropped before the second request. Give it a `url`, then run it a few hundred times.
   Source: [Simplicity audit 5c7e48d](byre-app://task/tskykt0Cf8lGhy?server=https://byre-iso.tailcecab.ts.net)
-- Stop a failed list email going out again after a restart
-  When sending a Helios Loop email fails for hundreds of people at once, such as while Mailgun is down, the list of failures can pass the 50,000 characters a cell takes. The save is then refused, so the email stays marked as not sent on, and the next restart sends it to everyone again, including those who already got it. At about 160 characters for each failure, roughly 310 failures are enough, and the largest lists have over 500 people. Found by reading the code, not reproduced.
-  Shorten the list of failures before saving it (`forward` in `internal/db/listmail.go`), keeping how many failed and the first few.
-  Source: [Security audit 9f18ec5](byre-app://task/tskEylZEzHSsOd?server=https://byre-iso.tailcecab.ts.net)
 - Limit how much text one write to Google Sheets carries
   Saves that arrive while a write is running are joined into one write with no ceiling. On the sample data, nine 15.5 MB saves sent together by one signed-in parent became a 15.5 MB write followed by one of 124 MB. A 16 MB write took about 30 seconds on a scratch spreadsheet, and Google ends a request after 180 seconds, so a write that size would probably fail every retry and end the server. That failure is an estimate; no joined write has been sent to Sheets.
   Split joined writes by size in the shared write path (`flush` in `internal/store/book.go`), and measure one of several joined 16 MB saves on a scratch spreadsheet before and after.

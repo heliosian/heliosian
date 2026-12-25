@@ -3,6 +3,7 @@ import {addDays, clock, eventPassed, parseDate, schoolInstant, utcStamp} from '/
 import {andList} from '/andlist.js';
 import {keyBetween} from '/order.js';
 import {waitingQuery} from '/waiting.js';
+import {roleGroup} from '/groupaddress.js';
 
 export const eventKinds = '(in kind "event" "party" "activity")';
 
@@ -148,11 +149,13 @@ function dayWins(next, held, roles) {
   return roles[next] === 'no-school' || roles[held] === 'regular';
 }
 
+const staffList = roleGroup('staff');
+
 export const calendarQueries = {
   viewer: '(from PERSON (where (= id @viewer)) (columns name_show name_short))',
   email: '(from PERSON_EMAIL (where (= person @viewer) primary) (columns address))',
   everyone: '(from GROUP (where (= id (slug "everyone"))) (columns slug))',
-  staff: '(from EFFECTIVE_MEMBER (where (= group (slug "staff")) (= person @viewer)) (columns group))',
+  staff: `(from EFFECTIVE_MEMBER (where (in group (select GROUP.id ${staffList})) (= person @viewer)) (columns group))`,
   whenAdmin: '(from APP (where (= key "when") (admin_of "when")) (columns key))',
   whenSuperAdmin: '(from APP (where (= key "when") (super_admin)) (columns key))',
   household: '(from PERSON (where (in id (household @viewer))) (columns name_short name_show classroom grade))',

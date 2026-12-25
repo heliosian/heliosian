@@ -2,7 +2,7 @@ import {googleCalendarLink, parseWhen, sameDay} from '/datecard.js';
 import {reached} from '/days.js';
 import {api, visitor, pictureRoot} from '/api.js';
 import {queries, rowsOf, by} from '/rail.js';
-import {groupFormerlyAt} from '/groupaddress.js';
+import {groupFormerlyAt, roleGroup} from '/groupaddress.js';
 import {availabilityOf, offSaleWords} from '/calendar.js';
 import {directory, emailOf, photoOf, isStudent, isParent, isStaff, gradeOf, relativesOf} from '/directory.js';
 import {chipsOf, withoutChips, plain} from '/markdown.js';
@@ -100,8 +100,8 @@ export async function loadModel() {
     viewer: '(from PERSON (where (= id @viewer)))',
     household: '(from PERSON (where (in id (household @viewer))) (columns name_show))',
     admin: '(from APP (where (= key "celebrate") (admin_of "celebrate")) (columns key))',
-    students: '(from GROUP (where (= id (slug "students"))) (columns slug))',
-    adults: '(from GROUP (where (= id (slug "adults"))) (columns slug))',
+    students: `(from GROUP (where ${roleGroup('students')}) (columns slug))`,
+    adults: `(from GROUP (where ${roleGroup('adults')}) (columns slug))`,
     runs: '(from GROUP @g (where (in kind "party" "celebration" "category") (runs_list @g)) (columns kind))',
     runsCelebrations: '(from GROUP @g (where (= kind "celebration") (runs_celebration @g)) (columns kind))',
     celebrations: '(from GROUP (where (= kind "celebration") (!= status "closed")) (order start desc))',

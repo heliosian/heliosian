@@ -177,3 +177,31 @@ func TestACharityChosenAsTheWeekIsCopiedIsKept(t *testing.T) {
 		}
 	}
 }
+
+func TestABirthdayEmailThatBreaksFailsAlone(t *testing.T) {
+	_, bm, sender, _ := birthdayMailer(t)
+	origin, broken := bm.config.Origin, true
+	links := 0
+	bm.config.Origin = func(app string) string {
+		if links++; broken && links > 2 {
+			panic("no link for this one")
+		}
+		return origin(app)
+	}
+	bm.queue(t.Context(), at(t, "2026-10-17 10:00"), "invite", (*Model).birthdayInviteDue)
+	for range 3 {
+		bm.sendQueued(t.Context())
+	}
+	if n := len(sender.Raws()); n != 1 {
+		t.Fatalf("%d copies went out over three passes with all but the first broken, want 1", n)
+	}
+	broken = false
+	bm.sendQueued(t.Context())
+	to := map[string]int{}
+	for _, raw := range sender.Raws() {
+		to[raw.Recipient]++
+	}
+	if len(to) != 4 || len(sender.Raws()) != 4 {
+		t.Errorf("the four invites went out as %v", to)
+	}
+}

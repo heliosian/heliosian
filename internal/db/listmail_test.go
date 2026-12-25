@@ -332,6 +332,77 @@ func TestARestartResumesAPostNotYetSentOn(t *testing.T) {
 	}
 }
 
+func TestARestartSendsOnlyTheCopiesThatHadNotGone(t *testing.T) {
+	h := newListMailHarness(t)
+	raw := []byte(loopPost("Rowan Ashdown <rowan.ashdown@example.org>", "partway@example.org", "Partway", ""))
+	kept, err := keepBytes(t.Context(), h.s.Model(), h.mailer.pics.bucket, mailType, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := apply(t, h.s, []Edit{kept.insert()})
+	post := apply(t, h.s, []Edit{{Insert: "MESSAGE", Row: map[string]any{"direction": "in", "kind": "post", "group": parentsList, "content": ids[0], "created": "2026-10-09 09:00", "state": postReceived}}})[0]
+	row, _ := h.s.Model().Table("MESSAGE").Get(post)
+	begun, err := h.mailer.fanOut(t.Context(), row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copies := h.s.Model().unsentCopies(begun)
+	left, _ := h.s.Model().Table("RECIPIENT").Get(copies[1])
+	list, _ := h.s.Model().Table("GROUP").Get(parentsList)
+	apply(t, h.s, append(h.s.Model().unsubscribeEdits(list, left["person"], "Unsubscribed in Loop"), Edit{Set: copies[0], Cells: mailed()}))
+	h.mailer.Start()
+	if post := h.settled(parentsList); post["state"] != postSent {
+		t.Fatalf("the resumed post reads %v", post)
+	}
+	if out := h.posts(parentsList, "out"); len(out) != 1 {
+		t.Errorf("the restart began the post again: %v", out)
+	}
+	if n := len(h.sender.Raws()); n != len(copies)-2 {
+		t.Errorf("the restart sent %d copies, want the %d that had not gone to people still subscribed", n, len(copies)-2)
+	}
+	if r, _ := h.s.Model().Table("RECIPIENT").Get(copies[1]); r["sent"] != "" || r["failed"] == "" {
+		t.Errorf("the copy to someone who unsubscribed meanwhile reads %v", r)
+	}
+}
+
+func TestABounceReportedBeforeTheSendIsRecordedKeepsItsReason(t *testing.T) {
+	h := newListMailHarness(t)
+	bounced := ""
+	h.sender.BeforeSend = func(raw mailtest.Raw) error {
+		if bounced == "" {
+			bounced = raw.Recipient
+			apply(t, h.s, []Edit{{Set: bounced, Cells: notMailed("no such mailbox")}})
+		}
+		return nil
+	}
+	h.inbound(loopNotice(loopPost("Rowan Ashdown <rowan.ashdown@example.org>", "bounced@example.org", "Bounced", ""), hummingbirdsTo))
+	h.settled(parentsList)
+	if r, _ := h.s.Model().Table("RECIPIENT").Get(bounced); r["sent"] == "" || r["failed"] == "" || r["detail"] != "no such mailbox" {
+		t.Errorf("the bounced copy reads %v", r)
+	}
+}
+
+func TestAListCopyThatCannotGoSaysWhy(t *testing.T) {
+	h := newListMailHarness(t)
+	refused, sends := "", 0
+	h.sender.BeforeSend = func(raw mailtest.Raw) error {
+		if sends++; sends == 1 {
+			refused = raw.Recipient
+			return fmt.Errorf("mailbox refused")
+		}
+		return nil
+	}
+	h.inbound(loopNotice(loopPost("Rowan Ashdown <rowan.ashdown@example.org>", "refused@example.org", "Refused", ""), hummingbirdsTo))
+	if post := h.settled(parentsList); post["state"] != postSent || post["detail"] != "" {
+		t.Fatalf("the post reads %v", post)
+	}
+	for _, r := range h.s.Model().Table("RECIPIENT").Referencing("message", h.posts(parentsList, "out")[0]["id"]) {
+		if failed := r["failed"] != "" && strings.Contains(r["detail"], "mailbox refused") && r["sent"] == ""; failed != (r["id"] == refused) {
+			t.Errorf("a copy reads %v", r)
+		}
+	}
+}
+
 func TestMailForNoListAndUnsignedCallsAreRefused(t *testing.T) {
 	h := newListMailHarness(t)
 	raw := loopPost("Rowan Ashdown <rowan.ashdown@example.org>", "none@example.org", "Hi", "")

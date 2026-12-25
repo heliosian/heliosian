@@ -62,8 +62,6 @@ var askingKinds = []string{"invitation", "resend", "reminder"}
 
 var queuedKinds = append(slices.Clone(askingKinds), "update", "post", "thanks")
 
-const inviteProgressBatch = 50
-
 func (iv *Invitations) run() {
 	ctx := context.Background()
 	for {
@@ -118,67 +116,31 @@ func (iv *Invitations) fillAnswerGroups(ctx context.Context) {
 }
 
 func (iv *Invitations) sendQueued(ctx context.Context) {
-	iv.s.Flush()
-	m := iv.s.Model()
-	edits := []Edit{}
-	persist := func() bool {
-		if len(edits) == 0 {
-			return true
-		}
-		if _, err := serverWrite(ctx, iv.s, invitationsJob, edits); err != nil {
-			slog.ErrorContext(ctx, "invitations: sends not recorded", "copies", len(edits), "error", err)
-			return false
-		}
-		iv.s.Flush()
-		edits = nil
-		return true
+	copies := iv.s.Model().queuedCopies(func(msg store.Row) bool {
+		return slices.Contains(queuedKinds, msg["kind"]) && (msg["kind"] != "post" || msg["parent"] == "")
+	})
+	sendQueued(ctx, iv.s, invitationsJob, copies, func(m *Model, msg, r store.Row) (map[string]any, error) { return iv.sendOrStop(ctx, m, msg, r) })
+}
+
+func (iv *Invitations) sendOrStop(ctx context.Context, m *Model, msg, r store.Row) (map[string]any, error) {
+	g, ok := m.Table("GROUP").Get(msg["group"])
+	if !ok || !slices.Contains(guestListKinds, g["kind"]) {
+		return nil, nil
 	}
-	for _, msg := range m.Table("MESSAGE").All() {
-		if msg["direction"] != "out" || !slices.Contains(queuedKinds, msg["kind"]) || (msg["kind"] == "post" && msg["parent"] != "") {
-			continue
-		}
-		for _, queued := range m.Table("RECIPIENT").Referencing("message", msg["id"]) {
-			current := iv.s.Model()
-			r, ok := current.Table("RECIPIENT").Get(queued["id"])
-			if !ok {
-				continue
-			}
-			if r["sent"] != "" || r["failed"] != "" {
-				continue
-			}
-			g, ok := current.Table("GROUP").Get(msg["group"])
-			if !ok || !slices.Contains(guestListKinds, g["kind"]) {
-				continue
-			}
-			now := time.Now()
-			_, shown := current.Shown("PERSON").Get(r["person"])
-			var cells map[string]any
-			switch {
-			case current.keptOff(g, r["person"]) && !(msg["kind"] == "update" && g["status"] == "cancelled" && current.copiesOf(g["id"])[r["person"]]["sent"] != ""):
-				cells = map[string]any{"failed": stamp(now), "detail": "the person was taken off the guest list before it went"}
-			case g["status"] == "closed" || (g["status"] == "cancelled" && slices.Contains(askingKinds, msg["kind"])):
-				cells = map[string]any{"failed": stamp(now), "detail": "the event was closed or cancelled before it went"}
-			case current.ended(g, now) && (g["status"] != "cancelled" || !shown) && msg["kind"] != "thanks":
-				cells = map[string]any{"failed": stamp(now), "detail": "the event had passed before it went"}
-			case (msg["kind"] == "reminder" || msg["kind"] == "resend") && msg["from_person"] == "" && current.answerOf(g, r["person"]) != "":
-				cells = map[string]any{"failed": stamp(now), "detail": "the person answered before it went"}
-			case !shown:
-				continue
-			default:
-				var err error
-				cells, err = parallel.Read(func() (map[string]any, error) { return iv.sendCopy(ctx, current, g, msg, r) })
-				if err != nil {
-					slog.ErrorContext(ctx, "invitations: send failed", "recipient", r["id"], "group", g["id"], "kind", msg["kind"], "error", err)
-					continue
-				}
-			}
-			edits = append(edits, Edit{Set: r["id"], Cells: cells})
-			if len(edits) == inviteProgressBatch && !persist() {
-				return
-			}
-		}
+	_, shown := m.Shown("PERSON").Get(r["person"])
+	switch {
+	case m.keptOff(g, r["person"]) && !(msg["kind"] == "update" && g["status"] == "cancelled" && m.copiesOf(g["id"])[r["person"]]["sent"] != ""):
+		return notMailed("the person was taken off the guest list before it went"), nil
+	case g["status"] == "closed" || (g["status"] == "cancelled" && slices.Contains(askingKinds, msg["kind"])):
+		return notMailed("the event was closed or cancelled before it went"), nil
+	case m.ended(g, time.Now()) && (g["status"] != "cancelled" || !shown) && msg["kind"] != "thanks":
+		return notMailed("the event had passed before it went"), nil
+	case (msg["kind"] == "reminder" || msg["kind"] == "resend") && msg["from_person"] == "" && m.answerOf(g, r["person"]) != "":
+		return notMailed("the person answered before it went"), nil
+	case !shown:
+		return nil, nil
 	}
-	persist()
+	return iv.sendCopy(ctx, m, g, msg, r)
 }
 
 func (iv *Invitations) organizer(token string) string {
@@ -328,7 +290,7 @@ func (iv *Invitations) sendCopy(ctx context.Context, m *Model, g, msg, r store.R
 	person := r["person"]
 	address := m.addressOf(person)
 	if address == "" {
-		return map[string]any{"sent": stamp(time.Now()), "detail": "no address to send to"}, nil
+		return noAddress(), nil
 	}
 	words, err := iv.words(ctx, m, msg)
 	if err != nil {
@@ -383,7 +345,7 @@ func (iv *Invitations) sendCopy(ctx context.Context, m *Model, g, msg, r store.R
 		return nil, err
 	}
 	slog.InfoContext(ctx, "invitations: mailed", "recipient", r["id"], "group", g["id"], "kind", msg["kind"])
-	return map[string]any{"sent": stamp(time.Now())}, nil
+	return mailed(), nil
 }
 
 func (m *Model) addresses(people []string) []string {

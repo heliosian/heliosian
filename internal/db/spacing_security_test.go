@@ -81,6 +81,13 @@ func TestABirthdaySettingTheServerCantReadIsRefused(t *testing.T) {
 			t.Errorf("a Birthdays admin can't set %s to %q: %v", id, value, err)
 		}
 	}
+	for _, id := range []string{yearStart, askLead, dueLead} {
+		for _, e := range []Edit{{Delete: id}, {Set: id, Cells: map[string]any{"key": "Something Else"}}} {
+			if _, err := serverWrite(t.Context(), s, "test", []Edit{e}); err == nil {
+				t.Errorf("Staff Birthdays was left without its setting %s", id)
+			}
+		}
+	}
 	if year := s.Model().birthdayYearOf(testNow); year != 2026 || len(s.Model().birthdayRows()) == 0 {
 		t.Errorf("birthdays are not worked out after the settings changed: year %d", year)
 	}

@@ -67,18 +67,18 @@ func (bm *BirthdayMailer) run() {
 		case <-bm.kick:
 		}
 		if bm.started.Load() {
-			parallel.Alone(func() { bm.pass(context.Background(), time.Now().In(School)) })
+			bm.pass(context.Background(), time.Now().In(School))
 		}
 	}
 }
 
 func (bm *BirthdayMailer) pass(ctx context.Context, now time.Time) {
-	bm.queue(ctx, now, "invite", (*Model).birthdayInviteDue)
+	parallel.Alone(func() { bm.queue(ctx, now, "invite", (*Model).birthdayInviteDue) })
 	if h := now.Hour(); h >= remindHours[0] && h < remindHours[1] {
-		bm.queue(ctx, now, "reminder", (*Model).birthdayReminderDue)
+		parallel.Alone(func() { bm.queue(ctx, now, "reminder", (*Model).birthdayReminderDue) })
 	}
-	bm.sendQueued(ctx)
-	bm.weekly(ctx, now)
+	parallel.Alone(func() { bm.sendQueued(ctx) })
+	parallel.Alone(func() { bm.weekly(ctx, now) })
 }
 
 type staffBirthday struct {
@@ -118,11 +118,7 @@ func (m *Model) birthdaysOf(year int) []staffBirthday {
 }
 
 func (m *Model) birthdayYearOf(now time.Time) int {
-	start, err := time.Parse("01-02", m.Setting(birthdayApp, "Year Start"))
-	if err != nil {
-		panic("db: the birthday Year Start setting is not a month and day: " + err.Error())
-	}
-	return birthdaySchoolYear(now, start)
+	return birthdaySchoolYear(now, m.birthdayTerms().yearStart)
 }
 
 func (m *Model) birthdayMessages(record, kind string) []store.Row {
@@ -230,50 +226,38 @@ func (m *Model) birthdayReminderDue(b staffBirthday, now time.Time) []Edit {
 }
 
 func (bm *BirthdayMailer) sendQueued(ctx context.Context) {
-	m := bm.s.Model()
-	edits := []Edit{}
-	for _, msg := range m.Table("MESSAGE").All() {
-		if msg["direction"] != "out" || (msg["kind"] != "calendar" && msg["kind"] != "reminder") || !strings.HasPrefix(msg["about"], BirthdayYearPrefix) {
-			continue
-		}
-		for _, r := range m.Shown("RECIPIENT").Referencing("message", msg["id"]) {
-			if r["sent"] != "" || r["failed"] != "" {
-				continue
-			}
-			out, ok := bm.compose(m, msg, r["person"])
-			if !ok {
-				edits = append(edits, Edit{Set: r["id"], Cells: map[string]any{"failed": stamp(time.Now()), "detail": "the birthday is done or no longer theirs"}})
-				continue
-			}
-			address := m.addressOf(r["person"])
-			if address == "" {
-				edits = append(edits, Edit{Set: r["id"], Cells: map[string]any{"sent": stamp(time.Now()), "detail": "no address to send to"}})
-				continue
-			}
-			out.To = []string{address}
-			sender := bm.config.Sender.From()
-			if out.Headers["Message-Id"] == "" {
-				out.Headers["Message-Id"] = mail.MessageID(r["id"], sender)
-			}
-			raw, err := mail.Compose(sender, out)
-			if err != nil {
-				slog.ErrorContext(ctx, "birthday mail: not sent", "recipient", r["id"], "error", err)
-				continue
-			}
-			if err := bm.config.Sender.SendCopy(ctx, sender, []string{address}, raw, r["id"]); err != nil {
-				slog.ErrorContext(ctx, "birthday mail: not sent", "recipient", r["id"], "error", err)
-				continue
-			}
-			slog.InfoContext(ctx, "birthday mail: sent", "recipient", r["id"], "kind", msg["kind"], "about", msg["about"])
-			edits = append(edits, Edit{Set: r["id"], Cells: map[string]any{"sent": stamp(time.Now())}})
-		}
+	copies := bm.s.Model().queuedCopies(func(msg store.Row) bool {
+		return (msg["kind"] == "calendar" || msg["kind"] == "reminder") && strings.HasPrefix(msg["about"], BirthdayYearPrefix)
+	})
+	sendQueued(ctx, bm.s, birthdayJob, copies, func(m *Model, msg, r store.Row) (map[string]any, error) { return bm.sendCopy(ctx, m, msg, r) })
+}
+
+func (bm *BirthdayMailer) sendCopy(ctx context.Context, m *Model, msg, r store.Row) (map[string]any, error) {
+	if _, shown := m.Shown("RECIPIENT").Get(r["id"]); !shown {
+		return nil, nil
 	}
-	if len(edits) == 0 {
-		return
+	out, ok := bm.compose(m, msg, r["person"])
+	if !ok {
+		return notMailed("the birthday is done or no longer theirs"), nil
 	}
-	if _, err := serverWrite(ctx, bm.s, birthdayJob, edits); err != nil {
-		slog.ErrorContext(ctx, "birthday mail: sends not recorded", "copies", len(edits), "error", err)
+	address := m.addressOf(r["person"])
+	if address == "" {
+		return noAddress(), nil
 	}
+	out.To = []string{address}
+	sender := bm.config.Sender.From()
+	if out.Headers["Message-Id"] == "" {
+		out.Headers["Message-Id"] = mail.MessageID(r["id"], sender)
+	}
+	raw, err := mail.Compose(sender, out)
+	if err != nil {
+		return nil, err
+	}
+	if err := bm.config.Sender.SendCopy(ctx, sender, []string{address}, raw, r["id"]); err != nil {
+		return nil, err
+	}
+	slog.InfoContext(ctx, "birthday mail: sent", "recipient", r["id"], "kind", msg["kind"], "about", msg["about"])
+	return mailed(), nil
 }
 
 func (m *Model) birthdayOfRecord(record string) (staffBirthday, bool) {

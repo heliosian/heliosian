@@ -261,9 +261,8 @@ func (l *ListMailer) received(ctx context.Context, raw []byte, lists []string) e
 	return nil
 }
 
-func (l *ListMailer) finish(ctx context.Context, id, state, detail string, edits ...Edit) {
-	edits = append(edits, Edit{Set: id, Cells: map[string]any{"state": state, "detail": detail}})
-	if _, err := serverWrite(ctx, l.s, mailerSystem, edits); err != nil {
+func (l *ListMailer) finish(ctx context.Context, id, state, detail string) {
+	if _, err := serverWrite(ctx, l.s, mailerSystem, []Edit{{Set: id, Cells: map[string]any{"state": state, "detail": detail}}}); err != nil {
 		slog.Error("list mail: post not recorded", "message", id, "state", state, "error", err)
 	}
 }
@@ -275,7 +274,7 @@ func (l *ListMailer) forward(ctx context.Context, id string) {
 		return
 	}
 	log := slog.With("message", id, "group", post["group"])
-	finish := func(state, detail string, edits ...Edit) { l.finish(ctx, id, state, detail, edits...) }
+	finish := func(state, detail string) { l.finish(ctx, id, state, detail) }
 	fail := func(step string, err error) {
 		log.Error("list mail: forward failed", "step", step, "error", err)
 		finish(postFailed, step+": "+err.Error())
@@ -325,63 +324,84 @@ func (l *ListMailer) forward(ctx context.Context, id string) {
 		fail("rewrite", err)
 		return
 	}
-	out := map[string]any{"kind": "post", "group": g["id"], "parent": id}
-	for _, column := range []string{"subject", "header_id", "from_person"} {
-		if post[column] != "" {
-			out[column] = post[column]
+	fanOut, err := l.fanOut(ctx, post)
+	if err != nil {
+		fail("record", err)
+		return
+	}
+	finished := sendQueued(ctx, l.s, mailerSystem, l.s.Model().unsentCopies(fanOut), func(m *Model, _, r store.Row) (map[string]any, error) {
+		g := m.openList(g["id"])
+		if g == nil || !m.effectivelyIn(g["id"], r["person"]) || m.unsubscribed(g, r["person"]) {
+			return notMailed("no longer getting the list's mail when it went"), nil
+		}
+		address := m.addressOf(r["person"])
+		if address == "" {
+			return notMailed("no address to send to"), nil
+		}
+		tok := unsubscribeToken(l.mail.Key, g["id"], address)
+		err := parallel.Caught(func() error {
+			msg, err := render(head, "<mailto:"+unsubscribeLocal+"@"+LoopDomain+"?subject="+tok+">, <"+l.mail.Base+"/open/unsubscribe/"+tok+">", body)
+			if err != nil {
+				return err
+			}
+			return l.mail.Sender.SendCopy(ctx, listAddress(g), []string{address}, msg, r["id"])
+		})
+		if err != nil {
+			log.Error("list mail: send failed", "to", address, "error", err)
+			return notMailed(err.Error()), nil
+		}
+		return mailed(), nil
+	})
+	if !finished {
+		return
+	}
+	copies := l.s.Model().Table("RECIPIENT").Referencing("message", fanOut)
+	sent := 0
+	for _, r := range copies {
+		if r["sent"] != "" {
+			sent++
 		}
 	}
-	addresses, failures := map[string]string{}, []string{}
-	members := 0
+	log.Info("list mail: forwarded", "copies", len(copies), "sent", sent)
+	if sent == 0 && len(copies) > 0 {
+		finish(postFailed, "")
+		return
+	}
+	finish(postSent, "")
+}
+
+func (l *ListMailer) fanOut(ctx context.Context, post store.Row) (string, error) {
+	row := map[string]any{"kind": "post", "group": post["group"], "parent": post["id"]}
+	for _, column := range []string{"subject", "header_id", "from_person"} {
+		if post[column] != "" {
+			row[column] = post[column]
+		}
+	}
+	begun := ""
 	done, err := serverBuild(ctx, l.s, mailerSystem, func(m *Model, w *pendingWrites) error {
-		g := m.openList(g["id"])
+		for _, msg := range m.Table("MESSAGE").Referencing("parent", post["id"]) {
+			if msg["direction"] == "out" && msg["kind"] == "post" {
+				begun = msg["id"]
+				return nil
+			}
+		}
+		g := m.openList(post["group"])
 		if g == nil {
 			return errors.New("the list is gone")
 		}
 		people := []string{}
 		for _, member := range m.effectiveRows(g["id"]) {
-			if m.unsubscribed(g, member["person"]) {
-				continue
+			if !m.unsubscribed(g, member["person"]) {
+				people = append(people, member["person"])
 			}
-			members++
-			address := m.addressOf(member["person"])
-			if address == "" {
-				failures = append(failures, member["person"]+": no address")
-				continue
-			}
-			addresses[member["person"]] = address
-			people = append(people, member["person"])
 		}
-		w.edits = queuedMail(out, people, time.Now())
+		w.edits = queuedMail(row, people, time.Now())
 		return nil
 	})
-	if err != nil {
-		fail("record", err)
-		return
+	if err != nil || begun != "" {
+		return begun, err
 	}
-	copies, sent := []Edit{}, 0
-	for _, copy := range l.s.Model().Table("RECIPIENT").Referencing("message", done.id("@mail")) {
-		row, address := copy["id"], addresses[copy["person"]]
-		tok := unsubscribeToken(l.mail.Key, g["id"], address)
-		msg, err := render(head, "<mailto:"+unsubscribeLocal+"@"+LoopDomain+"?subject="+tok+">, <"+l.mail.Base+"/open/unsubscribe/"+tok+">", body)
-		if err == nil {
-			err = l.mail.Sender.SendCopy(ctx, listAddress(g), []string{address}, msg, row)
-		}
-		if err != nil {
-			log.Error("list mail: send failed", "to", address, "error", err)
-			failures = append(failures, address+": "+err.Error())
-			copies = append(copies, Edit{Delete: row})
-			continue
-		}
-		sent++
-		copies = append(copies, Edit{Set: row, Cells: map[string]any{"sent": stamp(time.Now())}})
-	}
-	log.Info("list mail: forwarded", "members", members, "sent", sent, "failed", len(failures))
-	state := postSent
-	if sent == 0 && members > 0 {
-		state = postFailed
-	}
-	finish(state, strings.Join(failures, "; "), copies...)
+	return done.id("@mail"), nil
 }
 
 var posters = map[string]string{"members": "only the people on it and its managers", "managers": "only its managers", "none": "nobody"}

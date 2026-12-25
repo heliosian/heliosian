@@ -355,7 +355,7 @@ func waitingQuery(t *testing.T) string {
 func calendarQueries(t *testing.T) map[string]string {
 	t.Helper()
 	src := readSource(t, "../../web/common/calendar.js")
-	bind := map[string]string{"waitingQuery": waitingQuery(t)}
+	bind := map[string]string{"waitingQuery": waitingQuery(t), "staffList": `(= kind "group") (= slug "staff")`}
 	bindConsts(t, bind, src)
 	out := jsObject(t, bind, src, "export const calendarQueries = {", "")
 	if out["places"] == "" {

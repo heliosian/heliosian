@@ -302,54 +302,6 @@ func TestTheHostsPickTheInvitationMailsPicture(t *testing.T) {
 	}
 }
 
-func TestQueuedInvitationsPersistProgressInBatches(t *testing.T) {
-	iv, dir, recorder, group := queuedInvitations(t)
-	people := []string{}
-	for _, person := range iv.s.Model().Table("PERSON").All() {
-		if iv.s.Model().addressOf(person["id"]) != "" {
-			people = append(people, person["id"])
-		}
-		if len(people) == inviteProgressBatch+1 {
-			break
-		}
-	}
-	if len(people) != inviteProgressBatch+1 {
-		t.Fatal("not enough addressed people in the sample")
-	}
-	apply(t, iv.s, invitationEdits(group, staff, "invitation", people, time.Now()))
-	copies := iv.s.Model().copiesOf(group)
-	calls := 0
-	recorder.BeforeSend = func(raw mailtest.Raw) error {
-		calls++
-		if calls != 2 && calls != inviteProgressBatch+1 {
-			return nil
-		}
-		_, rows, err := dir.Table("datamail", "RECIPIENT")
-		if err != nil {
-			return err
-		}
-		persisted := 0
-		for _, row := range rows {
-			if copy, ok := copies[row["person"]]; ok && row["id"] == copy["id"] && row["sent"] != "" {
-				persisted++
-			}
-		}
-		want := 0
-		if calls > inviteProgressBatch {
-			want = inviteProgressBatch
-		}
-		if persisted != want {
-			t.Errorf("before send %d, persisted %d copies; want %d", calls, persisted, want)
-		}
-		return nil
-	}
-	iv.sendQueued(context.Background())
-	iv.sendQueued(context.Background())
-	if len(recorder.Raws()) != inviteProgressBatch+1 {
-		t.Fatalf("sent %d copies", len(recorder.Raws()))
-	}
-}
-
 func TestQueuedInvitationsStopWhenTheEventCloses(t *testing.T) {
 	for _, status := range []string{"closed", "cancelled"} {
 		t.Run(status, func(t *testing.T) {

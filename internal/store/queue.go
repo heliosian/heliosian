@@ -29,6 +29,19 @@ func (s *Store[M]) Release() {
 	s.cond.Signal()
 }
 
+func (s *Store[M]) UnlessDraining(do func()) bool {
+	s.work.Lock()
+	if s.draining {
+		s.work.Unlock()
+		return false
+	}
+	s.holds++
+	s.work.Unlock()
+	defer s.Release()
+	do()
+	return true
+}
+
 func (s *Store[M]) Flush() {
 	s.work.Lock()
 	refresh := s.refreshDone

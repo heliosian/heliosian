@@ -12,20 +12,53 @@ import (
 
 const birthdayApp = "birthday"
 
-func (m *Model) birthdayRows() []store.Row {
-	start, err := time.Parse("01-02", m.Setting(birthdayApp, "Year Start"))
-	if err != nil {
-		panic("db: the birthday Year Start setting is not a month and day: " + err.Error())
+type birthdayTerms struct {
+	yearStart        time.Time
+	askLead, dueLead int
+}
+
+func readBirthdayTerms(settings []store.Row) (birthdayTerms, error) {
+	values := map[string]string{}
+	for _, row := range settings {
+		if row["app"] == birthdayApp {
+			values[row["key"]] = row["value"]
+		}
 	}
-	askLead := leadDays(m.Setting(birthdayApp, "Request Lead Days"))
-	dueLead := leadDays(m.Setting(birthdayApp, "Due By Lead Days"))
+	var terms birthdayTerms
+	var err error
+	if terms.yearStart, err = time.Parse("01-02", values["Year Start"]); err != nil {
+		return birthdayTerms{}, fmt.Errorf("Staff Birthdays' Year Start is a month and day like 08-14, not %q", values["Year Start"])
+	}
+	for key, days := range map[string]*int{"Request Lead Days": &terms.askLead, "Due By Lead Days": &terms.dueLead} {
+		if *days, err = strconv.Atoi(values[key]); err != nil {
+			return birthdayTerms{}, fmt.Errorf("Staff Birthdays' %s is a whole number, not %q", key, values[key])
+		}
+	}
+	return terms, nil
+}
+
+func checkBirthdayTerms(_, config Sheet) error {
+	_, err := readBirthdayTerms(config["SETTING"].rows)
+	return err
+}
+
+func (m *Model) birthdayTerms() birthdayTerms {
+	terms, err := readBirthdayTerms(m.Table("SETTING").All())
+	if err != nil {
+		panic("db: " + err.Error())
+	}
+	return terms
+}
+
+func (m *Model) birthdayRows() []store.Row {
+	terms := m.birthdayTerms()
 	issues := map[int][]store.Row{}
 	for _, g := range m.Shown("GROUP").Referencing("parent", m.Setting(birthdayApp, "Newsletter")) {
 		day, ok := dayOf(g["start"])
 		if !ok {
 			continue
 		}
-		year := birthdaySchoolYear(day, start)
+		year := birthdaySchoolYear(day, terms.yearStart)
 		issues[year] = append(issues[year], store.Row{"id": g["id"], "start": day.Format(time.DateOnly)})
 	}
 	for _, list := range issues {
@@ -42,7 +75,7 @@ func (m *Model) birthdayRows() []store.Row {
 			continue
 		}
 		for year, list := range issues {
-			on := occurrence(year, start, born)
+			on := occurrence(year, terms.yearStart, born)
 			issue := list[0]
 			for _, i := range list {
 				if i["start"] < on.Format(time.DateOnly) {
@@ -53,39 +86,12 @@ func (m *Model) birthdayRows() []store.Row {
 			y := strconv.Itoa(year)
 			out = append(out, store.Row{
 				"id": Derive(BirthdayPrefix, p["id"], y), "person": p["id"], "year": y, "day": on.Format(time.DateOnly),
-				"newsletter": issue["id"], "ask_by": sent.AddDate(0, 0, -askLead).Format(time.DateOnly),
-				"due_by": sent.AddDate(0, 0, -dueLead).Format(time.DateOnly), "record": records[p["id"]+"|"+y],
+				"newsletter": issue["id"], "ask_by": sent.AddDate(0, 0, -terms.askLead).Format(time.DateOnly),
+				"due_by": sent.AddDate(0, 0, -terms.dueLead).Format(time.DateOnly), "record": records[p["id"]+"|"+y],
 			})
 		}
 	}
 	return out
-}
-
-func checkBirthdaySettings(_, config Sheet) error {
-	for _, row := range config["SETTING"].rows {
-		if row["app"] != birthdayApp {
-			continue
-		}
-		switch row["key"] {
-		case "Year Start":
-			if _, err := time.Parse("01-02", row["value"]); err != nil {
-				return fmt.Errorf("Staff Birthdays' Year Start is a month and day like 08-14, not %q", row["value"])
-			}
-		case "Request Lead Days", "Due By Lead Days":
-			if _, err := strconv.Atoi(row["value"]); err != nil {
-				return fmt.Errorf("Staff Birthdays' %s is a whole number, not %q", row["key"], row["value"])
-			}
-		}
-	}
-	return nil
-}
-
-func leadDays(cell string) int {
-	n, err := strconv.Atoi(cell)
-	if err != nil {
-		panic("db: a birthday lead days setting is not a number: " + cell)
-	}
-	return n
 }
 
 func dayOf(cell string) (time.Time, bool) {
