@@ -223,6 +223,18 @@ func TestPostsTheListDoesNotTakeAreDropped(t *testing.T) {
 	}
 }
 
+func TestAPostToAListNobodyMayPostToSaysSo(t *testing.T) {
+	h := newListMailHarness(t)
+	apply(t, h.s, []Edit{{Set: parentsList, Cells: map[string]any{"posting": "none"}}})
+	h.inbound(loopNotice(loopPost("Rowan Ashdown <rowan.ashdown@example.org>", "n@example.org", "Picnic", ""), hummingbirdsTo))
+	if post := h.settled(parentsList); post["detail"] != "nobody may post" {
+		t.Errorf("the post reads %v", post)
+	}
+	if bounces := h.sender.Raws(); len(bounces) != 1 || !strings.Contains(string(bounces[0].Message), "email list: nobody can post to it.") {
+		t.Errorf("the notices are %v", bounces)
+	}
+}
+
 func TestRepliesFollowTheListsReplying(t *testing.T) {
 	h := newListMailHarness(t)
 	if _, err := Write(context.Background(), h.s, access.System(setupEnv.System), setupEnv, Batch{Batch: []Edit{{Set: parentsList, Cells: map[string]any{"posting": "managers", "replying": "members"}}}}); err != nil {

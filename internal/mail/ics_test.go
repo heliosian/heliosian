@@ -44,4 +44,13 @@ func TestCalendarWritesOneEvent(t *testing.T) {
 	if !allDay || until.Sub(day) != 48*time.Hour {
 		t.Errorf("date span %v %v %v", day, until, allDay)
 	}
+	for _, c := range []struct{ start, end, until string }{
+		{"2027-03-30 08:00", "2027-04-02", "2027-04-03 00:00"},
+		{"2027-03-30 08:00", "2027-03-30", "2027-03-30 10:00"},
+		{"2027-03-30", "2027-04-02 15:15", "2027-04-03 00:00"},
+	} {
+		if _, until, _, _ := Span(c.start, c.end, loc); until.Format("2006-01-02 15:04") != c.until {
+			t.Errorf("%s to %s runs until %v, want %s", c.start, c.end, until, c.until)
+		}
+	}
 }

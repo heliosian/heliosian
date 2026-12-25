@@ -100,6 +100,7 @@ type extView struct {
 	Title       string        `json:"title"`
 	Day         string        `json:"day"`
 	Start       string        `json:"start,omitempty"`
+	End         string        `json:"end,omitempty"`
 	Hours       string        `json:"hours,omitempty"`
 	Location    string        `json:"location,omitempty"`
 	Place       string        `json:"place,omitempty"`
@@ -302,7 +303,7 @@ func (m *Model) eventView(g store.Row, now time.Time, picture func(part string) 
 		Title: g["name"], Day: day, Hours: hours, Location: g["location"], Place: g["place"], Description: withoutMarkers(g["description"]), Hosts: []string{},
 		Brought: []extPerson{}, Family: []extPerson{}, Pages: []extPage{}, Notes: []extNote{}, Questions: []extQuestion{}, Replies: []extReply{},
 		Past: passed(g, now), Cancelled: g["status"] == "cancelled", Theme: g["theme"], Envelope: g["envelope"], Maybe: g["maybe"] == "Yes",
-		Seal: g["seal"], Liner: g["liner"], Design: g["design"], HostedBy: g["hosted_by"], Subtitle: g["subtitle"], Start: g["start"],
+		Seal: g["seal"], Liner: g["liner"], Design: g["design"], HostedBy: g["hosted_by"], Subtitle: g["subtitle"], Start: g["start"], End: g["end"],
 	}
 	if g["hosted_by"] == "" {
 		view.Hosts = m.namesOf(m.hostsOf(g))

@@ -96,7 +96,7 @@ func centsOf(cell string) int {
 
 func (mm *MembershipMailer) partyLetter(m *Model, g store.Row) mail.Letter {
 	base := mm.config.Origin("celebrate")
-	l := mail.Letter{Brand: celebrateBrand, Base: base, Title: g["name"], Subtitle: g["subtitle"], When: whenWords(g), Where: g["location"], Path: g["href"],
+	l := mail.Letter{Brand: celebrateBrand, Base: base, Title: g["name"], Subtitle: g["subtitle"], When: whenText(g), Where: g["location"], Path: g["href"],
 		Picture: base + "/open/share/" + g["id"] + ".png"}
 	if g["address"] != "" {
 		if l.Where != "" {

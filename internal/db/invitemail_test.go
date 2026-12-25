@@ -16,14 +16,32 @@ import (
 )
 
 func TestInvitationHoursShowOnlyScheduledTimes(t *testing.T) {
-	for _, tc := range []struct{ end, want string }{
-		{"", "6:00 PM"},
-		{"2027-01-30 18:00", "6:00 PM"},
-		{"2027-01-30 20:00", "6:00 PM – 8:00 PM"},
+	for _, tc := range []struct{ end, day, want string }{
+		{"", "Saturday, January 30, 2027", "6:00 PM"},
+		{"2027-01-30 18:00", "Saturday, January 30, 2027", "6:00 PM"},
+		{"2027-01-30 20:00", "Saturday, January 30, 2027", "6:00 PM – 8:00 PM"},
+		{"2027-02-06 09:00", "Saturday, January 30 – Saturday, February 6, 2027", "Sat 6:00 PM – Sat 9:00 AM"},
 	} {
 		day, hours := dayAndHours(store.Row{"start": "2027-01-30 18:00", "end": tc.end})
-		if day != "Saturday, January 30, 2027" || hours != tc.want {
-			t.Errorf("end %q: got %q at %q, want Saturday, January 30, 2027 at %q", tc.end, day, hours, tc.want)
+		if day != tc.day || hours != tc.want {
+			t.Errorf("end %q: got %q at %q, want %q at %q", tc.end, day, hours, tc.day, tc.want)
+		}
+	}
+}
+
+func TestThemedInvitationsShowTheLastDay(t *testing.T) {
+	card, err := cardDesign(sample(t).Model(), look{theme: plainTheme})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ start, end, day, hours string }{
+		{"2027-01-30 18:00", "2027-02-06 09:00", "Saturday, January 30, 2027 – Saturday, February 6, 2027", "Sat 6:00 PM – Sat 9:00 AM"},
+		{"2027-01-30", "2027-02-01", "Saturday, January 30, 2027 – Monday, February 1, 2027", ""},
+		{"2027-01-30 23:00", "", "Saturday, January 30, 2027", "11:00 PM"},
+		{"2027-03-30 08:00", "2027-04-02", "Tuesday, March 30, 2027 – Friday, April 2, 2027", "Tue 8:00 AM"},
+	} {
+		if day, hours := themedDayAndHours(card, store.Row{"start": tc.start, "end": tc.end}); day != tc.day || hours != tc.hours {
+			t.Errorf("%s to %q: got %q at %q, want %q at %q", tc.start, tc.end, day, hours, tc.day, tc.hours)
 		}
 	}
 }

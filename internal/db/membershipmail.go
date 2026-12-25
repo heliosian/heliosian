@@ -311,24 +311,19 @@ func (m *Model) dated(g store.Row) (store.Row, bool) {
 	return nil, false
 }
 
-func whenWords(row store.Row) string {
-	from, until, allDay, ok := mail.Span(row["start"], row["end"], School)
-	if !ok {
-		return row["timing"]
+func (m *Model) activityWhen(g store.Row) string {
+	for _, row := range m.activities(g) {
+		if when := whenText(row); when != "" {
+			return when
+		}
 	}
-	if allDay {
-		return from.Format("Monday, January 2")
-	}
-	return from.Format("Monday, January 2 · 3:04") + "–" + until.Format("3:04 PM")
+	return ""
 }
 
 func (mm *MembershipMailer) letter(m *Model, g store.Row) mail.Letter {
-	l := mail.Letter{Brand: teamBrand, Base: mm.config.Origin("team"), Title: g["name"], Where: g["location"], Path: g["href"], When: g["timing"]}
-	if d, ok := m.dated(g); ok {
-		l.When = whenWords(d)
-		if l.Where == "" {
-			l.Where = d["location"]
-		}
+	l := mail.Letter{Brand: teamBrand, Base: mm.config.Origin("team"), Title: g["name"], Where: g["location"], Path: g["href"], When: m.activityWhen(g)}
+	if d, ok := m.dated(g); ok && l.Where == "" {
+		l.Where = d["location"]
 	}
 	levels := m.activities(g)
 	if len(levels) > 1 {
@@ -397,6 +392,8 @@ func (mm *MembershipMailer) thank(ctx context.Context, m *Model, g store.Row, ch
 		return
 	}
 	il := mm.letter(m, g)
+	d, _ := m.dated(g)
+	il.When = whenText(store.Row{"start": d["start"], "end": d["end"]})
 	il.Heading = "Add it to your calendar"
 	il.Intro = fmt.Sprintf("Here's the calendar invite for %s - accept it and it's on your calendar. The details of your sign-up are in the note that came with it.", g["name"])
 	il.Button = "See the details"

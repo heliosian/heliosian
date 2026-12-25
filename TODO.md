@@ -130,6 +130,10 @@ Last verified: bff8f634
   Each column grows to fit its longest activity name, so a month with many long names runs past the right edge and the last days can't be seen. With production's dated activities loaded into the sample site, November 2025 did this at 1440 pixels wide, and eight months did at 901. The live page may show fewer activities than that.
   Letting names wrap onto a second line would keep them readable in full with even columns (`.calendar` in `web/team/style.css` and `web/common/monthgrid.css`).
   Source: [Audit of ed99b73: Simplicity Audit](byre-app://task/tskoeyHBYjY6fx?server=https://byre-iso.tailcecab.ts.net)
+- Show the activity's dates beside a role's own timing words in HCA-Team emails
+  When a role has its own timing words but no date, and the activity above it has dates, the sign-up email shows only the words, such as "Friday Night", so a volunteer who reads only that email can't tell which Friday. The only role like this so far was in last year's Family Camping.
+  Show the activity's dates beside the role's words.
+  Source: [Consistency audit 00079d8](byre-app://task/tsk8pAe5SflagG?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Who?
 - Delete the unused Family Photo Stale Years setting

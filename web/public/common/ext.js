@@ -199,14 +199,14 @@ function lookOf() {
 
 function card() {
   return inviteCard({
-    look: lookOf(), name: view.title, subtitle: view.subtitle || '', cancelled: view.cancelled, start: view.start || '', hours: view.hours || '',
+    look: lookOf(), name: view.title, subtitle: view.subtitle || '', cancelled: view.cancelled, start: view.start || '', end: view.end || '', hours: view.hours || '',
     location: view.location || '', place: view.place || '', description: view.description || '', hosts: view.hosts, hostedBy: view.hostedBy || '',
   });
 }
 
 function sideHead(show) {
   const head = inviteHead({
-    href: location.pathname, name: view.title, look: lookOf(), start: view.start || '', hours: view.hours || '', calendar: view.calendar || '',
+    href: location.pathname, name: view.title, look: lookOf(), start: view.start || '', end: view.end || '', hours: view.hours || '', calendar: view.calendar || '',
     place: view.place || '', location: view.location || '', hostedBy: view.hostedBy || '', hosts: view.hosts,
   });
   head.querySelector('.nav-invite-top').addEventListener('click', ev => {

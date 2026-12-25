@@ -181,8 +181,8 @@ func Span(start, end string, loc *time.Location) (from, until time.Time, allDay,
 	if t, err := time.ParseInLocation(cells.MomentFormat, end, loc); err == nil && !allDay && t.After(from) {
 		return from, t, false, true
 	}
-	if t, err := time.ParseInLocation(time.DateOnly, end, loc); err == nil && allDay && !t.Before(from) {
-		return from, t.AddDate(0, 0, 1), true, true
+	if t, err := time.ParseInLocation(time.DateOnly, end[:min(len(end), len(time.DateOnly))], loc); err == nil && (allDay && !t.Before(from) || t.After(from)) {
+		return from, t.AddDate(0, 0, 1), allDay, true
 	}
 	if allDay {
 		return from, from.AddDate(0, 0, 1), true, true

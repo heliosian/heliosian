@@ -105,7 +105,7 @@ func (m *Model) savedSearchICS(ctx context.Context, token, origin string, now ti
 				return nil, true, err
 			}
 		}
-		if allDay {
+		if allDay || len(g["end"]) == len(time.DateOnly) && end.After(start) {
 			end = end.AddDate(0, 0, 1)
 		}
 		link := origin + g["path"]

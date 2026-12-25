@@ -2,7 +2,7 @@ import {queries, rowsOf} from '/rail.js';
 import {write} from '/batch.js';
 import {pictureRoot} from '/api.js';
 import {sheetStamp, eventPassed} from '/stamp.js';
-import {parseWhen, timeRange, googleCalendarLink} from '/datecard.js';
+import {parseWhen, sameDay, timeRange, googleCalendarLink} from '/datecard.js';
 import {el, svg, button, avatar} from '/elements.js';
 import {popup} from '/modal.js';
 import {notesInline} from '/hostnotes.js';
@@ -49,7 +49,7 @@ export function deckOf(inv, pages) {
 
 export function cardWords(inv, details) {
   return {
-    look: inv.look, name: inv.name, subtitle: inv.subtitle, cancelled: inv.status === 'cancelled', start: inv.start, hours: hourWords(inv),
+    look: inv.look, name: inv.name, subtitle: inv.subtitle, cancelled: inv.status === 'cancelled', start: inv.start, end: inv.end, hours: hourWords(inv),
     location: inv.location, place: inv.place, description: inv.description, hosts: details.hosts, hostedBy: inv.hostedBy,
   };
 }
@@ -171,13 +171,16 @@ export async function noteOpened(inv, details) {
 const longDay = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
 const shortDay = new Intl.DateTimeFormat('en-US', {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
 const clock = new Intl.DateTimeFormat('en-US', {hour: 'numeric', minute: '2-digit'});
+const weekday = new Intl.DateTimeFormat('en-US', {weekday: 'short'});
 
 export function dayWords(inv, short) {
   const from = parseWhen(inv.start);
   if (!from) {
     return 'Date to come';
   }
-  return (short ? shortDay : longDay).format(from.date);
+  const to = parseWhen(inv.end);
+  const format = short ? shortDay : longDay;
+  return to && to.date > from.date && !sameDay(from.date, to.date) ? `${format.format(from.date)} – ${format.format(to.date)}` : format.format(from.date);
 }
 
 export function hourWords(inv) {
@@ -186,6 +189,10 @@ export function hourWords(inv) {
     return '';
   }
   const to = parseWhen(inv.end);
+  if (to && to.date > from.date && !sameDay(from.date, to.date)) {
+    const at = d => `${weekday.format(d)} ${clock.format(d)}`;
+    return to.hasTime ? `${at(from.date)} – ${at(to.date)}` : at(from.date);
+  }
   if (!to || !to.hasTime || to.date <= from.date) {
     return clock.format(from.date);
   }
@@ -198,7 +205,7 @@ function calendarLinkOf(inv, url) {
 
 export function invitationHead(inv, href) {
   return inviteHead({
-    href, name: inv.name, look: inv.look, start: inv.start, hours: hourWords(inv), calendar: calendarLinkOf(inv, location.origin + href),
+    href, name: inv.name, look: inv.look, start: inv.start, end: inv.end, hours: hourWords(inv), calendar: calendarLinkOf(inv, location.origin + href),
     place: inv.place, location: inv.location, hostedBy: inv.hostedBy, hosts: inv.hostNames,
   });
 }

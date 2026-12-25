@@ -259,20 +259,33 @@ func dayAndHours(g store.Row) (string, string) {
 		}
 		return from.Format("Monday, January 2, 2006"), ""
 	}
-	hours := from.Format("3:04 PM")
-	if end, err := cells.WhenIn(g["end"], School); len(g["end"]) > len(time.DateOnly) && err == nil && end.After(from) {
-		hours += " – " + end.Format("3:04 PM")
+	day, hours, clock := from.Format("Monday, January 2, 2006"), from.Format("3:04 PM"), "3:04 PM"
+	if last, ok := lastDay(g); ok {
+		clock = "Mon 3:04 PM"
+		day, hours = from.Format("Monday, January 2")+" – "+last.Format("Monday, January 2, 2006"), from.Format(clock)
 	}
-	return from.Format("Monday, January 2, 2006"), hours
+	if end, err := cells.WhenIn(g["end"], School); len(g["end"]) > len(time.DateOnly) && err == nil && end.After(from) {
+		hours += " – " + end.Format(clock)
+	}
+	return day, hours
+}
+
+func lastDay(g store.Row) (time.Time, bool) {
+	last, err := time.Parse(time.DateOnly, cells.Day(g["end"]))
+	return last, err == nil && cells.Day(g["end"]) > cells.Day(g["start"])
 }
 
 func themedDayAndHours(card map[string]any, g store.Row) (string, string) {
 	day, hours := dayAndHours(g)
-	from, until, allDay, ok := mail.Span(g["start"], g["end"], School)
-	if !ok || allDay && until.AddDate(0, 0, -1).After(from) {
+	from, _, _, ok := mail.Span(g["start"], g["end"], School)
+	if !ok {
 		return day, hours
 	}
-	return themedDay(card, from), hours
+	day = themedDay(card, from)
+	if last, ok := lastDay(g); ok {
+		day += " – " + themedDay(card, last)
+	}
+	return day, hours
 }
 
 func (iv *Invitations) calendarEvent(m *Model, g store.Row, person, token, link string) (mail.Event, bool) {

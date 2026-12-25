@@ -52,8 +52,9 @@ export function googleCalendarLink({title, start, end, allDay = false, location 
   const stamp = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
     + (timed ? `T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00` : '');
   let until = to && to.date > from.date ? to.date : new Date(from.date.getTime() + 2 * 60 * 60 * 1000);
-  if (!timed) {
-    until = new Date((to ? to.date : from.date).getTime() + 24 * 60 * 60 * 1000);
+  if (!timed || (to && !to.hasTime && to.date > from.date)) {
+    until = new Date((to || from).date);
+    until.setDate(until.getDate() + 1);
   }
   const params = new URLSearchParams({action: 'TEMPLATE', text: title, dates: `${stamp(from.date)}/${stamp(until)}`, details, location});
   return 'https://calendar.google.com/calendar/render?' + params.toString();

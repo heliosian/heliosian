@@ -324,7 +324,7 @@ func (l *ListMailer) forward(ctx context.Context, id string) {
 		if err := l.bounce(ctx, g, lines, audience, verb); err != nil {
 			log.Error("list mail: bounce failed", "error", err)
 		}
-		finish(postDropped, "only "+posters[audience]+" may "+verb)
+		finish(postDropped, posters[audience]+" may "+verb)
 		return
 	}
 	head, err := rewrite(lines, g)
@@ -391,12 +391,12 @@ func (l *ListMailer) forward(ctx context.Context, id string) {
 	finish(state, strings.Join(failures, "; "), copies...)
 }
 
-var posters = map[string]string{"members": "the people on it and its managers", "managers": "its managers", "none": "nobody"}
+var posters = map[string]string{"members": "only the people on it and its managers", "managers": "only its managers", "none": "nobody"}
 
 func (l *ListMailer) bounce(ctx context.Context, g store.Row, lines []mail.HeaderLine, audience, verb string) error {
 	to := mail.AddressOf(mail.Header(lines, "from"))
 	subject := decodeHeader(mail.Header(lines, "subject"))
-	text := fmt.Sprintf("Your message to %s, “%s”, was not sent to the email list: only %s can %s to it.", listAddress(g), subject, posters[audience], verb)
+	text := fmt.Sprintf("Your message to %s, “%s”, was not sent to the email list: %s can %s to it.", listAddress(g), subject, posters[audience], verb)
 	headers := map[string]string{"Auto-Submitted": "auto-replied", loopHeader: g["slug"]}
 	if id := mail.Header(lines, "message-id"); id != "" {
 		headers["In-Reply-To"] = id

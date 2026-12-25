@@ -3,7 +3,10 @@ import {andList} from '/andlist.js';
 import {render as markdown} from '/markdown.js';
 import {themed, wrapped, wordless, sealMark, kickerWords, lookTheme, lookWords} from '/themes.js';
 
-export function dayIn(look, start) {
+export function dayIn(look, start, end) {
+  if (start && (end || '').slice(0, 10) > start.slice(0, 10)) {
+    return `${dayIn(look, start)} – ${dayIn(look, end)}`;
+  }
   const [year, month, day] = (start || '').slice(0, 10).split('-').map(Number);
   if (!year || !month || !day) {
     return 'Date to come';
@@ -42,7 +45,7 @@ function placeLine(words) {
 
 function detailParts(words) {
   return {
-    when: [el('p', 'card-day', dayIn(words.look, words.start)), ...(words.hours ? [el('p', 'card-hours', words.hours)] : [])],
+    when: [el('p', 'card-day', dayIn(words.look, words.start, words.end)), ...(words.hours ? [el('p', 'card-hours', words.hours)] : [])],
     where: words.place || words.location ? [placeLine(words)] : [],
   };
 }

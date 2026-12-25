@@ -14,7 +14,7 @@ function outLink(href, words, title, icon) {
   return a;
 }
 
-export function inviteHead({href, name, look, start, hours, calendar, place, location, hostedBy, hosts}) {
+export function inviteHead({href, name, look, start, end, hours, calendar, place, location, hostedBy, hosts}) {
   const head = el('div', 'nav-invite-head');
   const top = link(href, 'nav-invite-top');
   const tile = themed(el('span', 'nav-invite-tile'), look);
@@ -35,7 +35,7 @@ export function inviteHead({href, name, look, start, hours, calendar, place, loc
   };
   const when = calendar ? outLink(calendar, hours || 'Add to calendar', 'Add to Google Calendar', 'calendar-plus') : hours ? el('div', 'nav-invite-second', hours) : null;
   if (start) {
-    head.append(line('calendar', dayIn(look, start), when));
+    head.append(line('calendar', dayIn(look, start, end), when));
   }
   if (place || location) {
     const [street, town] = place ? [place, oneLine(location).split(',').slice(0, 2).join(',')] : splitAddress(location);

@@ -216,3 +216,43 @@ func TestMailNamesNoBillingOnAFreePartyNorCoChairsWhereThereAreNone(t *testing.T
 		}
 	}
 }
+
+func TestMailSaysWhenAsThePagesDo(t *testing.T) {
+	s := sample(t)
+	party, _ := s.Model().Table("GROUP").Get(tacoNight)
+	event := map[string]any{"parent": "grp00000000510", "kind": "activity", "status": "open", "name": "Book Fair", "start": "2027-03-30 08:00", "end": "2027-04-02 15:15"}
+	ids := apply(t, s, []Edit{
+		{Insert: "GROUP", As: "fair", Row: event},
+		{Insert: "GROUP", Row: map[string]any{"parent": "@fair", "kind": "activity", "status": "open", "name": "Cashier"}},
+		{Insert: "GROUP", Row: map[string]any{"parent": "@fair", "kind": "activity", "status": "open", "name": "Setup", "timing": "The week before"}},
+		{Insert: "GROUP", Row: map[string]any{"parent": "grp00000000510", "kind": "activity", "status": "open", "name": "Talent Show", "start": "2027-01-30 18:00"}},
+	})
+	mm := &MembershipMailer{s: s, config: MembershipMailConfig{Origin: testOrigin}}
+	const days = "Tuesday, March 30 – Friday, April 2 · Tue 8:00 AM – Fri 3:15 PM"
+	for i, want := range []string{days, days, "The week before", "Saturday, January 30 · 6:00 PM"} {
+		g, _ := s.Model().Table("GROUP").Get(ids[i])
+		if got := mm.letter(s.Model(), g).When; got != want {
+			t.Errorf("mail about %s says %q, want %q", g["name"], got, want)
+		}
+	}
+
+	sender := mailtest.NewRecorder(mailtest.From)
+	mm.config.Sender = sender.Mailgun
+	setup, _ := s.Model().Table("GROUP").Get(ids[2])
+	mm.thank(t.Context(), s.Model(), setup, placeChange{what: placeJoined, person: student, actor: student})
+	for i, want := range []string{"When: The week before", "When: " + days} {
+		if m := sender.Wait(t, 2)[i]; !strings.Contains(m.Text, want) {
+			t.Errorf("%s doesn't say %q:\n%s", m.Subject, want, m.Text)
+		}
+	}
+	apply(t, s, []Edit{{Set: ids[0], Cells: map[string]any{"end": "2027-04-02"}}})
+	fair, _ := s.Model().Table("GROUP").Get(ids[0])
+	mm.thank(t.Context(), s.Model(), fair, placeChange{what: placeJoined, person: student, actor: student})
+	invite := sender.Wait(t, 4)[3]
+	if ics := string(invite.Attachments[0].Content); !strings.Contains(invite.Text, "When: Tuesday, March 30 – Friday, April 2 · Tue 8:00 AM") || !strings.Contains(ics, "DTEND:20270403T070000Z") {
+		t.Errorf("an end day with no time says\n%s\nand adds\n%s", invite.Text, ics)
+	}
+	if got := mm.partyLetter(s.Model(), party).When; got != whenText(party) {
+		t.Errorf("mail about a party says %q, want %q", got, whenText(party))
+	}
+}

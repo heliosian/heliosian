@@ -603,7 +603,7 @@ export async function openEditor(inv) {
   const sharing = sharingField(Boolean(inv && inv.anyoneWithLink));
   const replyStyle = select([{label: 'Named guests', value: ''}, {label: 'Party size', value: 'party'}], inv?.partyRSVP ? 'party' : '');
   const replyField = field('RSVP style', replyStyle, 'Party size lets each guest sign in and RSVP with one headcount. Choose Anyone with the link under Who can see it.');
-  const sample = () => ({start: inv ? inv.start : '2026-12-12 14:00', hours: inv ? hourWords(inv) : '2:00 – 4:00 PM', location: '', description: '', hosts: [], hostedBy: ''});
+  const sample = () => ({start: inv ? inv.start : '2026-12-12 14:00', end: inv ? inv.end : '', hours: inv ? hourWords(inv) : '2:00 – 4:00 PM', location: '', description: '', hosts: [], hostedBy: ''});
   const fallback = {
     envelope: () => chosen.theme,
     seal: () => chosen.envelope || chosen.theme,
