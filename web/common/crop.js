@@ -1,5 +1,5 @@
 import {openLayer} from '/modal.js';
-import {el} from '/elements.js';
+import {el, attempt} from '/elements.js';
 
 export function openPhotoLightbox(url) {
   const overlay = el('div', 'photo-lightbox');
@@ -172,7 +172,7 @@ export function openCropTool(imageUrl, square, onSave) {
     });
   }
 
-  save.addEventListener('click', async () => {
+  save.addEventListener('click', () => attempt(save, async () => {
     const stageRect = stage.getBoundingClientRect();
     const scaleX = img.naturalWidth / stageRect.width;
     const scaleY = img.naturalHeight / stageRect.height;
@@ -182,15 +182,13 @@ export function openCropTool(imageUrl, square, onSave) {
       width: Math.max(1, Math.round(width * scaleX)),
       height: Math.max(1, Math.round(height * scaleY)),
     };
-    save.disabled = true;
     save.textContent = 'Saving…';
     if (await onSave(box, img)) {
       close();
       return;
     }
-    save.disabled = false;
     save.textContent = 'Save crop';
-  });
+  }));
 }
 
 function cropBlob(img, box) {

@@ -1,4 +1,4 @@
-import {el, svg, link, button, toast, longToast} from '/elements.js';
+import {el, svg, link, button, toast, longToast, attempt, submitButton, leaveFor} from '/elements.js';
 import {popup, closeModal, closeLayers} from '/modal.js';
 import {field, text as textInput} from '/form.js';
 import {openPersonCard, doneButton} from '/personcard.js';
@@ -68,48 +68,30 @@ function guestForm(e, of, onDone) {
   form.append(choices);
   const actions = el('div', 'modal-actions');
   const status = el('span', 'save-status');
-  const submit = el('button', 'button');
-  submit.type = 'submit';
-  submit.append(svg('plus'), el('span', '', 'Add guest'));
-  actions.append(submit, status);
-  form.append(actions);
-  form.addEventListener('submit', async ev => {
-    ev.preventDefault();
+  actions.append(submitButton(form, 'Add guest', 'plus', async () => {
     const body = {of, answer: yes.checked ? 'yes' : '', invite: invite.checked};
     if (active === 'helios') {
       if (!picker.value) {
-        status.textContent = 'Pick someone from the directory first.';
-        status.classList.add('error');
-        return;
+        throw new Error('Pick someone from the directory first.');
       }
       body.email = picker.value;
       body.name = picker.person.name_show;
     } else {
       if (!name.value.trim()) {
-        status.textContent = 'A name, please.';
-        status.classList.add('error');
-        return;
+        throw new Error('A name, please.');
       }
       if (invite.checked && !email.value.trim()) {
-        status.textContent = 'An email address is needed to send them an invitation - or uncheck that.';
-        status.classList.add('error');
-        return;
+        throw new Error('An email address is needed to send them an invitation - or uncheck that.');
       }
       body.name = name.value.trim();
       body.email = email.value.trim();
       body.child = child.checked;
     }
-    submit.disabled = true;
-    try {
-      await bringGuest(e, body);
-      toast(`${body.name} added`);
-      onDone();
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      submit.disabled = false;
-    }
-  });
+    await bringGuest(e, body);
+    toast(`${body.name} added`);
+    onDone();
+  }, status), status);
+  form.append(actions);
   return form;
 }
 
@@ -150,26 +132,18 @@ export function openGuestCard(e, p, view, refresh) {
   const links = el('div', 'guest-card-links');
   if (p.invited && p.email && !p.sent) {
     links.append(button('Send invitation', 'mail', 'link-button', async () => {
-      try {
-        await sendTo(e, [p.key]);
-        longToast('The invitation is on its way');
-        closeModal();
-        refresh();
-      } catch (err) {
-        toast(err.message);
-      }
+      await sendTo(e, [p.key]);
+      longToast('The invitation is on its way');
+      closeModal();
+      refresh();
     }));
   }
   if (p.invited && p.email && p.sent) {
     links.append(button('Resend invitation', 'mail', 'link-button', async () => {
-      try {
-        await sendAgain(e, [p.key]);
-        longToast(`The invitation is on its way to ${p.email} again`);
-        closeModal();
-        refresh();
-      } catch (err) {
-        toast(err.message);
-      }
+      await sendAgain(e, [p.key]);
+      longToast(`The invitation is on its way to ${p.email} again`);
+      closeModal();
+      refresh();
     }));
   }
   if (p.volunteer) {
@@ -181,13 +155,9 @@ export function openGuestCard(e, p, view, refresh) {
       if (!confirm(`Take ${p.name || p.email} off the list? Their answer goes with them${p.byRule ? ', and the group will not add them back' : ''}.`)) {
         return;
       }
-      try {
-        await takeOff(e, p);
-        closeModal();
-        refresh();
-      } catch (err) {
-        toast(err.message);
-      }
+      await takeOff(e, p);
+      closeModal();
+      refresh();
     }));
   }
   const foot = el('div', 'guest-card-foot');
@@ -220,32 +190,28 @@ export function openPending(e, view, refresh) {
   let page = 0;
   const actions = el('div', 'modal-actions');
   const picked = () => unsent.filter(r => checked.has(r.key) && !sent.has(r.key)).map(r => r.key);
-  const sendAll = async () => {
-    const emails = picked();
-    actions.querySelector('button').disabled = true;
+  const sendTheirs = async keys => {
     try {
-      await sendTo(e, emails);
-      longToast(emails.length === 1 ? 'One invitation is on its way' : `${emails.length} invitations are on their way`);
-      shut();
-      refresh();
+      await sendTo(e, keys);
     } catch (err) {
-      toast(err.message);
       shut();
       refresh();
+      throw err;
     }
   };
+  const sendAll = async () => {
+    const keys = picked();
+    await sendTheirs(keys);
+    longToast(keys.length === 1 ? 'One invitation is on its way' : `${keys.length} invitations are on their way`);
+    shut();
+    refresh();
+  };
   const sendOne = async r => {
-    try {
-      await sendTo(e, [r.key]);
-      toast(`Invitation sent to ${r.name || r.email}`);
-      sent.add(r.key);
-      refresh();
-      draw(page);
-    } catch (err) {
-      toast(err.message);
-      shut();
-      refresh();
-    }
+    await sendTheirs([r.key]);
+    toast(`Invitation sent to ${r.name || r.email}`);
+    sent.add(r.key);
+    refresh();
+    draw(page);
   };
   const paintTotals = () => {
     const emails = picked();
@@ -301,27 +267,19 @@ export async function sendInvites(e, count, words, refresh) {
   if (!confirm(words)) {
     return;
   }
-  try {
-    await sendPending(e);
-    longToast(count === 1 ? 'One invitation is on its way' : `${count} invitations are on their way`);
-    refresh();
-  } catch (err) {
-    toast(err.message);
-  }
+  await sendPending(e);
+  longToast(count === 1 ? 'One invitation is on its way' : `${count} invitations are on their way`);
+  refresh();
 }
 
 export async function deleteInvitation(e) {
   if (!confirm('Delete this event? It comes off the calendar with its guest list.')) {
     return;
   }
-  try {
-    await deleteEvent(e);
-    toast('Event deleted');
-    closeLayers();
-    location.href = '/';
-  } catch (err) {
-    toast(err.message);
-  }
+  await deleteEvent(e);
+  toast('Event deleted');
+  closeLayers();
+  await leaveFor('/');
 }
 
 export function openCancel(e, view, refresh) {
@@ -336,24 +294,19 @@ export function openCancel(e, view, refresh) {
   note.placeholder = 'A word on why, if you like - it goes in the email.';
   const status = el('span', 'save-status');
   let shut = null;
-  const cancel = async notify => {
-    try {
-      await cancelEvent(e, notify, note.value);
-      longToast(notify ? `Cancelled - ${sent} ${sent === 1 ? 'person' : 'people'} told` : 'Cancelled');
-      shut();
-      refresh();
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-    }
-  };
+  const cancel = notify => attempt(box, async () => {
+    await cancelEvent(e, notify, note.value);
+    longToast(notify ? `Cancelled - ${sent} ${sent === 1 ? 'person' : 'people'} told` : 'Cancelled');
+    shut();
+    refresh();
+  }, status);
   const notify = button('Cancel event & notify guests', 'mail', 'button', () => {
     if (noteWrap.hidden) {
       noteWrap.hidden = false;
       note.focus();
-      return;
+      return null;
     }
-    cancel(true);
+    return cancel(true);
   });
   choices.append(notify);
   noteWrap.append(el('label', '', 'Note to the guests'), note, writeGuestWords(note, e.id, 'mail', () => 'A cancellation'), button('Send the cancellation', 'mail', 'button button-small', () => cancel(true)));

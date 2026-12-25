@@ -1,6 +1,6 @@
 import {state, tags, lists, listAt, byId, tagKey, viewerId, tagPeople, tagManagers, groupPath, loadMembers} from './state.js';
 import {loadLastTag, saveLastTag, loadTagUsage, recordTagUsage} from './storage.js';
-import {el, svg, toast} from '/elements.js';
+import {el, svg, attempt, report} from '/elements.js';
 import {photoOrInitials, personPhotoUrl} from './people.js';
 import {clampFilterPanel} from '/rules.js';
 import {groupApp, q, rowsOf} from '/rail.js';
@@ -107,28 +107,16 @@ function closing(t) {
   return out;
 }
 
-export async function deleteTag(key) {
-  try {
-    await write(closing(tags[key]));
-  } catch (err) {
-    toast(err.message);
-    return false;
-  }
+async function deleteTag(key) {
+  await write(closing(tags[key]));
   delete tags[key];
   changed();
-  return true;
 }
 
-export async function renameTag(key, to) {
-  try {
-    await write([{set: tags[key].id, cells: {name: to}}]);
-  } catch (err) {
-    toast(err.message);
-    return false;
-  }
+async function renameTag(key, to) {
+  await write([{set: tags[key].id, cells: {name: to}}]);
   tags[key].name = to;
   changed();
-  return true;
 }
 
 async function makeTag(name, people) {
@@ -144,14 +132,8 @@ async function makeTag(name, people) {
   return key;
 }
 
-export async function copyTag(key, to) {
-  let made;
-  try {
-    made = await makeTag(to, [...members(key)]);
-  } catch (err) {
-    toast(err.message);
-    return null;
-  }
+async function copyTag(key, to) {
+  const made = await makeTag(to, [...members(key)]);
   changed();
   return made;
 }
@@ -175,66 +157,43 @@ async function setTag(id, key, on) {
     saveLastTag(key);
     recordTagUsage(key);
   }
-  try {
-    if (on && !t.memberRows[id]) {
-      const {tagged} = await write([{insert: 'MEMBER', as: 'tagged', row: {group: t.id, person: id, member: 'yes'}}]);
-      t.memberRows[id] = tagged;
-    } else if (!on && t.memberRows[id]) {
-      const last = tagPeople(t).length === 1;
-      await write([{delete: t.memberRows[id]}, ...(last ? closing(t) : [])]);
-      delete t.memberRows[id];
-      if (last) {
-        delete tags[key];
-      }
+  if (on && !t.memberRows[id]) {
+    const {tagged} = await write([{insert: 'MEMBER', as: 'tagged', row: {group: t.id, person: id, member: 'yes'}}]);
+    t.memberRows[id] = tagged;
+  } else if (!on && t.memberRows[id]) {
+    const last = tagPeople(t).length === 1;
+    await write([{delete: t.memberRows[id]}, ...(last ? closing(t) : [])]);
+    delete t.memberRows[id];
+    if (last) {
+      delete tags[key];
     }
-  } catch (err) {
-    toast(err.message);
   }
   changed();
 }
 
 async function addToNewTag(id, name) {
-  let key;
-  try {
-    key = await makeTag(name, [id]);
-  } catch (err) {
-    toast(err.message);
-    return null;
-  }
+  const key = await makeTag(name, [id]);
   saveLastTag(key);
   recordTagUsage(key);
   changed();
   return key;
 }
 
-export async function shareTag(key, manager, on) {
+async function shareTag(key, manager, on) {
   const t = tags[key];
-  try {
-    if (on) {
-      const {shared} = await write([{insert: 'MEMBER', as: 'shared', row: {group: t.managersGroup, person: manager, member: 'yes'}}]);
-      t.managerRows[manager] = shared;
-    } else {
-      await write([{delete: t.managerRows[manager]}]);
-      delete t.managerRows[manager];
-    }
-  } catch (err) {
-    toast(err.message);
-    return false;
+  if (on) {
+    const {shared} = await write([{insert: 'MEMBER', as: 'shared', row: {group: t.managersGroup, person: manager, member: 'yes'}}]);
+    t.managerRows[manager] = shared;
+    return;
   }
-  return true;
+  await write([{delete: t.managerRows[manager]}]);
+  delete t.managerRows[manager];
 }
 
-export async function leaveTag(key) {
-  const t = tags[key];
-  try {
-    await write([{delete: t.managerRows[viewerId()]}]);
-  } catch (err) {
-    toast(err.message);
-    return false;
-  }
+async function leaveTag(key) {
+  await write([{delete: tags[key].managerRows[viewerId()]}]);
   delete tags[key];
   changed();
-  return true;
 }
 
 export function manageControl(key, onManagersChange) {
@@ -265,7 +224,7 @@ export function manageControl(key, onManagersChange) {
     row.type = 'button';
     row.title = title;
     row.append(svg(icon), el('span', '', label));
-    row.addEventListener('click', onClick);
+    row.addEventListener('click', () => attempt(row, onClick));
     menu.append(row);
     return row;
   };
@@ -275,9 +234,8 @@ export function manageControl(key, onManagersChange) {
     if (!to || to === name) {
       return;
     }
-    if (await renameTag(key, to)) {
-      renderPage();
-    }
+    await renameTag(key, to);
+    renderPage();
   });
   item('copy', 'Duplicate', 'Make a new tag with the same people', async () => {
     open(null);
@@ -285,10 +243,7 @@ export function manageControl(key, onManagersChange) {
     if (!to) {
       return;
     }
-    const made = await copyTag(key, to);
-    if (made) {
-      navigate(tagHref(made));
-    }
+    navigate(tagHref(await copyTag(key, to)));
   });
   const shareItem = item('families', 'Share', 'Let others manage this tag with you', () => {
     open(share);
@@ -300,9 +255,8 @@ export function manageControl(key, onManagersChange) {
       if (!confirm(`Leave “${name}”? You’ll no longer see or manage it unless someone shares it with you again.`)) {
         return;
       }
-      if (await leaveTag(key)) {
-        navigate('/people');
-      }
+      await leaveTag(key);
+      navigate('/people');
     }).classList.add('manage-item-danger');
   }
   item('trash', 'Delete tag', 'Delete this tag - nobody is removed from the directory, just untagged', async () => {
@@ -312,9 +266,8 @@ export function manageControl(key, onManagersChange) {
     if (!confirm(`Delete the tag “${name}”? It comes off ${who} in it, for everyone who manages it.`)) {
       return;
     }
-    if (await deleteTag(key)) {
-      navigate('/people');
-    }
+    await deleteTag(key);
+    navigate('/people');
   }).classList.add('manage-item-danger');
 
   const head = el('div', 'family-head');
@@ -330,16 +283,16 @@ export function manageControl(key, onManagersChange) {
   const picker = createPersonPicker(searchBox, {
     placeholder: 'Add someone by name',
     people: async () => (await listed()).filter(p => !tagManagers(tags[key]).includes(p.id)),
-    onPick: async (_, p) => {
-      if (await shareTag(key, p.id, true)) {
-        paintManagers();
-        updateLabel();
-        onManagersChange();
-      }
-    },
+    onPick: (_, p) => report(() => manage(p.id, true)),
   });
   share.append(managers, searchBox);
 
+  const manage = async (id, on) => {
+    await shareTag(key, id, on);
+    paintManagers();
+    updateLabel();
+    onManagersChange();
+  };
   const updateLabel = () => {
     const n = otherManagers(key).length;
     shareItem.querySelector('span').textContent = n ? `Share (${n})` : 'Share';
@@ -357,13 +310,7 @@ export function manageControl(key, onManagersChange) {
       remove.type = 'button';
       remove.title = `Stop ${firstName(p.name_show)} managing this tag`;
       remove.append(svg('close'));
-      remove.addEventListener('click', async () => {
-        if (await shareTag(key, id, false)) {
-          paintManagers();
-          updateLabel();
-          onManagersChange();
-        }
-      });
+      remove.addEventListener('click', () => attempt(remove, () => manage(id, false)));
       row.append(remove);
       managers.append(row);
     }
@@ -391,7 +338,7 @@ function tagMenu(id, onChange) {
       box.dataset.tagKey = key;
       box.checked = Boolean(tags[key].memberRows[id]);
       box.addEventListener('change', async () => {
-        await setTag(id, key, box.checked);
+        await report(() => setTag(id, key, box.checked));
         render();
         onChange();
         menu.focusTag(key);
@@ -416,7 +363,7 @@ function tagMenu(id, onChange) {
         return;
       }
       input.value = '';
-      await addToNewTag(id, name);
+      await report(() => addToNewTag(id, name));
       render();
       onChange();
     });
@@ -478,11 +425,13 @@ export function tagControl(id, wrapClass, buttonClass, onChange) {
       return;
     }
     let tag = mostRecentTag();
-    if (tag) {
-      await setTag(id, tag, true);
-    } else {
-      tag = await addToNewTag(id, 'My List');
-    }
+    await attempt(button, async () => {
+      if (tag) {
+        await setTag(id, tag, true);
+      } else {
+        tag = await addToNewTag(id, 'My List');
+      }
+    });
     menu.refreshTags();
     button.classList.toggle('active', isTagged(id));
     onChange();

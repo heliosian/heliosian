@@ -1,4 +1,4 @@
-import {el, button, iconButton} from '/elements.js';
+import {el, button, iconButton, say} from '/elements.js';
 import {select as selectInput, text as textInput} from '/form.js';
 import {queries, rowsOf} from '/rail.js';
 
@@ -152,10 +152,7 @@ export function rulesCard({list, onChange, onRemove, onAdd, count, extra = () =>
       ruleChoices().then(() => {
         status.textContent = '';
         render();
-      }, err => {
-        status.classList.add('error');
-        status.textContent = err.message;
-      });
+      }, err => say(status, err.message, true));
       return;
     }
     for (const rule of list()) {

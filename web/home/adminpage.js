@@ -1,5 +1,5 @@
 import {state, isAdmin} from './state.js';
-import {el} from '/elements.js';
+import {el, say, button} from '/elements.js';
 import {adminPage as buildAdminPage, adminsCard, groupMembers} from '/admin.js';
 import {queries} from '/rail.js';
 import {api} from '/api.js';
@@ -109,39 +109,23 @@ async function fillReport(card, id, redraw) {
   const issueType = field('input', 'Type', draft.type, {type: 'text'});
   const labels = field('input', 'Labels', (draft.labels || []).join(', '), {type: 'text'});
   const status = el('span', 'save-status');
-  const run = async (working, work) => {
-    status.classList.remove('error');
-    status.textContent = working;
-    try {
-      await work();
-    } catch (err) {
-      status.classList.add('error');
-      status.textContent = err.message;
-      return false;
-    }
+  const handle = async (working, work) => {
+    say(status, working);
+    await work();
     await loadFeedback();
     await redraw();
-    return true;
   };
-  const fileButton = el('button', 'button', 'File on GitHub');
-  fileButton.type = 'button';
-  fileButton.addEventListener('click', async () => {
-    fileButton.disabled = true;
-    const done = await run('Filing…', () => api('POST', '/api/do/file-report', {
-      report: report.id,
-      title: title.input.value,
-      body: body.input.value,
-      type: issueType.input.value,
-      labels: labels.input.value.split(',').map(l => l.trim()).filter(Boolean),
-    }));
-    fileButton.disabled = done;
-  });
-  const dismissButton = el('button', 'link-button danger', 'Dismiss');
-  dismissButton.type = 'button';
-  dismissButton.addEventListener('click', () => run('Dismissing…', () => {
+  const fileButton = button('File on GitHub', '', 'button', () => handle('Filing…', () => api('POST', '/api/do/file-report', {
+    report: report.id,
+    title: title.input.value,
+    body: body.input.value,
+    type: issueType.input.value,
+    labels: labels.input.value.split(',').map(l => l.trim()).filter(Boolean),
+  })), status);
+  const dismissButton = button('Dismiss', '', 'link-button danger', () => handle('Dismissing…', () => {
     const handled = sheetStamp();
     return api('POST', '/api/q', {batch: [{set: report.id, cells: {status: 'dismissed', handled, handled_by: state.model.user.id}}]});
-  }));
+  }), status);
   const actions = el('div', 'report-actions');
   actions.append(fileButton, dismissButton, status);
   card.append(el('div', 'hint', hint), title.wrap, body.wrap, issueType.wrap, labels.wrap, actions);

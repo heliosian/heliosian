@@ -1,4 +1,4 @@
-import {el, button, svg, toast, fileDrop} from '/elements.js';
+import {el, button, svg, toast, fileDrop, attempt, say, report} from '/elements.js';
 import {openModal, closeLayers} from '/modal.js';
 import {field, select, text, textarea, whenPickers} from '/form.js';
 import {navigate} from '/router.js';
@@ -119,10 +119,12 @@ function removeButton(t, onRemove) {
   remove.append(svg('trash'));
   remove.addEventListener('click', ev => {
     ev.stopPropagation();
-    if (!confirm(deleteThemeWords(t))) {
-      return;
+    if (confirm(deleteThemeWords(t))) {
+      attempt(remove, async () => {
+        await removeTheme(t.id);
+        onRemove(t.id);
+      });
     }
-    removeTheme(t.id).then(() => onRemove(t.id)).catch(err => toast(err.message));
   });
   return remove;
 }
@@ -380,13 +382,10 @@ export function pictureInput(label, current, {upload, now, clear, changed}) {
     if (!picked) {
       return;
     }
-    status.textContent = 'Uploading…';
-    try {
+    await report(async () => {
+      say(status, 'Uploading…');
       await upload(picked);
-      status.textContent = '';
-    } catch (err) {
-      status.textContent = err.message;
-    }
+    }, status);
     url = await now();
     paint();
     changed(url);
@@ -399,17 +398,12 @@ export function pictureInput(label, current, {upload, now, clear, changed}) {
       img.src = url;
       img.alt = '';
       row.append(img, button('Remove', 'trash', 'link-button', async () => {
-        status.textContent = 'Removing…';
-        try {
-          await clear();
-          url = '';
-          status.textContent = '';
-          paint();
-          changed(url);
-        } catch (err) {
-          status.textContent = err.message;
-        }
-      }));
+        say(status, 'Removing…');
+        await clear();
+        url = '';
+        paint();
+        changed(url);
+      }, status));
     }
     const file = el('input');
     file.type = 'file';
@@ -524,13 +518,9 @@ async function cancelQuietly(inv) {
   if (!confirm(`Cancel ${inv.name} without telling anyone? It comes off guests’ calendars and lists; its page stays, saying it was cancelled.`)) {
     return;
   }
-  try {
-    await cancelEvent(asEvent(inv), false);
-    closeLayers();
-    location.reload();
-  } catch (err) {
-    toast(err.message);
-  }
+  await cancelEvent(asEvent(inv), false);
+  closeLayers();
+  location.reload();
 }
 
 function endControls(inv) {

@@ -1,5 +1,5 @@
 import {el, button} from '/elements.js';
-import {openModal, closeModal} from '/modal.js';
+import {openModal} from '/modal.js';
 import {field, text as textInput} from '/form.js';
 
 function replaceRange(textarea, start, end, text, selectStart, selectEnd) {
@@ -64,12 +64,9 @@ function linkPopup(textarea) {
   const address = textInput('', {type: 'url', placeholder: 'https://', required: true});
   openModal('Add Link', [field('Words', words), field('Address', address)], {
     saveLabel: 'Add Link',
-    stay: true,
-    submit: async () => {
-      const markdown = `[${words.value.trim()}](${address.value.trim()})`;
-      closeModal();
-      replaceRange(textarea, start, end, markdown, markdown.length, markdown.length);
-    },
+    reloads: true,
+    submit: () => `[${words.value.trim()}](${address.value.trim()})`,
+    afterSave: markdown => replaceRange(textarea, start, end, markdown, markdown.length, markdown.length),
   });
   if (words.value) {
     address.focus();

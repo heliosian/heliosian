@@ -233,27 +233,16 @@ export function openMessage(e, view, refresh, preset = {}) {
   const cancel = button('Cancel', null, 'button button-secondary', () => shut());
   const send = button('Send message', 'chat', 'button', async () => {
     if (!to.size && !picked.size) {
-      status.textContent = 'Pick who to send to.';
-      status.classList.add('error');
-      return;
+      throw new Error('Pick who to send to.');
     }
     if (!subject.value.trim() || !message.value.trim()) {
-      status.textContent = 'A subject and a message, please.';
-      status.classList.add('error');
-      return;
+      throw new Error('A subject and a message, please.');
     }
-    send.disabled = true;
-    try {
-      const made = await mailList(e, {kind: preset.kind || (preset.attach ? 'reminder' : 'message'), subject: subject.value.trim(), text: message.value.trim(), to: [...to], people: [...picked]});
-      longToast(made.sent === 1 ? 'Sent to one person' : `Sent to ${made.sent} people`);
-      shut();
-      refresh();
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      send.disabled = false;
-    }
-  });
+    const made = await mailList(e, {kind: preset.kind || (preset.attach ? 'reminder' : 'message'), subject: subject.value.trim(), text: message.value.trim(), to: [...to], people: [...picked]});
+    longToast(made.sent === 1 ? 'Sent to one person' : `Sent to ${made.sent} people`);
+    shut();
+    refresh();
+  }, status);
   actions.append(status, cancel, send);
   box.append(actions);
   shut = popup('', box, {wide: true}).shut;

@@ -2,7 +2,7 @@ import {openImageCrop} from '/crop.js';
 import {popup} from '/modal.js';
 import {api} from '/api.js';
 import {write} from '/batch.js';
-import {el, svg, lazyImage} from '/elements.js';
+import {el, svg, lazyImage, say} from '/elements.js';
 
 const held = new Map();
 
@@ -131,7 +131,7 @@ export function imageTools() {
         shut();
         await onPicked({name: `stock:${stock}`, url: hit.thumb});
       } catch (err) {
-        status.textContent = err.message;
+        say(status, err.message, true);
         tile.classList.remove('is-picked');
       }
       busy = false;
@@ -217,26 +217,15 @@ export function imageTools() {
         preview.src = url;
       }
     };
-    const setStatus = (message, error) => {
-      const status = wrap.closest('form').querySelector('.save-status');
-      status.textContent = message;
-      status.classList.toggle('error', Boolean(error));
-    };
     show(currentUrl);
     const upload = async picked => {
       if (!picked) {
         return;
       }
-      setStatus('Uploading image…');
-      try {
-        const made = await uploadImage(picked);
-        name = made.name;
-        show(made.url);
-        changed();
-        setStatus('');
-      } catch (err) {
-        setStatus(err.message, true);
-      }
+      const made = await uploadImage(picked);
+      name = made.name;
+      show(made.url);
+      changed();
       file.value = '';
     };
     file.addEventListener('change', () => upload(file.files[0]));

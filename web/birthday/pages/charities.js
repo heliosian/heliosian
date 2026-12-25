@@ -2,6 +2,7 @@ import {state, staffPath, isAdmin} from '../state.js';
 import {pageHead} from '/shell.js';
 import {el, link, svg, button} from '/elements.js';
 import {tabStrip} from '/tabs.js';
+import {crumb} from '../dom.js';
 import {setTitle, setSearch} from '/shell.js';
 import {charityRow, emptyPanel} from '../cards.js';
 import {openCharity} from '../edit.js';
@@ -51,11 +52,7 @@ export function charitiesPage() {
 export function charityPage(c) {
   setTitle(c.name);
   const page = el('div', 'list-page');
-  const nav = el('div', 'crumb');
-  const back = link('/charities', '');
-  back.append(svg('chevron-left'));
-  nav.append(back, link('/charities', '', 'Charities'), el('span', '', '/'), el('span', 'current', c.name));
-  page.append(nav);
+  page.append(crumb('/charities', 'Charities', c.name));
   const head = el('div', 'page-head');
   const body = el('div', 'page-head-main');
   body.append(el('h1', 'page-title', c.name));

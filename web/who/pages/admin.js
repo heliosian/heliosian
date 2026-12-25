@@ -1,7 +1,7 @@
 import {model} from '../state.js';
 import {queries, rowsOf, all} from '/rail.js';
 import {write} from '/batch.js';
-import {el, toast} from '/elements.js';
+import {el, attempt, say, button, report} from '/elements.js';
 import {adminPage as buildAdminPage} from '/admin.js';
 import {upload} from '/images.js';
 import {dataGrid} from '/datagrid.js';
@@ -77,11 +77,6 @@ async function refresh() {
   }
 }
 
-function say(status, text, error) {
-  status.textContent = text;
-  status.classList.toggle('error', Boolean(error));
-}
-
 function actionButton(label, className, onClick) {
   const b = el('button', className, label);
   b.type = 'button';
@@ -90,16 +85,15 @@ function actionButton(label, className, onClick) {
 }
 
 async function saving(status, work) {
-  say(status, 'Saving…');
-  try {
+  const saved = await report(async () => {
+    say(status, 'Saving…');
     await work();
+    await refresh();
+  }, status);
+  if (saved) {
     say(status, 'Saved.');
-  } catch (err) {
-    say(status, err.message, true);
-    return false;
   }
-  await refresh();
-  return true;
+  return saved;
 }
 
 function setting(key) {
@@ -141,7 +135,6 @@ async function uploadTile(group, input, status) {
   const form = new FormData();
   form.append('group', group.id);
   form.append('photo', input.files[0], input.files[0].name);
-  say(status, 'Uploading…');
   await saving(status, () => upload('photo', form));
 }
 
@@ -208,11 +201,7 @@ function settingsCard(title, hint, fields) {
     return {key, input, row: fieldRow(label, input)};
   });
   const status = el('span', 'save-status');
-  const save = actionButton('Save', 'button', async () => {
-    save.disabled = true;
-    await saving(status, () => write(inputs.map(({key, input}) => ({set: setting(key).id, cells: {value: input.value.trim()}}))));
-    save.disabled = false;
-  });
+  const save = actionButton('Save', 'button', () => attempt(save, () => saving(status, () => write(inputs.map(({key, input}) => ({set: setting(key).id, cells: {value: input.value.trim()}}))))));
   const actions = el('div', 'add-row');
   actions.append(save, status);
   node.append(...inputs.map(i => i.row), actions);
@@ -375,9 +364,7 @@ function overridesPanel({title, hint, filter, fields, roomParent}) {
       say(status, 'Nothing changed.');
       return;
     }
-    save.disabled = true;
-    await saving(status, () => write(batch));
-    save.disabled = false;
+    await attempt(save, () => saving(status, () => write(batch)));
   });
   const actions = el('div', 'add-row');
   actions.append(save, status);
@@ -433,12 +420,12 @@ function hiddenPanel() {
     if (!chosen) {
       return;
     }
-    go.disabled = true;
-    if (await saving(status, () => write([{set: chosen.id, cells: {hidden: true}}]))) {
-      chosen = null;
-      search.reset();
-    }
-    go.disabled = false;
+    await attempt(go, async () => {
+      if (await saving(status, () => write([{set: chosen.id, cells: {hidden: true}}]))) {
+        chosen = null;
+        search.reset();
+      }
+    });
   });
   const bar = el('div', 'add-row');
   bar.append(mount, go, status);
@@ -446,20 +433,10 @@ function hiddenPanel() {
   const hidden = card('Currently hidden');
   const holder = el('div');
   hidden.append(holder);
-  const unhideButton = p => {
-    const unhide = actionButton('Unhide', 'button button-secondary button-small', async () => {
-      unhide.disabled = true;
-      try {
-        await write([{set: p.id, cells: {hidden: false}}]);
-      } catch (err) {
-        toast(err.message);
-        unhide.disabled = false;
-        return;
-      }
-      await refresh();
-    });
-    return unhide;
-  };
+  const unhideButton = p => button('Unhide', '', 'button button-secondary button-small', async () => {
+    await write([{set: p.id, cells: {hidden: false}}]);
+    await refresh();
+  });
   painters.push(() => {
     const hiddenPeople = data.people.filter(p => p.hidden === 'Yes');
     if (!hiddenPeople.length) {

@@ -1,4 +1,4 @@
-import {el, svg, button, toast, lazyImage} from '/elements.js';
+import {el, svg, button, toast, lazyImage, attempt, submitButton} from '/elements.js';
 import {api} from '/api.js';
 import {pictureMade} from '/images.js';
 import {dragToReorder} from '/reorder.js';
@@ -39,22 +39,17 @@ function editableGrid(inv, redraw) {
     remove.title = 'Remove from the highlights';
     remove.setAttribute('aria-label', 'Remove from the highlights');
     remove.append(svg('close'));
-    remove.addEventListener('click', async () => {
-      try {
-        await removeHighlight(inv, photo.id);
-        redraw();
-      } catch (err) {
-        toast(err.message);
-      }
-    });
+    remove.addEventListener('click', () => attempt(remove, async () => {
+      await removeHighlight(inv, photo.id);
+      redraw();
+    }));
     tile.append(remove);
     dragToReorder(tile, photo.id, async ids => {
       try {
         await moveHighlight(inv, photo.id, ids);
-      } catch (err) {
-        toast(err.message);
+      } finally {
+        redraw();
       }
-      redraw();
     }, {across: true});
     grid.append(tile);
   });
@@ -172,25 +167,19 @@ function albumForm(inv, redraw) {
   input.value = inv.album;
   input.id = 'album-url';
   label.htmlFor = 'album-url';
-  const save = button('Save', '', 'button button-small', null);
-  save.type = 'submit';
-  const row = el('div', 'album-input-row');
-  row.append(input, save);
-  form.append(label, row, el('p', 'album-help', 'In Google Photos, open the album, choose Share and then Create link, and paste the link here. Saving it adds a See album button on the Photos page.'));
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
+  const save = submitButton(form, 'Save', '', async () => {
     const url = input.value.trim();
     if (url === inv.album) {
       return;
     }
-    try {
-      await setAlbum(inv, url);
-      toast(url ? 'Album linked.' : 'Album link removed.');
-      redraw();
-    } catch (err) {
-      toast(err.message);
-    }
+    await setAlbum(inv, url);
+    toast(url ? 'Album linked.' : 'Album link removed.');
+    redraw();
   });
+  save.classList.add('button-small');
+  const row = el('div', 'album-input-row');
+  row.append(input, save);
+  form.append(label, row, el('p', 'album-help', 'In Google Photos, open the album, choose Share and then Create link, and paste the link here. Saving it adds a See album button on the Photos page.'));
   return form;
 }
 

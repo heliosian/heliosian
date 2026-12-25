@@ -1,5 +1,5 @@
 import {host} from '/guesthost.js';
-import {el, svg, link, button, iconButton, toast, longToast, fileDrop} from '/elements.js';
+import {el, svg, link, button, iconButton, toast, longToast, fileDrop, attempt, say, submitButton, report} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {dropMenu, menuButton} from '/dropdown.js';
 import {popup} from '/modal.js';
@@ -47,30 +47,22 @@ function removeGuestButton(e, view, r, className, refresh) {
   remove.type = 'button';
   remove.title = 'Remove this guest';
   remove.append(svg('close'));
-  remove.addEventListener('click', async () => {
-    try {
-      await guests.takeOff(e, r);
-      toast(`${r.name} removed`);
-      refresh();
-    } catch (err) {
-      toast(err.message);
-    }
-  });
+  remove.addEventListener('click', () => attempt(remove, async () => {
+    await guests.takeOff(e, r);
+    toast(`${r.name} removed`);
+    refresh();
+  }));
   return remove;
 }
 
 function hideButton(e, refresh) {
   const hide = el('button', 'rsvp-clear', 'Hide event');
   hide.type = 'button';
-  hide.addEventListener('click', async () => {
-    try {
-      await host.answer(e, 'hidden');
-      toast('Hidden - if it’s still on your calendar, it shows in gray');
-      refresh();
-    } catch (err) {
-      toast(err.message);
-    }
-  });
+  hide.addEventListener('click', () => attempt(hide, async () => {
+    await host.answer(e, 'hidden');
+    toast('Hidden - if it’s still on your calendar, it shows in gray');
+    refresh();
+  }));
   return hide;
 }
 
@@ -83,14 +75,10 @@ function bigChoices(e, r, refresh) {
     const mark = el('span', 'invite-said-mark');
     mark.append(svg(answerIcon(word)));
     b.append(mark, el('strong', '', label));
-    b.addEventListener('click', async () => {
-      try {
-        await answerFor(e, r, r.answer === word ? '' : word);
-        refresh();
-      } catch (err) {
-        toast(err.message);
-      }
-    });
+    b.addEventListener('click', () => attempt(b, async () => {
+      await answerFor(e, r, r.answer === word ? '' : word);
+      refresh();
+    }));
     wrap.append(b);
   }
   return wrap;
@@ -98,12 +86,8 @@ function bigChoices(e, r, refresh) {
 
 function answerItems(e, r, refresh, clear) {
   const run = next => async () => {
-    try {
-      await answerFor(e, r, next);
-      refresh();
-    } catch (err) {
-      toast(err.message);
-    }
+    await answerFor(e, r, next);
+    refresh();
   };
   const items = answerChoices(r, e).map(([word, words]) => ({icon: answerIcon(word), words, word, run: run(word)}));
   if (clear) {
@@ -312,13 +296,9 @@ function guestFamilyRow(e, view, family, refresh) {
     const unsent = view.host && r.pending && r.email && !r.answer;
     const said = familySaid(unsent ? 'pending' : r.answer || (view.host ? '' : 'invited'), r.mine, answerWords(view));
     const send = {icon: 'mail', words: 'Send Now', cls: 'is-send', run: async () => {
-      try {
-        await guests.sendTo(e, [r.key]);
-        toast(`Invitation sent to ${r.name || r.email}`);
-        refresh();
-      } catch (err) {
-        toast(err.message);
-      }
+      await guests.sendTo(e, [r.key]);
+      toast(`Invitation sent to ${r.name || r.email}`);
+      refresh();
     }};
     return {
       person: r,
@@ -358,7 +338,7 @@ export function hostsRow(e, view, refresh) {
       x.type = 'button';
       x.title = own ? 'Step down as host' : `Take ${h.name} off as a host`;
       x.textContent = '×';
-      x.addEventListener('click', async ev => {
+      x.addEventListener('click', ev => attempt(x, async () => {
         ev.stopPropagation();
         const alone = view.hosts.length === 1;
         const ask = own
@@ -367,14 +347,10 @@ export function hostsRow(e, view, refresh) {
         if (!confirm(ask)) {
           return;
         }
-        try {
-          await guests.removeHost(e, view, h);
-          toast(own ? 'You no longer host this event.' : `${h.name} no longer hosts this event.`);
-          refresh();
-        } catch (err) {
-          toast(err.message);
-        }
-      });
+        await guests.removeHost(e, view, h);
+        toast(own ? 'You no longer host this event.' : `${h.name} no longer hosts this event.`);
+        refresh();
+      }));
       tile.append(x);
     }
     tiles.push(tile);
@@ -385,13 +361,9 @@ export function hostsRow(e, view, refresh) {
     tools.append(button('Add co-host', 'plus', 'link-button', () => openAddHost(e, view, refresh)));
     const hidden = view.hostsHidden;
     tools.append(button(hidden ? 'Show hosts' : 'Hide hosts', hidden ? 'eye' : 'eye-off', 'link-button', async () => {
-      try {
-        await guests.setHostsHidden(e, view, !hidden);
-        toast(hidden ? 'Everyone who opens the event sees its hosts again.' : 'Only the hosts see who hosts this event now.');
-        refresh();
-      } catch (err) {
-        toast(err.message);
-      }
+      await guests.setHostsHidden(e, view, !hidden);
+      toast(hidden ? 'Everyone who opens the event sees its hosts again.' : 'Only the hosts see who hosts this event now.');
+      refresh();
     }));
     after.push(tools);
   }
@@ -412,33 +384,18 @@ function openAddHost(e, view, refresh) {
   form.append(mount);
   const actions = el('div', 'modal-actions');
   const status = el('span', 'save-status');
-  const submit = el('button', 'button');
-  submit.type = 'submit';
-  submit.append(svg('plus'), el('span', '', 'Add co-host'));
-  actions.append(submit, status);
-  form.append(actions);
-  let shut = null;
-  form.addEventListener('submit', async ev => {
-    ev.preventDefault();
+  actions.append(submitButton(form, 'Add co-host', 'plus', async () => {
     const p = picker.value && known(picker.value);
     if (!p) {
-      status.textContent = 'Pick someone from the directory first.';
-      status.classList.add('error');
-      return;
+      throw new Error('Pick someone from the directory first.');
     }
-    submit.disabled = true;
-    try {
-      await guests.addHost(e, view, p.id);
-      toast('Co-host added');
-      shut();
-      refresh();
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      submit.disabled = false;
-    }
-  });
-  shut = popup('Add a co-host', form).shut;
+    await guests.addHost(e, view, p.id);
+    toast('Co-host added');
+    shut();
+    refresh();
+  }, status), status);
+  form.append(actions);
+  const {shut} = popup('Add a co-host', form);
   picker.input.focus();
 }
 
@@ -586,26 +543,19 @@ function emailPanel(e, view, refresh) {
   const changed = () => subject.value.trim() !== saved.subject || message.value.trim() !== saved.message || picture !== savedPicture;
   const save = button('Save', 'check', 'button button-small', async () => {
     const next = {subject: subject.value.trim(), message: message.value.trim()};
-    save.disabled = true;
-    status.classList.remove('error');
-    try {
-      await guests.setInviteEmail(e, {invite_subject: next.subject, invite_message: next.message, ...(themed ? {invite_picture: picture} : {})});
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      save.disabled = false;
-      return;
-    }
+    const chosen = picture;
+    await guests.setInviteEmail(e, {invite_subject: next.subject, invite_message: next.message, ...(themed ? {invite_picture: chosen} : {})});
     saved = next;
     view.group.invite_subject = next.subject;
     view.group.invite_message = next.message;
     if (themed) {
-      view.group.invite_picture = picture;
-      savedPicture = picture;
+      view.group.invite_picture = chosen;
+      savedPicture = chosen;
     }
+    save.disabled = !changed();
     toast('The invitation email is saved.');
     refresh();
-  });
+  }, status);
   save.disabled = true;
   for (const input of [subject, message]) {
     input.addEventListener('input', () => {
@@ -657,25 +607,17 @@ function urlFields(e, view, refresh) {
   const status = el('span', 'save-status');
   const save = button('Save', 'check', 'button button-small', async () => {
     const slug = input.value.replace(/^-+|-+$/g, '');
-    save.disabled = true;
-    status.classList.remove('error');
-    try {
-      await guests.setSlug(e, slug);
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      save.disabled = false;
-      return;
-    }
+    await guests.setSlug(e, slug);
     const was = `/g/${saved || e.id}`;
     saved = slug;
     input.value = slug;
+    save.disabled = true;
     if (location.pathname === was || location.pathname.startsWith(was + '/')) {
       history.replaceState(history.state, '', `/g/${slug || e.id}` + location.pathname.slice(was.length));
     }
     toast(slug ? `The link is ${location.host}/g/${slug} now.` : 'The custom URL is cleared.');
     refresh();
-  });
+  }, status);
   save.disabled = true;
   slugOnly(input).addEventListener('input', () => {
     save.disabled = input.value === saved;
@@ -705,40 +647,26 @@ function sharePanel(e, view, refresh) {
   const download = link(`${gather}/open/share/download/${e.id}.png`, 'button button-secondary button-small');
   download.append(svg('download'), el('span', '', 'Download the standard one'));
   const remove = button('Use the standard one', 'close', 'button button-secondary button-small', async () => {
-    remove.disabled = true;
-    try {
-      await guests.clearSharePicture(e);
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      remove.disabled = false;
-      return;
-    }
+    await guests.clearSharePicture(e);
     paint('');
     toast('Links show the standard preview again.');
     refresh();
-  });
+  }, status);
   const paint = own => {
     view.group.share_picture = own;
     picture.src = own ? `${gather}/open/share/${e.id}.png?v=${own}` : `${gather}/open/share/drawn/${e.id}.png`;
     remove.hidden = !own;
-    remove.disabled = false;
     note.textContent = own ? 'Your own picture, cropped to fill the preview.' : 'The standard preview, drawn from the invitation. Download it to start your own from it.';
   };
   const send = async picked => {
     if (!picked) {
       return;
     }
-    status.classList.remove('error');
-    status.textContent = 'Uploading…';
-    try {
+    await report(async () => {
+      say(status, 'Uploading…');
       await guests.setSharePicture(e, picked);
-      status.textContent = '';
       toast('Links show your picture now.');
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-    }
+    }, status);
     paint(await guests.sharePictureNow(e));
     refresh();
   };
@@ -769,17 +697,10 @@ function paintGuests(e, view, panel, again) {
   const counts = new Map();
   const status = el('span', 'save-status');
   const save = button('Save rules', 'check', 'button button-small', async () => {
-    save.disabled = true;
-    try {
-      await guests.saveRules(e, view, draft.filter(r => r.target || r.person || r.search));
-      toast('Rules saved');
-      again();
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      save.disabled = false;
-    }
-  });
+    await guests.saveRules(e, view, draft.filter(r => r.target || r.person || r.search));
+    toast('Rules saved');
+    again();
+  }, status);
   save.disabled = true;
   let timer = null;
   const preview = async () => {
@@ -789,9 +710,9 @@ function paintGuests(e, view, panel, again) {
       counts.clear();
       said.forEach((r, i) => counts.set(r, {match: answer.ruleCounts[i], off: answer.ruleKeptOff[i]}));
       made.render();
+      say(status, '');
     } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
+      say(status, err.message, true);
     }
   };
   const changed = () => {
@@ -827,14 +748,9 @@ function paintGuests(e, view, panel, again) {
     again();
   });
   const takeOff = async m => {
-    const row = view.list.find(r => r.key === m.person);
-    try {
-      await guests.takeOff(e, row);
-      toast(`${m.name || m.email} taken off the list`);
-      again();
-    } catch (err) {
-      toast(err.message);
-    }
+    await guests.takeOff(e, view.list.find(r => r.key === m.person));
+    toast(`${m.name || m.email} taken off the list`);
+    again();
   };
   const members = membersCard({
     noun: ['guest', 'guests'],
@@ -856,22 +772,15 @@ const takenOffShown = 12;
 
 function takenOffRule(view, again) {
   const people = view.takenOff;
-  const putBack = async (rows, control) => {
-    control.disabled = true;
-    try {
-      await guests.putBack(rows);
-      toast(rows.length === 1 ? `${rows[0].name || rows[0].email} put back` : `${rows.length} people put back`);
-      again();
-    } catch (err) {
-      toast(err.message);
-      control.disabled = false;
-    }
+  const putBack = async rows => {
+    await guests.putBack(rows);
+    toast(rows.length === 1 ? `${rows[0].name || rows[0].email} put back` : `${rows.length} people put back`);
+    again();
   };
   const names = el('div', 'taken-off-names');
   const pill = r => {
     const item = el('span', 'taken-off-name', r.name || r.email);
-    const back = iconButton('close', `Put ${r.name || r.email} back`, 'taken-off-back', () => putBack([r], back));
-    item.append(back);
+    item.append(iconButton('close', `Put ${r.name || r.email} back`, 'taken-off-back', () => putBack([r])));
     return item;
   };
   names.append(...people.slice(0, takenOffShown).map(pill));
@@ -882,7 +791,7 @@ function takenOffRule(view, again) {
     names.append(rest);
   }
   const row = el('div', 'rule-edit-row');
-  const all = iconButton('close', people.length === 1 ? 'Put them back' : `Put all ${people.length} back`, 'compact-remove', () => putBack(people, all));
+  const all = iconButton('close', people.length === 1 ? 'Put them back' : `Put all ${people.length} back`, 'compact-remove', () => putBack(people));
   row.append(el('span', 'taken-off-kind', 'Leave out'), names, all);
   const line = el('div', 'rule-edit taken-off-rule');
   line.append(row, el('span', 'chip rule-count', `${people.length} left out`));
@@ -895,12 +804,11 @@ function settingsPanel(e, view, refresh) {
     const toggle = checkbox(label, on, hint);
     toggle.input.addEventListener('change', async () => {
       const next = toggle.input.checked;
-      try {
+      if (!await report(async () => {
         await run(next);
         toast(words(next));
         refresh();
-      } catch (err) {
-        toast(err.message);
+      })) {
         toggle.input.checked = !next;
       }
     });
@@ -919,12 +827,12 @@ function settingsPanel(e, view, refresh) {
   const days = (label, hint, value, choices, column, words) => {
     const input = select([{value: '', label: 'Off'}, ...choices.map(n => ({value: String(n), label: words(n)}))], value);
     input.addEventListener('change', async () => {
-      try {
-        await guests.setDays(e, column, input.value);
-        toast(input.value ? `${label}: ${words(Number(input.value))}` : `${label}: off`);
+      const next = input.value;
+      if (!await report(async () => {
+        await guests.setDays(e, column, next);
+        toast(next ? `${label}: ${words(Number(next))}` : `${label}: off`);
         refresh();
-      } catch (err) {
-        toast(err.message);
+      })) {
         input.value = value;
       }
     });
@@ -1064,13 +972,9 @@ export async function offerUpdate(e, changed) {
   const actions = el('div', 'modal-actions');
   let shut = null;
   actions.append(button(`Send the update to ${people.length}`, 'mail', 'button', async () => {
-    try {
-      await guests.sendUpdate(e);
-      longToast(people.length === 1 ? 'The update is on its way' : `${people.length} updates are on their way`);
-      shut();
-    } catch (err) {
-      toast(err.message);
-    }
+    await guests.sendUpdate(e);
+    longToast(people.length === 1 ? 'The update is on its way' : `${people.length} updates are on their way`);
+    shut();
   }), button('Not now', null, 'button button-secondary', () => shut()));
   box.append(actions);
   shut = popup('Send an updated invitation?', box).shut;

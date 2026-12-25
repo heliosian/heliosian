@@ -1,4 +1,4 @@
-import {el} from '/elements.js';
+import {el, say} from '/elements.js';
 import {createPersonPicker} from '/picker.js';
 import {listed, emailOf, known, directory} from '/directory.js';
 import {api} from '/api.js';
@@ -141,19 +141,15 @@ export function adminsCard({hint, title = 'Admins', load, save}) {
   const status = el('span', 'save-status');
   let list = [];
   let names = new Map();
-  const say = (text, error) => {
-    status.textContent = text;
-    status.classList.toggle('error', error);
-  };
   const persist = async () => {
-    say('Saving…', false);
+    say(status, 'Saving…');
     try {
       await save(list);
     } catch (err) {
-      say(err.message, true);
+      say(status, err.message, true);
       return;
     }
-    say('Saved.', false);
+    say(status, 'Saved.');
   };
   const render = () => {
     rows.replaceChildren();
@@ -184,7 +180,7 @@ export function adminsCard({hint, title = 'Admins', load, save}) {
     const email = picker.value;
     if (!email) {
       if (picker.input.value.trim()) {
-        say('Pick someone from the list, or type a full email address.', true);
+        say(status, 'Pick someone from the list, or type a full email address.', true);
       }
       return;
     }
@@ -212,6 +208,6 @@ export function adminsCard({hint, title = 'Admins', load, save}) {
     list = admins;
     names = new Map(everyone.map(p => [emailOf(p), p.name_show]));
     render();
-  }).catch(err => say(`Couldn’t load the list: ${err.message}`, true));
+  }).catch(err => say(status, `Couldn’t load the list: ${err.message}`, true));
   return card;
 }

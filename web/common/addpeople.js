@@ -1,4 +1,4 @@
-import {el, button, longToast} from '/elements.js';
+import {el, button, longToast, say} from '/elements.js';
 import {popup} from '/modal.js';
 import {personAdder, outsideAdder} from '/members.js';
 import {importAdder} from '/contactimport.js';
@@ -232,10 +232,7 @@ function groupPanel(e, view, done) {
   ruleChoices().then(c => {
     groups = searchable(c.groups).filter(g => g.id !== e.id);
     paint();
-  }, err => {
-    status.textContent = err.message;
-    status.classList.add('error');
-  });
+  }, err => say(status, err.message, true));
   paint();
   wrap.append(search, results, pickedRow, el('div', 'picker-label', 'Classrooms'), roomChips, el('div', 'picker-label', 'Grades'), gradeChips, el('div', 'picker-label', 'Who'), whoRow, preview);
   wrap.append(el('small', 'hint', view.autoInvite ? 'Whoever joins these later goes on the list and is sent the invitation as they come.' : 'Whoever joins these later goes on the list, and waits in Pending for you to send.'));
@@ -243,23 +240,14 @@ function groupPanel(e, view, done) {
   const add = button('Add', 'plus', 'button', async () => {
     const want = rules();
     if (!want.length) {
-      status.textContent = picked.size ? 'Already on the guest list.' : 'Pick a classroom, a grade or a group.';
-      status.classList.add('error');
-      return;
+      throw new Error(picked.size ? 'Already on the guest list.' : 'Pick a classroom, a grade or a group.');
     }
-    add.disabled = true;
-    try {
-      const all = wanted();
-      const answer = await previewRules(e, view, all);
-      await addRules(e, view, want);
-      const names = [...picked.values()].map(g => g.name).join(', ').replace(/, ([^,]*)$/, ' and $1');
-      done(`${names} added: ${count(reached(all, answer).people, 'person', 'people')} on the list now.`);
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      add.disabled = false;
-    }
-  });
+    const all = wanted();
+    const answer = await previewRules(e, view, all);
+    await addRules(e, view, want);
+    const names = [...picked.values()].map(g => g.name).join(', ').replace(/, ([^,]*)$/, ' and $1');
+    done(`${names} added: ${count(reached(all, answer).people, 'person', 'people')} on the list now.`);
+  }, status);
   foot.append(add, status);
   wrap.append(foot);
   return wrap;

@@ -1,7 +1,7 @@
 import {state, me, today, gradebands, savedView, searchResults, findSearch, eventTint, timeLine, weekdayShort, selectedClassrooms, toggleClassroom, setClassrooms, showMyClassrooms, classroomNames, myClassrooms, tagIds, selectedTags, toggleTag, setTags, colorOf, hiddenMatches, hiddenClassroomMatches, showsFeed, openFeed, activeFeed, allCalendars, feedAt, defaultFeed, myHeliosian, myEvents} from './state.js';
 import {parseDate} from '/days.js';
 import {feedMark, emojiPicker} from './dom.js';
-import {el, svg, link, button, toast, longToast} from '/elements.js';
+import {el, svg, link, button, toast, longToast, attempt, say, submitButton} from '/elements.js';
 import {popup} from '/modal.js';
 import {dragToReorder} from '/reorder.js';
 import {field, text} from '/form.js';
@@ -68,16 +68,17 @@ export function editFeedPopup(f) {
   form.append(nameField, emojiField);
   const actions = el('div', 'modal-actions');
   const status = el('span', 'save-status');
-  const submit = el('button', 'button');
-  submit.type = 'submit';
-  submit.append(svg('check'), el('span', '', 'Save'));
-  const {shut} = popup('Edit calendar', form);
-  const remove = f.locked ? el('span', 'modal-delete modal-locked', '\ud83d\udd12 Everyone keeps this one') : button('Delete calendar', 'trash', 'link-button danger modal-delete', async () => {
-    if (await deleteFeed(f)) {
-      shut();
-      await load();
+  const submit = submitButton(form, 'Save', 'check', async () => {
+    if (!name.value.trim()) {
+      throw new Error('Give it a name.');
     }
-  });
+    say(status, 'Saving…');
+    await renameFeed(f, name.value.trim(), input.value.trim());
+    shut();
+    await load();
+  }, status);
+  const {shut} = popup('Edit calendar', form);
+  const remove = f.locked ? el('span', 'modal-delete modal-locked', '\ud83d\udd12 Everyone keeps this one') : button('Delete calendar', 'trash', 'link-button danger modal-delete', () => deleteFeed(f, shut));
   actions.append(submit, button('Cancel', '', 'button button-secondary', shut), status, remove);
   if (defaultFeed().key !== f.key) {
     const first = button('Make default', 'pin', 'button button-secondary modal-default', async () => {
@@ -89,47 +90,18 @@ export function editFeedPopup(f) {
     actions.insertBefore(el('span', 'modal-default-note', '\u2605 Your default calendar'), status);
   }
   form.append(actions);
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    if (!name.value.trim()) {
-      status.textContent = 'Give it a name.';
-      status.classList.add('error');
-      return;
-    }
-    submit.disabled = true;
-    status.classList.remove('error');
-    status.textContent = 'Saving\u2026';
-    try {
-      await renameFeed(f, name.value.trim(), input.value.trim());
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      return;
-    } finally {
-      submit.disabled = false;
-    }
-    shut();
-    await load();
-  });
   name.focus();
   name.select();
 }
 
 export async function makeDefaultFeed(f) {
-  if (await arrangeFeeds([f, ...allCalendars().filter(other => other !== f)])) {
-    longToast(`${f.name} is your default calendar now.`);
-  }
+  await arrangeFeeds([f, ...allCalendars().filter(other => other !== f)]);
+  longToast(`${f.name} is your default calendar now.`);
 }
 
 async function arrangeFeeds(feeds) {
-  try {
-    await orderFeeds(feeds);
-  } catch (err) {
-    toast(err.message);
-    return false;
-  }
+  await orderFeeds(feeds);
   await load();
-  return true;
 }
 
 export function calendarMenu() {
@@ -233,11 +205,7 @@ function feedRow(f, rail) {
     row.append(lock);
     return row;
   }
-  row.append(feedTool('close', 'nav-sub-tool nav-sub-remove', 'Delete ' + f.name, async () => {
-    if (await deleteFeed(f)) {
-      await load();
-    }
-  }));
+  row.append(feedTool('close', 'nav-sub-tool nav-sub-remove', 'Delete ' + f.name, () => deleteFeed(f)));
   return row;
 }
 
@@ -275,22 +243,18 @@ function feedTool(icon, className, title, onClick) {
   tool.title = title;
   tool.setAttribute('aria-label', title);
   tool.append(svg(icon));
-  tool.addEventListener('click', onClick);
+  tool.addEventListener('click', () => attempt(tool, onClick));
   return tool;
 }
 
-async function deleteFeed(f) {
+async function deleteFeed(f, deleted = () => {}) {
   if (!confirm(`Delete ${f.name}? A calendar app subscribed to its feed stops updating.`)) {
-    return false;
+    return;
   }
-  try {
-    await write([{delete: f.id}]);
-  } catch (err) {
-    toast(err.message);
-    return false;
-  }
+  await write([{delete: f.id}]);
   toast(`${f.name} deleted`);
-  return true;
+  deleted();
+  await load();
 }
 
 function refresh() {
@@ -476,12 +440,7 @@ export function fillFilters(wrap, opts = {}) {
     }));
   } else if (working.locked && savedView()) {
     foot.append(button('Forget my saved view', null, 'button button-secondary button-small', async () => {
-      try {
-        await forgetView();
-      } catch (err) {
-        toast(err.message);
-        return;
-      }
+      await forgetView();
       longToast('My Heliosian is back to the calendar\u2019s own defaults, here and on the Heliosian home page.');
       await load();
     }));

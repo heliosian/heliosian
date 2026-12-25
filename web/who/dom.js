@@ -1,4 +1,4 @@
-import {el, svg, iconButton} from '/elements.js';
+import {el, svg, iconButton, iconLink} from '/elements.js';
 
 export function segments() {
   return location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
@@ -70,6 +70,12 @@ export function contactRow(value, buttons) {
   }
   row.append(actions);
   return row;
+}
+
+export function addressRow(address) {
+  const value = el('div', 'contact-value');
+  value.append(svg('map'), el('span', '', address));
+  return contactRow(value, [iconLink('map', 'Map', 'https://maps.google.com/?q=' + encodeURIComponent(address)), copyButton(address)]);
 }
 
 const LIST_SUB_TRUNCATE_LENGTH = 280;

@@ -1,4 +1,4 @@
-import {el, svg} from '/elements.js';
+import {el, svg, attempt} from '/elements.js';
 
 let last = null;
 
@@ -47,7 +47,7 @@ export function dropMenu(toggle, items, below = false) {
     }
     b.addEventListener('click', () => {
       menu.hidden = true;
-      item.run();
+      attempt(b, item.run);
     });
     menu.append(b);
   }

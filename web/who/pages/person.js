@@ -1,8 +1,8 @@
 import {render, notFound} from '/router.js';
 import {state, viewerId, emailOf, isStudent, isStaff, familiesOf, photosOf, photoUrl, fullOf, pronunciationUrl, classroomOf, groupById, canEdit} from '../state.js';
 import {today} from '/days.js';
-import {copyButton, pronouncePill, contactRow, aboutMeText, paletteColor} from '../dom.js';
-import {el, svg, link, iconLink, editToggle} from '/elements.js';
+import {copyButton, pronouncePill, contactRow, addressRow, aboutMeText, paletteColor} from '../dom.js';
+import {el, svg, link, iconLink, editToggle, attempt} from '/elements.js';
 import {personByKey, baseRole, gradeChain, photoOrInitials, formatPronouns, familyPhoto, tintChip} from '../people.js';
 import {photoNeedsUpdate, factsNeedUpdate, staleItems, todoChecklist, monthYear} from '../stale.js';
 import {saveCells, namesFor, editPencil, fieldEditor, uploadIcon, uploadPhoto, pronounceEditor} from '../edit.js';
@@ -232,23 +232,10 @@ export function personPage(key) {
     ]));
   }
   if (family && family.address) {
-    const addressValue = el('div', 'contact-value');
-    addressValue.append(svg('map'), el('span', '', family.address));
-    right.append(contactRow(addressValue, [
-      iconLink('map', 'Map', 'https://maps.google.com/?q=' + encodeURIComponent(family.address)),
-      copyButton(family.address),
-    ]));
+    right.append(addressRow(family.address));
   }
   if (editing) {
-    right.append(el('div', 'pronounce-label', 'How do I pronounce this?'));
-    if (p.pronunciation) {
-      const audio = el('audio', 'pronounce-player');
-      audio.controls = true;
-      audio.preload = 'metadata';
-      audio.src = pronunciationUrl(p);
-      right.append(audio);
-    }
-    right.append(pronounceEditor({person: p.id}, p.id, Boolean(p.pronunciation)));
+    right.append(...pronounceEditor('person', p));
   }
   grid.append(right);
   headerCard.append(grid);
@@ -295,7 +282,7 @@ export function personPage(key) {
           editor.replaceWith(text);
           pencil.hidden = false;
         });
-        save.addEventListener('click', () => saveCells(p.id, {facts: editor.value.trim(), facts_updated: today()}, status));
+        save.addEventListener('click', () => attempt(save, () => saveCells(p.id, {facts: editor.value.trim(), facts_updated: today()}, status)));
       });
       if (focusFacts) {
         queueMicrotask(() => pencil.click());

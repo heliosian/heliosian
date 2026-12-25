@@ -1,26 +1,21 @@
-import {el, svg, toast} from '/elements.js';
+import {el, svg, attempt, say, report} from '/elements.js';
 import {load} from '/router.js';
+import {pronunciationUrl} from './state.js';
 import {today} from '/days.js';
 import {write} from '/batch.js';
 import {movedKey} from '/order.js';
 import {pictureMade, upload, Unmade} from '/images.js';
 
-function failed(status, err) {
-  status.classList.add('error');
-  status.textContent = err.message;
+function reporting(status, words, work) {
+  return report(async () => {
+    say(status, words);
+    await work();
+    await load();
+  }, status);
 }
 
-export async function saveCells(id, cells, status) {
-  status.classList.remove('error');
-  status.textContent = 'Saving…';
-  try {
-    await write([{set: id, cells}]);
-  } catch (err) {
-    failed(status, err);
-    return false;
-  }
-  await load();
-  return true;
+export function saveCells(id, cells, status) {
+  return reporting(status, 'Saving…', () => write([{set: id, cells}]));
 }
 
 export function namesFor(p, preferred) {
@@ -66,7 +61,7 @@ export function fieldEditor(anchor, pencil, opts) {
   if (opts.allowHide && opts.current) {
     const hide = el('button', 'media-button', 'Hide');
     buttons.append(hide);
-    hide.addEventListener('click', () => opts.submit('', status));
+    hide.addEventListener('click', () => attempt(hide, () => opts.submit('', status)));
   }
   box.append(note, buttons, status);
   cancel.addEventListener('click', () => {
@@ -74,92 +69,62 @@ export function fieldEditor(anchor, pencil, opts) {
     anchor.hidden = false;
     pencil.hidden = false;
   });
-  save.addEventListener('click', () => opts.submit(input.value.trim(), status));
+  save.addEventListener('click', () => attempt(save, () => opts.submit(input.value.trim(), status)));
   anchor.hidden = true;
   pencil.hidden = true;
   anchor.after(box);
   input.focus();
 }
 
-export async function uploadPhoto(target, file, status) {
-  status.classList.remove('error');
-  status.textContent = 'Uploading…';
+function formOf(target, part, blob, name) {
   const form = new FormData();
   for (const [k, v] of Object.entries(target)) {
     form.append(k, v);
   }
-  form.append('photo', file, file.name || 'photo');
-  try {
-    await upload('photo', form);
+  form.append(part, blob, name);
+  return form;
+}
+
+export function uploadPhoto(target, file, status) {
+  return reporting(status, 'Uploading…', async () => {
+    await upload('photo', formOf(target, 'photo', file, file.name || 'photo'));
     if (target.person) {
       await write([{set: target.person, cells: {photo_updated: today()}}]);
     }
-  } catch (err) {
-    failed(status, err);
-    return;
-  }
-  await load();
+  });
 }
 
-export async function movePhoto(photos, from, to, status) {
-  const key = movedKey(photos.map(p => p.order), from, to);
-  status.classList.remove('error');
-  try {
-    await write([{set: photos[from].id, cells: {order: key}}]);
-  } catch (err) {
-    failed(status, err);
-    return false;
-  }
-  await load();
-  return true;
+export function movePhoto(photos, from, to, status) {
+  return reporting(status, '', () => write([{set: photos[from].id, cells: {order: movedKey(photos.map(p => p.order), from, to)}}]));
 }
 
-export async function removePhoto(photo, status) {
-  status.classList.remove('error');
-  status.textContent = 'Removing…';
-  try {
-    await write([{delete: photo.id}]);
-  } catch (err) {
-    failed(status, err);
-    return false;
-  }
-  await load();
-  return true;
+export function removePhoto(photo, status) {
+  return reporting(status, 'Removing…', () => write([{delete: photo.id}]));
 }
 
-export async function cropPhoto(photo, box, status) {
-  status.classList.remove('error');
-  status.textContent = 'Saving crop…';
-  try {
-    await write([{set: photo.id, cells: {crop_left: box.left, crop_top: box.top, crop_width: box.width, crop_height: box.height}}]);
-    await pictureMade(photo.id);
-  } catch (err) {
-    await load();
-    toast(err.message);
-    return false;
-  }
-  await load();
-  return true;
-}
-
-async function record(target, blob, name, status) {
-  status.classList.remove('error');
-  status.textContent = 'Uploading…';
-  const form = new FormData();
-  for (const [k, v] of Object.entries(target)) {
-    form.append(k, v);
-  }
-  form.append('recording', blob, name);
-  try {
-    await upload('pronunciation', form, 'pronunciation');
-  } catch (err) {
-    if (!(err instanceof Unmade)) {
-      failed(status, err);
-      return;
+export function cropPhoto(photo, box, status) {
+  return reporting(status, 'Saving crop…', async () => {
+    try {
+      await write([{set: photo.id, cells: {crop_left: box.left, crop_top: box.top, crop_width: box.width, crop_height: box.height}}]);
+      await pictureMade(photo.id);
+    } catch (err) {
+      await load();
+      throw err;
     }
-    toast(err.message);
-  }
-  await load();
+  });
+}
+
+function record(target, blob, name, status) {
+  return reporting(status, 'Uploading…', async () => {
+    try {
+      await upload('pronunciation', formOf(target, 'recording', blob, name), 'pronunciation');
+    } catch (err) {
+      if (err instanceof Unmade) {
+        await load();
+      }
+      throw err;
+    }
+  });
 }
 
 export function uploadIcon(iconName, title, accept, onFile) {
@@ -193,12 +158,10 @@ function recordIcon(target, status, preview) {
     try {
       stream = await navigator.mediaDevices.getUserMedia({audio: true});
     } catch (err) {
-      status.classList.add('error');
-      status.textContent = 'microphone unavailable: ' + err.message;
+      say(status, 'microphone unavailable: ' + err.message, true);
       return;
     }
-    status.classList.remove('error');
-    status.textContent = 'Recording… tap the microphone again to stop';
+    say(status, 'Recording… tap the microphone again to stop');
     const chunks = [];
     recorder = new MediaRecorder(stream);
     recorder.addEventListener('dataavailable', e => chunks.push(e.data));
@@ -215,7 +178,7 @@ function recordIcon(target, status, preview) {
       audio.controls = true;
       audio.src = URL.createObjectURL(blob);
       const save = el('button', 'media-button primary', 'Save');
-      save.addEventListener('click', () => record(target, blob, 'recording', status));
+      save.addEventListener('click', () => attempt(save, () => record(target, blob, 'recording', status)));
       const discard = el('button', 'media-button', 'Discard');
       discard.addEventListener('click', () => preview.replaceChildren());
       preview.append(audio, save, discard);
@@ -231,20 +194,27 @@ function deletePronunciationIcon(id, status) {
   button.type = 'button';
   button.title = 'Delete pronunciation';
   button.append(svg('trash'));
-  button.addEventListener('click', () => saveCells(id, {pronunciation_original: ''}, status));
+  button.addEventListener('click', () => attempt(button, () => saveCells(id, {pronunciation_original: ''}, status)));
   return button;
 }
 
-export function pronounceEditor(target, id, hasPronunciation) {
+export function pronounceEditor(kind, row) {
+  const target = {[kind]: row.id};
   const box = el('div', 'pronounce-edit');
   const actions = el('div', 'pronounce-actions');
   const status = el('div', 'media-status');
   const preview = el('div', 'record-preview');
   actions.append(recordIcon(target, status, preview));
   actions.append(uploadIcon('upload', 'Upload an audio file', 'audio/*', file => record(target, file, file.name, status)));
-  if (hasPronunciation) {
-    actions.append(deletePronunciationIcon(id, status));
-  }
   box.append(actions, status, preview);
-  return box;
+  const label = el('div', 'pronounce-label', 'How do I pronounce this?');
+  if (!row.pronunciation) {
+    return [label, box];
+  }
+  actions.append(deletePronunciationIcon(row.id, status));
+  const audio = el('audio', 'pronounce-player');
+  audio.controls = true;
+  audio.preload = 'metadata';
+  audio.src = pronunciationUrl(row);
+  return [label, audio, box];
 }

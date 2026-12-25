@@ -1,14 +1,6 @@
-import {el, svg, button, toast} from '/elements.js';
+import {el, svg, button, report} from '/elements.js';
 import {openPhotoLightbox} from '/crop.js';
 import {sideCard} from '/sidecard.js';
-
-async function keep(edit, file) {
-  try {
-    await edit.save(file ? (await edit.uploadImage(file)).name : '');
-  } catch (err) {
-    toast(err.message);
-  }
-}
 
 export function flyerPicker(className, icon, words, edit) {
   const file = el('input');
@@ -17,7 +9,7 @@ export function flyerPicker(className, icon, words, edit) {
   file.hidden = true;
   file.addEventListener('change', () => {
     if (file.files.length) {
-      keep(edit, file.files[0]);
+      report(async () => edit.save((await edit.uploadImage(file.files[0])).name));
     }
   });
   const label = el('label', className);
@@ -54,7 +46,7 @@ export function flyerCard({title, url, none, edit, newTab}) {
     const bar = el('div', 'flyer-actions');
     bar.append(flyerPicker('button button-secondary button-small', 'up', url ? 'Replace' : 'Upload', edit));
     if (url) {
-      bar.append(button('Remove', 'trash', 'button button-secondary button-small', () => keep(edit)));
+      bar.append(button('Remove', 'trash', 'button button-secondary button-small', () => edit.save('')));
     }
     card.append(bar);
   }

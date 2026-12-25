@@ -1,5 +1,5 @@
 import {api} from '/api.js';
-import {el, toast} from '/elements.js';
+import {el, toast, attempt, say} from '/elements.js';
 
 const recentErrors = [];
 
@@ -146,10 +146,8 @@ function buildFeedback() {
       hide();
     }
   });
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    status.textContent = 'Sending…';
-    send.disabled = true;
+  const report = async () => {
+    say(status, 'Sending…');
     const body = new FormData();
     body.append('report', JSON.stringify({
       kind: form.elements.kind.value,
@@ -166,18 +164,16 @@ function buildFeedback() {
     if (shot) {
       body.append('screenshot', shot);
     }
-    try {
-      await api('POST', '/api/feedback', body);
-      hide();
-      form.reset();
-      clearShot();
-      prompt('bug');
-      toast('Thanks, we got it.');
-    } catch (err) {
-      status.textContent = err.message;
-    } finally {
-      send.disabled = false;
-    }
+    await api('POST', '/api/feedback', body);
+    hide();
+    form.reset();
+    clearShot();
+    prompt('bug');
+    toast('Thanks, we got it.');
+  };
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    attempt(send, report, status);
   });
   return {overlay, summary, status};
 }

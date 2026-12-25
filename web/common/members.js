@@ -1,4 +1,4 @@
-import {el, svg, button, iconButton} from '/elements.js';
+import {el, svg, button, iconButton, attempt, say} from '/elements.js';
 import {text as textInput} from '/form.js';
 import {listed, contactLine, emailOf, photoOf, gradeOf, isStudent, isParent, isStaff, firstName, familyRelations, relationOf, chosenRelatives} from '/directory.js';
 import {chipToggle, familyDropdown} from '/rules.js';
@@ -256,21 +256,12 @@ export function personAdder({isOn, onAdd, gradeColors}) {
     paintList();
     paintButton();
   }));
-  pick.add.addEventListener('click', async () => {
-    pick.add.disabled = true;
-    status.textContent = '';
-    status.classList.remove('error');
-    try {
-      await onAdd([...everyone().values()]);
-      pick.picked.clear();
-      paintList();
-      paintButton();
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      pick.add.disabled = false;
-    }
-  });
+  pick.add.addEventListener('click', () => attempt(pick.add, async () => {
+    await onAdd([...everyone().values()]);
+    pick.picked.clear();
+    paintList();
+    paintButton();
+  }, status));
   const foot = el('div', 'modal-actions');
   foot.append(pick.add, status);
   wrap.append(pick.search, bar, pick.list, foot);
@@ -281,10 +272,7 @@ export function personAdder({isOn, onAdd, gradeColors}) {
     pick.loaded = true;
     pick.people = people;
     paintList();
-  }).catch(err => {
-    status.textContent = 'Couldn’t load the directory: ' + err.message;
-    status.classList.add('error');
-  });
+  }).catch(err => say(status, 'Couldn’t load the directory: ' + err.message, true));
   return wrap;
 }
 
@@ -303,8 +291,6 @@ export function outsideAdder({isOn, onAdd, note, askChild}) {
   const status = el('span', 'save-status');
   const foot = el('div', 'modal-actions');
   const add = button('Add to the list', 'plus', 'button', async () => {
-    status.classList.remove('error');
-    status.textContent = '';
     const people = [];
     for (const card of families.children) {
       const head = card.head();
@@ -312,15 +298,11 @@ export function outsideAdder({isOn, onAdd, note, askChild}) {
         continue;
       }
       if (!head.name || !emailForm.test(head.email)) {
-        status.textContent = 'Each family needs a name and an email address at its head.';
-        status.classList.add('error');
         card.focus();
-        return;
+        throw new Error('Each family needs a name and an email address at its head.');
       }
       if (isOn(head.email)) {
-        status.textContent = `${head.name} is on the list already.`;
-        status.classList.add('error');
-        return;
+        throw new Error(`${head.name} is on the list already.`);
       }
       people.push({email: head.email, name: head.name, via: 'outside', household: head.email});
       for (const m of card.members) {
@@ -328,21 +310,11 @@ export function outsideAdder({isOn, onAdd, note, askChild}) {
       }
     }
     if (!people.length) {
-      status.textContent = 'A name and an email address, please.';
-      status.classList.add('error');
-      return;
+      throw new Error('A name and an email address, please.');
     }
-    add.disabled = true;
-    try {
-      await onAdd(people);
-      families.replaceChildren(outsideFamilyCard(askChild));
-      add.disabled = false;
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      add.disabled = false;
-    }
-  });
+    await onAdd(people);
+    families.replaceChildren(outsideFamilyCard(askChild));
+  }, status);
   foot.append(add, status);
   wrap.append(foot);
   wrap.focus = () => families.firstChild.focus();

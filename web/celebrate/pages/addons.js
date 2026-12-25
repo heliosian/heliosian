@@ -1,4 +1,4 @@
-import {el, svg, toast, button} from '/elements.js';
+import {el, svg, toast, button, leaveFor} from '/elements.js';
 import {api, visitor} from '/api.js';
 import {signIn} from '/shell.js';
 import {addonRow, centsOf, money, amountOk, ticketLabel} from '/addons.js';
@@ -116,21 +116,15 @@ function paint(box, inv, refs, d) {
     }
     const chosen = picks();
     const order = {tickets: chosen.filter(p => p.ticket).map(p => p.ticket), items: chosen.filter(p => p.item).map(p => p.item)};
-    go.disabled = true;
-    try {
-      const bought = visitor
-        ? await api('POST', `/open/invitation/${inv.id}/support`, {items: order.items, name: name.node.value, email: email.node.value})
-        : await api('POST', '/api/do/buy-tickets', {...order, event: inv.id});
-      if (bought.pay) {
-        location.href = bought.pay;
-        return;
-      }
-      toast('You have your tickets. Check your email.');
-      paint(box, inv, refs, await loadSales(inv));
-    } catch (err) {
-      toast(err.message);
-      go.disabled = false;
+    const bought = visitor
+      ? await api('POST', `/open/invitation/${inv.id}/support`, {items: order.items, name: name.node.value, email: email.node.value})
+      : await api('POST', '/api/do/buy-tickets', {...order, event: inv.id});
+    if (bought.pay) {
+      await leaveFor(bought.pay);
+      return;
     }
+    toast('You have your tickets. Check your email.');
+    paint(box, inv, refs, await loadSales(inv));
   });
   go.append(svg('arrow'));
   const tally = () => {

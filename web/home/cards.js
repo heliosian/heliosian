@@ -1,6 +1,6 @@
 import {state, isAdmin, linkCategories, holdsApps} from './state.js';
 import {categoryMarkOf} from './dom.js';
-import {el, svg, toast, lazyImage, thumbnailOf} from '/elements.js';
+import {el, svg, lazyImage, thumbnailOf, attempt} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {plain} from '/markdown.js';
 import {answerEvent} from '/calendar.js';
@@ -178,16 +178,16 @@ export function rsvpButtons(event) {
     yes.classList.toggle('button-secondary', event.answer !== 'yes');
     no.classList.toggle('button-secondary', event.answer !== 'no');
     yes.title = 'Yes, and send me a calendar invite';
-    const say = async word => {
+    const answer = async word => {
       const next = event.answer === word ? '' : word;
-      if (await answer(event, next)) {
-        event.answer = next;
-        changing = false;
-        render();
-      }
+      await answerEvent(event.event, next, state.model.user.id);
+      load();
+      event.answer = next;
+      changing = false;
+      render();
     };
-    yes.addEventListener('click', () => say('yes'));
-    no.addEventListener('click', () => say('no'));
+    yes.addEventListener('click', () => attempt(yes, () => answer('yes')));
+    no.addEventListener('click', () => attempt(no, () => answer('no')));
     rsvp.append(yes, no);
   };
   render();
@@ -221,17 +221,6 @@ export function calendarMenu(list, current, chosen, onPick) {
     menu.append(item);
   }
   return menu;
-}
-
-async function answer(event, word) {
-  try {
-    await answerEvent(event.event, word, state.model.user.id);
-  } catch (err) {
-    toast(err.message);
-    return false;
-  }
-  load();
-  return true;
 }
 
 function appsMatching(needle) {

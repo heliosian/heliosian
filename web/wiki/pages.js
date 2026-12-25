@@ -1,6 +1,6 @@
 import {state, page, pagePath, segmentOf, editPath, historyPath, childrenOf, pageCount, hasChildren, trail, under, mine, sidesOf, body, save, remove, placePictures, splitHeader, joinHeader, setHeader, firstSentence, headerFor, listed, setHidden} from './state.js';
 import {card} from '/cardgrid.js';
-import {el, svg, link, button, toast, imageWide} from '/elements.js';
+import {el, svg, link, button, toast, imageWide, submitButton} from '/elements.js';
 import {setTitle, setSearch} from '/shell.js';
 import {navigate, load, notFound} from '/router.js';
 import {render} from '/markdown.js';
@@ -195,14 +195,10 @@ async function deletePage(p) {
   if (!confirm(`Delete “${p.name}”? This can’t be undone.`)) {
     return;
   }
-  try {
-    await remove(p);
-    await load();
-    navigate(p.parent ? pagePath(page(p.parent)) : '/');
-    toast('Page deleted');
-  } catch (err) {
-    toast(err.message);
-  }
+  await remove(p);
+  await load();
+  navigate(p.parent ? pagePath(page(p.parent)) : '/');
+  toast('Page deleted');
 }
 
 export function viewPage(id) {
@@ -223,13 +219,9 @@ export function viewPage(id) {
   if (mine(p) || state.admin) {
     const visibility = button(p.hidden ? 'Hidden' : 'Public', p.hidden ? 'eye-off' : 'eye', 'button button-small button-secondary', async () => {
       const hide = !p.hidden;
-      try {
-        await setHidden(p.id, hide);
-        await load();
-        toast(hide ? 'Hidden: kept out of the lists of pages' : 'Public: in the lists of pages');
-      } catch (err) {
-        toast(err.message);
-      }
+      await setHidden(p.id, hide);
+      await load();
+      toast(hide ? 'Hidden: kept out of the lists of pages' : 'Public: in the lists of pages');
     });
     visibility.title = p.hidden ? 'Hidden: click to make it public' : 'Public: click to hide it from the lists';
     actions.append(visibility);
@@ -314,22 +306,16 @@ function imageInserter(textarea, label) {
     if (!picked) {
       return;
     }
-    insert.disabled = true;
-    try {
-      const {name} = await tools.uploadImage(picked);
-      const markdown = `![](${name})`;
-      const at = textarea.selectionStart;
-      const before = textarea.value.slice(0, at);
-      const after = textarea.value.slice(textarea.selectionEnd);
-      const lead = before && !before.endsWith('\n') ? '\n' : '';
-      const tail = after.startsWith('\n') ? '' : '\n';
-      textarea.value = before + lead + markdown + tail + after;
-      textarea.focus();
-      textarea.selectionStart = textarea.selectionEnd = (before + lead + markdown).length;
-    } catch (err) {
-      toast(err.message);
-    }
-    insert.disabled = false;
+    const {name} = await tools.uploadImage(picked);
+    const markdown = `![](${name})`;
+    const at = textarea.selectionStart;
+    const before = textarea.value.slice(0, at);
+    const after = textarea.value.slice(textarea.selectionEnd);
+    const lead = before && !before.endsWith('\n') ? '\n' : '';
+    const tail = after.startsWith('\n') ? '' : '\n';
+    textarea.value = before + lead + markdown + tail + after;
+    textarea.focus();
+    textarea.selectionStart = textarea.selectionEnd = (before + lead + markdown).length;
   });
   const wrap = el('span', 'wiki-insert');
   wrap.append(insert, file);
@@ -459,8 +445,26 @@ export function editPage(id) {
   text.disabled = Boolean(p);
   indentLists(text);
   const hint = el('p', 'wiki-hint', 'Markdown works: # Heading, **bold**, *italic*, - a list (Tab and Shift+Tab indent and outdent its lines for sub-bullets), [words](https://a.link), > [!NOTE] (or TIP, IMPORTANT, WARNING, CAUTION) for a callout, > [!QUESTION] and the question, then > lines of answer, for a question and its answer; Insert Image puts a picture at the cursor.');
-  const saveButton = el('button', 'button', 'Save');
-  saveButton.type = 'submit';
+  let created = '';
+  const saveButton = submitButton(form, 'Save', '', async () => {
+    await cards.ready;
+    let markdown = joinHeader(header.value(), text.value);
+    const sides = cards.value();
+    let id = p ? p.id : created;
+    if (!id && [markdown, ...sides.map(side => side.body)].some(md => md.match(pickedPattern))) {
+      created = id = (await save('', parent.value, slug.value.trim(), title.value, '', [])).result[0];
+    }
+    if (id) {
+      markdown = await placePictures(id, markdown);
+      for (const side of sides) {
+        side.body = await placePictures(id, side.body);
+      }
+    }
+    const saved = await save(id, parent.value, slug.value.trim(), title.value, markdown, sides);
+    await load();
+    navigate(pagePath(page(saved.result[0])));
+    toast('Saved');
+  });
   const back = p ? pagePath(p) : (parentId ? pagePath(page(parentId)) : '/');
   const cancel = link(back, 'button button-secondary', 'Cancel');
   const bar = el('div', 'wiki-actions');
@@ -488,33 +492,6 @@ export function editPage(id) {
       text.disabled = false;
     }).catch(err => toast(err.message));
   }
-  let created = '';
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    saveButton.disabled = true;
-    try {
-      await cards.ready;
-      let markdown = joinHeader(header.value(), text.value);
-      const sides = cards.value();
-      let id = p ? p.id : created;
-      if (!id && [markdown, ...sides.map(side => side.body)].some(md => md.match(pickedPattern))) {
-        created = id = (await save('', parent.value, slug.value.trim(), title.value, '', [])).result[0];
-      }
-      if (id) {
-        markdown = await placePictures(id, markdown);
-        for (const side of sides) {
-          side.body = await placePictures(id, side.body);
-        }
-      }
-      const saved = await save(id, parent.value, slug.value.trim(), title.value, markdown, sides);
-      await load();
-      navigate(pagePath(page(saved.result[0])));
-      toast('Saved');
-    } catch (err) {
-      saveButton.disabled = false;
-      toast(err.message);
-    }
-  });
   setTimeout(() => (p ? text : title).focus());
   return out;
 }

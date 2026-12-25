@@ -1,6 +1,6 @@
 import {queries, rowsOf} from '/rail.js';
 import {api} from '/api.js';
-import {el, svg, button, toast} from '/elements.js';
+import {el, svg, button, toast, attempt, leaveFor} from '/elements.js';
 import {lookWords} from '/themes.js';
 import {personQuestions, questionField, replyKey} from '/questionfields.js';
 import {addonRow, agesFit, likelyTicket, centsOf, money, amountOk, ticketLabel} from '/addons.js';
@@ -108,11 +108,7 @@ function payable(d) {
 export function owedButton(owed, icon) {
   const due = owed.reduce((n, p) => n + centsOf(p.amount), 0);
   return button(`Pay ${money(due)} owed`, icon, 'button button-secondary tickets-owed', async () => {
-    try {
-      location.href = (await api('POST', '/api/do/checkout', {payments: owed.map(p => p.id)})).pay;
-    } catch (err) {
-      toast(err.message);
-    }
+    await leaveFor((await api('POST', '/api/do/checkout', {payments: owed.map(p => p.id)})).pay);
   });
 }
 
@@ -239,22 +235,19 @@ function paint(box, inv, loaded, slots, details, changed) {
         redraw();
         return;
       }
+      const type = pick.value;
       pick.disabled = true;
       amount.disabled = true;
-      try {
-        await api('POST', '/api/do/change-ticket', {event: inv.id, person: has.person, type: pick.value, amount: value});
-        toast('Ticket changed.');
-      } catch (err) {
-        toast(err.message);
-      }
-      try {
-        d = await loadSales(inv);
-      } catch (err) {
-        toast(err.message);
-        return;
-      }
-      redraw();
-      changed();
+      await attempt(pick, async () => {
+        try {
+          await api('POST', '/api/do/change-ticket', {event: inv.id, person: has.person, type, amount: value});
+          toast('Ticket changed.');
+        } finally {
+          d = await loadSales(inv);
+          redraw();
+          changed();
+        }
+      });
     };
     pick.addEventListener('change', () => {
       const t = typeOf(pick.value);
@@ -408,20 +401,15 @@ function paint(box, inv, loaded, slots, details, changed) {
       remove.type = 'button';
       remove.setAttribute('aria-label', `Remove ${g.name}`);
       remove.append(svg('close'));
-      remove.addEventListener('click', async () => {
+      remove.addEventListener('click', () => attempt(remove, async () => {
         if (!confirm(`Take ${g.name} off your RSVP?`)) {
           return;
         }
-        try {
-          await api('POST', '/api/do/remove-guest', {group: inv.id, person: g.id});
-          d = await loadSales(inv);
-        } catch (err) {
-          toast(err.message);
-          return;
-        }
+        await api('POST', '/api/do/remove-guest', {group: inv.id, person: g.id});
+        d = await loadSales(inv);
         redraw();
         changed();
-      });
+      }));
       line.append(el('div', 'avatar reply-sent-avatar', g.name[0].toUpperCase()), el('span', 'reply-name', g.name), mark, remove);
       return line;
     };
@@ -435,16 +423,9 @@ function paint(box, inv, loaded, slots, details, changed) {
           toast('Write your guest’s name.');
           return;
         }
-        save.disabled = true;
-        try {
-          await api('POST', '/api/do/add-rsvp-guest', {event: inv.id, name: name.value.trim(), child, answers: given(answers)});
-          card.remove();
-          d = await loadSales(inv);
-        } catch (err) {
-          save.disabled = false;
-          toast(err.message);
-          return;
-        }
+        await api('POST', '/api/do/add-rsvp-guest', {event: inv.id, name: name.value.trim(), child, answers: given(answers)});
+        card.remove();
+        d = await loadSales(inv);
         listed();
         changed();
       });
@@ -512,19 +493,13 @@ function paint(box, inv, loaded, slots, details, changed) {
       toast('Give each guest a name.');
       return;
     }
-    go.disabled = true;
-    try {
-      const bought = await api('POST', '/api/do/buy-tickets', order);
-      if (bought.pay) {
-        location.href = bought.pay;
-        return;
-      }
-      toast('You have your tickets. Check your email.');
-      paint(box, inv, await loadSales(inv), slots, details, changed);
-      changed();
-    } catch (err) {
-      toast(err.message);
-      go.disabled = false;
+    const bought = await api('POST', '/api/do/buy-tickets', order);
+    if (bought.pay) {
+      await leaveFor(bought.pay);
+      return;
     }
+    toast('You have your tickets. Check your email.');
+    paint(box, inv, await loadSales(inv), slots, details, changed);
+    changed();
   };
 }

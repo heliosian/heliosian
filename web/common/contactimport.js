@@ -164,21 +164,10 @@ export function importAdder({isOn, onAdd, note}) {
   const add = button('Add to the list', 'plus', 'button', async () => {
     const people = rows.filter(r => r.on && !r.problem).map(r => ({name: r.name, email: r.email, via: 'outside', household: r.email}));
     if (!people.length) {
-      status.textContent = 'Paste some names and email addresses, or choose a file.';
-      status.classList.add('error');
-      return;
+      throw new Error('Paste some names and email addresses, or choose a file.');
     }
-    add.disabled = true;
-    status.classList.remove('error');
-    status.textContent = '';
-    try {
-      await onAdd(people);
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-    }
-    add.disabled = false;
-  });
+    await onAdd(people);
+  }, status);
   const count = () => {
     const n = rows.filter(r => r.on && !r.problem).length;
     add.lastChild.textContent = n ? `Add ${n} to the list` : 'Add to the list';

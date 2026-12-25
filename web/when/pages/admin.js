@@ -1,5 +1,5 @@
 import {state, me, classroomNames, categoryTags, tagName, event, dayLabel} from '../state.js';
-import {el, link, svg, button, toast} from '/elements.js';
+import {el, link, svg, button, toast, say} from '/elements.js';
 import {popup} from '/modal.js';
 import {saveCategories, setPicture, setStatus, moveEvent} from '../writes.js';
 import {adminPage as buildAdminPage} from '/admin.js';
@@ -162,32 +162,21 @@ function categoriesTool() {
   const save = button('Save categories', 'check', 'button', async () => {
     const drafts = [...tags];
     const saving = drafts.map(t => ({id: t.id, name: t.name, slug: slugOf(t.name), description: t.description, default: t.on, image: t.image}));
-    save.disabled = true;
-    status.classList.remove('error');
-    status.textContent = 'Saving…';
-    try {
-      const ids = await saveCategories(saving);
-      for (const [i, id] of ids.entries()) {
-        drafts[i].id = id;
-      }
-      paint();
-      for (const [i, id] of ids.entries()) {
-        const old = state.model.tags.find(x => x.id === id) || {image: '', photo: ''};
-        if (saving[i].image !== old.image) {
-          await setPicture({id, photo: old.photo}, saving[i].image);
-        }
-      }
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      return;
-    } finally {
-      save.disabled = false;
+    say(status, 'Saving…');
+    const ids = await saveCategories(saving);
+    for (const [i, id] of ids.entries()) {
+      drafts[i].id = id;
     }
-    status.textContent = '';
+    paint();
+    for (const [i, id] of ids.entries()) {
+      const old = state.model.tags.find(x => x.id === id) || {image: '', photo: ''};
+      if (saving[i].image !== old.image) {
+        await setPicture({id, photo: old.photo}, saving[i].image);
+      }
+    }
     toast('Categories saved');
     await load();
-  });
+  }, status);
   actions.append(save, status);
   wrap.append(actions);
   return wrap;
@@ -279,12 +268,7 @@ function eventsTool() {
     return true;
   };
   const decide = async (e, action, done) => {
-    try {
-      await setStatus(e, action === 'approve' ? 'open' : 'closed');
-    } catch (err) {
-      toast(err.message);
-      return;
-    }
+    await setStatus(e, action === 'approve' ? 'open' : 'closed');
     toast(done);
     await load();
     paint();
@@ -304,9 +288,9 @@ function eventsTool() {
         words.append(title, el('div', 'admin-row-note', [dayLabel(e.start.slice(0, 10)) + (e.allDay ? '' : ' ' + e.start.slice(11)), e.where, 'shared by ' + who].filter(Boolean).join(' \u00b7 ')));
         const actions = el('div', 'admin-pending-actions');
         actions.append(button('Approve', 'check', 'button button-small', () => decide(e, 'approve', 'On the calendar')));
-        actions.append(button('Decline', 'close', 'button button-secondary button-small', () => {
+        actions.append(button('Decline', 'close', 'button button-secondary button-small', async () => {
           if (confirm(declineWords(e))) {
-            decide(e, 'decline', 'Declined');
+            await decide(e, 'decline', 'Declined');
           }
         }));
         row.append(words, actions);
@@ -335,12 +319,7 @@ function eventsTool() {
       const start = whenPicker(e.start);
       const end = whenPicker(e.end);
       const save = button('Save', 'check', 'button button-small admin-event-save', async () => {
-        try {
-          await moveEvent(e, start.value(), end.value());
-        } catch (err) {
-          toast(err.message);
-          return;
-        }
+        await moveEvent(e, start.value(), end.value());
         toast('Moved');
         await load();
         paint();

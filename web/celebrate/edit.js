@@ -8,7 +8,7 @@ import {listed, known, personByEmail, emailOf, photoOf, wordsOf, isStudent, rela
 import {openPersonCard} from '/personcard.js';
 import {api, visitor} from '/api.js';
 import {keyBetween, movedKey} from '/order.js';
-import {el, svg, toast, button, link} from '/elements.js';
+import {el, svg, toast, button, link, attempt, leaveFor} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {personRow} from '/personrow.js';
 import {tabbedFields} from '/tabs.js';
@@ -69,13 +69,9 @@ function paidPlace(p, payer, holder, member, as) {
 }
 
 async function saved(edits, words) {
-  try {
-    await write(edits);
-    await load();
-    toast(words);
-  } catch (err) {
-    toast(err.message);
-  }
+  await write(edits);
+  await load();
+  toast(words);
 }
 
 function peoplePicker(options) {
@@ -169,7 +165,7 @@ function openVisitorBuy(p) {
     submit: async () => {
       const taken = await api('POST', '/open/celebrate/tickets', {party: p.id, name: name.value, email: email.value, people: people(), note: note.value});
       if (taken.pay) {
-        location.href = taken.pay;
+        await leaveFor(taken.pay);
         return;
       }
       await load();
@@ -181,11 +177,7 @@ function openVisitorBuy(p) {
 }
 
 export async function payOwed(p) {
-  try {
-    location.href = (await api('POST', '/api/do/checkout', {payments: p.owed.map(x => x.id)})).pay;
-  } catch (err) {
-    toast(err.message);
-  }
+  await leaveFor((await api('POST', '/api/do/checkout', {payments: p.owed.map(x => x.id)})).pay);
 }
 
 export function openBuy(p) {
@@ -271,13 +263,7 @@ export function openBuy(p) {
   paintWho();
   const addRow = el('div', 'who-add');
   addRow.append(button('Add someone', 'plus', 'button button-secondary button-small', () => openAddSomeone(p, editor, async picked => {
-    let person = picked;
-    try {
-      person = picked.guest ? await knownGuest(p, picked) : picked;
-    } catch (err) {
-      toast(err.message);
-      return;
-    }
+    const person = picked.guest ? await knownGuest(p, picked) : picked;
     const family = household().find(h => person.id ? h.id === person.id : person.email && h.email === person.email);
     if (family) {
       const why = whyNot(family);
@@ -514,7 +500,7 @@ function whoPopup(title, who, onAdd, ...more) {
   const submit = () => {
     const picked = who.value();
     if (picked) {
-      onAdd(picked);
+      attempt(wrap, () => onAdd(picked));
       shut();
     }
   };
@@ -637,13 +623,7 @@ export function openAddTicket(p) {
   who.guestPanel.append(guestOfField);
   const actions = el('div', 'add-someone-actions');
   const submit = whoPopup('Add a ticket', who, async picked => {
-    let person = picked;
-    try {
-      person = picked.guest ? {...picked, ...await knownGuest(p, picked)} : picked;
-    } catch (err) {
-      toast(err.message);
-      return;
-    }
+    const person = picked.guest ? {...picked, ...await knownGuest(p, picked)} : picked;
     const fresh = person.guest && !person.id;
     const edits = fresh ? guestEdits('g', person) : [];
     const holder = fresh ? '@g' : person.id;
@@ -696,7 +676,7 @@ function ticketForm(p, a) {
     const n = a.quantity || 1;
     card.append(words, button(`Give ${n === 1 ? 'a ticket' : n + ' tickets'}`, 'ticket', 'button button-small', () => {
       closeModal();
-      givePlace(p, a);
+      return givePlace(p, a);
     }));
     fields.push(card);
   }
@@ -1171,10 +1151,9 @@ export async function savePartyFields(p, changes) {
     } else if (changes.flyer !== undefined) {
       await write([{set: p.id, cells: {flyer_original: ''}}]);
     }
-  } catch (err) {
-    toast(err.message);
+  } finally {
+    await load();
   }
-  await load();
 }
 
 export async function setPartyStatus(p, status) {
@@ -1604,23 +1583,18 @@ function moveBatch(c, items, from, to) {
   return [...missingRows(c, all), ...(id ? [{set: id, cells: {order: storedOrder(moved)}}] : [])];
 }
 
-function listWrite(status, paint, batch) {
-  return async () => {
-    try {
-      await write(batch());
-      await load();
-    } catch (err) {
-      status.classList.add('error');
-      status.textContent = err.message;
-    }
-    paint();
-  };
+async function listWrite(control, status, paint, batch) {
+  await attempt(control, async () => {
+    await write(batch());
+    await load();
+  }, status);
+  paint();
 }
 
 function sidebarSwitch(c, items, i, status, paint) {
   const listed = checkbox('In sidebar', !items[i].unlisted);
   listed.wrap.classList.add('in-sidebar');
-  listed.input.addEventListener('change', listWrite(status, paint, () => {
+  listed.input.addEventListener('change', () => listWrite(listed.input, status, paint, () => {
     const all = ordered(items).map((item, at) => (at === i ? {...item, unlisted: !listed.input.checked} : item));
     const flipped = all[i];
     if (flipped.page) {
@@ -1633,11 +1607,12 @@ function sidebarSwitch(c, items, i, status, paint) {
 }
 
 function moveButtons(status, paint, up, down, upBatch, downBatch) {
-  const move = batch => listWrite(status, paint, batch);
-  const first = button('', 'up', 'edit-icon', move(upBatch));
+  const first = button('', 'up', 'edit-icon');
+  first.addEventListener('click', () => listWrite(first, status, paint, upBatch));
   first.setAttribute('aria-label', 'Move up');
   first.disabled = !up;
-  const second = button('', 'down', 'edit-icon', move(downBatch));
+  const second = button('', 'down', 'edit-icon');
+  second.addEventListener('click', () => listWrite(second, status, paint, downBatch));
   second.setAttribute('aria-label', 'Move down');
   second.disabled = !down;
   return [first, second];

@@ -1,6 +1,6 @@
 import {state, isStudent, isStaff, kidsOf, adultsOf, gradeOf, classroomOf, photosOf, photoUrl, thumbOf, pronunciationUrl, familyName, familyShortName, canEditFamily, groupAt, kindAt} from '../state.js';
-import {copyButton, pronouncePill, contactRow} from '../dom.js';
-import {el, svg, link, iconButton, iconLink, editToggle} from '/elements.js';
+import {pronouncePill, addressRow} from '../dom.js';
+import {el, svg, link, iconButton, editToggle} from '/elements.js';
 import {myFamily} from '../families.js';
 import {personByKey, photoOrInitials, personPhotoUrl, roleWithPronouns, gradeChain, tintChip} from '../people.js';
 import {familyPhotoNeedsUpdate, staleItems, todoChecklist} from '../stale.js';
@@ -240,23 +240,10 @@ export function familyPage(key) {
     right.append(el('div', 'detail-sub', firsts.join(', ')));
   }
   if (family.address) {
-    const addressValue = el('div', 'contact-value');
-    addressValue.append(svg('map'), el('span', '', family.address));
-    right.append(contactRow(addressValue, [
-      iconLink('map', 'Map', 'https://maps.google.com/?q=' + encodeURIComponent(family.address)),
-      copyButton(family.address),
-    ]));
+    right.append(addressRow(family.address));
   }
   if (editing) {
-    right.append(el('div', 'pronounce-label', 'How do I pronounce this?'));
-    if (family.pronunciation) {
-      const audio = el('audio', 'pronounce-player');
-      audio.controls = true;
-      audio.preload = 'metadata';
-      audio.src = pronunciationUrl(family);
-      right.append(audio);
-    }
-    right.append(pronounceEditor({group: family.id}, family.id, Boolean(family.pronunciation)));
+    right.append(...pronounceEditor('group', family));
   }
   grid.append(right);
   headerCard.append(grid);

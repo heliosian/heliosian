@@ -239,21 +239,14 @@ export function versionPage(id, versionID) {
     all.append(svg('clock'), el('span', '', 'History'));
     actions.append(all);
     if (!current && (mine(p) || state.admin)) {
-      actions.append(button('Restore', 'repeat', 'button button-small', async e => {
-        const pressed = e.currentTarget;
+      actions.append(button('Restore', 'repeat', 'button button-small', async () => {
         if (!confirm(`Restore Version ${v.number}? It is saved as a new version, so the page as it is now stays in its history.`)) {
           return;
         }
-        pressed.disabled = true;
-        try {
-          await restore(p, v, await texts(v));
-          await load();
-          navigate(pagePath(page(p.id)));
-          toast(`Restored Version ${v.number}`);
-        } catch (err) {
-          toast(err.message);
-          pressed.disabled = false;
-        }
+        await restore(p, v, await texts(v));
+        await load();
+        navigate(pagePath(page(p.id)));
+        toast(`Restored Version ${v.number}`);
       }));
     }
     top.append(crumbs(p, link(historyPath(p), '', 'History')), actions);

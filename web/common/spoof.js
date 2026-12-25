@@ -1,7 +1,7 @@
 import {offerQuan} from '/mode.js';
 import {api} from '/api.js';
 import {listed, emailOf, wordsOf} from '/directory.js';
-import {el, toast} from '/elements.js';
+import {el, attempt} from '/elements.js';
 import {hoverMenu, hoverClick, closeBarMenus} from '/appswitch.js';
 import {fitAlerts} from '/alerts.js';
 import {noteError} from '/feedback.js';
@@ -74,7 +74,7 @@ function spoofPill(spoofing) {
   stop.type = 'button';
   stop.title = 'Stop viewing as ' + spoofing.name;
   stop.setAttribute('aria-label', stop.title);
-  stop.addEventListener('click', () => setSpoof(''));
+  stop.addEventListener('click', () => attempt(stop, () => setSpoof('')));
   pill.append(stop);
   return {wrap, pill, button};
 }
@@ -84,7 +84,7 @@ function spoofHead(spoofing) {
   head.append(el('span', '', 'Viewing as '), el('b', '', spoofing.name));
   const stop = el('button', 'spoof-head-stop', 'Stop');
   stop.type = 'button';
-  stop.addEventListener('click', () => setSpoof(''));
+  stop.addEventListener('click', () => attempt(stop, () => setSpoof('')));
   head.append(stop);
   return head;
 }
@@ -214,16 +214,11 @@ function spoofRow(name, email, words, isCurrent) {
   const row = el('button', 'spoof-row' + (isCurrent ? ' is-current' : ''));
   row.type = 'button';
   row.append(el('span', 'spoof-row-name', name), el('span', 'spoof-row-words', words || email));
-  row.addEventListener('click', () => setSpoof(email));
+  row.addEventListener('click', () => attempt(row, () => setSpoof(email)));
   return row;
 }
 
 async function setSpoof(email) {
-  try {
-    await api('POST', '/auth/spoof', {email});
-  } catch (err) {
-    toast(err.message);
-    return;
-  }
+  await api('POST', '/auth/spoof', {email});
   location.reload();
 }

@@ -1,5 +1,5 @@
 import {photoUrl, thumbOf, fullOf} from './state.js';
-import {el, svg} from '/elements.js';
+import {el, svg, attempt} from '/elements.js';
 import {uploadPhoto, movePhoto, removePhoto, cropPhoto} from './edit.js';
 import {openCropTool, openPhotoLightbox} from '/crop.js';
 
@@ -50,7 +50,7 @@ export function photoMenu(photos, getPhoto, editing, square, status) {
       btn.addEventListener('click', e => {
         e.stopPropagation();
         menu.hidden = true;
-        action();
+        attempt(btn, action);
       });
       menu.append(btn);
     };
@@ -59,11 +59,7 @@ export function photoMenu(photos, getPhoto, editing, square, status) {
       item('star', 'Set as primary', () => movePhoto(photos, at, 0, status));
     }
     if (editing) {
-      item('trash', 'Remove photo', () => {
-        if (confirm('Remove this photo?')) {
-          removePhoto(photo, status);
-        }
-      });
+      item('trash', 'Remove photo', () => confirm('Remove this photo?') && removePhoto(photo, status));
     }
     if (photo.reencode) {
       item('crop', 'Crop photo', () => openCropTool(fullOf(photo), square, box => cropPhoto(photo, box, status)));
@@ -203,9 +199,7 @@ export function photoGrid(p, photos, editable, editing, heroImg, status, onPrevi
       del.addEventListener('pointerdown', e => e.stopPropagation());
       del.addEventListener('click', e => {
         e.stopPropagation();
-        if (confirm('Remove this photo?')) {
-          removePhoto(photo, status);
-        }
+        attempt(del, () => confirm('Remove this photo?') && removePhoto(photo, status));
       });
       tile.append(del);
     }

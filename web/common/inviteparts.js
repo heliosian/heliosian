@@ -1,5 +1,5 @@
 import {host} from '/guesthost.js';
-import {el, svg, toast} from '/elements.js';
+import {el, svg, attempt} from '/elements.js';
 import {listed} from '/directory.js';
 import {answerFor as answerOnList} from '/guestlist.js';
 import {standardWords} from '/themes.js';
@@ -39,17 +39,13 @@ export function answerButtons(row, e, onChange, {small = true} = {}) {
       b.type = 'button';
       b.append(svg(answerIcon(word)), el('span', '', label));
       b.disabled = !row.mine;
-      b.addEventListener('click', async () => {
+      b.addEventListener('click', () => attempt(b, async () => {
         const next = row.answer === word ? '' : word;
-        try {
-          await answerFor(e, row, next);
-          row.answer = next;
-          paint();
-          onChange(row, next);
-        } catch (err) {
-          toast(err.message);
-        }
-      });
+        await answerFor(e, row, next);
+        row.answer = next;
+        paint();
+        onChange(row, next);
+      }));
       wrap.append(b);
     }
   };

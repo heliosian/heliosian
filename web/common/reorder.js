@@ -1,3 +1,5 @@
+import {report} from '/elements.js';
+
 let dragging = null;
 
 function orderIn(list) {
@@ -34,7 +36,7 @@ export function dragToReorder(item, key, onMoved, {across = false} = {}) {
     dragging = null;
     const keys = orderIn(item.parentNode);
     if (keys.join() !== was.join()) {
-      onMoved(keys);
+      report(() => onMoved(keys));
     }
   });
 }

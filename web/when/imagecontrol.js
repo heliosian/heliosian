@@ -1,4 +1,4 @@
-import {el, svg, button, toast} from '/elements.js';
+import {el, svg, button} from '/elements.js';
 import {imageTools} from '/images.js';
 
 export const {uploadImage, openImageSearch} = imageTools();
@@ -24,14 +24,10 @@ export function imageControl(t, onChange) {
     if (!file.files[0]) {
       return;
     }
-    try {
-      const made = await uploadImage(file.files[0]);
-      t.image = made.name;
-      t.imageUrl = made.url;
-      onChange();
-    } catch (err) {
-      toast(err.message);
-    }
+    const made = await uploadImage(file.files[0]);
+    t.image = made.name;
+    t.imageUrl = made.url;
+    onChange();
   });
   wrap.append(pick);
   const find = button('', 'search', 'icon-button admin-image-find', () => openImageSearch(t.name, picked => {

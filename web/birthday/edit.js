@@ -11,15 +11,11 @@ import {known} from '/directory.js';
 import {queries} from '/rail.js';
 import {write} from '/batch.js';
 
-export async function run(work, message) {
-  try {
-    await work();
-    await load();
-    if (message) {
-      toast(message);
-    }
-  } catch (err) {
-    toast(err.message);
+async function run(work, message) {
+  await work();
+  await load();
+  if (message) {
+    toast(message);
   }
 }
 
@@ -247,7 +243,6 @@ export function openCharity(c, options) {
       suggestStatus.textContent = 'Give the name first.';
       return;
     }
-    suggest.disabled = true;
     suggestStatus.textContent = 'Looking them up…';
     for (const box of compares.splice(0)) {
       box.remove();
@@ -259,8 +254,6 @@ export function openCharity(c, options) {
       suggestStatus.textContent = compares.length ? 'Choose below, then read it over.' : 'Read it over and change anything that is off.';
     } catch (err) {
       suggestStatus.textContent = err.message;
-    } finally {
-      suggest.disabled = false;
     }
   });
   suggestRow.append(suggest, suggestStatus);

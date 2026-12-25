@@ -1,5 +1,5 @@
 import {me, routeOf, pagePath, childrenOf, trail, mine, setOrder} from './state.js';
-import {el, svg, link, toast} from '/elements.js';
+import {el, svg, link, report} from '/elements.js';
 import {initShell} from '/shell.js';
 import {navigate, load} from '/router.js';
 import {movedKey} from '/order.js';
@@ -58,12 +58,8 @@ async function reorder(target, after) {
   if (to === from) {
     return;
   }
-  try {
-    await setOrder(dragged.id, movedKey(keys, from, to));
-    await load();
-  } catch (err) {
-    toast(err.message);
-  }
+  await setOrder(dragged.id, movedKey(keys, from, to));
+  await load();
 }
 
 function draggable(row, p) {
@@ -91,7 +87,7 @@ function draggable(row, p) {
     e.preventDefault();
     const after = row.classList.contains('drop-after');
     row.classList.remove('drop-before', 'drop-after');
-    reorder(p, after);
+    report(() => reorder(p, after));
   });
 }
 

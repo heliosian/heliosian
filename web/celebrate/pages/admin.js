@@ -1,6 +1,6 @@
 import {state, me, money, whenLine, celebration, categoriesOf, parties, party, celebrationLabel} from '../state.js';
 import {write} from '/batch.js';
-import {el, button, toast} from '/elements.js';
+import {el, button, report} from '/elements.js';
 import {openCelebration, openCategory, openSettings, openCelebrationPage, pageList} from '../edit.js';
 import {load} from '/router.js';
 import {movedKey} from '/order.js';
@@ -70,17 +70,12 @@ function categoriesCard() {
       const row = el('div', 'admin-row');
       row.append(el('div', 'grow', cat.title));
       const move = async to => {
-        try {
-          await write([{set: cat.id, cells: {order: movedKey(cats.map(c => c.order), i, to)}}]);
-          await load();
-        } catch (err) {
-          status.classList.add('error');
-          status.textContent = err.message;
-        }
+        await write([{set: cat.id, cells: {order: movedKey(cats.map(c => c.order), i, to)}}]);
+        await load();
       };
-      const up = button('', 'up', 'edit-icon', () => move(i - 1));
+      const up = button('', 'up', 'edit-icon', () => move(i - 1), status);
       up.disabled = i === 0;
-      const down = button('', 'down', 'edit-icon', () => move(i + 1));
+      const down = button('', 'down', 'edit-icon', () => move(i + 1), status);
       down.disabled = i === cats.length - 1;
       row.append(up, down, button('Rename', 'edit', 'button button-secondary button-small', () => openCategory(cat, shown, paint)));
       list.append(row);
@@ -222,14 +217,12 @@ function paymentsCard() {
         }
         set.addEventListener('change', async () => {
           const picked = set.value;
-          try {
+          await report(async () => {
             await write([{set: x.id, cells: {status: picked}}]);
             x.status = picked;
             await load();
-          } catch (err) {
-            toast(err.message);
-            set.value = x.status || '';
-          }
+          });
+          set.value = x.status || '';
         });
         const stripeId = x.stripe_checkout || x.stripe_invoice || '';
         const number = el('span', 'invoice-number', stripeId || (x.status ? '' : 'not paid yet'));

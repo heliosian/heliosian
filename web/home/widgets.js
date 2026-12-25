@@ -2,7 +2,7 @@ import {state, isAdmin, feed, readUpcoming, readToDos, holdsApps, inGrid, widget
 import {clock, parseDate} from '/days.js';
 import {appOrigin} from '/origins.js';
 import {searchInput} from '/shell.js';
-import {el, svg, toast, lazyImage, thumbnailOf} from '/elements.js';
+import {el, svg, lazyImage, thumbnailOf, attempt} from '/elements.js';
 import {dropdown} from '/dropdown.js';
 import {markToDo} from './writes.js';
 import {calendarMark, calendarMenu, categoryItems, opensOutside, shownTo} from './cards.js';
@@ -590,12 +590,8 @@ function todosUnder(chip) {
 const marks = {complete: 'done', save: 'saved', clear: ''};
 
 async function setTodo(todo, action) {
-  try {
-    await markToDo(todo, marks[action]);
-    await readToDos();
-  } catch (err) {
-    toast(err.message);
-  }
+  await markToDo(todo, marks[action]);
+  await readToDos();
   renderNav();
   renderWidgets(searchInput().value);
 }
@@ -612,10 +608,7 @@ function todoButton(label, tip, pressed, className, content, onClick) {
   b.setAttribute('aria-pressed', String(pressed));
   b.title = tip;
   b.append(content);
-  b.addEventListener('click', () => {
-    b.disabled = true;
-    onClick();
-  });
+  b.addEventListener('click', () => attempt(b, onClick));
   return b;
 }
 

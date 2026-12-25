@@ -1,5 +1,5 @@
 import {openImageCrop, openPhotoLightbox} from '/crop.js';
-import {el, svg, toast, imageWide, copyText} from '/elements.js';
+import {el, svg, imageWide, copyText, report} from '/elements.js';
 import {dropMenu} from '/dropdown.js';
 
 function heroButton(icon, label, onClick) {
@@ -45,12 +45,10 @@ export function detailHero({imageUrl, title, path, className, stamp, extras = []
 export function heroImageBar({image, imageUrl, query, tools, save}) {
   const bar = el('div', 'hero-image-bar');
   const put = async picked => {
+    const controls = [...bar.childNodes];
     bar.replaceChildren(el('span', 'hero-image-status', 'Uploading…'));
-    try {
-      const made = await tools.uploadImage(picked);
-      await save(made.name);
-    } catch (err) {
-      toast(err.message);
+    if (!await report(async () => save((await tools.uploadImage(picked)).name))) {
+      bar.replaceChildren(...controls);
     }
   };
   const file = el('input');
@@ -67,7 +65,7 @@ export function heroImageBar({image, imageUrl, query, tools, save}) {
   toggle.append(svg('image'), el('span', '', 'Edit image'), svg('chevron-down'));
   const items = [
     {icon: 'up', words: 'Upload image', run: () => file.click()},
-    {icon: 'search', words: 'Find an image', run: () => tools.openImageSearch(query, picked => save(picked.name))},
+    {icon: 'search', words: 'Find an image', run: () => tools.openImageSearch(query, picked => report(() => save(picked.name)))},
   ];
   if (image) {
     items.push({icon: 'crop', words: 'Crop', run: () => openImageCrop(imageUrl, put)}, {icon: 'trash', words: 'Remove', run: () => save('')});

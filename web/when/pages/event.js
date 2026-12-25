@@ -1,7 +1,7 @@
 import {state, me, sourceWords, eventDates, isParty, eventImage, answerOf, answer} from '../state.js';
 import {parseDate, monthLabel, monthOf} from '/days.js';
 import {render as markdown} from '/markdown.js';
-import {el, svg, button, toast, copyText} from '/elements.js';
+import {el, svg, button, toast, copyText, attempt} from '/elements.js';
 import {dateCard, googleCalendarLink} from '/datecard.js';
 import {uploadImage, openImageSearch} from '../imagecontrol.js';
 import {heroImageBar, detailHero} from '/heroimage.js';
@@ -36,12 +36,7 @@ function imported(e) {
 
 function imageEdit(e) {
   const save = async image => {
-    try {
-      await setPicture(e, image);
-    } catch (err) {
-      toast(err.message);
-      return;
-    }
+    await setPicture(e, image);
     toast(image ? 'Picture saved' : 'Picture removed');
     await load();
   };
@@ -271,21 +266,17 @@ function rsvpCard(e, slot, guest) {
     band.hidden = settled;
     slot.hidden = !settled;
     const say = async next => {
-      try {
-        await answer(e, next);
-        changing = false;
-        toast(next === 'yes' ? 'A calendar invite is on its way to your email' : next === 'no' ? 'Marked as not going' : next === 'maybe' ? 'Marked as maybe' : next === 'hidden' ? 'Hidden - if it’s still on your calendar, it shows in gray' : word === 'hidden' ? 'Shown again' : 'Answer cleared');
-        paint();
-        render();
-      } catch (err) {
-        toast(err.message);
-      }
+      await answer(e, next);
+      changing = false;
+      toast(next === 'yes' ? 'A calendar invite is on its way to your email' : next === 'no' ? 'Marked as not going' : next === 'maybe' ? 'Marked as maybe' : next === 'hidden' ? 'Hidden - if it’s still on your calendar, it shows in gray' : word === 'hidden' ? 'Shown again' : 'Answer cleared');
+      paint();
+      render();
     };
     const links = el('div', 'rsvp-links');
     const small = (text, next) => {
       const b = el('button', 'rsvp-clear', text);
       b.type = 'button';
-      b.addEventListener('click', () => say(next));
+      b.addEventListener('click', () => attempt(b, () => say(next)));
       links.append(b);
     };
     if (!e.passed && (word === 'yes' || word === 'no' || word === 'maybe')) {
@@ -397,20 +388,15 @@ function pendingBand(e) {
   if (e.can.approve) {
     const actions = el('div', 'pending-actions');
     const decide = async (action, done) => {
-      try {
-        await setStatus(e, action === 'approve' ? 'open' : 'closed');
-      } catch (err) {
-        toast(err.message);
-        return;
-      }
+      await setStatus(e, action === 'approve' ? 'open' : 'closed');
       toast(done);
       await load();
     };
     actions.append(button('Approve', 'check', 'button button-small', () => decide('approve', 'On the calendar')));
     if (e.can.decline) {
-      actions.append(button('Decline', 'close', 'button button-secondary button-small', () => {
+      actions.append(button('Decline', 'close', 'button button-secondary button-small', async () => {
         if (confirm(declineWords(e))) {
-          decide('decline', 'Declined');
+          await decide('decline', 'Declined');
         }
       }));
     }

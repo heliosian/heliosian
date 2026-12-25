@@ -4,7 +4,7 @@ import {write, guestEdits, managersEdits} from '/batch.js';
 import {csvField} from '/datagrid.js';
 import {rulesCard, ruleWords, ruleSaysSomething, newRule, ruleOf, ruleRow} from '/listrules.js';
 import {visibilityWords} from './groups.js';
-import {el, svg, button, iconButton, copyText, toast, lazyImage} from '/elements.js';
+import {el, svg, button, iconButton, copyText, toast, lazyImage, attempt, say, report} from '/elements.js';
 import {plain} from '/markdown.js';
 import {setTitle, pageHead} from '/shell.js';
 import {api} from '/api.js';
@@ -181,14 +181,12 @@ function aliasField(ed) {
   add.hidden = true;
   const addAlias = () => {
     const alias = slug(input.value);
-    status.classList.remove('error');
-    status.textContent = '';
+    say(status, '');
     if (!alias) {
       return;
     }
     if (alias === draft.slug || draft.aliases.includes(alias) || reserved.includes(alias)) {
-      status.classList.add('error');
-      status.textContent = 'That address cannot be added.';
+      say(status, 'That address cannot be added.', true);
       return;
     }
     draft.aliases.push(alias);
@@ -247,7 +245,7 @@ function descriptionField(ed) {
     draft.description = desc.value;
   });
   const status = el('small', 'save-status');
-  const generate = button('Write with AI', 'sparkle', 'button button-small button-secondary', () => describeGroup(ed, desc, status, generate));
+  const generate = button('Write with AI', 'sparkle', 'button button-small button-secondary', () => describeGroup(ed, desc, status), status);
   const head = el('span', 'field-head');
   head.append(el('span', '', 'Description'), generate);
   const wrap = el('div', 'field');
@@ -269,22 +267,12 @@ function draftBody(ed) {
   };
 }
 
-async function describeGroup(ed, desc, status, generate) {
-  generate.disabled = true;
-  status.classList.remove('error');
-  status.textContent = 'Writing…';
-  try {
-    const {description} = await api('POST', '/api/do/describe-group', draftBody(ed).body);
-    desc.value = description;
-    ed.draft.description = description;
-    status.textContent = '';
-    desc.focus();
-  } catch (err) {
-    status.classList.add('error');
-    status.textContent = err.message;
-  } finally {
-    generate.disabled = false;
-  }
+async function describeGroup(ed, desc, status) {
+  say(status, 'Writing…');
+  const {description} = await api('POST', '/api/do/describe-group', draftBody(ed).body);
+  desc.value = description;
+  ed.draft.description = description;
+  desc.focus();
 }
 
 function visibilityField(draft) {
@@ -547,7 +535,7 @@ function editorActions(ed) {
   const {g, isNew, closeModal} = ed;
   const actions = el('div', 'editor-actions');
   const status = el('span', 'save-status');
-  const save = button(isNew ? 'Make the email list' : 'Save', 'check', 'button', () => saveGroup(ed, save, status));
+  const save = button(isNew ? 'Make the email list' : 'Save', 'check', 'button', () => saveGroup(ed, save, status), status);
   actions.append(save);
   if (isNew) {
     actions.append(button('Cancel', null, 'button button-secondary', () => {
@@ -560,7 +548,7 @@ function editorActions(ed) {
   }
   const close = el('button', 'danger-button', 'Close email list');
   close.type = 'button';
-  close.addEventListener('click', () => closeGroup(ed, status));
+  close.addEventListener('click', () => attempt(close, () => closeGroup(ed), status));
   actions.append(button('Cancel', null, 'button button-secondary', () => {
     if (closeModal) {
       closeModal();
@@ -724,74 +712,60 @@ function askKeepAddress(old, then) {
 function saveGroup(ed, save, status) {
   const {draft, original} = ed;
   if (ed.isNew || !original.slug || !draft.slug || draft.slug === original.slug || draft.aliases.includes(original.slug)) {
-    writeGroup(ed, save, status);
-    return;
+    return writeGroup(ed, status);
   }
   askKeepAddress(original.slug, keep => {
     if (keep) {
       draft.aliases.push(original.slug);
       renderAliases(draft, ed.aliasList);
     }
-    writeGroup(ed, save, status);
+    attempt(save, () => writeGroup(ed, status), status);
   });
 }
 
-async function writeGroup(ed, save, status) {
+async function writeGroup(ed, status) {
   const {draft, isNew, closeModal} = ed;
-  status.classList.remove('error');
-  status.textContent = 'Saving…';
-  save.disabled = true;
-  try {
-    const id = isNew ? await makeGroup(ed) : ed.g.id;
-    if (!isNew) {
-      await changeGroup(ed);
-    }
-    if (closeModal) {
-      closeModal();
-    }
-    if (isNew) {
-      await loadModel();
-      const {path} = await fetchGroup(id);
-      toast('Email list made');
-      navigate(path);
-      return;
-    }
-    if (draft.slug !== ed.original.slug) {
-      await loadModel();
-      const {path} = await fetchGroup(id);
-      toast('Saved');
-      navigate(withTab(path));
-      return;
-    }
-    await load();
+  say(status, 'Saving…');
+  const id = isNew ? await makeGroup(ed) : ed.g.id;
+  if (!isNew) {
+    await changeGroup(ed);
+  }
+  if (closeModal) {
+    closeModal();
+  }
+  if (isNew) {
+    await loadModel();
+    const {path} = await fetchGroup(id);
+    toast('Email list made');
+    navigate(path);
+    return;
+  }
+  if (draft.slug !== ed.original.slug) {
+    await loadModel();
+    const {path} = await fetchGroup(id);
     toast('Saved');
-    if (!closeModal) {
-      navigate(withTab(ed.g.path));
-    }
-  } catch (err) {
-    status.classList.add('error');
-    status.textContent = err.message;
-    save.disabled = false;
+    navigate(withTab(path));
+    return;
+  }
+  await load();
+  toast('Saved');
+  if (!closeModal) {
+    navigate(withTab(ed.g.path));
   }
 }
 
-async function closeGroup(ed, status) {
+async function closeGroup(ed) {
   const {g, closeModal} = ed;
   if (!confirm(`Close ${g.address}? Mail sent to it will go nowhere.`)) {
     return;
   }
-  try {
-    await write([{set: g.id, cells: {status: 'closed'}}]);
-    if (closeModal) {
-      closeModal();
-    }
-    await loadModel();
-    toast('Email list closed');
-    navigate('/');
-  } catch (err) {
-    status.classList.add('error');
-    status.textContent = err.message;
+  await write([{set: g.id, cells: {status: 'closed'}}]);
+  if (closeModal) {
+    closeModal();
   }
+  await loadModel();
+  toast('Email list closed');
+  navigate('/');
 }
 
 function editModal(g, startTab, isNew) {
@@ -827,15 +801,9 @@ export function newGroupModal() {
 
 function unsubscribeButton(g) {
   const toggle = button(g.unsubscribed ? 'Resubscribe' : 'Unsubscribe', null, 'button button-secondary', async () => {
-    toggle.disabled = true;
-    try {
-      await api('POST', '/api/do/subscription', {group: g.id, subscribed: g.unsubscribed});
-      await load();
-      toast(g.unsubscribed ? 'Resubscribed' : 'Unsubscribed');
-    } catch (err) {
-      toggle.disabled = false;
-      toast(err.message);
-    }
+    await api('POST', '/api/do/subscription', {group: g.id, subscribed: g.unsubscribed});
+    await load();
+    toast(g.unsubscribed ? 'Resubscribed' : 'Unsubscribed');
   });
   return toggle;
 }
@@ -1022,18 +990,12 @@ function managersCard(g, canEdit) {
   }
   card.append(head);
   const status = el('div', 'save-status');
-  const save = async edits => {
-    status.classList.remove('error');
-    status.textContent = 'Saving…';
-    try {
-      await write(edits);
-      await load();
-      toast('Managers saved');
-    } catch (err) {
-      status.classList.add('error');
-      status.textContent = err.message;
-    }
-  };
+  const save = edits => report(async () => {
+    say(status, 'Saving…');
+    await write(edits);
+    await load();
+    toast('Managers saved');
+  }, status);
   const row = el('div', 'manager-row');
   for (const m of g.managers) {
     const tile = el('button', 'manager-tile');

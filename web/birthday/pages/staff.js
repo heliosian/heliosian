@@ -1,15 +1,8 @@
 import {charity, charityName, longDate, mediumDate, emailLink, fallbackLabel, newsletterText} from '../state.js';
-import {el, link, svg, thumb, button, iconButton, copyText} from '/elements.js';
+import {el, svg, thumb, button, iconButton, copyText} from '/elements.js';
 import {setTitle} from '/shell.js';
+import {crumb} from '../dom.js';
 import {openAssign, markContacted, markUsed, useDefault, reuseLast, openDonation, openBirthday, openParticipation} from '../edit.js';
-
-function crumb(sv) {
-  const nav = el('div', 'crumb');
-  const back = link('/process', '');
-  back.append(svg('chevron-left'));
-  nav.append(back, link('/process', '', 'Process'), el('span', '', '/'), el('span', 'current', sv.name));
-  return nav;
-}
 
 function header(sv) {
   const head = el('div', 'detail-head');
@@ -217,7 +210,7 @@ function preference(sv) {
 export function staffPage(sv) {
   setTitle(sv.name);
   const page = el('div', 'staff-page');
-  page.append(crumb(sv), header(sv));
+  page.append(crumb('/process', 'Process', sv.name), header(sv));
   if (!sv.birthday) {
     const band = el('div', 'ask-band');
     band.append(el('div', 'ask-icon', '🎂'));

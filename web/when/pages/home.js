@@ -2,7 +2,7 @@ import {state, eventsOn, today, longDayLabel, weekStart, specials, plan, schedul
 import {addDays, parseDate, lastOfMonth, monthLabel, monthOf, shiftMonth, clock} from '/days.js';
 import {dayTypeClass} from '/daytype.js';
 import {feedMark} from '../dom.js';
-import {el, link, svg, button, toast, longToast, copyText} from '/elements.js';
+import {el, link, svg, button, toast, longToast, copyText, attempt, submitButton, say} from '/elements.js';
 import {dropdown} from '/dropdown.js';
 import {popup} from '/modal.js';
 import {setSearch, fillFilters, renderRailDay, editFeedPopup, makeDefaultFeed, calendarMenu} from '../chrome.js';
@@ -194,39 +194,22 @@ function saveCalendar() {
   form.append(field);
   const actions = el('div', 'modal-actions');
   const status = el('span', 'save-status');
-  const submit = el('button', 'button');
-  submit.type = 'submit';
-  submit.append(svg('check'), el('span', '', 'Save'));
-  const {shut} = popup('Save Calendar', form);
-  actions.append(submit, button('Cancel', '', 'button button-secondary', shut), status);
-  form.append(actions);
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
+  const submit = submitButton(form, 'Save', 'check', async () => {
     if (!rooms.length || !tags.length) {
-      status.textContent = 'Pick at least one classroom and one category first.';
-      status.classList.add('error');
-      return;
+      throw new Error('Pick at least one classroom and one category first.');
     }
-    submit.disabled = true;
-    status.classList.remove('error');
-    status.textContent = 'Saving\u2026';
+    say(status, 'Saving\u2026');
     const called = name.value.trim() || defaultFeedName();
-    let made;
-    try {
-      made = await addFeed(called, {classrooms: rooms, tags});
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      return;
-    } finally {
-      submit.disabled = false;
-    }
+    const made = await addFeed(called, {classrooms: rooms, tags});
     shut();
     longToast(`Saved. ${called} is under Calendar in the sidebar.`);
     await loadModel();
     openFeed(made);
     render();
-  });
+  }, status);
+  const {shut} = popup('Save Calendar', form);
+  actions.append(submit, button('Cancel', '', 'button button-secondary', shut), status);
+  form.append(actions);
   name.focus();
   name.select();
 }
@@ -261,13 +244,9 @@ function subscribeMenu(f) {
       b.append(svg(icon));
     }
     b.append(el('span', '', words));
-    b.addEventListener('click', async () => {
-      try {
-        onClick(await feedPath(f));
-      } catch (err) {
-        toast(err.message);
-      }
-    });
+    b.addEventListener('click', () => attempt(b, async () => {
+      onClick(await feedPath(f));
+    }));
     menu.append(b);
   };
   item('google', 'Add to Google Calendar', path => window.open('https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(webcalURL(path)), '_blank', 'noopener'));

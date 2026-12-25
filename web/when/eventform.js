@@ -3,7 +3,7 @@ import {addDays, parseDate} from '/days.js';
 import {addressSuggest} from '/address.js';
 import {queries} from '/rail.js';
 import {addEvent, editEvent, setPicture} from './writes.js';
-import {el, svg, toast, longToast} from '/elements.js';
+import {el, svg, toast, longToast, submitButton, say} from '/elements.js';
 import {slugOnly} from '/form.js';
 
 export function eventForm({from = null, shift = 0, edit = null, override = false, more = [], onDone}) {
@@ -282,10 +282,7 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
   eventPanel.append(nextRow);
   const actions = el('div', 'modal-actions');
   const status = el('span', 'save-status');
-  const submit = el('button', 'button');
-  submit.type = 'submit';
-  submit.append(svg(edit ? 'check' : 'plus'), el('span', '', edit ? 'Save changes' : from ? 'Add the copy' : admin ? 'Add the event' : 'Share the event'));
-  actions.append(submit, status);
+  actions.append(submitButton(form, edit ? 'Save changes' : from ? 'Add the copy' : admin ? 'Add the event' : 'Share the event', edit ? 'check' : 'plus', () => save(), status), status);
   paintWho();
   const bodyOf = () => {
     const invite = sharing !== 'Public';
@@ -297,39 +294,25 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
     };
   };
   const before = edit ? bodyOf() : null;
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
+  const save = async () => {
     if (sharing === 'Public' && !rooms.size && !override) {
-      status.textContent = 'Pick at least one classroom.';
-      status.classList.add('error');
-      return;
+      throw new Error('Pick at least one classroom.');
     }
     const body = bodyOf();
-    submit.disabled = true;
-    status.classList.remove('error');
-    status.textContent = edit ? 'Saving…' : 'Adding…';
+    say(status, edit ? 'Saving…' : 'Adding…');
     let made;
-    try {
-      if (override) {
-        await editEvent(edit, {...body, sharing: edit.sharing, classrooms: null, category: '', address: address.value.trim()});
-      } else if (edit) {
-        if (JSON.stringify(body) !== JSON.stringify(before)) {
-          await editEvent(edit, body);
-        }
-      } else {
-        made = await addEvent(slug.value.trim() ? {...body, address: slug.value.trim()} : body);
-        if (body.image) {
-          await setPicture({id: made.id, photo: ''}, body.image);
-        }
+    if (override) {
+      await editEvent(edit, {...body, sharing: edit.sharing, classrooms: null, category: '', address: address.value.trim()});
+    } else if (edit) {
+      if (JSON.stringify(body) !== JSON.stringify(before)) {
+        await editEvent(edit, body);
       }
-    } catch (err) {
-      status.textContent = err.message;
-      status.classList.add('error');
-      return;
-    } finally {
-      submit.disabled = false;
+    } else {
+      made = await addEvent(slug.value.trim() ? {...body, address: slug.value.trim()} : body);
+      if (body.image) {
+        await setPicture({id: made.id, photo: ''}, body.image);
+      }
     }
-    status.textContent = '';
     const changed = edit ? [['title', edit.title], ['start', edit.start], ['end', edit.end || edit.start], ['location', edit.location || '']].filter(([key, was]) => (body[key] || (key === 'end' ? body.start : '')) !== was).map(([key]) => key) : [];
     if (override) {
       toast('Saved over the school\u2019s version');
@@ -349,7 +332,7 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
     longToast(body.sharing !== 'Public' ? 'Added - invite people from the event\u2019s page, or send them its link.'
       : admin ? 'Added - it\u2019s on the calendar now.' : 'Shared - it\u2019s on your calendar now. Everyone else at Helios can open its link once an admin approves it.');
     await onDone([made.id]);
-  });
+  };
   return wrap;
 }
 

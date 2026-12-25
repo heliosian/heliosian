@@ -5,12 +5,12 @@ import * as writes from './writes.js';
 import {whenEditor, treeFilter} from './dom.js';
 import {dataGrid} from '/datagrid.js';
 import {familyDropdown} from '/rules.js';
-import {el, svg, toast, button, imageThumb} from '/elements.js';
+import {el, svg, toast, button, imageThumb, attempt, report} from '/elements.js';
 import {imageTools, setPicture} from '/images.js';
 import {createPersonPicker} from '/picker.js';
 import {listed, known, emailOf, roleTitle, withFamily, familyRelations} from '/directory.js';
 import {openPersonCard} from '/personcard.js';
-import {api} from '/api.js';
+import {writeWithAI} from '/aiwrite.js';
 import {openModal, closeModal} from '/modal.js';
 import {load, navigate, render} from '/router.js';
 import {field, text, textarea, select, fillSelect, checkbox, segmented, slugOnly} from '/form.js';
@@ -160,14 +160,10 @@ function signUpForm(node, existing, someoneElse) {
       el('div', 'setting-hint', isChair ? `${existing.name} runs this with you.` : 'Give this person co-chair permissions for this role.'));
     const appoint = button(isChair ? 'Remove as co-chair' : 'Make co-chair', isChair ? 'close' : 'plus',
       'button button-secondary button-small', async () => {
-        try {
-          await writes.setChair(node, existing, !isChair);
-          closeModal();
-          await load();
-          toast(isChair ? `${existing.name} is no longer a co-chair` : `${existing.name} is now a co-chair`);
-        } catch (err) {
-          toast(err.message);
-        }
+        await writes.setChair(node, existing, !isChair);
+        closeModal();
+        await load();
+        toast(isChair ? `${existing.name} is no longer a co-chair` : `${existing.name} is now a co-chair`);
       });
     card.append(icon, text, appoint);
     if (where) {
@@ -299,33 +295,16 @@ export function openActivity(act, options) {
     slot.append(moveLink);
     fields.push(slot, underField);
   }
-  const describeStatus = el('small', 'describe-status');
-  const generate = button('Write with AI', 'sparkle', 'button button-small button-secondary', async () => {
-    generate.disabled = true;
-    describeStatus.classList.remove('error');
-    describeStatus.textContent = 'Writing…';
-    try {
-      const parent = parentSelect.value ? activity(parentSelect.value) : null;
-      const heading = parentSelect.value ? eventCategory : (suggesting ? null : category);
-      const {description: written} = await api('POST', '/api/do/describe-activity', {
-        title: title.value,
-        parent: parent ? parent.title : '',
-        category: heading && heading.value && heading.selectedOptions[0] ? heading.selectedOptions[0].textContent : '',
-        when: suggesting ? timing.value : whenLabel(when.value()),
-        notes: description.value,
-      });
-      description.value = written;
-      describeStatus.textContent = '';
-      description.focus();
-    } catch (err) {
-      describeStatus.classList.add('error');
-      describeStatus.textContent = err.message;
-    } finally {
-      generate.disabled = false;
-    }
+  const describeLine = writeWithAI(description, '/api/do/describe-activity', () => {
+    const parent = parentSelect.value ? activity(parentSelect.value) : null;
+    const heading = parentSelect.value ? eventCategory : (suggesting ? null : category);
+    return {
+      title: title.value,
+      parent: parent ? parent.title : '',
+      category: heading && heading.value && heading.selectedOptions[0] ? heading.selectedOptions[0].textContent : '',
+      when: suggesting ? timing.value : whenLabel(when.value()),
+    };
   });
-  const describeLine = el('div', 'describe-line');
-  describeLine.append(generate, describeStatus);
   const describeBox = el('div');
   describeBox.append(description, describeLine, el('div', 'setting-hint', 'Markdown works: **bold**, *italic*, - a list, [words](https://a.link).'));
   fields.push(field('Description', describeBox));
@@ -483,12 +462,12 @@ export function openVolunteerSettings(node, replace) {
     let was = value;
     input.addEventListener('change', async () => {
       tint();
-      try {
-        await save(input.value);
-        was = input.value;
+      const next = input.value;
+      if (!await report(async () => {
+        await save(next);
+        was = next;
         again();
-      } catch (err) {
-        toast(err.message);
+      })) {
         input.value = was;
         tint();
       }
@@ -516,11 +495,10 @@ export function openVolunteerSettings(node, replace) {
           input.replaceWith(chip);
           return;
         }
-        try {
+        if (!await attempt(chip, async () => {
           await save({spots});
           again();
-        } catch (err) {
-          toast(err.message);
+        })) {
           input.replaceWith(chip);
         }
       };
@@ -581,14 +559,8 @@ export function openVolunteerSettings(node, replace) {
   const eye = (open, closedBy, disabledWhy, save) => {
     const shown = open && !closedBy;
     const b = button('', shown ? 'eye' : 'eye-off', 'icon-button vol-eye' + (shown ? ' is-open' : '') + (closedBy ? ' is-inherited' : ''), async () => {
-      b.disabled = true;
-      try {
-        await save(!open);
-        again();
-      } catch (err) {
-        toast(err.message);
-        b.disabled = false;
-      }
+      await save(!open);
+      again();
     });
     const why = closedBy ? `because ${closedBy} is hidden` : disabledWhy;
     b.disabled = Boolean(why);
@@ -598,29 +570,13 @@ export function openVolunteerSettings(node, replace) {
     cell.append(b);
     return cell;
   };
-  const adder = (placeholder, create) => {
-    const box = el('div', 'vol-settings-add');
-    const input = text('', {maxLength: 120, placeholder});
-    const close = () => box.remove();
-    const submit = async () => {
-      const title = input.value.trim();
-      if (!title) {
-        input.focus();
-        return;
-      }
-      input.disabled = true;
-      try {
-        await create(title);
-        again();
-      } catch (err) {
-        toast(err.message);
-        input.disabled = false;
-      }
-    };
+  const titleBox = (box, input, okLabel, save, close) => {
+    const submit = () => save(input.value.trim());
+    const ok = button('', 'check', 'button button-small vol-settings-ok', submit);
     input.addEventListener('keydown', e => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        submit();
+        attempt(ok, submit);
       }
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -628,13 +584,24 @@ export function openVolunteerSettings(node, replace) {
         close();
       }
     });
-    const ok = button('', 'check', 'button button-small vol-settings-ok', submit);
-    ok.title = 'Add';
-    ok.setAttribute('aria-label', 'Add');
+    ok.title = okLabel;
+    ok.setAttribute('aria-label', okLabel);
     const cancel = button('', 'close', 'button button-secondary button-small vol-settings-ok', close);
     cancel.title = 'Cancel';
     cancel.setAttribute('aria-label', 'Cancel');
     box.append(input, ok, cancel);
+  };
+  const adder = (placeholder, create) => {
+    const box = el('div', 'vol-settings-add');
+    const input = text('', {maxLength: 120, placeholder});
+    titleBox(box, input, 'Add', async title => {
+      if (!title) {
+        input.focus();
+        return;
+      }
+      await create(title);
+      again();
+    }, () => box.remove());
     return box;
   };
   const menu = (anchor, items) => {
@@ -677,39 +644,14 @@ export function openVolunteerSettings(node, replace) {
       title.hidden = false;
       row.draggable = dragging;
     };
-    const submit = async () => {
-      const next = input.value.trim();
+    titleBox(box, input, 'Save', async next => {
       if (!next || next === current) {
         close();
         return;
       }
-      input.disabled = true;
-      try {
-        await save(next);
-        again();
-      } catch (err) {
-        toast(err.message);
-        input.disabled = false;
-      }
-    };
-    input.addEventListener('keydown', e => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        submit();
-      }
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        close();
-      }
-    });
-    const ok = button('', 'check', 'button button-small vol-settings-ok', submit);
-    ok.title = 'Save';
-    ok.setAttribute('aria-label', 'Save');
-    const cancel = button('', 'close', 'button button-secondary button-small vol-settings-ok', close);
-    cancel.title = 'Cancel';
-    cancel.setAttribute('aria-label', 'Cancel');
-    box.append(input, ok, cancel);
+      await save(next);
+      again();
+    }, close);
     title.hidden = true;
     title.after(box);
     input.focus();
@@ -749,7 +691,7 @@ export function openVolunteerSettings(node, replace) {
       }
     });
     r.addEventListener('dragleave', clear);
-    r.addEventListener('drop', async e => {
+    r.addEventListener('drop', e => {
       clear();
       if (!dragging || dragging === item || !accepts(dragging)) {
         return;
@@ -757,12 +699,11 @@ export function openVolunteerSettings(node, replace) {
       e.preventDefault();
       const moved = dragging;
       dragging = null;
-      try {
-        await drop(moved, zoneOf(e));
+      const zone = zoneOf(e);
+      report(async () => {
+        await drop(moved, zone);
         again();
-      } catch (err) {
-        toast(err.message);
-      }
+      });
     });
   };
   const draggable = (r, name, item) => {
@@ -1072,14 +1013,10 @@ function addingWords(category) {
 async function moveCategory(eventId, list, from, to, after) {
   const moved = list[from];
   const rest = list.filter((_, i) => i !== from);
-  try {
-    await writes.reorder(list, moved.id, rest[to] ? rest[to].id : '');
-    await load();
-    if (after) {
-      after();
-    }
-  } catch (err) {
-    toast(err.message);
+  await writes.reorder(list, moved.id, rest[to] ? rest[to].id : '');
+  await load();
+  if (after) {
+    after();
   }
 }
 
@@ -1152,8 +1089,8 @@ export async function saveActivityFields(act, changes) {
   try {
     await saveActivity({id: act.id, ...changes});
   } catch (err) {
-    toast(err.message);
     await load();
+    throw err;
   }
 }
 

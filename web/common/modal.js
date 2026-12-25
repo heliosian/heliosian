@@ -1,4 +1,4 @@
-import {el} from '/elements.js';
+import {el, say, attempt} from '/elements.js';
 
 let current = null;
 let reload = null;
@@ -60,12 +60,6 @@ function dismissable() {
   return !(current && current.required);
 }
 
-function setStatus(message, error) {
-  const status = form().querySelector('.save-status');
-  status.textContent = message;
-  status.classList.toggle('error', Boolean(error));
-}
-
 export function initModal(load) {
   reload = load;
   overlay().addEventListener('click', e => {
@@ -78,28 +72,10 @@ export function initModal(load) {
       closeModal();
     }
   });
-  form().addEventListener('submit', async e => {
+  form().addEventListener('submit', e => {
     e.preventDefault();
-    if (!current || !current.submit) {
-      return;
-    }
-    // Taken now: a step that opens the next modal replaces it while its submit runs.
-    const saving = current;
-    setStatus(saving.working || 'Saving…');
-    try {
-      const saved = await saving.submit();
-      if (saving.stay) {
-        return;
-      }
-      closeModal();
-      if (!saving.reloads) {
-        await reload();
-      }
-      if (saving.afterSave) {
-        saving.afterSave(saved);
-      }
-    } catch (err) {
-      setStatus(err.message, true);
+    if (current && current.save) {
+      current.save();
     }
   });
 }
@@ -129,12 +105,28 @@ export function openModal(title, fields, options = {}) {
     header.append(close);
   }
   f.append(header, ...fields);
+  const status = el('span', 'save-status');
+  const opened = {required: options.required};
+  const finish = async (words, work, reloaded, after) => {
+    say(status, words);
+    const saved = await work();
+    if (current === opened) {
+      closeModal();
+    }
+    if (!reloaded) {
+      await reload();
+    }
+    if (after) {
+      after(saved);
+    }
+  };
   const actions = el('div', 'modal-actions');
   if (options.actions === false) {
     actions.hidden = true;
   } else if (options.submit) {
     const save = el('button', 'button', options.saveLabel || 'Save');
     save.type = 'submit';
+    opened.save = () => attempt(save, () => finish('Saving…', options.submit, options.reloads, options.afterSave), status);
     actions.append(save);
     if (options.alternate) {
       actions.append(actionButton('button button-secondary', options.alternate.label, options.alternate.onClick));
@@ -146,26 +138,16 @@ export function openModal(title, fields, options = {}) {
     actions.append(actionButton('button', 'Done', closeModal));
   }
   if (options.onDelete) {
-    actions.append(actionButton('danger-button', options.deleteLabel || 'Delete', async () => {
-      if (!confirm(options.confirmDelete)) {
-        return;
+    const remove = actionButton('danger-button', options.deleteLabel || 'Delete', () => {
+      if (confirm(options.confirmDelete)) {
+        attempt(remove, () => finish('Deleting…', options.onDelete, false, options.afterDelete), status);
       }
-      setStatus('Deleting…');
-      try {
-        await options.onDelete();
-        closeModal();
-        await reload();
-        if (options.afterDelete) {
-          options.afterDelete();
-        }
-      } catch (err) {
-        setStatus(err.message, true);
-      }
-    }));
+    });
+    actions.append(remove);
   }
-  actions.append(el('span', 'save-status'));
+  actions.append(status);
   f.append(actions);
-  current = {submit: options.submit, afterSave: options.afterSave, stay: options.stay, working: options.working, reloads: options.reloads, required: options.required};
+  current = opened;
   overlay().hidden = false;
   const first = f.querySelector('input:not([type=hidden]):not([type=file]):not([type=checkbox]), textarea, select');
   if (first) {

@@ -1,4 +1,4 @@
-import {el, svg, iconButton, toast} from '/elements.js';
+import {el, svg, iconButton, toast, attempt, link} from '/elements.js';
 
 export function menu(items) {
   const wrap = el('div', 'more-wrap');
@@ -22,12 +22,20 @@ export function menu(items) {
       e.preventDefault();
       e.stopPropagation();
       list.hidden = true;
-      item.onClick();
+      attempt(b, item.onClick);
     });
     list.append(b);
   }
   wrap.append(trigger, list);
   return wrap;
+}
+
+export function crumb(href, label, current) {
+  const nav = el('div', 'crumb');
+  const back = link(href, '');
+  back.append(svg('chevron-left'));
+  nav.append(back, link(href, '', label), el('span', '', '/'), el('span', 'current', current));
+  return nav;
 }
 
 export async function copyRich(text, html, message) {

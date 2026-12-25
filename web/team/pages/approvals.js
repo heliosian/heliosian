@@ -1,6 +1,6 @@
 import {pendingItems, rootOf, longDate} from '../state.js';
 import {plain} from '/markdown.js';
-import {el, link, svg, imageThumb, button, toast} from '/elements.js';
+import {el, link, svg, imageThumb, button} from '/elements.js';
 import {setTitle} from '/shell.js';
 import {approve} from '../writes.js';
 import {load} from '/router.js';
@@ -8,10 +8,9 @@ import {load} from '/router.js';
 async function decide(node, action) {
   try {
     await approve(node, action === 'approve');
-  } catch (err) {
-    toast(err.message);
+  } finally {
+    await load();
   }
-  await load();
 }
 
 export function approvalButtons(node) {

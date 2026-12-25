@@ -1,6 +1,6 @@
 import {state, linkCategories, holdsApps, inGrid, widgetGrid, widgetKey, categoryOf, fraction} from './state.js';
 import {categoryIcons, categoryMark, categoryMarkOf} from './dom.js';
-import {el, svg, toast, thumbnailOf} from '/elements.js';
+import {el, svg, toast, thumbnailOf, attempt, say, report} from '/elements.js';
 import {load} from '/router.js';
 import {imageTools} from '/images.js';
 import {createPersonPicker} from '/picker.js';
@@ -34,10 +34,17 @@ nameRulesWith({
   person: id => (state.model.people[id] || {}).name_show || 'someone',
 });
 
-function setStatus(selector, message, error) {
+function clearStatus(selector) {
+  say(document.querySelector(selector), '');
+}
+
+function saving(selector, words, work) {
   const status = document.querySelector(selector);
-  status.textContent = message;
-  status.classList.toggle('error', Boolean(error));
+  return report(async () => {
+    say(status, words);
+    await work();
+    await load();
+  }, status);
 }
 
 function fillCategories(selected) {
@@ -119,25 +126,20 @@ function openWidgetAudience(widget, title) {
   document.querySelector('#widget-modal-title').textContent = title;
   document.querySelector('#widget-sidebar').checked = widget.sidebar;
   widgetAudience = audienceCard(document.querySelector('#widget-audience'), widget, 'No rules means everyone.');
-  setStatus('#widget-status', '');
+  clearStatus('#widget-status');
   widgetModal.hidden = false;
 }
 
-async function saved(selector, work) {
-  setStatus(selector, 'Saving…');
-  try {
+function saved(selector, work, words = 'Saving…') {
+  return saving(selector, words, async () => {
     await work();
     closeModals();
-    await load();
-  } catch (err) {
-    setStatus(selector, err.message, true);
-  }
+  });
 }
 
-function saveWidgetAudience(e) {
-  e.preventDefault();
+function saveWidgetAudience() {
   const {widget, title} = editingWidget;
-  saved('#widget-status', () => writes.saveWidget(widget, title, {rules: widgetAudience.rules, sidebar: document.querySelector('#widget-sidebar').checked}));
+  return saved('#widget-status', () => writes.saveWidget(widget, title, {rules: widgetAudience.rules, sidebar: document.querySelector('#widget-sidebar').checked}));
 }
 
 function showTab(prefix, key) {
@@ -169,7 +171,7 @@ function openLinkEditor(link, category) {
   linkAudience = audienceCard(document.querySelector('#link-audience'), link, 'No rules means everyone.');
   document.querySelector('#link-delete').hidden = !link;
   fillCategories(link ? link.category : category);
-  setStatus('#link-status', '');
+  clearStatus('#link-status');
   showTab('link', 'details');
   linkModal.hidden = false;
   document.querySelector('#link-title').focus();
@@ -201,7 +203,7 @@ function openCategoryEditor(category) {
   upload.hidden = true;
   showCustom(category && category.imageUrl ? category.imageUrl : '');
   setEmoji(emoji);
-  setStatus('#category-status', '');
+  clearStatus('#category-status');
   showTab('category', 'details');
   categoryModal.hidden = false;
   document.querySelector('#category-title').focus();
@@ -271,13 +273,8 @@ function closeModals() {
   widgetModal.hidden = true;
 }
 
-async function move(list, from, to) {
-  try {
-    await writes.move(list, from, to);
-    await load();
-  } catch (err) {
-    toast(err.message);
-  }
+function move(list, from, to) {
+  return saving('#items-status', 'Saving…', () => writes.move(list, from, to));
 }
 
 let editingApp = null;
@@ -294,7 +291,7 @@ function openAppEditor(app) {
   document.querySelector('#app-modal-host').textContent = appOrigin(app.key).replace(/^https?:\/\//, '');
   document.querySelector('#app-name').value = app.name;
   document.querySelector('#app-tagline').value = app.tagline;
-  setStatus('#app-status', '');
+  clearStatus('#app-status');
   showTab('app', 'details');
   appModal.hidden = false;
   appAudience = audienceCard(document.querySelector('#app-audience'), appEveryone ? null : app, 'The people these rules pick out, and anyone named below.', () => appPeople);
@@ -350,9 +347,8 @@ function addAppPerson(person) {
   appAudience.refresh();
 }
 
-function saveApp(e) {
-  e.preventDefault();
-  saved('#app-status', () => writes.saveApp(editingApp, {
+function saveApp() {
+  return saved('#app-status', () => writes.saveApp(editingApp, {
     name: document.querySelector('#app-name').value,
     tagline: document.querySelector('#app-tagline').value,
     everyone: appEveryone,
@@ -376,7 +372,7 @@ function rowButton(label, content, onClick) {
   b.setAttribute('aria-label', label);
   b.title = label;
   b.append(content);
-  b.addEventListener('click', onClick);
+  b.addEventListener('click', () => attempt(b, onClick));
   return b;
 }
 
@@ -543,16 +539,8 @@ function shapeOf(layout) {
 async function layoutSave(work) {
   const list = document.querySelector('#layout-list');
   list.inert = true;
-  setStatus('#items-status', 'Saving…');
-  try {
-    await work();
-    setStatus('#items-status', '');
-    await load();
-  } catch (err) {
-    setStatus('#items-status', err.message, true);
-  } finally {
-    list.inert = false;
-  }
+  await saving('#items-status', 'Saving…', work);
+  list.inert = false;
 }
 
 function saveLayout(rows) {
@@ -668,44 +656,24 @@ function showPageTab(key) {
   document.querySelector('#add-section').hidden = key !== 'widgets';
 }
 
-async function removeLink(link) {
-  if (!confirm(`Delete “${link.title}”?`)) {
-    return;
-  }
-  setStatus('#items-status', 'Deleting…');
-  try {
-    await writes.deleteLink(link);
-    setStatus('#items-status', '');
-    await load();
-  } catch (err) {
-    setStatus('#items-status', err.message, true);
-  }
+function removeLink(link) {
+  return confirm(`Delete “${link.title}”?`) && saving('#items-status', 'Deleting…', () => writes.deleteLink(link));
 }
 
 export function openEditPanel() {
-  setStatus('#items-status', '');
+  clearStatus('#items-status');
   renderItemList();
   renderLayout();
   showPageTab('widgets');
   itemsModal.hidden = false;
 }
 
-async function removeCategory(category) {
+function removeCategory(category) {
   if (category.links.length) {
     toast('Move or delete its links first.');
     return;
   }
-  if (!confirm(`Delete the category “${category.title}”?`)) {
-    return;
-  }
-  setStatus('#items-status', 'Deleting…');
-  try {
-    await writes.deleteCategory(category);
-    setStatus('#items-status', '');
-    await load();
-  } catch (err) {
-    setStatus('#items-status', err.message, true);
-  }
+  return confirm(`Delete the category “${category.title}”?`) && saving('#items-status', 'Deleting…', () => writes.deleteCategory(category));
 }
 
 function categoryRow(category, moves) {
@@ -735,9 +703,8 @@ function categoryRow(category, moves) {
   return row;
 }
 
-function saveLink(e) {
-  e.preventDefault();
-  saved('#link-status', () => writes.saveLink(editingLink, {
+function saveLink() {
+  return saved('#link-status', () => writes.saveLink(editingLink, {
     title: document.querySelector('#link-title').value,
     description: document.querySelector('#link-description').value,
     url: document.querySelector('#link-url').value,
@@ -748,24 +715,13 @@ function saveLink(e) {
   }));
 }
 
-async function deleteLink() {
-  if (!confirm(`Delete “${editingLink.title}”?`)) {
-    return;
-  }
-  setStatus('#link-status', 'Deleting…');
-  try {
-    await writes.deleteLink(editingLink);
-    closeModals();
-    await load();
-  } catch (err) {
-    setStatus('#link-status', err.message, true);
-  }
+function deleteLink() {
+  return confirm(`Delete “${editingLink.title}”?`) && saved('#link-status', () => writes.deleteLink(editingLink), 'Deleting…');
 }
 
-function saveCategory(e) {
-  e.preventDefault();
+function saveCategory() {
   const category = editingCategory;
-  saved('#category-status', () => writes.saveCategory(category, {
+  return saved('#category-status', () => writes.saveCategory(category, {
     title: document.querySelector('#category-title').value,
     style: styleOf(category, document.querySelector('#category-style').value === 'grid'),
     emoji: document.querySelector('#category-emoji').value.trim(),
@@ -775,22 +731,12 @@ function saveCategory(e) {
   }));
 }
 
-async function deleteCategory() {
+function deleteCategory() {
   if (editingCategory.links.length) {
-    setStatus('#category-status', 'Move or delete its links first.', true);
+    say(document.querySelector('#category-status'), 'Move or delete its links first.', true);
     return;
   }
-  if (!confirm(`Delete the category “${editingCategory.title}”?`)) {
-    return;
-  }
-  setStatus('#category-status', 'Deleting…');
-  try {
-    await writes.deleteCategory(editingCategory);
-    closeModals();
-    await load();
-  } catch (err) {
-    setStatus('#category-status', err.message, true);
-  }
+  return confirm(`Delete the category “${editingCategory.title}”?`) && saved('#category-status', () => writes.deleteCategory(editingCategory), 'Deleting…');
 }
 
 function widgetOf(category) {
@@ -806,19 +752,24 @@ function styleOf(category, grid) {
 
 export function initEditing() {
   document.querySelector('#add-section').addEventListener('click', () => openCategoryEditor(null));
-  linkForm.addEventListener('submit', saveLink);
-  categoryForm.addEventListener('submit', saveCategory);
-  appForm.addEventListener('submit', saveApp);
+  for (const [form, save] of [[linkForm, saveLink], [categoryForm, saveCategory], [appForm, saveApp], [document.querySelector('#widget-form'), saveWidgetAudience]]) {
+    const submit = form.querySelector('[type=submit]');
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      attempt(submit, save);
+    });
+  }
   document.querySelector('#app-people-button').hidden = true;
-  document.querySelector('#link-delete').addEventListener('click', deleteLink);
-  document.querySelector('#category-delete').addEventListener('click', deleteCategory);
+  for (const [selector, remove] of [['#link-delete', deleteLink], ['#category-delete', deleteCategory]]) {
+    const button = document.querySelector(selector);
+    button.addEventListener('click', () => attempt(button, remove));
+  }
   wireEmojiPicker();
   for (const button of document.querySelectorAll('[data-close]')) {
     button.addEventListener('click', () => {
       button.closest('.modal-overlay').hidden = true;
     });
   }
-  document.querySelector('#widget-form').addEventListener('submit', saveWidgetAudience);
   for (const overlay of [linkModal, categoryModal, appModal, widgetModal, itemsModal]) {
     overlay.addEventListener('click', e => {
       if (e.target === overlay) {

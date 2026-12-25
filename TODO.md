@@ -120,6 +120,10 @@ Last verified: bff8f634
 - Stop Edit celebration linking an invitation another celebration already uses
   Add a celebration refuses an invitation that is already a celebration. Edit celebration's Invitation menu still lists every Gather invitation (`openCelebration` in `web/celebrate/edit.js`), so an admin can point two celebrations at one invitation there, and the write API allows it too. Found by reading the code, not tried. A check on the server when `GROUP.invitation` is set would cover both.
   Source: [Audit of 80e1a3b: Consistency Audit](byre-app://task/tskrjBodHVxQcU?server=https://byre-iso.tailcecab.ts.net)
+- Keep Celebrate working after the adults list changes address
+  Changing the address of the "adults" list in Helios Loop stops Helios Celebrate loading for everyone, even with the old address kept as an alias. The page error is: adults: no group has the slug "adults". Reproduced on the sample data as a super admin, on main too.
+  Celebrate looks the list up by its address (`web/celebrate/state.js`). Helios When has the same problem with a class's parents list, already in this file.
+  Source: [Simplicity audit a728995](byre-app://task/tskEbPr6rr4QsR?server=https://byre-iso.tailcecab.ts.net)
 
 # HCA-Team
 - Keep the whole week in view on HCA-Team's Calendar on a computer

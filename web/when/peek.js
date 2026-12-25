@@ -1,5 +1,5 @@
 import {today, dayLabel, eventTint, timeLine, answerOf, answer} from './state.js';
-import {el, link, svg, button, toast} from '/elements.js';
+import {el, link, svg, button, attempt} from '/elements.js';
 import {roomDots, planCards, partyActionWords} from './events.js';
 import {answerIcon} from '/inviteparts.js';
 
@@ -87,16 +87,12 @@ function fillEventPeek(node, date, e) {
   const word = answerOf(e);
   const buttons = el('div', 'day-peek-answer');
   const say = async next => {
-    try {
-      await answer(e, next);
-      const over = node.matches(':hover');
-      redraw();
-      settle(2);
-      fillPeek(date, e);
-      node.hidden = !over;
-    } catch (err) {
-      toast(err.message);
-    }
+    await answer(e, next);
+    const over = node.matches(':hover');
+    redraw();
+    settle(2);
+    fillPeek(date, e);
+    node.hidden = !over;
   };
   if (e.source === 'celebrate') {
     if (e.mineWords) {
@@ -111,7 +107,7 @@ function fillEventPeek(node, date, e) {
   }
   const hide = el('button', 'day-peek-hide', word === 'hidden' ? 'Show event' : 'Hide event');
   hide.type = 'button';
-  hide.addEventListener('click', () => say(word === 'hidden' ? '' : 'hidden'));
+  hide.addEventListener('click', () => attempt(hide, () => say(word === 'hidden' ? '' : 'hidden')));
   if (e.passed) {
     node.append(hide);
     return;

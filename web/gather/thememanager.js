@@ -28,18 +28,12 @@ function themeRow(t, redraw) {
   picture.append(cardOnBackdrop({look, name: t.name, day: 'Saturday, December 12', hours: '2:00 – 4:00 PM', location: '', description: '', hosts: [], hostedBy: ''}), miniEnvelope(look, t.name));
   const words = el('div', 'theme-manage-words');
   words.append(el('span', 'theme-manage-name', t.name), el('span', 'theme-manage-blurb', t.blurb || ''));
-  const act = (work, message) => work().then(async () => {
-    await refreshThemes([t.id]);
-    toast(message);
-    redraw();
-  }).catch(err => toast(err.message));
   const fixed = !t.owner && t.key === 'plain';
-  const badge = button(t.owner ? 'Private' : 'Public', t.owner ? 'lock' : 'groups', 'theme-manage-badge' + (t.owner ? ' is-private' : ' is-public'), () => {
-    if (t.owner) {
-      act(() => write([{set: t.id, cells: {added_by: ''}}]), `${t.name} is public`);
-      return;
-    }
-    act(() => write([{set: t.id, cells: {added_by: me().id}}]), `${t.name} is private to you`);
+  const badge = button(t.owner ? 'Private' : 'Public', t.owner ? 'lock' : 'groups', 'theme-manage-badge' + (t.owner ? ' is-private' : ' is-public'), async () => {
+    await write([{set: t.id, cells: {added_by: t.owner ? '' : me().id}}]);
+    await refreshThemes([t.id]);
+    toast(t.owner ? `${t.name} is public` : `${t.name} is private to you`);
+    redraw();
   });
   badge.disabled = fixed;
   badge.title = fixed ? 'Plain is what Create Your Own starts from, so it stays public' : t.owner ? 'Make it public, so every host can pick it' : 'Make it private to you';
@@ -51,14 +45,13 @@ function themeRow(t, redraw) {
   actions.append(button('Customize', 'gear', 'button button-secondary', () => openThemeEditor(t.id, {from: 'manage', onSaved: redraw})));
   row.append(picture, words, actions);
   if (!fixed) {
-    const remove = button('', 'trash', 'theme-manage-delete', () => {
+    const remove = button('', 'trash', 'theme-manage-delete', async () => {
       if (!confirm(deleteThemeWords(t))) {
         return;
       }
-      removeTheme(t.id).then(() => {
-        toast(`Deleted ${t.name}`);
-        redraw();
-      }).catch(err => toast(err.message));
+      await removeTheme(t.id);
+      toast(`Deleted ${t.name}`);
+      redraw();
     });
     remove.setAttribute('aria-label', `Delete ${t.name}`);
     remove.title = `Delete ${t.name}`;

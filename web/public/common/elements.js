@@ -154,15 +154,58 @@ export function svg(name) {
   return node;
 }
 
-function onPress(node, onClick) {
+export function say(status, words, failed) {
+  if (failed && !status?.isConnected) {
+    toast(words);
+    return;
+  }
+  status.textContent = words;
+  status.classList.toggle('error', Boolean(failed));
+}
+
+export async function report(work, status) {
+  if (status) {
+    say(status, '');
+  }
+  try {
+    await work();
+    if (status) {
+      say(status, '');
+    }
+    return true;
+  } catch (err) {
+    if (err.name !== 'Error') {
+      reportError(err);
+    }
+    say(status, err.message, true);
+    return false;
+  }
+}
+
+export async function attempt(control, work, status) {
+  if (control.ariaBusy === 'true') {
+    return false;
+  }
+  control.ariaBusy = 'true';
+  const done = await report(work, status);
+  control.ariaBusy = null;
+  return done;
+}
+
+export function leaveFor(url) {
+  location.href = url;
+  return new Promise(back => window.addEventListener('pageshow', back, {once: true}));
+}
+
+function onPress(node, onClick, status) {
   node.addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();
-    onClick(e);
+    attempt(node, () => onClick(e), status);
   });
 }
 
-export function button(label, icon, className, onClick) {
+export function button(label, icon, className, onClick, status) {
   const node = el('button', className || 'button');
   node.type = 'button';
   if (icon) {
@@ -172,8 +215,18 @@ export function button(label, icon, className, onClick) {
     node.append(el('span', '', label));
   }
   if (onClick) {
-    onPress(node, onClick);
+    onPress(node, onClick, status);
   }
+  return node;
+}
+
+export function submitButton(form, label, icon, work, status) {
+  const node = button(label, icon);
+  node.type = 'submit';
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    attempt(node, work, status);
+  });
   return node;
 }
 

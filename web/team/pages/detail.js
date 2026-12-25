@@ -1,7 +1,7 @@
 import {state, me, family, descendants, parentOf, rootOf, category, eventCategories, longDate, coChairs, mySignUp, canJoin, matches, shownVolunteers, listHidden, listRevealed, addLabel} from '../state.js';
 import {treeFilter} from '../dom.js';
 import {searchBox} from '/searchbox.js';
-import {el, link, svg, button, toast, badge} from '/elements.js';
+import {el, link, svg, button, toast, badge, attempt, report} from '/elements.js';
 import {render as markdown} from '/markdown.js';
 import {setTitle} from '/shell.js';
 import {load, render} from '/router.js';
@@ -117,13 +117,9 @@ function makeChairButton(node, v) {
     if (!confirm(`Make ${v.name} a co-chair of ${node.title}? They will be able to edit the page and manage everyone who signs up.`)) {
       return;
     }
-    try {
-      await setChair(node, v, true);
-      await load();
-      toast(`${v.name} is now a co-chair`);
-    } catch (err) {
-      toast(err.message);
-    }
+    await setChair(node, v, true);
+    await load();
+    toast(`${v.name} is now a co-chair`);
   });
 }
 
@@ -132,12 +128,8 @@ function coChairAsk(node) {
     const ask = el('div', 'side-ask');
     const open = el('label', 'side-switch');
     open.append(checkbox(node.offersOpen, async on => {
-      try {
-        await setOffers(node, on);
-        await load();
-      } catch (err) {
-        toast(err.message);
-      }
+      await setOffers(node, on);
+      await load();
     }), el('span', '', 'Open to co-chair offers'));
     ask.append(open);
     return [ask];
@@ -152,13 +144,9 @@ function coChairAsk(node) {
   const nodes = [el('div', 'side-line side-need', 'Could you co-chair this?')];
   if (!mine || mine.position === 'Volunteer') {
     nodes.push(button('Offer to Co-Chair', 'people', 'button button-small side-offer', async () => {
-      try {
-        await signUp(node, {position: 'Open to Co-Chair', note: mine ? mine.note : ''});
-        await load();
-        toast('Thank you - the co-chairs will be in touch.');
-      } catch (err) {
-        toast(err.message);
-      }
+      await signUp(node, {position: 'Open to Co-Chair', note: mine ? mine.note : ''});
+      await load();
+      toast('Thank you - the co-chairs will be in touch.');
     }));
   }
   return nodes;
@@ -427,7 +415,7 @@ function childrenSection(node) {
   if (!roles.length && (node.parent || !eventCategories(root).length)) {
     return node.canEdit ? addActivityBar(node) : null;
   }
-  const section = {node, root, roles, editing, query: '', reordering: false, list: el('div')};
+  const section = {node, root, roles, editing, query: '', list: el('div')};
   const head = el('div', 'list-head');
   head.append(el('h2', 'section section-swoosh', 'Opportunities & Needs'));
   const actions = el('div', 'row-actions');
@@ -475,10 +463,6 @@ function groupHead(node, cat, others) {
 
 async function reorderChildren(section, id, before, categoryId) {
   const {node, list} = section;
-  if (section.reordering) {
-    return;
-  }
-  section.reordering = true;
   list.classList.add('is-reordering');
   const rest = node.children.filter(c => c.id !== id);
   let next = before;
@@ -489,10 +473,7 @@ async function reorderChildren(section, id, before, categoryId) {
   try {
     await reorder(node.children, id, next);
     await load();
-  } catch (err) {
-    toast(err.message);
   } finally {
-    section.reordering = false;
     list.classList.remove('is-reordering');
   }
 }
@@ -515,13 +496,13 @@ function dropTarget(section, panel, categoryId) {
       return;
     }
     if ((moved.category || '') !== categoryId) {
-      saveActivityFields(moved, {category: categoryId});
+      report(() => saveActivityFields(moved, {category: categoryId}));
       return;
     }
     const over = e.target.closest('.row');
     const before = over && over.dataset.id !== moved.id ? over.dataset.id : '';
     if (before || !over) {
-      reorderChildren(section, moved.id, before, categoryId);
+      attempt(section.list, () => reorderChildren(section, moved.id, before, categoryId));
     }
   });
   return panel;
@@ -594,7 +575,12 @@ function checkbox(checked, onChange) {
   const input = el('input');
   input.type = 'checkbox';
   input.checked = checked;
-  input.addEventListener('change', () => onChange(input.checked));
+  input.addEventListener('change', async () => {
+    const on = input.checked;
+    if (!await report(() => onChange(on))) {
+      input.checked = !on;
+    }
+  });
   return input;
 }
 

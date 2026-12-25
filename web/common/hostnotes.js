@@ -1,4 +1,4 @@
-import {el, button, toast} from '/elements.js';
+import {el, button, toast, attempt} from '/elements.js';
 import {queries, rowsOf} from '/rail.js';
 import {write} from '/batch.js';
 import {host} from '/guesthost.js';
@@ -31,7 +31,7 @@ function noteLine(n, mine, onRemove) {
     const x = el('button', 'host-note-remove', '×');
     x.type = 'button';
     x.title = 'Take this back';
-    x.addEventListener('click', onRemove);
+    x.addEventListener('click', () => attempt(x, onRemove));
     head.append(x);
   }
   line.append(head, el('p', 'host-note-text', n.text));
@@ -45,15 +45,8 @@ function writeBox(placeholder, label, onSend) {
   text.maxLength = 2000;
   text.placeholder = placeholder;
   const go = button(label, 'send', 'button button-small', async () => {
-    if (!text.value.trim()) {
-      return;
-    }
-    go.disabled = true;
-    try {
+    if (text.value.trim()) {
       await onSend(text.value.trim());
-    } catch (err) {
-      toast(err.message);
-      go.disabled = false;
     }
   });
   box.append(text, go);
@@ -84,12 +77,8 @@ function fillNotes(panel, e, hosting, head) {
     const threads = await loadNotes(e.id);
     panel.replaceChildren(...head(threads));
     const remove = id => async () => {
-      try {
-        await write([{delete: id}]);
-        await paint();
-      } catch (err) {
-        toast(err.message);
-      }
+      await write([{delete: id}]);
+      await paint();
     };
     for (const t of threads) {
       const thread = el('div', 'host-note-thread');

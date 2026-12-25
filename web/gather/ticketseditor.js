@@ -80,15 +80,6 @@ export function openTicketsWindow(inv) {
       }
     }
   };
-  const save = async batch => {
-    try {
-      await write(batch);
-      return true;
-    } catch (err) {
-      toast(err.message);
-      return false;
-    }
-  };
   const fields = g => {
     const words = kinds[g.kind];
     const name = text(g.name, {placeholder: words.name, maxLength: 120});
@@ -281,14 +272,13 @@ export function openTicketsWindow(inv) {
       if (!confirm(asked)) {
         return;
       }
-      if (await save([sold ? {set: g.id, cells: {status: 'closed'}} : {delete: g.id}])) {
-        toast(`${g.name || 'It'} is removed.`);
-        delete edits[g.id];
-        form = null;
-        selected = '';
-        await load();
-        paint();
-      }
+      await write([sold ? {set: g.id, cells: {status: 'closed'}} : {delete: g.id}]);
+      toast(`${g.name || 'It'} is removed.`);
+      delete edits[g.id];
+      form = null;
+      selected = '';
+      await load();
+      paint();
     }));
   };
   const sideItem = (key, kind, shown, draft) => {
@@ -428,8 +418,7 @@ export function openTicketsWindow(inv) {
       if (wrong) {
         selected = key;
         paint();
-        toast(wrong);
-        return false;
+        throw new Error(wrong);
       }
     }
     const batch = [];
@@ -464,25 +453,18 @@ export function openTicketsWindow(inv) {
       batch.push({set: inv.id, cells: event});
     }
     if (!batch.length) {
-      return true;
+      return;
     }
-    if (!await save(batch)) {
-      return false;
-    }
+    await write(batch);
     if (next) {
       inv.look.design = next;
     }
     toast(adding.length && onSale ? `${adding.map(d => d.name).join(', ')} ${adding.length === 1 ? 'is' : 'are'} on sale.` : 'Saved.');
-    return true;
   };
   const saving = button('Save changes', null, 'button', async () => {
-    saving.disabled = true;
-    if (await submit()) {
-      shut();
-      reload();
-      return;
-    }
-    saving.disabled = false;
+    await submit();
+    shut();
+    reload();
   });
   const shut = popup(inv.partyRSVP ? 'Edit donation' : 'Edit tickets', wrap, {wide: true}).shut;
   foot.append(button('Cancel', null, 'button button-secondary', () => {

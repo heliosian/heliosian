@@ -1,4 +1,4 @@
-import {el, svg, avatar, toast} from '/elements.js';
+import {el, svg, avatar, toast, attempt} from '/elements.js';
 import {openModal, closeModal} from '/modal.js';
 import {tabbedFields} from '/tabs.js';
 import {personByEmail, emailOf, photoOf, placeOf, wordsOf, gradeOf, isStudent, relativesOf} from '/directory.js';
@@ -106,12 +106,7 @@ function cardContact(person, info, editEmail) {
             actions.hidden = false;
             return;
           }
-          input.disabled = true;
-          try {
-            await editEmail(address);
-          } catch (err) {
-            input.disabled = false;
-            status.textContent = err.message;
+          if (!await attempt(confirm, () => editEmail(address), status)) {
             input.focus();
           }
         };

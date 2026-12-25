@@ -1,6 +1,6 @@
 import {state, isAdmin, year, staffFor, charity, issueDates, longDate, mediumDate, monthDay, newsletterPath} from '../state.js';
 import {formatDate, parseDate} from '/days.js';
-import {menu, copyRich} from '../dom.js';
+import {menu, copyRich, crumb} from '../dom.js';
 import {pageHead} from '/shell.js';
 import {el, link, svg, thumb, button} from '/elements.js';
 import {setTitle, setSearch} from '/shell.js';
@@ -215,11 +215,7 @@ export function newslettersPage() {
 export function newsletterPage(date) {
   setTitle(longDate(date));
   const page = el('div', 'list-page');
-  const nav = el('div', 'crumb');
-  const back = link('/newsletters', '');
-  back.append(svg('chevron-left'));
-  nav.append(back, link('/newsletters', '', 'Newsletters'), el('span', '', '/'), el('span', 'current', longDate(date)));
-  page.append(nav);
+  page.append(crumb('/newsletters', 'Newsletters', longDate(date)));
   const people = staffFor(date);
   const requestBy = parseDate(date);
   requestBy.setDate(requestBy.getDate() - state.model.settings.requestLeadDays);

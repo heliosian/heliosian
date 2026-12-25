@@ -1,4 +1,4 @@
-import {el, link, svg, button, toast} from '/elements.js';
+import {el, link, svg, button} from '/elements.js';
 import {dropdown} from '/dropdown.js';
 import {dragToReorder} from '/reorder.js';
 import {initShell, appSymbol} from '/shell.js';
@@ -20,10 +20,9 @@ function draggablePage(a, page, inv) {
   dragToReorder(a, page.id, async ids => {
     try {
       await movePage(inv, page.id, ids);
-    } catch (err) {
-      toast(err.message);
+    } finally {
+      await load();
     }
-    load();
   });
 }
 
@@ -57,6 +56,17 @@ function hostMenu(key, inv, base) {
   return holder;
 }
 
+function sharedRows(inv, base, path) {
+  const rows = [];
+  if (hasPhotos(inv)) {
+    rows.push(navLink(`${base}/photos`, 'Photos', 'image', path === `${base}/photos`));
+  }
+  if (guestListShown(inv)) {
+    rows.push(navLink(`${base}/guests`, guestListWords(inv), 'groups', path === `${base}/guests`));
+  }
+  return rows;
+}
+
 function phoneNav(nav, key, inv) {
   const base = `/g/${encodeURIComponent(key)}`;
   const path = location.pathname;
@@ -70,13 +80,7 @@ function phoneNav(nav, key, inv) {
     }
     navigate(base);
   });
-  nav.append(rsvp, navLink(base, 'Invitation', 'mail', path === base || path.startsWith(`${base}/p/`)));
-  if (hasPhotos(inv)) {
-    nav.append(navLink(`${base}/photos`, 'Photos', 'image', path === `${base}/photos`));
-  }
-  if (guestListShown(inv)) {
-    nav.append(navLink(`${base}/guests`, guestListWords(inv), 'groups', path === `${base}/guests`));
-  }
+  nav.append(rsvp, navLink(base, 'Invitation', 'mail', path === base || path.startsWith(`${base}/p/`)), ...sharedRows(inv, base, path));
   if (inv.host) {
     nav.append(hostMenu(key, inv, base));
   }
@@ -95,13 +99,7 @@ function inviteNav(nav, key, inv) {
     }
     pages.append(a);
   }
-  nav.append(pages);
-  if (hasPhotos(inv)) {
-    nav.append(navLink(`${base}/photos`, 'Photos', 'image', path === `${base}/photos`));
-  }
-  if (guestListShown(inv)) {
-    nav.append(navLink(`${base}/guests`, guestListWords(inv), 'groups', path === `${base}/guests`));
-  }
+  nav.append(pages, ...sharedRows(inv, base, path));
   if (inv.host) {
     nav.append(...hostPages(inv, base).map(([label, icon, href]) => navLink(href, label, icon, path === href)));
     nav.append(button('Add a page', 'plus', 'nav-add', () => openPageEditor(inv, null, key)));
