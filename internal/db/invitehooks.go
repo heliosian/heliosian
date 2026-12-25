@@ -201,9 +201,9 @@ func (m *Model) broughtGuests(g store.Row, person string) []string {
 	return out
 }
 
-// broughtThrough counts everyone who came to the list through the first outside guest above person. A guest brought by
-// address has a link of their own, so counting each link alone would never end.
-func (m *Model) broughtThrough(group, person string) int {
+// broughtThrough answers the first outside guest above person and how many came to the list through them. A guest brought
+// by address has a link of their own, so counting each link alone would never end.
+func (m *Model) broughtThrough(group, person string) (string, int) {
 	rows := m.Table("MEMBER").Referencing("group", group)
 	bringer := map[string]string{}
 	for _, row := range rows {
@@ -223,7 +223,7 @@ func (m *Model) broughtThrough(group, person string) int {
 			brought++
 		}
 	}
-	return brought
+	return top, brought
 }
 
 // guestsMayInvite applies invites_guests to a group and person the caller already resolved.
@@ -410,7 +410,12 @@ func (iv *Invitations) extAnswer(r *http.Request, ask extAnswerAsk) (serve.None,
 		if !slices.Contains(c.m.answersFor(c.group, c.person), subject) {
 			return access.Forbidden("you answer for yourself, your family and your guests")
 		}
-		w.edits = append(answerGroupEdits(c.group), c.m.answerEdits(c.group, subject, ask.Answer, c.person, time.Now())...)
+		now := time.Now()
+		first, _ := c.m.broughtThrough(c.group["id"], c.person)
+		if err := iv.answers.check(first, c.group, now); err != nil {
+			return err
+		}
+		w.edits = append(answerGroupEdits(c.group), c.m.answerEdits(c.group, subject, ask.Answer, c.person, now)...)
 		return nil
 	})
 	if err != nil {
@@ -461,7 +466,7 @@ func (c extCopy) bringGuest(ctx context.Context, w *pendingWrites, ask extGuestA
 		}
 	}
 	if guest == "" {
-		if m.broughtThrough(g["id"], c.person) >= visitorPeople {
+		if _, brought := m.broughtThrough(g["id"], c.person); brought >= visitorPeople {
 			return access.Forbidden("you and the guests you came with have already added %d people, the most this invitation takes; ask the hosts to add anyone else", visitorPeople)
 		}
 		w.edits = guestPersonEdits("guest", name, address, ask.Child)
@@ -603,7 +608,15 @@ func (iv *Invitations) replies(w http.ResponseWriter, r *http.Request) {
 			log.InfoContext(r.Context(), "invitations: reply from someone taken off the list")
 			return nil
 		}
-		w.edits = append(answerGroupEdits(g), m.answerEdits(g, person, answer, person, time.Now())...)
+		now := time.Now()
+		// Nobody is told of a reply left out, so only this guest's own share counts, never the event's.
+		if p, _ := m.Table("PERSON").Get(person); p["source"] == "guest" {
+			if first, _ := m.broughtThrough(g["id"], person); !iv.answers.byAddress.Allow(first, now) {
+				log.WarnContext(r.Context(), "invitations: reply past the hour's answers")
+				return nil
+			}
+		}
+		w.edits = append(answerGroupEdits(g), m.answerEdits(g, person, answer, person, now)...)
 		return nil
 	})
 	if err != nil {

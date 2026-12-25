@@ -215,7 +215,7 @@ func TestAPartyThatIsOverSellsAndTakesNobody(t *testing.T) {
 
 			s, _ = setup("40")
 			people := s.Model().Table("PERSON").Len()
-			p := &PartyPages{s: s, limits: newVisitorLimits(), payKey: testPayKey}
+			p := &PartyPages{s: s, limits: newVisitorLimits(visitorPerAddress), payKey: testPayKey}
 			taken, err := p.takeTickets(t.Context(), visitorOrder{Party: tacoNight, Name: "Sam Rivera", People: []string{"Sam Rivera"}}, "sam@example.com", c.now)
 			check("buying signed out", err)
 			if (taken.Pay == "") != c.over || (s.Model().Table("PERSON").Len() == people) != c.over {

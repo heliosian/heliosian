@@ -74,7 +74,7 @@ func ticketEnv(buyer string, now time.Time) Env {
 }
 
 func commitTickets(ctx context.Context, s *Store, buyer string, now time.Time, build func(*Model, *pendingWrites) error) (committed, error) {
-	return commitEdits(ctx, s, access.System(ticketSystem), ticketEnv(buyer, now), "tickets", build)
+	return commitEdits(ctx, s, access.Asked(ticketSystem), ticketEnv(buyer, now), "tickets", build)
 }
 
 func stageOrder(s *Store, tx *store.Tx[Model], event store.Row, buyer string, order ticketOrder, held map[string]int, now time.Time) ([]string, error) {
@@ -802,7 +802,7 @@ func (iv *Invitations) sell(ctx context.Context, event, buyer string, order tick
 	if err != nil {
 		return ticketsBought{}, err
 	}
-	_, err = iv.s.Transact(ctx, access.System(ticketSystem), func(tx *store.Tx[Model]) error {
+	_, err = iv.s.Transact(ctx, access.Asked(ticketSystem), func(tx *store.Tx[Model]) error {
 		g, ok := iv.s.In(tx).Table("GROUP").Get(event)
 		if !ok {
 			return access.Forbidden("that event isn't taking tickets")

@@ -153,7 +153,7 @@ func TestAMembersWriteHoldsOnlySoManyEdits(t *testing.T) {
 	for range batchEdits + 1 {
 		over = append(over, Edit{Set: "grp00000000000", Cells: map[string]any{}})
 	}
-	if _, err := Write(context.Background(), s, access.Actor{Email: "admin@example.org"}, Env{Viewer: staff, Now: testNow}, Batch{Batch: over}); err == nil || strings.Contains(err.Error(), "at most") {
+	if _, err := Write(context.Background(), s, access.Actor{Email: maya}, Env{Viewer: staff, Now: testNow}, Batch{Batch: over}); err == nil || strings.Contains(err.Error(), "at most") {
 		t.Errorf("a super admin's import is held to the limit: %v", err)
 	}
 }

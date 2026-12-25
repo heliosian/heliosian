@@ -41,7 +41,7 @@ type PartyPages struct {
 }
 
 func NewPartyPages(s *Store, bucket *blob.Bucket, style *sharecard.Style, art *InvitationArt, payKey []byte) *PartyPages {
-	return &PartyPages{s: s, bucket: bucket, style: style, art: art, limits: newVisitorLimits(), payKey: payKey}
+	return &PartyPages{s: s, bucket: bucket, style: style, art: art, limits: newVisitorLimits(visitorPerAddress), payKey: payKey}
 }
 
 func (m *Model) celebrations() []store.Row {

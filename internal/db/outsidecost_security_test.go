@@ -1,6 +1,7 @@
 package db
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -112,5 +113,129 @@ func TestAnOutsideGuestsLinkMakesOnlySoManyPeople(t *testing.T) {
 	}
 	if got := bring(linkOf("sam@example.net"), "Sam's friend", ""); got != http.StatusNoContent {
 		t.Errorf("another guest of the hosts' brings someone: %d", got)
+	}
+}
+
+func TestAnOutsideGuestsAnswersAreLimited(t *testing.T) {
+	h := newInviteHarness(t)
+	if rec := h.do(maya, http.MethodPost, "/api/do/add-guests", map[string]any{"group": h.event, "send": true, "people": []map[string]string{{"name": "Coach Pat", "email": "coach@example.org"}, {"name": "Sam", "email": "sam@example.org"}}}); rec.Code != http.StatusOK {
+		t.Fatalf("the host adds two people from outside: %d %s", rec.Code, rec.Body)
+	}
+	linkOf := func(address string) string {
+		return "/open/ext/" + h.copyOf(h.s.Model().personAt(address))["token"]
+	}
+	coach := linkOf("coach@example.org")
+	if rec := h.do("", http.MethodPost, coach+"/guest", map[string]string{"name": "Kim", "email": "kim@example.org"}); rec.Code != http.StatusNoContent {
+		t.Fatalf("the coach brings a guest: %d %s", rec.Code, rec.Body)
+	}
+	links := []string{coach, linkOf("kim@example.org")}
+	answer := func(link, word string) int {
+		return h.do("", http.MethodPost, link, map[string]string{"answer": word}).Code
+	}
+	for i := range visitorAnswers {
+		if got := answer(links[i%2], []string{"yes", "no"}[i/2%2]); got != http.StatusNoContent {
+			t.Fatalf("answer %d within the limit answers %d", i, got)
+		}
+	}
+	for i, link := range links {
+		if got := answer(link, "yes"); got != http.StatusTooManyRequests {
+			t.Errorf("an answer past the limit through link %d answers %d", i, got)
+		}
+	}
+	if got := answer(linkOf("sam@example.org"), "yes"); got != http.StatusNoContent {
+		t.Errorf("another guest of the hosts' answers %d", got)
+	}
+	replied := func(address, standing string) string {
+		person := h.s.Model().personAt(address)
+		to := "when+" + hex.EncodeToString([]byte(h.copyOf(person)["token"])) + "@reply.heliosian.com"
+		if got := h.reply(to, address, h.event+whenUID, standing); got != http.StatusOK {
+			t.Fatalf("a calendar reply from %s answers %d", address, got)
+		}
+		return h.s.Model().answerOf(h.group(), person)
+	}
+	if got := replied("kim@example.org", "ACCEPTED"); got != "no" {
+		t.Errorf("a calendar reply past the limit records %q", got)
+	}
+	if got := replied("sam@example.org", "DECLINED"); got != "no" {
+		t.Errorf("a calendar reply within the limit records %q", got)
+	}
+	for range visitorAnswers {
+		replied("sam@example.org", "ACCEPTED")
+	}
+	if got := replied("sam@example.org", "DECLINED"); got != "yes" {
+		t.Errorf("one more of many calendar replies records %q", got)
+	}
+}
+
+func TestASignedOutRSVPAnswersAQuestionOnce(t *testing.T) {
+	h := newVisitorHarness(t)
+	diet := h.question("Any dietary needs?")
+	rsvp := func(replies ...map[string]string) int {
+		return h.post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "answer": "yes", "guests": []map[string]any{{"name": "Lee"}}, "replies": replies}).Code
+	}
+	mine, lees := map[string]string{"question": diet, "value": "None"}, map[string]string{"question": diet, "person": "guest0", "value": "Nuts"}
+	for range 2 {
+		if got := rsvp(mine, lees); got != http.StatusOK {
+			t.Fatalf("an answer for each person answers %d", got)
+		}
+	}
+	if got := rsvp(mine, lees, mine); got != http.StatusBadRequest {
+		t.Errorf("the same question twice for one person answers %d", got)
+	}
+}
+
+func TestASignedOutRSVPHoldsOnlySoManyEdits(t *testing.T) {
+	h := newVisitorHarness(t)
+	asked := []Edit{}
+	for i := range batchEdits / 20 {
+		asked = append(asked, Edit{Insert: "QUESTION", Row: map[string]any{"group": gala, "order": "c", "text": fmt.Sprint("Question ", i), "kind": "text", "asked": "everyone"}})
+	}
+	guests, replies := []map[string]any{}, []map[string]string{}
+	questions := apply(t, h.s, asked)
+	for i := range 20 - 1 {
+		guests = append(guests, map[string]any{"name": fmt.Sprint("Guest ", i)})
+		for _, q := range questions {
+			replies = append(replies, map[string]string{"question": q, "person": fmt.Sprint("guest", i), "value": "a"})
+		}
+	}
+	people := h.s.Model().Table("PERSON").Len()
+	for _, q := range questions {
+		replies = append(replies, map[string]string{"question": q, "value": "a"})
+	}
+	rec := h.post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "answer": "yes", "guests": guests, "replies": replies})
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "at most 2000 edits") {
+		t.Errorf("an RSVP of %d answers answers %d %s", len(replies), rec.Code, rec.Body)
+	}
+	if got := h.s.Model().Table("PERSON").Len(); got != people {
+		t.Errorf("the refused RSVP left %d people", got-people)
+	}
+}
+
+func TestAMembersRequestHoldsOnlySoManyEdits(t *testing.T) {
+	h := newInviteHarness(t)
+	h.setup([]Edit{{Insert: "MEMBER", Row: map[string]any{"group": h.group()["managed_by"], "person": parent, "member": "yes"}}})
+	people, members := h.s.Model().Table("PERSON").Len(), h.s.Model().Table("MEMBER").Len()
+	add := func(guests []map[string]string) *httptest.ResponseRecorder {
+		return h.do(h.s.Model().addressOf(parent), http.MethodPost, "/api/do/add-guests", map[string]any{"group": h.event, "answer": "yes", "people": guests})
+	}
+	named := []map[string]string{}
+	for i := range batchEdits / 3 {
+		named = append(named, map[string]string{"name": fmt.Sprint("Guest ", i)})
+	}
+	if rec := add(append(named, map[string]string{"name": "One more"})); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "at most 2000 edits") {
+		t.Errorf("a host adding too many at once answers %d %s", rec.Code, rec.Body)
+	}
+	if got := h.s.Model().Table("PERSON").Len(); got != people {
+		t.Errorf("the refused request left %d people", got-people)
+	}
+	again := []map[string]string{}
+	for range 5000 {
+		again = append(again, map[string]string{"person": student})
+	}
+	if rec := add(again); rec.Code != http.StatusOK {
+		t.Errorf("naming one person many times answers %d %s", rec.Code, rec.Body)
+	}
+	if got := h.s.Model().Table("MEMBER").Len() - members; got != 2 {
+		t.Errorf("one person named many times makes %d memberships, not a place and an answer", got)
 	}
 }

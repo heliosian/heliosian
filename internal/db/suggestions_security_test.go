@@ -164,7 +164,7 @@ func TestAVisitorTheHostsKeptOffTakesNoTicket(t *testing.T) {
 				{Set: taco, Cells: map[string]any{"join": "direct"}},
 				{Insert: "MEMBER", Row: map[string]any{"group": taco, "person": guest, "member": state}},
 			})
-			p := &PartyPages{s: s, limits: newVisitorLimits(), payKey: testPayKey}
+			p := &PartyPages{s: s, limits: newVisitorLimits(visitorPerAddress), payKey: testPayKey}
 			_, err := p.takeTickets(t.Context(), visitorOrder{Party: taco, Name: "Pat Outside", People: []string{"Pat Outside"}}, "pat@example.net", testNow)
 			row, _ := s.Model().Table("MEMBER").Find(taco, guest)
 			if forbidden(err) != refused || (err == nil) == refused || (row["member"] == "yes") == refused {
@@ -187,7 +187,7 @@ func TestASchoolMemberTheHostsKeptOffTakesNoTicketSignedOut(t *testing.T) {
 					{Set: kept, Cells: map[string]any{"member": state}},
 				})
 				people := s.Model().Table("PERSON").Len()
-				p := &PartyPages{s: s, limits: newVisitorLimits(), payKey: testPayKey}
+				p := &PartyPages{s: s, limits: newVisitorLimits(visitorPerAddress), payKey: testPayKey}
 				taken, err := p.takeTickets(t.Context(), visitorOrder{Party: taco, Name: "Rowan", People: []string{"Rowan"}}, address, testNow)
 				if forbidden(err) != refused || (err == nil) == refused || (taken.Pay == "") != refused {
 					t.Fatalf("a member whose place is %s asked for a ticket signed out: %v, pay link %q", state, err, taken.Pay)

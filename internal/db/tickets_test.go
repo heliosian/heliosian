@@ -292,7 +292,7 @@ func TestVisitorsTakeTicketsAsTheyAnswer(t *testing.T) {
 	})
 	audience, kids, friend := ids[0], ids[1], ids[2]
 	send := func(name, email, answer string, guests, tickets, items []map[string]any) (*httptest.ResponseRecorder, ticketsBought) {
-		h.iv.limits = newVisitorLimits()
+		h.iv.limits = newVisitorLimits(visitorPerAddress)
 		rec := h.post(map[string]any{"name": name, "email": email, "answer": answer, "guests": guests, "tickets": tickets, "items": items})
 		var bought ticketsBought
 		json.Unmarshal(rec.Body.Bytes(), &bought)
@@ -726,7 +726,7 @@ func TestSomeoneSignedOutGivesAnAddOnWhileTicketsAreClosed(t *testing.T) {
 		{Set: gala, Cells: map[string]any{"sales_closed": true}},
 	})
 	give := func(name, email, item string) *httptest.ResponseRecorder {
-		h.iv.limits = newVisitorLimits()
+		h.iv.limits = newVisitorLimits(visitorPerAddress)
 		body, _ := json.Marshal(map[string]any{"name": name, "email": email, "items": []map[string]any{{"item": item, "quantity": 1}}})
 		rec := httptest.NewRecorder()
 		h.mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/open/invitation/"+gala+"/support", strings.NewReader(string(body))))

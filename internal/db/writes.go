@@ -115,9 +115,6 @@ func resolve(text string, names map[string]string) (string, error) {
 const batchEdits = 2000
 
 func Write(ctx context.Context, s *Store, actor access.Actor, env Env, b Batch) ([]string, error) {
-	if len(b.Batch) > batchEdits && env.System == "" && !s.Model().superAdmin(env.Viewer) {
-		return nil, access.Invalid("a batch holds at most %d edits, not %d; send them in parts", batchEdits, len(b.Batch))
-	}
 	done, err := commitEdits(ctx, s, actor, env, "batch", func(_ *Model, w *pendingWrites) error {
 		w.edits = b.Batch
 		return nil
@@ -224,6 +221,9 @@ func (w *pendingWrites) content(m *Model, b madeBytes) (string, error) {
 }
 
 func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label string) (committed, error) {
+	if by := tx.Actor(); len(edits) > batchEdits && !by.Background && !s.In(tx).SuperAdmin(by.Email) {
+		return committed{}, access.Invalid("a request makes at most %d edits, not %d; do it in parts", batchEdits, len(edits))
+	}
 	whole := s.In(tx).whole(env)
 	span := trace.From(tx.Context())
 	authorizing, staging, firing, checking := span.Tally("authorize"), span.Tally("stage"), span.Tally("fire"), span.Tally("check")

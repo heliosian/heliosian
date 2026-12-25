@@ -83,13 +83,17 @@ Last verified: bff8f634
 - Use the theme's own answer words on the Guest list card
   On an invitation whose theme sets its own words, the guest table uses them ("Still orbiting") but the Guest list card says Yes, Maybe, No and No response. The theme editor also still labels that setting "No answer yet". Seen on the sample spring-gala invitation.
   Source: [Consistency audit 61ba9fb](byre-app://task/tskSa1DNRI3R1y?server=https://byre-iso.tailcecab.ts.net)
-- Stop a guest's link flooding hosts with answer emails
-  An outside guest's link (`/open/ext/{token}`) can send endless answer emails to hosts who turned on answer notices, with the guest's own words in the subject, because a guest they bring can be given any name. On the sample data, a guest named with an insult and a web address had their answer flipped 20 times, and the host got 20 emails with that name in the subject. `tellHosts` in `internal/db/invitemail.go` sends one for every answer.
-  A plain hourly limit isn't the fix, because it hides real cancellations: at 5 an hour, a party of five that answers yes and then no within the hour sends the host five Yes emails and never says they cancelled. Whatever bounds the mail has to leave the host with each person's latest answer.
-  Source: [Audit of 80e1a3b: Security Audit](byre-app://task/tskvHjRFbQrRTc?server=https://byre-iso.tailcecab.ts.net)
 - Keep Preview off the Notes from guests title in narrow windows
   Gather: between 901 and about 961 px wide, the Preview button touches the end of the Notes from guests title.
   Source: [Keep Preview and Edit under the theme editor](byre-app://task/tskbuDJ1oRB5QE?server=https://byre-biggie-davis.tailcecab.ts.net)
+- Send hosts one email for each signed-out RSVP, not one for each person
+  Hosts who turned on answer notices get a separate email for every person in an RSVP. On the sample data, one signed-out RSVP for 20 people sent the host 20 emails. A public event takes 200 of these RSVPs an hour, so someone could send each such host about 4,000 emails in an hour, with names they chose in the subjects.
+  Send one email that names everyone in the RSVP (`tellHosts` in `internal/db/invitemail.go`, called for each `MEMBER` row from `react`).
+  Source: [Security audit 391e5f9](byre-app://task/tsktT3NtOukemD?server=https://byre-iso.tailcecab.ts.net)
+- Limit an event's answer emails to hosts across every route
+  On a public event whose host has answer notices on, five signed-out RSVPs from different addresses, each followed by 60 calendar replies, sent that host 305 emails within seconds on the sample site. Calendar replies count only toward each guest's own 60 an hour (`replies` in `internal/db/invitehooks.go`), and every new address gets another 60.
+  Bound the answer emails one event can send its hosts across signed-out RSVPs, guest links and calendar replies together, while still leaving hosts with each person's latest answer.
+  Source: [Security audit 391e5f9](byre-app://task/tsktT3NtOukemD?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Celebrate
 - Test the Celebrate-hosted guest page

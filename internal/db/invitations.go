@@ -45,12 +45,13 @@ type Invitations struct {
 	kick     wake
 	limits   visitorLimits
 	notes    visitorLimits
+	answers  visitorLimits
 	started  atomic.Bool
 	accounts *auth.Auth
 }
 
 func RegisterInvitations(mux, api *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tokens, config InvitationConfig) *Invitations {
-	iv := &Invitations{s: s, pics: pics, config: config, in: s.Model().services.inbox(inviteInbox), kick: newWake(), limits: newVisitorLimits(), notes: newVisitorLimits()}
+	iv := &Invitations{s: s, pics: pics, config: config, in: s.Model().services.inbox(inviteInbox), kick: newWake(), limits: newVisitorLimits(visitorPerAddress), notes: newVisitorLimits(visitorPerAddress), answers: newVisitorLimits(visitorAnswers)}
 	api.HandleFunc("POST /api/do/invite", modelAction(s, tokens, iv.invite))
 	api.HandleFunc("POST /api/do/guest-mail", modelAction(s, tokens, iv.guestMail))
 	api.HandleFunc("POST /api/do/add-guests", modelAction(s, tokens, iv.addGuests))
@@ -695,17 +696,29 @@ func (m *Model) addGuests(ctx context.Context, w *pendingWrites, env Env, ask ad
 	people := []string{}
 	outside := []string{}
 	addressed := map[string]bool{}
+	add := func(p string, mailed bool) {
+		if _, named := addressed[p]; !named {
+			people = append(people, p)
+		}
+		addressed[p] = mailed
+	}
+	directory := []string{}
+	for _, guest := range ask.People {
+		if guest.Person != "" {
+			directory = append(directory, guest.Person)
+		}
+	}
+	slices.Sort(directory)
+	visible, err := m.visibleIDs(ctx, env, "PERSON", " (person_visible @r)", slices.Compact(directory))
+	if err != nil {
+		return 0, 0, err
+	}
 	for i, guest := range ask.People {
 		if guest.Person != "" {
-			visible, err := m.passes(ctx, env, "PERSON", guest.Person, "(person_visible @row)")
-			if err != nil {
-				return 0, 0, err
-			}
-			if !visible {
+			if !visible[guest.Person] {
 				return 0, 0, access.Missing("no person %s", guest.Person)
 			}
-			people = append(people, guest.Person)
-			addressed[guest.Person] = m.addressOf(guest.Person) != ""
+			add(guest.Person, m.addressOf(guest.Person) != "")
 			continue
 		}
 		address := mail.Normalize(guest.Email)
@@ -717,15 +730,13 @@ func (m *Model) addGuests(ctx context.Context, w *pendingWrites, env Env, ask ad
 			return 0, 0, access.Invalid("someone from outside needs a name or an address")
 		}
 		if p := m.personAt(address); address != "" && p != "" {
-			people = append(people, p)
-			addressed[p] = true
+			add(p, true)
 			continue
 		}
 		as := fmt.Sprintf("guest%d", i)
 		w.edits = append(w.edits, guestPersonEdits(as, name, address, guest.Child)...)
-		people = append(people, "@"+as)
 		outside = append(outside, "@"+as)
-		addressed["@"+as] = address != ""
+		add("@"+as, address != "")
 	}
 	if ask.Family && len(outside) > 1 {
 		w.edits = append(w.edits, guestFamilyEdits(outside)...)

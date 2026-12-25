@@ -28,6 +28,7 @@ const (
 
 	visitorPerAddress = 5
 	visitorPerGroup   = 200
+	visitorAnswers    = 60
 	maxAddress        = 254
 	visitorSpan       = time.Hour
 )
@@ -320,7 +321,7 @@ func (p *PartyPages) visitorTickets(r *http.Request, order visitorOrder) (visito
 
 func (p *PartyPages) takeTickets(ctx context.Context, order visitorOrder, address string, now time.Time) (visitorTaken, error) {
 	var taken visitorTaken
-	_, err := p.s.Transact(ctx, access.System(visitorSystem), func(tx *store.Tx[Model]) error {
+	_, err := p.s.Transact(ctx, access.Asked(visitorSystem), func(tx *store.Tx[Model]) error {
 		m := p.s.In(tx)
 		v := m.visitorView()
 		g, ok := v.parties[order.Party]
@@ -403,8 +404,8 @@ type visitorLimits struct {
 	byAddress, byGroup *ratelimit.Limiter
 }
 
-func newVisitorLimits() visitorLimits {
-	return visitorLimits{byAddress: ratelimit.New(visitorPerAddress, visitorSpan), byGroup: ratelimit.New(visitorPerGroup, visitorSpan)}
+func newVisitorLimits(perAddress int) visitorLimits {
+	return visitorLimits{byAddress: ratelimit.New(perAddress, visitorSpan), byGroup: ratelimit.New(visitorPerGroup, visitorSpan)}
 }
 
 func (l visitorLimits) check(address string, group store.Row, now time.Time) error {

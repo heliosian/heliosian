@@ -97,7 +97,7 @@ func (iv *Invitations) visitorGive(r *http.Request, ask supportAsk) (ticketsBoug
 func (iv *Invitations) give(ctx context.Context, key, address, name string, picks []itemPick, now time.Time) (ticketsBought, error) {
 	var event, buyer string
 	var payments []string
-	_, err := iv.s.Transact(ctx, access.System(visitorReplies), func(tx *store.Tx[Model]) error {
+	_, err := iv.s.Transact(ctx, access.Asked(visitorReplies), func(tx *store.Tx[Model]) error {
 		m := iv.s.In(tx)
 		g, err := m.visitorRSVPEvent(key, now)
 		if err != nil {
@@ -280,7 +280,7 @@ func (iv *Invitations) visitorAnswer(ctx context.Context, key, address string, a
 	var payments, notes []string
 	var taken int
 	var retry bool
-	_, err = iv.s.Transact(ctx, access.System(visitorReplies), func(tx *store.Tx[Model]) error {
+	_, err = iv.s.Transact(ctx, access.Asked(visitorReplies), func(tx *store.Tx[Model]) error {
 		m := iv.s.In(tx)
 		g, err := m.visitorRSVPEvent(key, now)
 		if err != nil {
@@ -519,6 +519,7 @@ func (iv *Invitations) stageVisitorOrder(tx *store.Tx[Model], event, buyer strin
 
 func (m *Model) visitorReplyEdits(g store.Row, replies []extReply, people map[string]string, familyID *string, by, at string) ([]Edit, error) {
 	edits := []Edit{}
+	given := map[[2]string]bool{}
 	for _, reply := range replies {
 		q, ok := m.Table("QUESTION").Get(reply.Question)
 		if !ok || q["group"] != g["id"] {
@@ -540,6 +541,11 @@ func (m *Model) visitorReplyEdits(g store.Row, replies []extReply, people map[st
 			}
 			person = who
 		}
+		answer := [2]string{q["id"], person + family}
+		if given[answer] {
+			return nil, access.Invalid("answer each question once for each person")
+		}
+		given[answer] = true
 		edits = append(edits, m.replyEdits(q["id"], person, family, reply.Value, by, at)...)
 	}
 	return edits, nil
