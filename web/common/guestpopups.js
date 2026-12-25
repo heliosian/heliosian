@@ -3,7 +3,7 @@ import {popup, closeModal, closeLayers} from '/modal.js';
 import {field, text as textInput} from '/form.js';
 import {openPersonCard, doneButton} from '/personcard.js';
 import {createPersonPicker} from '/picker.js';
-import {answerWords, answerButtons, ticketWords, ticketDetail, answeredWords, pickerPeople} from '/inviteparts.js';
+import {answerWords, answerButtons, ticketWords, ticketDetail, answeredWords, pickerPeople, sendingWords, copiesParents} from '/inviteparts.js';
 import {firstName} from '/directory.js';
 import {bringGuest, asksChild, sendTo, sendAgain, sendPending, takeOff, changeGuestEmail, deleteEvent, cancelEvent} from '/guestlist.js';
 import {host} from '/guesthost.js';
@@ -182,7 +182,7 @@ export function openPending(e, view, refresh) {
   const unsent = view.list.filter(r => r.invited && !r.sent && r.email);
   const checked = new Set(unsent.map(r => r.key));
   const sent = new Set();
-  box.append(el('p', 'hint', 'Not sent the invitation yet. Uncheck anyone you don’t want to send it to. Each gets an email with the calendar invite; a student’s goes to them and their parents.'));
+  box.append(el('p', 'hint', `Not sent the invitation yet. Uncheck anyone you don’t want to send it to. ${sendingWords(e, unsent.some(r => copiesParents([r])))}`));
   const list = el('div', 'pending-list');
   const pager = el('div', 'member-pager');
   let shut = null;

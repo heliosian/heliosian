@@ -545,3 +545,27 @@ func TestAListSlugWithALineBreakIsNotCopiedIntoMail(t *testing.T) {
 		}
 	}
 }
+
+func TestAnOldListAddressTakesMailUntilItsAliasIsRemoved(t *testing.T) {
+	s, _ := birthdaySample(t)
+	write := func(e Edit) {
+		t.Helper()
+		if _, err := Write(t.Context(), s, access.System("test"), Env{System: "test", Whole: true, Now: time.Now()}, Batch{Batch: []Edit{e}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const list = "grp00000020078"
+	write(Edit{Set: list, Cells: map[string]any{"slug": "gardeners"}})
+	if got := s.Model().mailList("garden-club")["id"]; got != list {
+		t.Errorf("mail to the old address reaches %q", got)
+	}
+	write(Edit{Insert: "ALIAS", Row: map[string]any{"alias": "garden-club", "target": list}})
+	alias, ok := s.Model().Table("ALIAS").Find("garden-club")
+	if !ok || alias["hidden"] == "Yes" {
+		t.Fatalf("listing the old address left %v", alias)
+	}
+	write(Edit{Delete: alias["id"]})
+	if got := s.Model().mailList("garden-club")["id"]; got != "" {
+		t.Errorf("mail to the removed alias reaches %q", got)
+	}
+}

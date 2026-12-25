@@ -1,8 +1,22 @@
 import {host} from '/guesthost.js';
 import {el, svg, attempt} from '/elements.js';
-import {listed} from '/directory.js';
+import {listed, relativesOf, emailOf} from '/directory.js';
 import {answerFor as answerOnList} from '/guestlist.js';
 import {standardWords} from '/themes.js';
+
+export function copiesParents(rows) {
+  const sending = new Set(rows.map(r => r.key));
+  return rows.some(r => relativesOf({id: r.key}, 'parents').some(p => !sending.has(p.id) && emailOf(p)));
+}
+
+export function sendingWords(e, copied) {
+  const each = e.start ? 'Each gets an email with the calendar invite.' : 'Each gets an email.';
+  if (!copied) {
+    return each;
+  }
+  const student = 'When a student’s parents aren’t being sent one too, they’re copied on the student’s';
+  return e.start ? `${each} ${student}, which has no calendar invite. The calendar invite goes to the student alone, once they’re down as Yes.` : `${each} ${student}.`;
+}
 
 export function answerWords(holder) {
   return {...standardWords, ...holder.answerWords};

@@ -558,6 +558,28 @@ func TestStudentInvitationsCopyParentsWithoutTheirOwnCopy(t *testing.T) {
 	}
 }
 
+func TestInvitationMailClaimsACalendarInviteOnlyWhenOneIsAttached(t *testing.T) {
+	for _, dated := range []bool{true, false} {
+		t.Run(fmt.Sprintf("dated=%t", dated), func(t *testing.T) {
+			iv, _, recorder, group := queuedInvitations(t, parent)
+			if !dated {
+				apply(t, iv.s, []Edit{{Set: group, Cells: map[string]any{"start": "", "end": "", "all_day": ""}}})
+			}
+			iv.sendQueued(context.Background())
+			messages := recorder.Messages()
+			last := messages[len(messages)-1]
+			if got := len(last.Attachments) > 0; got != dated {
+				t.Errorf("calendar invite attached = %t", got)
+			}
+			for format, body := range map[string]string{"text": last.Text, "html": last.HTML} {
+				if got := strings.Contains(body, "The invite attached puts it on your calendar."); got != dated {
+					t.Errorf("%s says an invite is attached = %t", format, got)
+				}
+			}
+		})
+	}
+}
+
 func TestCalendarInviteIsBrandedForItsApp(t *testing.T) {
 	for _, themed := range []bool{false, true} {
 		iv, _, plain, group := queuedInvitations(t, parent)

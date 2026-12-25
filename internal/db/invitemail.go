@@ -341,6 +341,8 @@ func (iv *Invitations) sendCopy(ctx context.Context, m *Model, g, msg, r store.R
 	if from == "" && len(hosts) > 0 {
 		from = hosts[0]
 	}
+	event, dated := iv.calendarEvent(m, g, person, r["token"], link)
+	attached := dated && len(cc) == 0 && msg["kind"] != "post" && msg["kind"] != "thanks"
 	var out mail.Message
 	method := mail.MethodRequest
 	switch {
@@ -348,7 +350,7 @@ func (iv *Invitations) sendCopy(ctx context.Context, m *Model, g, msg, r store.R
 		out = iv.cancellation(m, g, msg, from, person, words, link)
 		method = mail.MethodCancel
 	case msg["kind"] == "invitation" || msg["kind"] == "resend" || msg["kind"] == "update":
-		if out, err = iv.invitation(m, g, msg["kind"], person, r["token"], link, len(cc) == 0); err != nil {
+		if out, err = iv.invitation(m, g, msg["kind"], person, r["token"], link, attached); err != nil {
 			return nil, err
 		}
 	default:
@@ -367,9 +369,8 @@ func (iv *Invitations) sendCopy(ctx context.Context, m *Model, g, msg, r store.R
 		}
 	}
 	out.Headers = map[string]string{"Message-Id": mail.MessageID(r["id"], iv.config.Sender.From())}
-	attach := len(cc) == 0 && msg["kind"] != "post" && msg["kind"] != "thanks"
-	if e, ok := iv.calendarEvent(m, g, person, r["token"], link); ok && attach {
-		out.Attachments = mail.Invite(brandOf(g).Name, method, e)
+	if attached {
+		out.Attachments = mail.Invite(brandOf(g).Name, method, event)
 	}
 	mailer := iv.config.Sender
 	sender := mailer.From()

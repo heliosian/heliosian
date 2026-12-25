@@ -204,9 +204,9 @@ function settingsCard(title, hint, fields) {
 }
 
 function thresholdsCard() {
-  return settingsCard('Update thresholds', 'How many years old a student’s photo or facts can get before the directory asks for new ones. A family is asked for a photo only when it has none.', [
+  return settingsCard('Update thresholds', 'How many years old a student’s photo or About Me can get before the directory asks for new ones. A family is asked for a photo only when it has none.', [
     ['Photo Stale Years', 'Student photo', 'number'],
-    ['Facts Stale Years', 'Student facts', 'number'],
+    ['Facts Stale Years', 'Student About Me', 'number'],
   ]);
 }
 
@@ -289,7 +289,7 @@ const overrideFields = {
   department_override: p => ({label: 'Department', input: groupSelect(data.departments, p.department_override), current: nameName(p.vc_department)}),
   job_title_override: p => ({label: 'Job title', input: textInput(p.job_title_override, 100), current: p.vc_job_title}),
   phone_override: p => ({label: 'Phone override', input: textInput('', 40), current: p.phone ? `shown: ${p.phone}` : 'none shown', blankKeeps: true}),
-  facts: p => ({label: 'Facts', input: Object.assign(el('textarea'), {value: p.facts || '', maxLength: 4000}), current: ''}),
+  facts: p => ({label: 'About Me', input: Object.assign(el('textarea'), {value: p.facts || '', maxLength: 4000}), current: ''}),
 };
 
 function roomParentOf(p) {
@@ -382,7 +382,7 @@ const nameFields = ['name_long_override', 'name_short_override', 'name_sort_over
 
 const staffOverrides = () => overridesPanel({
   title: 'Find a person',
-  hint: 'Override a staff member’s names, classroom, crew, department, job title and facts. A blank override falls back to what Veracross says.',
+  hint: 'Override a staff member’s names, classroom, crew, department, job title and About Me. A blank override falls back to what Veracross says.',
   filter: p => p.isStaff,
   fields: [...nameFields, 'classroom_override', 'crew_override', 'department_override', 'job_title_override', 'facts'],
 });

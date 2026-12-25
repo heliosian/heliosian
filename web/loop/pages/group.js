@@ -700,8 +700,8 @@ async function changeGroup(ed) {
 function askKeepAddress(old, then) {
   const node = el('div');
   const actions = el('div', 'modal-actions');
-  node.append(el('p', '', `Keep ${old}@${listDomain} as an alias, so mail sent to it still reaches this email list?`), actions);
-  const {shut} = popup('Keep the old address?', node);
+  node.append(el('p', '', `Mail sent to ${old}@${listDomain} reaches this email list either way. Yes lists it with the new address, where Edit can remove it later to stop that mail.`), actions);
+  const {shut} = popup('List the old address as an alias?', node);
   const answer = keep => () => {
     shut();
     then(keep);
@@ -756,7 +756,7 @@ async function writeGroup(ed, status) {
 
 async function closeGroup(ed) {
   const {g, closeModal} = ed;
-  if (!confirm(`Close ${g.address}? Mail sent to it will go nowhere.`)) {
+  if (!confirm(`Close ${g.title}? It leaves every page${g.address ? `, and mail sent to ${g.address} will go nowhere` : ''}.`)) {
     return;
   }
   await write([{set: g.id, cells: {status: 'closed'}}]);

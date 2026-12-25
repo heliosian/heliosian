@@ -246,7 +246,7 @@ export function personPage(key) {
     const header = el('h2', 'about-header', 'About Me');
     aboutCard.append(header);
     const needsFacts = factsNeedUpdate(p);
-    const placeholder = needsFacts ? `Add ${self ? 'your' : `${firstName(p.name_show)}’s`} facts for the new year — click the pencil to get started.` : '';
+    const placeholder = needsFacts ? `Add ${self ? 'your' : `${firstName(p.name_show)}’s`} About Me for the new year — click the pencil to get started.` : '';
     const textClass = 'about-text' + (editable && needsFacts ? ' needs-update' : '') + (!p.facts && placeholder ? ' placeholder-text' : '');
     const text = p.facts ? aboutMeText(textClass, p.facts) : el('div', textClass, placeholder);
     const status = el('div', 'media-status about-status');

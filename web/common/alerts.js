@@ -123,7 +123,7 @@ function updateIcon(label) {
   if (/^family photo/i.test(label)) {
     return alertIcons.family;
   }
-  return /facts$/i.test(label) ? alertIcons.facts : alertIcons.photo;
+  return /About Me$/.test(label) ? alertIcons.facts : alertIcons.photo;
 }
 
 export function alertList({count, words, items, icon, button, href, tone}) {

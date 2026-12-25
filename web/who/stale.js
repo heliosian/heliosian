@@ -39,7 +39,7 @@ export function staleItems() {
       items.push({type: 'photo', target: {person: p.id}, text: `Update ${whose} photo for the new year`, label: `${shortWhose} photo`, person: p});
     }
     if (factsNeedUpdate(p)) {
-      items.push({type: 'facts', target: {person: p.id}, text: `Update ${whose} facts for the new year`, label: `${shortWhose} facts`, person: p});
+      items.push({type: 'facts', target: {person: p.id}, text: `Update ${whose} About Me for the new year`, label: `${shortWhose} About Me`, person: p});
     }
   }
   if (family && canEditFamily(family) && familyPhotoNeedsUpdate(family)) {

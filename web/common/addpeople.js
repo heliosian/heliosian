@@ -6,7 +6,9 @@ import {ruleChoices, newRule} from '/listrules.js';
 import {addPeople, addRules, previewRules} from '/guestlist.js';
 import {host} from '/guesthost.js';
 
-export const outsideNote = 'Someone outside Helios - a coach, a grandparent, a friend - and their family. They get the email and the calendar invite with a page of their own to answer from, no sign-in needed, that shows the event and nothing of who else is coming. Everyone in a family answers for the others.';
+function outsideNote(e) {
+  return `Someone outside Helios - a coach, a grandparent, a friend - and their family. They get the email${e.start ? ' and the calendar invite' : ''} with a page of their own to answer from, no sign-in needed, that shows the event and nothing of who else is coming. Everyone in a family answers for the others.`;
+}
 
 export function inviteWords(host, people) {
   const n = people.length;
@@ -26,7 +28,7 @@ export function guestAdders(e, view, done) {
   };
   return {
     person: close => personAdder({isOn, onAdd: onAdd(close)}),
-    outside: close => outsideAdder({isOn, onAdd: onAdd(close), note: outsideNote, askChild: view.askChild}),
+    outside: close => outsideAdder({isOn, onAdd: onAdd(close), note: outsideNote(e), askChild: view.askChild}),
     import: close => importAdder({isOn, onAdd: onAdd(close), note: importNote}),
   };
 }

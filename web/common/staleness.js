@@ -37,7 +37,7 @@ export async function viewerAlerts() {
         stale.push(`${whose} photo`);
       }
       if (!p.facts || agedPast(p.facts_updated, years['Facts Stale Years'])) {
-        stale.push(`${whose} facts`);
+        stale.push(`${whose} About Me`);
       }
     }
     if (family && !photographed.has(family)) {

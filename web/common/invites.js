@@ -6,7 +6,7 @@ import {popup} from '/modal.js';
 import {checkbox, field, select, segmented, slugOnly} from '/form.js';
 import {createPersonPicker} from '/picker.js';
 import {known, firstName} from '/directory.js';
-import {answerChoices, answerLabel, answerIcon, answerFor, ticketWords, stamp, pickerPeople, answerWords} from '/inviteparts.js';
+import {answerChoices, answerLabel, answerIcon, answerFor, ticketWords, stamp, pickerPeople, answerWords, sendingWords, copiesParents} from '/inviteparts.js';
 import {openGuestForm, openGuestCard, openPending, sendInvites, openCancel} from '/guestpopups.js';
 import {listFilters, openTable, openMessage} from '/guesttable.js';
 import {openPicker, guestAdders} from '/addpeople.js';
@@ -206,7 +206,7 @@ export function comingCard(e, view, refresh, kicker = '') {
       const sub = el('div', 'rsvps-pending-sub');
       sub.append(el('span', '', `${unsent.length} ${unsent.length === 1 ? 'invitation' : 'invitations'} not sent yet`), button('More info', 'info', 'link-button rsvps-pending-info', () => openPending(e, view, refresh)));
       words.append(el('div', 'rsvps-pending-title', 'Pending'), sub);
-      const send = button('Send Now', 'mail', 'button rsvps-pending-send', () => sendInvites(e, unsent.length, `Send the invitation to ${unsent.length} ${unsent.length === 1 ? 'person' : 'people'} who have not had it yet? Each gets an email with the calendar invite; a student’s goes to them and their parents.`, refresh));
+      const send = button('Send Now', 'mail', 'button rsvps-pending-send', () => sendInvites(e, unsent.length, `Send the invitation to ${unsent.length} ${unsent.length === 1 ? 'person' : 'people'} who have not had it yet? ${sendingWords(e, copiesParents(unsent))}`, refresh));
       pending.append(mark, words, send);
       card.append(pending);
     }
@@ -436,7 +436,7 @@ function unsentBanner(e, view, refresh) {
     ? `${people} added since the invitations went out ${unsent.length === 1 ? 'hasn’t' : 'haven’t'} been sent the invitation.`
     : `Nobody has been sent this invitation. ${people} on the list will get it when you send it.`));
   words.append(el('div', 'rsvps-pending-title', view.sent ? `${unsent.length} not sent yet` : 'Invitations not sent yet'), sub);
-  const send = button(view.sent ? 'Send to them' : 'Send invitations', 'mail', 'button rsvps-pending-send', () => sendInvites(e, unsent.length, `Send the invitation to ${people} who ${unsent.length === 1 ? 'has' : 'have'} not had it yet? Each gets an email with the calendar invite; a student’s goes to them and their parents.`, refresh));
+  const send = button(view.sent ? 'Send to them' : 'Send invitations', 'mail', 'button rsvps-pending-send', () => sendInvites(e, unsent.length, `Send the invitation to ${people} who ${unsent.length === 1 ? 'has' : 'have'} not had it yet? ${sendingWords(e, copiesParents(unsent))}`, refresh));
   banner.append(mark, words, send);
   return banner;
 }
@@ -984,7 +984,7 @@ export function inviteHostCall(e, view, refresh) {
   const card = el('div', 'guests-start');
   card.append(svg('people'));
   const words = el('div', 'guests-start-words');
-  words.append(el('div', 'guests-start-title', 'Invite people'), el('div', 'guests-start-lead', 'Build a guest list from the directory, a classroom, your lists or anyone by email, then send everyone the invitation with a calendar invite attached.'));
+  words.append(el('div', 'guests-start-title', 'Invite people'), el('div', 'guests-start-lead', 'Build a guest list from the directory, a classroom, your lists or anyone by email, then email everyone the invitation.'));
   card.append(words, button('Add People', 'plus', 'button', () => openPicker(e, view, refresh)));
   return card;
 }

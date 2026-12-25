@@ -59,6 +59,10 @@ Last verified: bff8f634
   After changing an event, Send the update tells the host that each guest's "calendar invite is replaced with the new one". For a student whose parents are copied on the email, no calendar file is attached, so an event already on the student's calendar keeps its old time. Reproduced on the sample data: the student said Yes and got a calendar invite, then the update came without one.
   `sendCopy` in `internal/db/invitemail.go` leaves the file off any email with someone copied. Send the student the new calendar file separately, as their first one was. The TODO about sending cancellations to children covers the same gap for cancelled events.
   Source: [Consistency audit 391e5f9](byre-app://task/tskhsM3GHq77rA?server=https://byre-iso.tailcecab.ts.net)
+- Stop copying parents who have left Helios on their child's mail
+  When a parent leaves Helios and their child stays, the parent keeps their place in the family, so an invitation sent to the child is still copied to the parent's address. The child's email then also comes without its calendar invite, though the send windows say it has one. Reproduced on the sample data by marking Rowan Ashdown as having left and inviting Juni. Nobody in production is marked as having left today.
+  Leave people with `PERSON.deactivated` set out of the parents `withParents` in `internal/db/membershipmail.go` finds, which the invitation, sign-up and ticket emails share.
+  Source: [Consistency audit 9f18ec5](byre-app://task/tskpZOReTxkC3S?server=https://byre-iso.tailcecab.ts.net)
 - Mark cancelled events in Helios When's lists
   A cancelled event stays under My Events, Attending for guests who said Yes, with nothing there saying it was cancelled. Reproduced on the sample data (`myEvents` in `web/when/state.js`). By reading the code, the month and the saved calendars' feeds don't leave it out either (`matchingQuery` in `web/common/calendar.js`, `internal/db/savedsearch.go`).
   Either mark it cancelled in each place or leave it out.
