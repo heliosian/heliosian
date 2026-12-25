@@ -7,6 +7,10 @@ import {eventForm} from '../eventform.js';
 import {imageControl} from '../imagecontrol.js';
 import {load} from '/router.js';
 
+function slugOf(name) {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 function working() {
   return state.model.tags.filter(t => !t.builtIn).map(t => ({id: t.id, name: t.name, description: t.description, on: t.default, image: t.image || '', imageUrl: t.imageUrl || ''}));
 }
@@ -91,6 +95,14 @@ function categoriesTool() {
       paint();
     });
     row.append(on);
+    if (!t.id) {
+      const remove = button('', 'close', 'icon-button', () => {
+        tags.splice(tags.indexOf(t), 1);
+        paint();
+      });
+      remove.title = `Remove ${t.name}`;
+      row.append(remove);
+    }
     return row;
   };
 
@@ -134,6 +146,10 @@ function categoriesTool() {
       toast(`There is already a category called ${name}`);
       return;
     }
+    if (!slugOf(name)) {
+      toast('The name needs at least one letter or digit from A–Z or 0–9');
+      return;
+    }
     tags.push({id: '', name, description: newDesc.value.trim(), on: true, image: '', imageUrl: ''});
     add.reset();
     paint();
@@ -143,16 +159,21 @@ function categoriesTool() {
 
   const actions = el('div', 'modal-actions admin-save');
   const save = button('Save categories', 'check', 'button', async () => {
-    const saving = tags.map(t => ({id: t.id, name: t.name, slug: t.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), description: t.description, default: t.on, image: t.image}));
+    const drafts = [...tags];
+    const saving = drafts.map(t => ({id: t.id, name: t.name, slug: slugOf(t.name), description: t.description, default: t.on, image: t.image}));
     save.disabled = true;
     status.classList.remove('error');
     status.textContent = 'Saving…';
     try {
-      await saveCategories(saving);
-      for (const t of saving) {
-        const old = state.model.tags.find(x => x.id === t.id);
-        if (old && t.image !== old.image) {
-          await setPicture({id: t.id, photo: old.photo}, t.image);
+      const ids = await saveCategories(saving);
+      for (const [i, id] of ids.entries()) {
+        drafts[i].id = id;
+      }
+      paint();
+      for (const [i, id] of ids.entries()) {
+        const old = state.model.tags.find(x => x.id === id) || {image: '', photo: ''};
+        if (saving[i].image !== old.image) {
+          await setPicture({id, photo: old.photo}, saving[i].image);
         }
       }
     } catch (err) {

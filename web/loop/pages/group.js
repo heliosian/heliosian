@@ -685,8 +685,11 @@ async function changeGroup(ed) {
     }
     cells.slug = draft.slug;
   }
-  const edits = Object.keys(cells).length ? [{set: g.id, cells}] : [];
-  edits.push(...ruleEdits(ed, g.id), ...handEdits(ed, g.id), ...aliasEdits(ed, g.id), ...await draftGuestEdits(ed, g.id));
+  const edits = aliasEdits(ed, g.id);
+  if (Object.keys(cells).length) {
+    edits.push({set: g.id, cells});
+  }
+  edits.push(...ruleEdits(ed, g.id), ...handEdits(ed, g.id), ...await draftGuestEdits(ed, g.id));
   await write(edits);
   if (g.row.kind === 'activity') {
     const before = new Map(g.hand.map(m => [m.person, m]));

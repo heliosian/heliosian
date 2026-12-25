@@ -15,7 +15,7 @@ import {tabbedFields} from '/tabs.js';
 import {imageTools, postFlyer, postSharePicture, setPicture} from '/images.js';
 import {openModal, closeModal, popup} from '/modal.js';
 import {load, navigate} from '/router.js';
-import {field, text, textarea, select, fillSelect, checkbox, segmented, whenPickers} from '/form.js';
+import {field, text, textarea, select, fillSelect, checkbox, segmented, whenPickers, slugOnly} from '/form.js';
 import {themeUpload, postTheme} from '/themeupload.js';
 import {themeOf} from '/themes.js';
 import {dataGrid} from '/datagrid.js';
@@ -896,11 +896,11 @@ export function openParty(p) {
   const subtitle = text(p ? p.subtitle : '', {maxLength: 60, placeholder: 'Sweet & Savory Fondue, plus Build-Your-Own Fort'});
   const description = textarea(p ? p.row.description || '' : '', 5);
   description.placeholder = 'Everything a guest should know about the party';
-  const pretty = text(p ? p.prettyId : '', {maxLength: 40, placeholder: 'fondue'});
+  const pretty = slugOnly(text(p ? p.prettyId : '', {maxLength: 40, placeholder: 'fondue'}));
   const prettyHint = el('small', '', '');
   const paintPretty = () => {
     const v = pretty.value.trim().toLowerCase();
-    prettyHint.textContent = v ? `${location.origin}/g/${v}` : 'Lower-case letters, digits and hyphens; optional. Without one the party lives at /g/{id}.';
+    prettyHint.textContent = v ? `${location.origin}/g/${v}` : 'A short word for the link you share - letters, digits and dashes. Blank for none; the party’s own link works either way.';
   };
   pretty.addEventListener('input', paintPretty);
   paintPretty();
@@ -1296,6 +1296,9 @@ function openNewCelebration() {
         throw new Error('There is no Celebrate category to file a celebration under.');
       }
       const g = await invitationAt(address.value);
+      if (state.model.celebrations.some(c => c.invitation === g.id)) {
+        throw new Error(`${g.name} is already a celebration.`);
+      }
       const slug = [g.slug || 'celebration', (g.start || '').slice(0, 4)].filter(Boolean).join('-');
       const opened = publicEdits(g);
       await write([{insert: 'GROUP', row: {
@@ -1332,7 +1335,7 @@ export function openCelebration(c) {
     }
     theme.value = id;
   })));
-  const code = text(c.code, {required: true, maxLength: 40, placeholder: 'SC-2027'});
+  const code = slugOnly(text(c.code, {required: true, maxLength: 40, placeholder: 'sc-2027'}));
   const title = text(c.title, {required: true, maxLength: 120, placeholder: 'Helios Spring Celebration 2027'});
   const subtitle = text(c.subtitle, {maxLength: 120, placeholder: 'The theme'});
   const start = whenPickers('Starts', c.start, null, 'No start time');
@@ -1361,7 +1364,7 @@ export function openCelebration(c) {
   invitation.addEventListener('change', showOwn);
   showOwn();
   openModal(`Edit ${c.title}`, [
-    field('Code', code, 'Short and unique, like SC-2027: the celebration’s address on the site.', true),
+    field('Code', code, 'Short and unique, like sc-2027: the celebration’s address on the site. Letters, digits and dashes.', true),
     field('Invitation', invitation, 'The Gather invitation it is drawn from: its name, date and place, its card and pages, RSVPs and who\u2019s coming, in its design. Its invitation mail sends families here to answer. None draws it from the fields below.'),
     field('Site theme', themeRow, 'What Celebrate is dressed in on this celebration’s pages: the backdrop, sidebar, colors and heading font. The invitation’s card keeps its own design.'),
     own, onSale.wrap, hosting.wrap,

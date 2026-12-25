@@ -2,7 +2,7 @@ import {host} from '/guesthost.js';
 import {el, svg, link, button, iconButton, toast, longToast, fileDrop} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {popup} from '/modal.js';
-import {checkbox, field, select, segmented} from '/form.js';
+import {checkbox, field, select, segmented, slugOnly} from '/form.js';
 import {createPersonPicker} from '/picker.js';
 import {known, firstName} from '/directory.js';
 import {answerChoices, answerLabel, answerIcon, answerFor, ticketWords, stamp, pickerPeople, answerWords} from '/inviteparts.js';
@@ -769,8 +769,7 @@ function urlFields(e, view, refresh) {
     refresh();
   });
   save.disabled = true;
-  input.addEventListener('input', () => {
-    input.value = input.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+  slugOnly(input).addEventListener('input', () => {
     save.disabled = input.value === saved;
   });
   const wrap = el('div', 'field');

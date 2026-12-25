@@ -78,6 +78,20 @@ func TestALoopListIsMadeAndRunByItsManagers(t *testing.T) {
 	if _, err := write(parent, Edit{Set: list, Cells: map[string]any{"slug": "renamed"}}); err != nil {
 		t.Errorf("a list's manager can't change its address: %v", err)
 	}
+	if _, err := write(parent, Edit{Insert: "ALIAS", Row: map[string]any{"alias": "renamed", "target": list}}, Edit{Set: list, Cells: map[string]any{"slug": "again"}}); err != nil {
+		t.Errorf("a list's manager can't change its address and keep the old one: %v", err)
+	}
+	for _, slug := range []string{"evenings", "again"} {
+		if _, err := write(parent, Edit{Set: list, Cells: map[string]any{"slug": slug}}); err != nil {
+			t.Errorf("a list's manager can't change its address to %s: %v", slug, err)
+		}
+	}
+	if _, err := write(parent, Edit{Insert: "ALIAS", Row: map[string]any{"alias": "again", "target": list}}, Edit{Set: list, Cells: map[string]any{"slug": "evenings"}}); err != nil {
+		t.Errorf("a list's manager can't keep an address it had, left and took back: %v", err)
+	}
+	if a, _ := s.Model().Table("ALIAS").Find("again"); a["target"] != list || a["hidden"] == "Yes" {
+		t.Errorf("the kept address is %v", a)
+	}
 	if _, err := write(parent, Edit{Set: list, Cells: map[string]any{"slug": ""}}); err != nil {
 		t.Errorf("a list's manager can't take its address away: %v", err)
 	}
@@ -119,6 +133,9 @@ func TestALoopListIsMadeAndRunByItsManagers(t *testing.T) {
 
 	if _, err := write(parent, Edit{Insert: "ALIAS", Row: map[string]any{"alias": "night", "target": list}}); err != nil {
 		t.Errorf("a list's manager can't give it another address: %v", err)
+	}
+	if _, err := write(parent, Edit{Insert: "ALIAS", Row: map[string]any{"alias": "night", "target": list}}); err == nil || !strings.Contains(err.Error(), "night is taken") {
+		t.Errorf("an address already given to a list answered %v", err)
 	}
 	if _, err := write(parent, Edit{Insert: "ALIAS", Row: map[string]any{"alias": "picnic", "target": picnic}}); err == nil {
 		t.Error("a parent gives an event another name")

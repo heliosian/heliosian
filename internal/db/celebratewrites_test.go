@@ -300,6 +300,9 @@ func TestCelebrateAdminsKeepACelebrationsCategories(t *testing.T) {
 	if _, err := write(student, Edit{Insert: "GROUP", Row: map[string]any{"kind": "celebration", "parent": "grp00000000013", "slug": "sc-2028", "name": "Helios Spring Celebration 2028", "status": "open", "added_by": student, "visible_to": "grp00000000004", "members_visible_to": "grp00000000004"}}); err != nil {
 		t.Errorf("a Celebrate admin can't add a celebration: %v", err)
 	}
+	if _, err := write(student, Edit{Insert: "GROUP", Row: map[string]any{"kind": "celebration", "parent": "grp00000000013", "slug": "sc-2028", "name": "Again", "status": "open", "added_by": student, "visible_to": "grp00000000004", "members_visible_to": "grp00000000004"}}); err == nil || !strings.Contains(err.Error(), "another custom URL") {
+		t.Errorf("a celebration whose code is taken answered %v", err)
+	}
 	if _, err := write(parent, Edit{Insert: "GROUP", Row: map[string]any{"kind": "celebration", "parent": "grp00000000013", "slug": "sc-2029", "name": "Helios Spring Celebration 2029", "status": "open", "added_by": parent, "visible_to": "grp00000000004", "members_visible_to": "grp00000000004"}}); err == nil {
 		t.Error("someone who isn't a Celebrate admin added a celebration")
 	}

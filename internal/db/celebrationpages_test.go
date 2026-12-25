@@ -40,8 +40,8 @@ func TestWhoeverRunsACelebrationKeepsItsPages(t *testing.T) {
 	if _, err := write(student, Edit{Set: made[0], Cells: map[string]any{"slug": "getting-there", "title": "Getting there"}}); err != nil {
 		t.Errorf("a Celebrate admin can't move and rename a page: %v", err)
 	}
-	if _, err := write(student, Edit{Set: made[0], Cells: map[string]any{"slug": "volunteer"}}); err == nil {
-		t.Error("a page took the address another page of its celebration has")
+	if _, err := write(student, Edit{Set: made[0], Cells: map[string]any{"slug": "volunteer"}}); err == nil || !strings.Contains(err.Error(), "already has a page at /volunteer") {
+		t.Errorf("a page given the address another page of its celebration has answered %v", err)
 	}
 	if _, err := write(student, Edit{Insert: "CELEBRATION_PAGE", Row: map[string]any{"group": tacoNight, "slug": "menu", "title": "Menu", "order": "a"}}); err == nil {
 		t.Error("a party took a celebration page")

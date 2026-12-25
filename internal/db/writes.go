@@ -324,6 +324,13 @@ func stageWrite(s *Store, tx *store.Tx[Model], w Edit, where string, names map[s
 			}
 		}
 		stampAdded(t, row, w)
+		var past store.Row
+		if t.Name == "ALIAS" && row["hidden"] != "Yes" {
+			if old, ok := m.Table("ALIAS").Find(row["alias"]); ok && old["hidden"] == "Yes" && old["target"] == row["target"] {
+				past = old
+				row["id"], row["hidden"] = old["id"], ""
+			}
+		}
 		requested := row
 		var membership store.Row
 		if t.Name == "MEMBER" && row["member"] == "yes" {
@@ -373,6 +380,10 @@ func stageWrite(s *Store, tx *store.Tx[Model], w Edit, where string, names map[s
 				}
 			}
 			c.Old = membership
+			return id, c, s.Stage(tx, t.Sheet, store.Update(t.Name, store.Row{"id": id}, row))
+		}
+		if past != nil {
+			c.Old = past
 			return id, c, s.Stage(tx, t.Sheet, store.Update(t.Name, store.Row{"id": id}, row))
 		}
 		return id, c, s.Stage(tx, t.Sheet, store.Insert(t.Name, row))

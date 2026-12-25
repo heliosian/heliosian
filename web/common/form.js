@@ -34,6 +34,13 @@ export function text(value, options = {}) {
   return input;
 }
 
+export function slugOnly(input) {
+  input.addEventListener('input', () => {
+    input.value = input.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+  });
+  return input;
+}
+
 export function textarea(value, rows) {
   const input = el('textarea');
   input.rows = rows || 4;

@@ -4,6 +4,7 @@ import {addressSuggest} from '/address.js';
 import {queries} from '/rail.js';
 import {addEvent, editEvent, setPicture} from './writes.js';
 import {el, svg, toast, longToast} from '/elements.js';
+import {slugOnly} from '/form.js';
 
 export function eventForm({from = null, shift = 0, edit = null, override = false, more = [], onDone}) {
   const admin = state.model.admin;
@@ -95,14 +96,11 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
 
   let slug = null;
   if (!edit) {
-    slug = el('input', 'event-slug');
+    slug = slugOnly(el('input', 'event-slug'));
     slug.type = 'text';
     slug.maxLength = 40;
     slug.placeholder = 'fall-potluck';
     slug.spellcheck = false;
-    slug.addEventListener('input', () => {
-      slug.value = slug.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
-    });
     const row = el('div', 'event-slug-row');
     row.append(el('span', 'event-slug-prefix', location.host + '/g/'), slug);
     const slugField = el('div', 'field');
@@ -169,15 +167,12 @@ export function eventForm({from = null, shift = 0, edit = null, override = false
   description.rows = 4;
   description.value = from ? from.description || '' : '';
   eventPanel.append(field('Description', description));
-  const address = el('input', 'event-slug');
+  const address = slugOnly(el('input', 'event-slug'));
   address.type = 'text';
   address.maxLength = 40;
   address.spellcheck = false;
   address.placeholder = 'stanford-dish-hike';
   address.value = override ? edit.address || '' : '';
-  address.addEventListener('input', () => {
-    address.value = address.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
-  });
   if (override) {
     const row = el('div', 'event-slug-row');
     row.append(el('span', 'event-slug-prefix', location.host + '/g/'), address);

@@ -81,7 +81,7 @@ func TestAHostGivesAnInvitationAShortLink(t *testing.T) {
 	if g, _ := m.Table("GROUP").Get(theo); g["path"] != "/g/theo8" {
 		t.Errorf("the invitation's path is %q", g["path"])
 	}
-	if err := slug(winter, "theo8"); err == nil || !strings.Contains(err.Error(), "two rows have the slug") {
+	if err := slug(winter, "theo8"); err == nil || !strings.Contains(err.Error(), "theo8 is taken") {
 		t.Errorf("a second invitation took a link already in use: %v", err)
 	}
 	if err := slug(theo, ""); err != nil || s.Model().sharedGroup("theo8") == nil {

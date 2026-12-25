@@ -13,7 +13,7 @@ import {openPersonCard} from '/personcard.js';
 import {api} from '/api.js';
 import {openModal, closeModal} from '/modal.js';
 import {load, navigate, render} from '/router.js';
-import {field, text, textarea, select, fillSelect, checkbox, segmented} from '/form.js';
+import {field, text, textarea, select, fillSelect, checkbox, segmented, slugOnly} from '/form.js';
 import {tabbedFields} from '/tabs.js';
 
 export const {uploadImage, uploadAndSave, openImageSearch, imagePicker} = imageTools();
@@ -257,7 +257,7 @@ export function openActivity(act, options) {
   signMe.required = true;
   const signMeRow = act ? null : settingRow('Sign me up as', 'Whether you are on this yourself.', signMe);
   const suggestImage = imagePicker('', '', {dropzone: true, query: () => title.value.trim()});
-  const pretty = text(act ? act.prettyId || '' : '', {placeholder: 'applause', maxLength: 40});
+  const pretty = slugOnly(text(act ? act.prettyId || '' : '', {placeholder: 'applause', maxLength: 40}));
   const addressBase = () => `${location.origin}/g/`;
   const addressLine = el('div', 'address-line');
   const addressText = el('code', 'address-text');

@@ -153,18 +153,18 @@ export async function setPicture(e, name) {
 export async function saveCategories(tags) {
   const batch = [];
   let order;
-  for (const t of tags) {
+  for (const [i, t] of tags.entries()) {
     order = keyBetween(order, undefined);
     const cells = {name: t.name, description: t.description || '', default: Boolean(t.default), order};
-    const old = state.model.tags.find(x => x.id === t.id);
-    if (old) {
+    if (t.id) {
       batch.push({set: t.id, cells});
       continue;
     }
-    batch.push({insert: 'GROUP', row: {...cells, kind: 'category', slug: t.slug, status: 'open', listed: true, visible_to: state.model.everyone, members_visible_to: state.model.everyone, adding: 'approval'}});
+    batch.push({insert: 'GROUP', as: `category${i}`, row: {...cells, kind: 'category', slug: t.slug, status: 'open', listed: true, visible_to: state.model.everyone, members_visible_to: state.model.everyone, adding: 'approval'}});
   }
-  for (const old of state.model.tags.filter(x => x.slug && !['going', 'waitlisted'].includes(x.id) && !tags.some(t => t.id === old.id))) {
+  for (const old of state.model.tags.filter(x => x.slug && !['going', 'waitlisted'].includes(x.id) && !tags.some(t => t.id === x.id))) {
     batch.push({delete: old.id});
   }
-  await write(batch);
+  const made = await write(batch);
+  return tags.map((t, i) => t.id || made[`category${i}`]);
 }

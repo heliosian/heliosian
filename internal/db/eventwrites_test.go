@@ -25,7 +25,7 @@ func TestEventCreationReportsDuplicateAddress(t *testing.T) {
 		return Write(t.Context(), s, access.Actor{Email: "rowan.ashdown@example.org"}, Env{Viewer: parent, Now: testNow}, batch)
 	}
 	_, err := write()
-	if err == nil || !strings.Contains(err.Error(), `two rows have the slug "hummingbirds"`) {
+	if err == nil || !strings.Contains(err.Error(), "hummingbirds is taken") {
 		t.Fatalf("duplicate address answered %v", err)
 	}
 	var refusal *access.Refusal
@@ -34,6 +34,10 @@ func TestEventCreationReportsDuplicateAddress(t *testing.T) {
 	}
 	if s.Model() != before {
 		t.Fatal("refused creation changed the model")
+	}
+	row["slug"] = " Hummingbirds "
+	if _, err := write(); err == nil || !strings.Contains(err.Error(), "hummingbirds is taken") {
+		t.Fatalf("duplicate address with spaces around it answered %v", err)
 	}
 	row["slug"] = "winter-party"
 	ids, err := write()

@@ -30,6 +30,14 @@ Last verified: bff8f634
 - Darken Helios When's month event pills in dark mode
   The event pills on the month grid stay near-white in dark mode: `.month-pip` in `web/when/style.css` mixes each event's color into `#fff`, which `docs/who/design.md` (Palette) rules out. Mixing 14% into the dark card instead made them nearly vanish, with a contrast of 1.03 against the selected day for the blue used by most events. Pick a stronger dark shade that keeps the words readable for every classroom color, and cover the search match, pending and hover states too.
   Source: [Audit of c26b93b: Consistency Audit](byre-app://task/tskR0dTlEtJPuE?server=https://byre-iso.tailcecab.ts.net)
+- Keep Helios When working after a class's parents list changes address
+  Renaming a class's parents list in Helios Loop (hummingbirds-parents to hummers on the sample data) leaves Helios When empty for that class's families, with either answer to "Keep the old address?". The page error is: no group has the slug "hummingbirds-parents".
+  The calendar builds the list's address from the class's own, adding `-parents` (`wordsFor` in `web/common/calendar.js`), so it keeps asking for the original one. Reproduced by viewing the sample site as Rowan Ashdown after the rename.
+  Source: [Audit of 80e1a3b: Consistency Audit](byre-app://task/tskrjBodHVxQcU?server=https://byre-iso.tailcecab.ts.net)
+- Keep category edits made while Helios When is saving
+  Save categories turns off only its own button while it saves. Anything changed in the list before it finishes, such as removing a new category or rewording a description, is replaced when the page reloads the saved list, with no warning. The wait is longest when a picture is being saved. The code review reproduced it by delaying the save.
+  Turn off the list's controls until the save and reload finish (`categoriesTool` in `web/when/pages/admin.js`).
+  Source: [Audit of 80e1a3b: Consistency Audit](byre-app://task/tskrjBodHVxQcU?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Fix the signed-out RSVP email test
@@ -65,6 +73,10 @@ Last verified: bff8f634
   Source: [Audit of 80e1a3b: Security Audit](byre-app://task/tskvHjRFbQrRTc?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Loop
+- Show the new address after changing it on an email list that isn't one of your own
+  In Helios Loop, when a super admin opens a list that isn't one of their own by its address, such as hummingbirds-parents on the sample data, and changes that address, Loop says Saved but the page and the browser's address bar keep the old one. The change itself is saved, and either answer to "Keep the old address?" does it. For a list the person manages, Loop goes to the new address. Main does this too.
+  `writeGroup` in `web/loop/pages/group.js` looks the new path up in `state.model.groups`; check whether such a list is missing or stale there.
+  Source: [Audit of 80e1a3b: Consistency Audit](byre-app://task/tskrjBodHVxQcU?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Celebrate
 - Test the Celebrate-hosted guest page
@@ -97,6 +109,9 @@ Last verified: bff8f634
   Deleting one with a letter on record fails with "MESSAGE …: group … names no row". That includes any dated party someone has said Yes to, since they are sent a calendar invite, and any activity that has made someone a co-chair. Mail keeps naming the group it was about, so such a group is closed, not deleted (`docs/datamodel.md`). Reproduced on the sample data in Celebrate (`deleteParty` in `web/celebrate/edit.js`) and HCA-Team (`deleteActivity` in `web/team/writes.js`).
   Either say so in those words, or have Delete close it.
   Source: [Audit of ffaa5fc: Simplicity Audit](byre-app://task/tskELNuBv9HyVt?server=https://byre-iso.tailcecab.ts.net)
+- Stop Edit celebration linking an invitation another celebration already uses
+  Add a celebration refuses an invitation that is already a celebration. Edit celebration's Invitation menu still lists every Gather invitation (`openCelebration` in `web/celebrate/edit.js`), so an admin can point two celebrations at one invitation there, and the write API allows it too. Found by reading the code, not tried. A check on the server when `GROUP.invitation` is set would cover both.
+  Source: [Audit of 80e1a3b: Consistency Audit](byre-app://task/tskrjBodHVxQcU?server=https://byre-iso.tailcecab.ts.net)
 
 # HCA-Team
 - Darken HCA-Team's no-picture tiles in dark mode

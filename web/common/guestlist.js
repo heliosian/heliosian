@@ -238,15 +238,8 @@ export function setMaybe(e, on) {
   return write([{set: e.id, cells: {maybe: on}}]);
 }
 
-export async function setSlug(e, slug) {
-  try {
-    await write([{set: e.id, cells: {slug}}]);
-  } catch (err) {
-    if (err.message.includes('two rows have the slug')) {
-      throw new Error(`${location.host}/g/${slug} is taken. Try another word.`);
-    }
-    throw err;
-  }
+export function setSlug(e, slug) {
+  return write([{set: e.id, cells: {slug}}]);
 }
 
 export function setSharePicture(e, file) {

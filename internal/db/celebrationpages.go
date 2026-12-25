@@ -51,11 +51,6 @@ func celebrationPageChecked(m *Model, c Change) ([]Edit, error) {
 	if g["kind"] != "celebration" {
 		return nil, access.Invalid("a page belongs to a celebration")
 	}
-	for _, other := range m.Table("CELEBRATION_PAGE").Referencing("group", c.New["group"]) {
-		if other["id"] != c.New["id"] && other["slug"] == slug {
-			return nil, access.Invalid("this celebration already has a page at /%s", slug)
-		}
-	}
 	return nil, nil
 }
 

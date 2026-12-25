@@ -2378,7 +2378,7 @@ func (m *Model) authorizeAddress(r *run, c Change) error {
 		holder, _ = groups.Get(alias["target"])
 	}
 	if holder != nil && holder["id"] != named && !r.groupHolds(runsList, holder) {
-		return access.Forbidden("%s is already another group's address", address)
+		return access.Forbidden("%s", addressTaken(c, address))
 	}
 	return nil
 }
@@ -2508,7 +2508,41 @@ func (m *Model) Authorize(env Env, c Change) error {
 			}
 		}
 	}
-	return nil
+	return m.addressFree(c)
+}
+
+func (m *Model) addressFree(c Change) error {
+	word, holder := "", store.Row(nil)
+	switch c.Table {
+	case "GROUP":
+		word = cells.NormalizePretty(c.New["slug"])
+		holder, _ = m.Table("GROUP").Distinct("slug", word)
+	case "ALIAS":
+		word = c.New["alias"]
+		holder, _ = m.Table("ALIAS").Find(word)
+	case "CELEBRATION_PAGE":
+		word = c.New["slug"]
+		if !strings.HasPrefix(word, "_") {
+			holder, _ = m.Table("CELEBRATION_PAGE").Find(c.New["group"], word)
+		}
+	}
+	if c.New == nil || holder == nil || holder["id"] == c.New["id"] {
+		return nil
+	}
+	return access.Invalid("%s", addressTaken(c, word))
+}
+
+func addressTaken(c Change, word string) string {
+	added := c.Old == nil
+	switch {
+	case c.Table == "CELEBRATION_PAGE":
+		return fmt.Sprintf("this celebration already has a page at /%s; try another address", word)
+	case added && c.New["kind"] == "celebration":
+		return fmt.Sprintf("this celebration's code would be %s, which is taken; give its invitation another custom URL on Gather, then add it again", word)
+	case added && c.New["kind"] == "category":
+		return fmt.Sprintf("a category can't be called %s, since the address %s is taken; remove it and add it under another name", c.New["name"], word)
+	}
+	return fmt.Sprintf("%s is taken; try another", word)
 }
 
 func changedRow(c Change) store.Row {
