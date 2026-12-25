@@ -112,6 +112,9 @@ Last verified: bff8f634
 - Stop Edit celebration linking an invitation another celebration already uses
   Add a celebration refuses an invitation that is already a celebration. Edit celebration's Invitation menu still lists every Gather invitation (`openCelebration` in `web/celebrate/edit.js`), so an admin can point two celebrations at one invitation there, and the write API allows it too. Found by reading the code, not tried. A check on the server when `GROUP.invitation` is set would cover both.
   Source: [Audit of 80e1a3b: Consistency Audit](byre-app://task/tskrjBodHVxQcU?server=https://byre-iso.tailcecab.ts.net)
+- Put each payment on one line in Celebrate's Payments
+  In Celebrate's Admin Tools, every payment takes two lines, with its status menu and Who pays button under the date. The row has seven parts but `.invoice-ledger-row` in `web/celebrate/style.css` gives it five columns. Add the two columns, and check rows with a long Stripe ID (`cs_live_…`) and the phone width.
+  Source: [Audit of 3b09741: Consistency Audit](byre-app://task/tskRMj5yRJBZ4O?server=https://byre-iso.tailcecab.ts.net)
 
 # HCA-Team
 - Darken HCA-Team's no-picture tiles in dark mode
@@ -122,6 +125,9 @@ Last verified: bff8f634
 - Return to the same row when going Back to the Helios Who? Directory
   Scroll down the Directory page, open a person and press Back: it lands at the top. `peoplePage` in `web/who/pages/people.js` draws its cards only after `ensureMembers()` resolves, so the page is still empty when the router restores the scroll. Lists > Everyone draws at once and returns to the row. Measured on the sample site in Chrome, before and after the consistency audit of 61ba9fb1.
   Source: [Consistency audit 61ba9fb](byre-app://task/tskSa1DNRI3R1y?server=https://byre-iso.tailcecab.ts.net)
+- Delete the unused Family Photo Stale Years setting
+  Nothing reads this setting, and Helios Who?'s Admin Tools no longer offers it. The production `SETTING` row is `set3gdqWUpmFSV` (value 1.5). Deleting it writes production data, so it needs Ian's explicit go. Then take the key out of the Who? admins' settings rule in `internal/db/policy.go` and out of `sampledata/dataconfig/SETTING.csv`.
+  Source: [Audit of 3b09741: Consistency Audit](byre-app://task/tskRMj5yRJBZ4O?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Ask
 - Stop Helios Ask answering with a blank reply

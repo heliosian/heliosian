@@ -1,4 +1,4 @@
-import {state, stageName, stageClass, isUnassigned, matches, staffPath, tableDate, weekday, team} from '../state.js';
+import {state, stageName, stageClass, isUnassigned, matches, staffPath, tableDate, weekday, team, me} from '../state.js';
 import {pageHead} from '/shell.js';
 import {el, link, svg, thumb, button} from '/elements.js';
 import {setTitle, setSearch} from '/shell.js';
@@ -43,7 +43,7 @@ function rowsFor(key) {
     .filter(sv => matches(sv, query))
     .filter(sv => !filters.department || sv.department === filters.department)
     .filter(sv => !filters.month || monthOf(sv.birthdayThisYear) === filters.month)
-    .filter(sv => !filters.assignedTo || sv.assignedTo === filters.assignedTo)
+    .filter(sv => !filters.assignedTo || sv.assignedToId === filters.assignedTo)
     .sort(sorts[filters.sort]);
 }
 
@@ -140,18 +140,10 @@ function filterBar(rerender) {
     months.push({label: d.toLocaleString('en-US', {month: 'long', year: 'numeric'}), value: String(d.getMonth() + 1).padStart(2, '0')});
   }
   bar.append(selectOf([{label: 'All Months', value: ''}, ...months], filters.month, set('month')));
-  const assignees = new Map();
-  for (const sv of state.model.staff) {
-    if (sv.assignedTo) {
-      assignees.set(sv.assignedTo, sv.assignedToName || sv.assignedTo);
-    }
-  }
-  for (const p of team()) {
-    if (!assignees.has(p.email)) {
-      assignees.set(p.email, p.name === 'Me' ? state.model.user.name : p.name);
-    }
-  }
-  bar.append(selectOf([{label: 'Assigned to', value: ''}, ...[...assignees].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({label, value}))], filters.assignedTo, set('assignedTo')));
+  const assignees = team()
+    .map(p => ({label: p.id === me().id ? me().name : p.name, value: p.id}))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  bar.append(selectOf([{label: 'Assigned to', value: ''}, ...assignees], filters.assignedTo, set('assignedTo')));
   const sort = el('div', 'filter-sort');
   sort.append(svg('sort'), selectOf([{label: 'Sort by Ask By', value: 'contact'}, {label: 'Sort by Birthday', value: 'birthday'}, {label: 'Sort by Name', value: 'name'}], filters.sort, set('sort')));
   bar.append(sort);

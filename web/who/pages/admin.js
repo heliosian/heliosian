@@ -220,10 +220,9 @@ function settingsCard(title, hint, fields) {
 }
 
 function thresholdsCard() {
-  return settingsCard('Update thresholds', 'How many years old a photo or facts entry can get before the directory asks someone to refresh it.', [
-    ['Photo Stale Years', 'Person photo', 'number'],
+  return settingsCard('Update thresholds', 'How many years old a student’s photo or facts can get before the directory asks for new ones. A family is asked for a photo only when it has none.', [
+    ['Photo Stale Years', 'Student photo', 'number'],
     ['Facts Stale Years', 'Student facts', 'number'],
-    ['Family Photo Stale Years', 'Family photo', 'number'],
   ]);
 }
 

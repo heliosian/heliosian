@@ -483,7 +483,6 @@ export function staleYears() {
   return {
     photo: Number(model.settings['Photo Stale Years']),
     facts: Number(model.settings['Facts Stale Years']),
-    familyPhoto: Number(model.settings['Family Photo Stale Years']),
   };
 }
 

@@ -138,7 +138,7 @@ function settingsCard() {
   return card;
 }
 
-const statusWords = {'': 'Owed', requested: 'Requested', paid: 'Paid', cancelled: 'Cancelled'};
+const statusWords = {'': 'Owed', requested: 'Invoiced', paid: 'Paid', cancelled: 'Cancelled'};
 
 function openPayer(x) {
   const mount = el('div');
@@ -160,7 +160,7 @@ function paymentsCard() {
   let shown = firstRan(state.model.latest);
   const partyPick = el('select');
   const status = el('select');
-  for (const [label, value] of [['Every status', 'all'], ['Owed', ''], ['Requested', 'requested'], ['Paid', 'paid'], ['Cancelled', 'cancelled']]) {
+  for (const [label, value] of [['Every status', 'all'], ['Owed', ''], ['Invoiced', 'requested'], ['Paid', 'paid'], ['Cancelled', 'cancelled']]) {
     status.append(new Option(label, value));
   }
   const find = el('input', 'invoice-search');
@@ -195,7 +195,7 @@ function paymentsCard() {
       && (status.value === 'all' || (x.status || '') === status.value)
       && (!q || [x.payerName, x.payerEmail, x.forName, x.stripe_checkout, x.stripe_invoice, label(x)].some(v => (v || '').toLowerCase().includes(q))));
     const sum = which => list.filter(x => (x.status || '') === which).reduce((n, x) => n + (Number(x.amount) || 0), 0);
-    totals.append(el('div', 'invoice-total', `${list.length} ${list.length === 1 ? 'payment' : 'payments'} · ${money(sum('paid'))} paid · ${money(sum('requested'))} requested · ${money(sum(''))} owed · ${money(sum('cancelled'))} cancelled`));
+    totals.append(el('div', 'invoice-total', `${list.length} ${list.length === 1 ? 'payment' : 'payments'} · ${money(sum('paid'))} paid · ${money(sum('requested'))} invoiced · ${money(sum(''))} owed · ${money(sum('cancelled'))} cancelled`));
     const byPayer = new Map();
     for (const x of list) {
       if (!byPayer.has(x.person)) {
@@ -231,7 +231,7 @@ function paymentsCard() {
           }
         });
         row.append(el('span', 'invoice-date', (x.added || '').slice(0, 10)), el('span', 'invoice-party', label(x)), el('span', 'invoice-who', x.forName || ''),
-          el('span', 'invoice-price', money(Number(x.amount) || 0)), el('span', 'invoice-number', x.stripe_checkout || x.stripe_invoice || 'not paid yet'), set,
+          el('span', 'invoice-price', money(Number(x.amount) || 0)), el('span', 'invoice-number', x.stripe_checkout || x.stripe_invoice || (x.status ? '' : 'not paid yet')), set,
           button('', 'people', 'edit-icon', () => openPayer(x)));
         table.append(row);
       }

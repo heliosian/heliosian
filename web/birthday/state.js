@@ -266,14 +266,11 @@ export function commsOnly() {
 
 export function team() {
   const seen = new Map([[me().id, me().name]]);
-  for (const id of state.model.volunteers) {
-    if (!seen.has(id)) {
-      seen.set(id, state.model.nameOf(id));
-    }
-  }
-  for (const sv of [...state.model.staff, ...state.model.skipped, ...state.model.missing]) {
-    if (sv.assignedToId && !seen.has(sv.assignedToId)) {
-      seen.set(sv.assignedToId, sv.assignedToName);
+  const holders = [...state.model.staff, ...state.model.skipped, ...state.model.missing].map(sv => sv.assignedToId);
+  for (const id of [...state.model.volunteers, ...holders]) {
+    const name = state.model.nameOf(id) || emailOf({id});
+    if (name && !seen.has(id)) {
+      seen.set(id, name);
     }
   }
   const others = [...seen].slice(1).sort((x, y) => x[1].localeCompare(y[1]));
