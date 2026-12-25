@@ -1124,9 +1124,9 @@ body.is-themed .app-shell { background: var(--side-behind); }
 
   body.is-themed.phone-chrome > .tabbar { background: var(--side-bg); background-size: 100% 100vh; background-position: bottom; border-top-color: rgba(255, 255, 255, 0.1); }
 
-  body.is-themed.phone-chrome > .tabbar a { color: color-mix(in srgb, var(--side-ink) 60%, transparent); }
+  body.is-themed.phone-chrome > .tabbar a, body.is-themed.phone-chrome > .tabbar .tab-button { color: color-mix(in srgb, var(--side-ink) 60%, transparent); }
 
-  body.is-themed.phone-chrome > .tabbar a.is-active { color: var(--side-ink); }
+  body.is-themed.phone-chrome > .tabbar a.is-active, body.is-themed.phone-chrome > .tabbar .tab-button.is-active { color: var(--side-ink); }
 }
 
 body.is-themed .topbar { --toolbar: rgba(0, 0, 0, 0.45); background: var(--side-bg); background-size: 100% 100vh; border-bottom-color: rgba(255, 255, 255, 0.1); }

@@ -1148,7 +1148,7 @@ body.is-themed .app-shell .themed-panel .page-head-switch { color: var(--paper-i
 
 .themed-panel option { background: var(--card); color: var(--ink); }
 
-.themed-panel .tickets-addon:has(input:checked) .tickets-addon-check, .themed-panel .ticket-mark { color: var(--paper-solid); }
+.themed-panel .tickets-addon:has(input:checked) .tickets-addon-check { background: var(--brand); color: var(--paper-solid); }
 
 .themed-panel .panel { border-color: color-mix(in srgb, var(--paper-ink) 20%, transparent); background: color-mix(in srgb, var(--paper-ink) 5%, transparent); color: var(--paper-ink); }
 

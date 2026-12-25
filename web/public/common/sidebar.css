@@ -13,7 +13,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--side-bg, linear-gradient(180deg, #022427, var(--brand-fill)));
+  background: var(--side-bg, linear-gradient(180deg, var(--sidebar-top, #022427), var(--sidebar, var(--brand-fill))));
   transition: background 0.4s ease;
 }
 

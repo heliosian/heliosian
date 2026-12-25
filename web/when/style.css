@@ -335,7 +335,7 @@ button { font: inherit; }
 
 .day-card-plan:not(:empty) { margin-top: 14px; }
 
-.plan-fold { --fold-ink: var(--other); position: relative; overflow: hidden; border-radius: 0 12px 12px 0; background: var(--card-wash, var(--other-wash)); }
+.plan-fold { --fold-ink: var(--soft-ink, var(--other)); position: relative; overflow: hidden; border-radius: 0 12px 12px 0; background: var(--card-wash, var(--other-wash)); }
 
 .plan-fold::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--fold-ink); }
 
@@ -345,7 +345,7 @@ button { font: inherit; }
 
 .plan-fold.dt-no-school { --fold-ink: var(--closed-mark, var(--closed)); background: var(--closed-wash); }
 
-.plan-fold.dt-no-aftercare { --fold-ink: var(--no-aftercare); background: var(--card-wash, var(--no-aftercare-wash)); }
+.plan-fold.dt-no-aftercare { --fold-ink: var(--no-aftercare-mark, var(--no-aftercare)); background: var(--card-wash, var(--no-aftercare-wash)); }
 
 .plan-fold-head { display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 16px; list-style: none; }
 
@@ -748,9 +748,9 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .wg-row.dt-early .wg-title { color: var(--early-mark, var(--early)); }
 
-.wg-row.dt-no-aftercare .wg-title { color: var(--no-aftercare); }
+.wg-row.dt-no-aftercare .wg-title { color: var(--no-aftercare-mark, var(--no-aftercare)); }
 
-.wg-row.dt-other .wg-title { color: var(--other); }
+.wg-row.dt-other .wg-title { color: var(--soft-ink, var(--other)); }
 .home-month { min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
 
 /* In a narrow month the hours would only be clipped; the title alone. */

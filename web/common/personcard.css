@@ -56,7 +56,7 @@
 
 .who-email-input { width: 230px; max-width: 100%; margin-right: 8px; }
 
-.who-email-status { color: var(--danger, #b3261e); font-size: 13px; margin-top: 4px; }
+.who-email-status { color: var(--danger-ink, #b3261e); font-size: 13px; margin-top: 4px; }
 
 .who-card-link { display: block; color: var(--accent); text-decoration: none; word-break: break-all; }
 

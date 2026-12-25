@@ -26,7 +26,7 @@
 
 .tickets-addon-check svg { width: 14px; height: 14px; }
 
-.tickets-addon:has(input:checked) .tickets-addon-check { border-color: var(--brand); background: var(--brand); color: #fff; }
+.tickets-addon:has(input:checked) .tickets-addon-check { border-color: var(--brand); background: var(--brand-fill); color: #fff; }
 
 .tickets-addon-pick:has(input:focus-visible) .tickets-addon-check { outline: 2px solid var(--brand); outline-offset: 2px; }
 
