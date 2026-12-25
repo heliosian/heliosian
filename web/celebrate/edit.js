@@ -165,6 +165,7 @@ function openVisitorBuy(p) {
     total,
   ], {
     saveLabel: waiting ? 'Join the Waitlist' : p.price ? 'Continue to Payment' : 'Get Tickets',
+    reloads: true,
     submit: async () => {
       const taken = await api('POST', '/open/celebrate/tickets', {party: p.id, name: name.value, email: email.value, people: people(), note: note.value});
       if (taken.pay) {

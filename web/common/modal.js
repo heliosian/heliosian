@@ -92,7 +92,9 @@ export function initModal(load) {
         return;
       }
       closeModal();
-      await reload();
+      if (!saving.reloads) {
+        await reload();
+      }
       if (saving.afterSave) {
         saving.afterSave(saved);
       }
@@ -163,7 +165,7 @@ export function openModal(title, fields, options = {}) {
   }
   actions.append(el('span', 'save-status'));
   f.append(actions);
-  current = {submit: options.submit, afterSave: options.afterSave, stay: options.stay, working: options.working, required: options.required};
+  current = {submit: options.submit, afterSave: options.afterSave, stay: options.stay, working: options.working, reloads: options.reloads, required: options.required};
   overlay().hidden = false;
   const first = f.querySelector('input:not([type=hidden]):not([type=file]):not([type=checkbox]), textarea, select');
   if (first) {

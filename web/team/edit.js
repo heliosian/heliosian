@@ -394,6 +394,7 @@ export function openActivity(act, options) {
     saveLabel: suggesting ? (under ? 'Add' : 'Suggest') : (act ? 'Save changes' : 'Add'),
     deleteLabel: 'Delete activity',
     wide: !suggesting,
+    reloads: true,
     submit: async () => {
       const scheduled = scheduledNow();
       if (!suggesting && when.validate(scheduled)) {
@@ -1046,6 +1047,7 @@ export function openCategory(category, eventId, after) {
   openModal(category ? 'Edit Category' : 'Add Category', fields, {
     replace: true,
     saveLabel: category ? 'Save changes' : 'Add',
+    reloads: true,
     submit: async () => {
       const fields = {title: title.value, description: description.value, allowAdding: adding.value, ...(onMain ? {showOnMain: onMain.input.checked} : {})};
       const owner = eventId || writes.yearOwner(selectedYear());
@@ -1121,6 +1123,7 @@ export function openSettings() {
   const expense = text(settings.expenseFormUrl, {type: 'url', required: true});
   const intro = textarea(settings.intro, 4);
   openModal('Settings', [field('Expense form URL', expense), field('Intro', intro, 'Background for answers about volunteering in Helios Ask and connected assistants.')], {
+    reloads: true,
     submit: async () => {
       await writes.saveSetting('Expense Form URL', expense.value);
       await writes.saveSetting('Intro', intro.value);

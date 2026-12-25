@@ -88,8 +88,10 @@ export async function birthdayWork() {
     viewer: '(from PERSON (where (= id @viewer)) (columns name_show))',
     admin: '(from APP (where (= key "birthday") (admin_of "birthday")) (columns key))',
     settings: '(from SETTING (where (= app "birthday") (in key "Year Start" "Default Charity")))',
-    birthdays: '(from BIRTHDAY (include person newsletter))',
-    years: '(from BIRTHDAY_YEAR (include assigned_to))',
+    birthdays: '(from BIRTHDAY)',
+    people: '(from PERSON (where (or (in id (select BIRTHDAY.person)) (in id (select BIRTHDAY_YEAR.assigned_to)))) (columns name_show slug birthday_participation))',
+    newsletters: '(from GROUP (where (in id (select BIRTHDAY.newsletter))) (columns start))',
+    years: '(from BIRTHDAY_YEAR (columns person year assigned_to contacted charity published))',
     charities: '(from CHARITY (columns name allowed))',
     issues: '(from GROUP (where (in parent (select GROUP.parent (in id (select BIRTHDAY.newsletter)))) (>= start today)) (order start asc) (limit 2) (columns start))',
     comms: `(from MEMBER (where (= person @viewer) (= member "yes") (in group (select GROUP.leads (= slug "${birthdayTeam}")))) (columns group))`,
@@ -108,14 +110,13 @@ export async function birthdayWork() {
   }
   const today = day(new Date());
   const current = birthdaySchoolYear(today, settings['Year Start']);
-  const people = a.birthdays.resources.PERSON;
-  const issueOf = id => (a.birthdays.resources.GROUP[id].start || '').slice(0, 10);
+  const people = a.people.resources.PERSON;
+  const issueOf = id => (a.newsletters.resources.GROUP[id].start || '').slice(0, 10);
   const charities = a.charities.resources.CHARITY || {};
   const records = new Map();
   for (const y of rowsOf(a.years, 'BIRTHDAY_YEAR')) {
     records.set(`${y.person}|${y.year}`, y);
   }
-  const assignees = a.years.resources.PERSON || {};
   const photo = {};
   for (const ph of rowsOf(a.photos, 'PHOTO')) {
     photo[ph.person] = photo[ph.person] || `/api/blob/${ph.id}/thumbnail`;
@@ -134,7 +135,7 @@ export async function birthdayWork() {
       person: b.person, name: p.name_show, photo: photo[b.person] || '', path: staffPathOf(p), level: levels[p.birthday_participation] || '',
       birthdayThisYear: b.day, newsletterDate: issueOf(b.newsletter), requestBy: b.ask_by, dueBy: b.due_by,
       assignedToId: record ? record.assigned_to || '' : '',
-      assignee: record && record.assigned_to && assignees[record.assigned_to] ? assignees[record.assigned_to].name_show : '',
+      assignee: record && record.assigned_to && people[record.assigned_to] ? people[record.assigned_to].name_show : '',
       donation: Boolean(record && record.charity),
       charity: (charities[record && record.charity ? record.charity : fallback] || {}).name || '',
     };

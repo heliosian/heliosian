@@ -1,10 +1,11 @@
-import {loadModel, event, fetchEvent, today, parseDate, state, eventDates, allCalendars, setActiveFeed, setClassrooms, setTags, feedClassrooms, feedTags, me, answer, isParty, gradebands, dayLabel, weekdayLong, timeLine} from './state.js';
+import {loadModel, event, fetchEvent, today, parseDate, state, eventDates, allCalendars, setActiveFeed, setClassrooms, setTags, feedClassrooms, feedTags, me, isParty, gradebands, dayLabel, weekdayLong, timeLine} from './state.js';
 import {setGuestHost} from '/guesthost.js';
+import {answerEvent} from '/calendar.js';
 import {uploadImage} from './imagecontrol.js';
 
 setGuestHost({
   me,
-  answer,
+  answer: (e, word) => answerEvent(e, word, me().id),
   isParty,
   gradebands,
   dayLabel,

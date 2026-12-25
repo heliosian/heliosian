@@ -305,14 +305,21 @@ export async function answerEvent(e, word, viewer) {
     throw new Error('This event has passed');
   }
   const kept = e.passed ? ['yes', 'no', 'maybe'] : [];
-  const batch = Object.entries(e.myRows).filter(([word, id]) => id && !kept.includes(word)).map(([, id]) => ({delete: id}));
+  const cleared = Object.keys(e.myRows).filter(w => e.myRows[w] && !kept.includes(w));
+  const batch = cleared.map(w => ({delete: e.myRows[w]}));
   if (word && word !== 'hidden' && !e.groups[answerGroups[word]]) {
     Object.assign(e.groups, await api('POST', '/api/do/answer-groups', {group: e.id}));
   }
   if (word) {
-    batch.push({insert: 'MEMBER', row: {group: e.groups[answerGroups[word]], person: viewer, member: 'yes', added_by: viewer}});
+    batch.push({insert: 'MEMBER', as: 'row', row: {group: e.groups[answerGroups[word]], person: viewer, member: 'yes', added_by: viewer}});
   }
-  await write(batch);
+  const {row} = await write(batch);
+  for (const w of cleared) {
+    e.myRows[w] = '';
+  }
+  if (word) {
+    e.myRows[word] = row;
+  }
 }
 
 export function loadCalendar(extra = {}) {

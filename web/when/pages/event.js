@@ -6,7 +6,7 @@ import {uploadImage, openImageSearch} from '../imagecontrol.js';
 import {heroImageBar, detailHero} from '/heroimage.js';
 import {openPersonCard} from '/personcard.js';
 import {setTitle} from '/shell.js';
-import {load} from '/router.js';
+import {load, render} from '/router.js';
 import {setPicture, setStatus} from '../writes.js';
 import {openGuestForm} from '/guestpopups.js';
 import {answerIcon} from '/inviteparts.js';
@@ -274,7 +274,7 @@ function rsvpCard(e, slot, guest) {
         changing = false;
         toast(next === 'yes' ? 'A calendar invite is on its way to your email' : next === 'no' ? 'Marked as not going' : next === 'maybe' ? 'Marked as maybe' : next === 'hidden' ? 'Hidden - it shows on the month in gray' : word === 'hidden' ? 'Shown again' : 'Answer cleared');
         paint();
-        await load();
+        render();
       } catch (err) {
         toast(err.message);
       }
