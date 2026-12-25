@@ -267,22 +267,26 @@ func TestVisitorsAreLimitedPerAddress(t *testing.T) {
 }
 
 func TestAVisitorIsMailedTheirRSVPWithTheirOwnPage(t *testing.T) {
-	h := newVisitorHarness(t)
-	h.post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "answer": "yes"})
-	m := h.s.Model()
-	g, _ := m.Table("GROUP").Get(gala)
-	email, _ := m.Table("PERSON_EMAIL").Find("sam@example.com", "Yes")
-	h.iv.visitorConfirmation(context.Background(), m, g, email["person"], "yes")
-	for _, msg := range h.gather.Messages() {
-		if !slices.Contains(msg.To, "sam@example.com") {
-			continue
+	for origin, standalone := range map[string]bool{"https://celebrate.test": false, "https://gather.test": true} {
+		h := newVisitorHarness(t)
+		if standalone {
+			apply(t, h.s, []Edit{{Set: "grp00000000520", Cells: map[string]any{"invitation": ""}}})
 		}
-		if !strings.Contains(msg.Subject, "Your RSVP") || !strings.Contains(msg.HTML+msg.Text, "https://gather.test/ext/") || len(msg.Attachments) == 0 {
-			t.Errorf("the confirmation reads %q with %d attachments: %s", msg.Subject, len(msg.Attachments), msg.Text)
+		h.post(map[string]any{"name": "Sam Rivera", "email": "sam@example.com", "answer": "yes"})
+		m := h.s.Model()
+		g, _ := m.Table("GROUP").Get(gala)
+		email, _ := m.Table("PERSON_EMAIL").Find("sam@example.com", "Yes")
+		h.iv.visitorConfirmation(context.Background(), m, g, email["person"], "yes")
+		page := origin + "/ext/" + m.copiesOf(gala)[email["person"]]["token"]
+		sent := h.gather.Messages()
+		if len(sent) != 1 || !slices.Contains(sent[0].To, "sam@example.com") {
+			t.Fatalf("%s: %d messages went out, not one confirmation to the visitor", origin, len(sent))
 		}
-		return
+		msg := sent[0]
+		if !strings.Contains(msg.Subject, "Your RSVP") || !strings.Contains(msg.HTML, page) || !strings.Contains(msg.Text, page) || len(msg.Attachments) == 0 {
+			t.Errorf("the confirmation reads %q with %d attachments and should link to %s: %s", msg.Subject, len(msg.Attachments), page, msg.Text)
+		}
 	}
-	t.Errorf("no confirmation went to the visitor among %d", len(h.gather.Messages()))
 }
 
 func invitationsTo(m *Model, group, person string) []string {

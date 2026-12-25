@@ -50,15 +50,6 @@ Last verified: bff8f634
   Source: [Consistency audit of ed99b733](byre-app://task/tskzbOAcOL6ohE?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
-- Fix the signed-out RSVP email test
-  Fix the already-failing test `TestAVisitorIsMailedTheirRSVPWithTheirOwnPage` (`internal/db/invitevisitors_test.go`): the first email it finds to a signed-out guest reads "Thanks for your RSVP" and fails its check for their own page link. Find out whether the test or the email is wrong.
-  The subject check passes, since "Your RSVP: Greetings, Earthlings" contains "Your RSVP". What fails is the link: the test expects `https://gather.test/ext/`, but the gala invitation belongs to a Celebrate celebration, so `guestLink` (`internal/db/invitemail.go`) gives `https://celebrate.test/ext/{token}`.
-  Decide whether a visitor's RSVP confirmation for a Gather invitation linked to a Celebrate celebration should link to Gather or Celebrate, then fix either `guestLink` or `TestAVisitorIsMailedTheirRSVPWithTheirOwnPage`.
-  Source: [Upgrade heliosian dependencies](byre-app://task/tskmOPoIsGvriZ?server=https://byre-iso.tailcecab.ts.net)
-  Source: [Simplicity audit 7281477](byre-app://task/tsk05zdETAkwl6?server=https://byre-iso.tailcecab.ts.net)
-  Source: [Simplicity audit 2398dc6](byre-app://task/tskMmwPuu4P58M?server=https://byre-iso.tailcecab.ts.net)
-  Source: [Simplicity audit a96c8b0](byre-app://task/tsk1bTp8aoGjQp?server=https://byre-iso.tailcecab.ts.net)
-  Source: [Performance audit cc7d774](byre-app://task/tsk0mAR0o6Cu5N?server=https://byre-iso.tailcecab.ts.net)
 - Try a real Google Photos pick on the live Gather
   After deploy, try one real Choose from Google Photos pick on the live Gather and confirm the copies land (the Google Cloud setup is already done).
 - Keep Preview and Edit under the theme editor
