@@ -156,7 +156,7 @@ const policyOpening = `
        (in @m.group.join "direct" "others") (blank @m.group.price)
        ; a party, and the waitlist a party names, take members only while that celebration's tickets are on sale
        (or (!= @m.group.kind "party") (on_sale @m.group))
-       (or (not (party_waitlist @m.group)) (on_sale @m.group.parent))
+       (or (not (party_waitlist @m.group)) (waits_on_sale @m.group))
        (= @m.member "yes")
        (or (and (self_or_household @m.person) (eligible_for @m.group @m.person))
            (and (= @m.group.join "others")
@@ -262,10 +262,15 @@ const policyOpening = `
 (define (event_alone @e)
   (and (= @e.kind "event") (= @e.parent.kind "category") (blank @e.parent.parent)))
 
-; @p is a party whose celebration has its tickets on sale
+; @p is a party that isn't over and whose celebration has its tickets on sale
 (define (on_sale @p)
-  (not (or (and (= @p.parent.kind "celebration") @p.parent.sales_closed)
+  (not (or (passed @p.start @p.end)
+           (and (= @p.parent.kind "celebration") @p.parent.sales_closed)
            (and (= @p.parent.kind "category") @p.parent.parent.sales_closed))))
+
+; @w, wherever it sits, is the waitlist of an open party that isn't over and has its tickets on sale, whatever other party still names it
+(define (waits_on_sale @w)
+  (exists GROUP @p (= kind "party") (= waitlist @w) (= status "open") (on_sale @p)))
 
 ; @c is a celebration a later one has followed
 (define (superseded @c)
@@ -772,7 +777,7 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
        (exists PAYMENT (= group @new.group) (= for @new.person) (blank status))))
 ; ask for another place on a party's waitlist: a guest, brought by the viewer or someone in their household, or someone the viewer may buy a place for, brought by the viewer
 (insert MEMBER
-  (and (blank @new.invited) (party_waitlist @new.group) (visible @new.group) (on_sale @new.group.parent) (= @new.member "yes") (= @new.added_by @viewer)
+  (and (blank @new.invited) (visible @new.group) (waits_on_sale @new.group) (= @new.member "yes") (= @new.added_by @viewer)
        (or (and (= @new.person.source "guest") (self_or_household @new.guest_of))
            (and (= @new.guest_of @viewer) (not (student @viewer)) (buys_for @new.group @new.person)))))
 ; pass a party ticket to someone else: its holder, their household, whoever brought them, or the party's hosts
@@ -2430,6 +2435,9 @@ func (m *Model) Authorize(env Env, c Change) error {
 	case c.Old == nil:
 		grants := slices.DeleteFunc(slices.Clone(policies.insert[t.Name]), func(g grant) bool { return !g.fills(t, c.New) })
 		if !holds(grants, changed, nil) {
+			if m.onlyPassed(env, t, c, grants) {
+				return errPartyOver
+			}
 			return access.Forbidden("you may not add to %s", t.Name)
 		}
 		if c.Table == "GROUP" && !m.superAdmin(env.Viewer) {
@@ -2452,7 +2460,10 @@ func (m *Model) Authorize(env Env, c Change) error {
 			if col.Generated || strings.TrimSpace(c.Old[col.Name]) == strings.TrimSpace(c.New[col.Name]) {
 				continue
 			}
-			if !holds(policies.set[t.Name+"."+col.Name], changed, nil) {
+			if grants := policies.set[t.Name+"."+col.Name]; !holds(grants, changed, nil) {
+				if m.onlyPassed(env, t, c, grants) {
+					return errPartyOver
+				}
 				return access.Forbidden("you may not change %s.%s", t.Name, col.Name)
 			}
 		}
@@ -2474,6 +2485,19 @@ func (m *Model) Authorize(env Env, c Change) error {
 		}
 	}
 	return m.addressFree(c)
+}
+
+var errPartyOver = access.Forbidden("this party has happened")
+
+// onlyPassed says a refused change to a place or a payment would be allowed were nothing over yet.
+func (m *Model) onlyPassed(env Env, t *Table, c Change, grants []grant) bool {
+	if t.Name != "MEMBER" && t.Name != "PAYMENT" {
+		return false
+	}
+	r := m.newRun(env)
+	r.at = time.Time{}
+	old := &frame{table: t, row: c.Old, name: "old", run: r}
+	return holds(grants, &frame{table: t, row: c.New, name: "new", outer: old, run: r}, nil)
 }
 
 func (m *Model) addressFree(c Change) error {

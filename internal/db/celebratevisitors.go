@@ -333,8 +333,8 @@ func (p *PartyPages) takeTickets(ctx context.Context, order visitorOrder, addres
 		if g["join"] != "direct" {
 			return access.Forbidden("this party isn't taking tickets")
 		}
-		if Ended(g, now) {
-			return access.Forbidden("this party has happened")
+		if passed(g, now) {
+			return errPartyOver
 		}
 		env := serverEnv(visitorSystem, now)
 		buyer, err := stageGuestBuyer(p.s, tx, env, address, order.Name, "visitor")

@@ -77,6 +77,7 @@ type run struct {
 	mode    string
 	system  string
 	now     time.Time
+	at      time.Time
 	rows    map[cellKey]bool
 	columns map[cellKey]bool
 	every   map[cellKey]bool
@@ -706,6 +707,24 @@ func (cx *compiler) cond(s *sexp, sc *scope) (cond, error) {
 			return cond{}, err
 		}
 		return cond{eval: func(f *frame) bool { return p.eval(f).blank }, cheap: p.cheap}, nil
+	case "passed":
+		if len(args) != 2 {
+			return cond{}, s.errorf("passed takes a start and an end")
+		}
+		times := []operand{}
+		for _, arg := range args {
+			p, err := cx.path(arg, sc)
+			if err != nil {
+				return cond{}, err
+			}
+			if classOf(p.t.kind) != classTime {
+				return cond{}, arg.errorf("passed reads times, and %s is %s", arg.flat(), p.t)
+			}
+			times = append(times, p)
+		}
+		return cond{eval: func(f *frame) bool {
+			return passed(store.Row{"start": times[0].eval(f).s, "end": times[1].eval(f).s}, f.run.at)
+		}, cheap: times[0].cheap && times[1].cheap}, nil
 	case "contains":
 		if len(args) != 2 || args[1].isList() || args[1].kind != atomString {
 			return cond{}, s.errorf("contains takes a path and a quoted string")
@@ -1612,7 +1631,7 @@ func compileInclude(s *sexp, start *Table) (*pathSpec, error) {
 }
 
 func (m *Model) bareRun(whole bool, now time.Time) *run {
-	return &run{ctx: context.Background(), m: m, whole: whole, now: wallClock(now), rows: map[cellKey]bool{}, columns: map[cellKey]bool{}, every: map[cellKey]bool{}, memo: map[string]any{}, fusable: map[string][]*selectSpec{}, filling: map[*selectSpec]bool{}, queries: map[string]Result{}}
+	return &run{ctx: context.Background(), m: m, whole: whole, now: wallClock(now), at: now, rows: map[cellKey]bool{}, columns: map[cellKey]bool{}, every: map[cellKey]bool{}, memo: map[string]any{}, fusable: map[string][]*selectSpec{}, filling: map[*selectSpec]bool{}, queries: map[string]Result{}}
 }
 
 func (m *Model) newRun(env Env) *run {

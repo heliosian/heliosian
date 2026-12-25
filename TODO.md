@@ -94,8 +94,6 @@ Last verified: bff8f634
 # Helios Celebrate
 - Test the Celebrate-hosted guest page
   Outside guests of a celebration invitation are linked to Celebrate's `/ext/{token}` (`guestLink`), and Celebrate serves that page. The link is checked in `TestCelebrationInvitationsSendFamiliesToCelebrate`. The page itself is not.
-- Stop ticket purchase for parties that have passed
-  Signed-in ticket purchase and joining (the `joins` rule in `internal/db/policy.go`) have no date check, except for parties of a superseded celebration. Guard them, and tighten the signed-out check in `takeTickets` from a day to the party's end time (or its start when it has no end), in school time, as `passed` does for RSVPs.
 - Explain a repeat ticket request from a signed-out visitor
   On Celebrate, a signed-out visitor who asks for more tickets to the same party with the same name and email is refused with the raw error "MEMBER: two rows have the same group=…; person=…". `takeTickets` in `internal/db/celebratevisitors.go` makes the buyer a ticket holder again although they already hold one.
   Either give them the extra tickets for the other people named, or say plainly that they already have a ticket.

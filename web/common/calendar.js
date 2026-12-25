@@ -1,7 +1,7 @@
 import {queries, rowsOf, by} from '/rail.js';
 import {write} from '/batch.js';
 import {api} from '/api.js';
-import {addDays, eventPassed, reached, schoolInstant, utcStamp} from '/days.js';
+import {addDays, eventPassed, schoolInstant, utcStamp} from '/days.js';
 import {andList} from '/andlist.js';
 import {keyBetween} from '/order.js';
 
@@ -38,7 +38,7 @@ function datesBetween(start, end) {
 }
 
 export function availabilityOf(g, sold) {
-  if (reached(g.end || g.start)) {
+  if (eventPassed(g.start, g.end)) {
     return 'past';
   }
   if (g.status !== 'open' || !g.visible_to || g.join !== 'direct') {

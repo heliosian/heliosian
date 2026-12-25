@@ -2,6 +2,8 @@ package db
 
 import (
 	"context"
+	"errors"
+	"maps"
 	"net/http"
 	"testing"
 	"time"
@@ -138,5 +140,202 @@ func TestAGuestBroughtToAPassedEventCannotBeTakenBackFromTheEmailPage(t *testing
 	}
 	if !h.s.Model().onList(h.group(), kim) {
 		t.Error("the guest came off the list of a past event")
+	}
+}
+
+func TestAPartyThatIsOverSellsAndTakesNobody(t *testing.T) {
+	at := func(s string) time.Time {
+		v, err := time.ParseInLocation("2006-01-02 15:04", s, School)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	for _, c := range []struct {
+		name       string
+		start, end string
+		now        time.Time
+		over       bool
+	}{
+		{"a minute before the end", "2027-03-06 18:00", "2027-03-06 21:00", at("2027-03-06 20:59"), false},
+		{"the minute it ends", "2027-03-06 18:00", "2027-03-06 21:00", at("2027-03-06 21:00"), true},
+		{"the minute it ends, asked in UTC", "2027-03-06 18:00", "2027-03-06 21:00", at("2027-03-06 21:00").UTC(), true},
+		{"a minute before a start with no end", "2027-03-06 18:00", "", at("2027-03-06 17:59"), false},
+		{"the minute it starts with no end", "2027-03-06 18:00", "", at("2027-03-06 18:00"), true},
+		{"a whole day, that evening", "2027-03-06", "", at("2027-03-06 23:59"), false},
+		{"a whole day, the next midnight", "2027-03-06", "", at("2027-03-07 00:00"), true},
+		{"no time at all", "", "", at("2030-01-01 00:00"), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			setup := func(price any) (*Store, string) {
+				s, _ := celebrateSample(t)
+				waitlist := apply(t, s, []Edit{
+					{Insert: "GROUP", As: "w", Row: map[string]any{"kind": "group", "parent": tacoNight, "name": "Taco Night Waitlist", "status": "open", "listed": true, "join": "direct", "visible_to": "grp00000000004", "members_visible_to": "grp00000000004"}},
+					{Set: tacoNight, Cells: map[string]any{"waitlist": "@w", "price": price, "start": c.start, "end": c.end}},
+				})[0]
+				return s, waitlist
+			}
+			check := func(what string, err error) {
+				t.Helper()
+				if (err != nil) != c.over || (c.over && !errors.Is(err, errPartyOver)) {
+					t.Errorf("%s: %v", what, err)
+				}
+			}
+			write := func(s *Store, edits ...Edit) error {
+				_, err := Write(t.Context(), s, access.Actor{Email: rowan}, Env{Viewer: parent, Now: c.now}, Batch{Batch: edits})
+				return err
+			}
+			place := func(group, person string) Edit {
+				return Edit{Insert: "MEMBER", Row: map[string]any{"group": group, "person": person, "member": "yes", "added_by": parent}}
+			}
+			payment := Edit{Insert: "PAYMENT", Row: map[string]any{"person": parent, "for": avery, "group": tacoNight, "amount": "40", "added": "2026-10-15 09:00"}}
+
+			s, waitlist := setup("40")
+			payments, members := s.Model().Table("PAYMENT").Len(), s.Model().Table("MEMBER").Len()
+			check("paying for a place", write(s, payment, place(tacoNight, avery)))
+			if m := s.Model(); c.over && (m.Table("PAYMENT").Len() != payments || m.Table("MEMBER").Len() != members) {
+				t.Error("a refused purchase left a payment or a ticket")
+			}
+			check("joining the waitlist", write(s, place(waitlist, student)))
+
+			s, _ = setup("40")
+			check("a payment alone", write(s, payment))
+
+			s, _ = setup("40")
+			apply(t, s, []Edit{payment})
+			check("a place already billed", write(s, place(tacoNight, avery)))
+
+			s, _ = setup("")
+			check("joining a free party", write(s, place(tacoNight, avery)))
+
+			s, _ = setup("")
+			own, _ := s.Model().Table("MEMBER").Find(tacoNight, parent)
+			apply(t, s, []Edit{{Set: own["id"], Cells: map[string]any{"member": "cancelled"}}})
+			check("taking back a place given up", write(s, Edit{Set: own["id"], Cells: map[string]any{"member": "yes"}}))
+
+			s, _ = setup("40")
+			people := s.Model().Table("PERSON").Len()
+			p := &PartyPages{s: s, limits: newVisitorLimits(), payKey: testPayKey}
+			taken, err := p.takeTickets(t.Context(), visitorOrder{Party: tacoNight, Name: "Sam Rivera", People: []string{"Sam Rivera"}}, "sam@example.com", c.now)
+			check("buying signed out", err)
+			if (taken.Pay == "") != c.over || (s.Model().Table("PERSON").Len() == people) != c.over {
+				t.Errorf("a signed-out order answers %+v and leaves %d people of %d", taken, s.Model().Table("PERSON").Len(), people)
+			}
+		})
+	}
+}
+
+func TestAWaitlistMovedFromUnderItsPartyClosesWithIt(t *testing.T) {
+	end, _ := time.ParseInLocation("2006-01-02 15:04", "2027-03-06 21:00", School)
+	for name, parentOf := range map[string]string{"under a group of its own": "@elsewhere", "under nothing": "", "under its celebration": celebration} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := celebrateSample(t)
+			waitlist := apply(t, s, []Edit{
+				{Insert: "GROUP", As: "w", Row: map[string]any{"kind": "group", "parent": tacoNight, "name": "Taco Night Waitlist", "status": "open", "listed": true, "join": "direct", "visible_to": "grp00000000004", "members_visible_to": "grp00000000004"}},
+				{Insert: "GROUP", As: "elsewhere", Row: map[string]any{"kind": "group", "name": "Elsewhere", "status": "open"}},
+				{Set: tacoNight, Cells: map[string]any{"waitlist": "@w"}},
+				{Set: "@w", Cells: map[string]any{"parent": parentOf}},
+			})[0]
+			join := func(person string, now time.Time) error {
+				_, err := Write(t.Context(), s, access.Actor{Email: rowan}, Env{Viewer: parent, Now: now}, Batch{Batch: []Edit{
+					{Insert: "MEMBER", Row: map[string]any{"group": waitlist, "person": person, "member": "yes", "added_by": parent}},
+				}})
+				return err
+			}
+			if err := join(avery, end.Add(-time.Minute)); err != nil {
+				t.Errorf("nobody can wait a minute before the end: %v", err)
+			}
+			if err := join(student, end); !errors.Is(err, errPartyOver) {
+				t.Errorf("someone joins the waitlist of a party that is over: %v", err)
+			}
+		})
+	}
+}
+
+func TestASharedWaitlistStaysOpenWhileOneOfItsPartiesSells(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		other map[string]any
+		at    string
+		open  bool
+	}{
+		{"an old party still names an active party's waitlist", map[string]any{"start": "2026-03-07 18:00", "status": "open"}, "2027-03-06 20:59", true},
+		{"both parties are over", map[string]any{"start": "2026-03-07 18:00", "status": "open"}, "2027-03-06 21:00", false},
+		{"only a closed party is still to come", map[string]any{"start": "2027-06-01 18:00", "status": "closed"}, "2027-03-06 21:00", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, _ := celebrateSample(t)
+			row := map[string]any{"kind": "party", "parent": celebration, "name": "Dumpling Night", "listed": true, "waitlist": "@w", "join": "direct", "visible_to": "grp00000000004", "members_visible_to": "grp00000000004"}
+			maps.Copy(row, c.other)
+			waitlist := apply(t, s, []Edit{
+				{Insert: "GROUP", As: "w", Row: map[string]any{"kind": "group", "parent": tacoNight, "name": "Taco Night Waitlist", "status": "open", "listed": true, "join": "direct", "visible_to": "grp00000000004", "members_visible_to": "grp00000000004"}},
+				{Set: tacoNight, Cells: map[string]any{"waitlist": "@w"}},
+				{Insert: "GROUP", Row: row},
+			})[0]
+			now, _ := time.ParseInLocation("2006-01-02 15:04", c.at, School)
+			_, joined := Write(t.Context(), s, access.Actor{Email: rowan}, Env{Viewer: parent, Now: now}, Batch{Batch: []Edit{
+				{Insert: "MEMBER", Row: map[string]any{"group": waitlist, "person": avery, "member": "yes", "added_by": parent}},
+			}})
+			_, guest := Write(t.Context(), s, access.Actor{Email: rowan}, Env{Viewer: parent, Now: now}, Batch{Batch: []Edit{
+				{Insert: "PERSON", As: "g", Row: map[string]any{"source": "guest"}},
+				{Insert: "MEMBER", Row: map[string]any{"group": waitlist, "person": "@g", "member": "yes", "added_by": parent, "guest_of": parent}},
+			}})
+			for what, err := range map[string]error{"joining": joined, "asking for a guest": guest} {
+				if (err == nil) != c.open || (!c.open && !errors.Is(err, errPartyOver)) {
+					t.Errorf("%s: %v", what, err)
+				}
+			}
+		})
+	}
+}
+
+func TestOnlyThePartysEndIsSaidToHaveStoppedAPurchase(t *testing.T) {
+	const tobin = "per00000020019"
+	before, _ := time.ParseInLocation("2006-01-02 15:04", "2027-03-06 20:59", School)
+	after := before.Add(time.Minute)
+	pay := func(viewer, amount string) Edit {
+		return Edit{Insert: "PAYMENT", Row: map[string]any{"person": viewer, "for": avery, "group": tacoNight, "amount": amount, "added": "2026-10-15 09:00"}}
+	}
+	for _, c := range []struct {
+		name   string
+		setup  []Edit
+		viewer string
+		now    time.Time
+		edit   Edit
+		over   bool
+	}{
+		{"over and otherwise fine", nil, parent, after, pay(parent, "40"), true},
+		{"the wrong price before the end", nil, parent, before, pay(parent, "1"), false},
+		{"the wrong price after the end", nil, parent, after, pay(parent, "1"), false},
+		{"a student after the end", nil, tobin, after, pay(tobin, "40"), false},
+		{"sales closed before the end", []Edit{{Set: celebration, Cells: map[string]any{"sales_closed": true}}}, parent, before, pay(parent, "40"), false},
+		{"sales closed after the end", []Edit{{Set: celebration, Cells: map[string]any{"sales_closed": true}}}, parent, after, pay(parent, "40"), false},
+		{"an unpaid place after the end", nil, parent, after, Edit{Insert: "MEMBER", Row: map[string]any{"group": tacoNight, "person": avery, "member": "yes", "added_by": parent}}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, _ := celebrateSample(t)
+			if c.setup != nil {
+				apply(t, s, c.setup)
+			}
+			payments := s.Model().Table("PAYMENT").Len()
+			_, err := Write(t.Context(), s, access.Actor{Email: rowan}, Env{Viewer: c.viewer, Now: c.now}, Batch{Batch: []Edit{c.edit}})
+			if !forbidden(err) || errors.Is(err, errPartyOver) != c.over {
+				t.Errorf("refused as %v", err)
+			}
+			if s.Model().Table("PAYMENT").Len() != payments {
+				t.Error("a refused purchase left a payment")
+			}
+		})
+	}
+}
+
+func TestAPartysHostsStillAddSomeoneOnceItIsOver(t *testing.T) {
+	s, _ := celebrateSample(t)
+	after, _ := time.ParseInLocation("2006-01-02 15:04", "2027-03-07 09:00", School)
+	_, err := Write(t.Context(), s, access.Actor{Email: maya}, Env{Viewer: staff, Now: after}, Batch{Batch: []Edit{
+		{Insert: "MEMBER", Row: map[string]any{"group": tacoNight, "person": avery, "member": "yes", "added_by": staff}},
+	}})
+	if err != nil {
+		t.Errorf("a host can't record who came: %v", err)
 	}
 }
