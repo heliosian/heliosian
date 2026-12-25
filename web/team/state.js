@@ -153,7 +153,7 @@ export async function loadModel() {
       id: g.id, title: g.name, description: g.description || '', status, row: g,
       parent: where.parent, category: where.category, year: where.year || '',
       image: picture[g.id] ? picture[g.id].id : '', imageUrl: picture[g.id]?.ready === 'Yes' ? `/api/blob/${picture[g.id].id}/image` : '',
-      flyer: g.flyer || '', flyerUrl: g.flyer ? `/api/blob/${g.id}/flyer` : '',
+      flyer: g.flyer || '', flyerUrl: g.flyer ? `/api/blob/${g.id}/flyer?c=${g.flyer}` : '',
       timing: g.timing || '', start: g.start || '', end: g.end || '', location: g.location || '',
       spots, taken, volunteersComplete: g.join === 'none', full: g.join === 'none' || (spots > 0 && taken >= spots),
       directSignUp: g.join === 'direct' || g.join === 'others',

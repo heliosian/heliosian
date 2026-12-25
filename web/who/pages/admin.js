@@ -3,7 +3,7 @@ import {queries, rowsOf, all} from '/rail.js';
 import {write} from '/batch.js';
 import {el, toast} from '/elements.js';
 import {adminPage as buildAdminPage} from '/admin.js';
-import {api} from '/api.js';
+import {upload} from '/images.js';
 import {dataGrid} from '/datagrid.js';
 import {photoOrInitials} from '../people.js';
 
@@ -142,7 +142,7 @@ async function uploadTile(group, input, status) {
   form.append('group', group.id);
   form.append('photo', input.files[0], input.files[0].name);
   say(status, 'Uploading…');
-  await saving(status, () => api('POST', '/api/do/photo', form));
+  await saving(status, () => upload('photo', form));
 }
 
 function imagesCard(title, hint, items) {

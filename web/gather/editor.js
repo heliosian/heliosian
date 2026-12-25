@@ -4,7 +4,7 @@ import {field, select, text, textarea, whenPickers} from '/form.js';
 import {navigate} from '/router.js';
 import {themes, lookTheme, themed, wrapped, sealMark, fontChoices, kickerWords, loadThemes} from '/themes.js';
 import {writeWithAI, writeGuestWords} from '/aiwrite.js';
-import {createInvite, editInvite, setDesignPicture, clearDesignPicture, uploadTheme, removeTheme, me, state} from './state.js';
+import {createInvite, editInvite, setDesignPicture, designPictureNow, clearDesignPicture, uploadTheme, removeTheme, me, state} from './state.js';
 import {asEvent, dayWords, hourWords} from '/invitation.js';
 import {offerUpdate, hostsRow} from '/invites.js';
 import {menuButton} from '/dropdown.js';
@@ -372,7 +372,7 @@ function fontField(label, path, changes, repaint) {
   return field(label, select);
 }
 
-export function pictureInput(label, current, upload, clear, changed) {
+export function pictureInput(label, current, {upload, now, clear, changed}) {
   const wrap = el('div', 'field picture-field');
   const status = el('span', 'save-status');
   let url = current;
@@ -383,13 +383,13 @@ export function pictureInput(label, current, upload, clear, changed) {
     status.textContent = 'Uploading…';
     try {
       await upload(picked);
-      url = URL.createObjectURL(picked);
       status.textContent = '';
-      paint();
-      changed(url);
     } catch (err) {
       status.textContent = err.message;
     }
+    url = await now();
+    paint();
+    changed(url);
   };
   fileDrop(wrap, send);
   const paint = () => {
@@ -429,9 +429,12 @@ function pictureField(label, inv, part, pictures, repaint) {
     wrap.append(el('span', '', label), el('small', '', 'Create the invitation first, then add pictures here.'));
     return {wrap};
   }
-  const wrap = pictureInput(label, pictures[part], file => setDesignPicture(inv, part, file), () => clearDesignPicture(inv, part), url => {
-    pictures[part] = url;
-    repaint();
+  const wrap = pictureInput(label, pictures[part], {
+    upload: file => setDesignPicture(inv, part, file), now: () => designPictureNow(inv, part), clear: () => clearDesignPicture(inv, part),
+    changed: url => {
+      pictures[part] = url;
+      repaint();
+    },
   });
   return {wrap};
 }

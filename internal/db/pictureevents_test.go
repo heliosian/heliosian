@@ -114,3 +114,62 @@ func TestPhotoCompletionStream(t *testing.T) {
 		})
 	}
 }
+
+func TestEveryMadeUploadStreamsItsCompletion(t *testing.T) {
+	s := sample(t)
+	pics := NewPictures(s, blob.NewMemoryBucket())
+	mux := http.NewServeMux()
+	Register(mux, s, pics, testTokens)
+	const party = "grp00000000521"
+	stream := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, blobPath+path, nil)
+		req.Header.Set("Accept", "text/event-stream")
+		rec := httptest.NewRecorder()
+		serveAs(mux, rec, req, superAdmin)
+		return rec
+	}
+	if rec := stream(party + "/flyer"); rec.Code != http.StatusNotFound {
+		t.Fatalf("a party with no flyer answered %d: %s", rec.Code, rec.Body)
+	}
+	go pics.run()
+	for _, size := range []int{5, 6} {
+		kept, err := keepBytes(t.Context(), s.Model(), pics.bucket, "image/png", pngOf(t, size))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := apply(t, s, []Edit{kept.insert()})
+		apply(t, s, []Edit{{Set: party, Cells: map[string]any{"flyer_original": ids[0]}}})
+		if rec := stream(party + "/flyer"); rec.Body.String() != "data: {}\n\n" {
+			t.Fatalf("a new flyer answered %d: %s", rec.Code, rec.Body)
+		}
+		if g, _ := s.Model().Table("GROUP").Get(party); g["flyer"] == "" {
+			t.Fatal("the stream ended before the flyer was made")
+		}
+	}
+}
+
+func TestABadUploadHoldsUpNoOther(t *testing.T) {
+	s := sample(t)
+	pics := NewPictures(s, blob.NewMemoryBucket())
+	const party = "grp00000000521"
+	for column, content := range map[string][]byte{"flyer_original": []byte("not a picture"), "share_picture_original": pngOf(t, 5)} {
+		kept, err := keepBytes(t.Context(), s.Model(), pics.bucket, "image/png", content)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := apply(t, s, []Edit{kept.insert()})
+		apply(t, s, []Edit{{Set: party, Cells: map[string]any{column: ids[0]}}})
+	}
+	go pics.run()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	wait := func(column string) error {
+		return pics.wait(ctx, party, func(m *Model) (bool, bool) { return m.pictureMade(setupEnv, party, column) })
+	}
+	if err := wait("flyer"); err == nil {
+		t.Error("a flyer that is no picture was made")
+	}
+	if err := wait("share_picture"); err != nil {
+		t.Errorf("a good picture beside a bad one: %v", err)
+	}
+}

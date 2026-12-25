@@ -350,7 +350,7 @@ export function fullOf(ph) {
 }
 
 export function pronunciationUrl(row) {
-  return row.pronunciation ? `/api/blob/${row.id}/pronunciation` : '';
+  return row.pronunciation ? `/api/blob/${row.id}/pronunciation?c=${row.pronunciation}` : '';
 }
 
 export function isStudent(p) {

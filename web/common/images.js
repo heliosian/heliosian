@@ -21,32 +21,48 @@ function appendPicture(form, field, name) {
   form.append(field, file, file.name || 'picture');
 }
 
+export async function upload(action, form, column = 'image') {
+  const {result} = await api('POST', `/api/do/${action}`, form);
+  await pictureMade(result[0], column);
+  return result[0];
+}
+
+export async function madeNow(table, id, column) {
+  const {resources} = await api('QUERY', '/api/q', {queries: {row: `(from ${table} (where (= id ${JSON.stringify(id)})) (columns ${column}))`}});
+  return resources[table][id][column] || '';
+}
+
+export async function madeUrlNow(table, id, column) {
+  const content = await madeNow(table, id, column);
+  return content ? `/api/blob/${id}/${column}?c=${content}` : '';
+}
+
 export async function postPhoto(of, name) {
   const form = new FormData();
   for (const [field, id] of Object.entries(of)) {
     form.append(field, id);
   }
   appendPicture(form, 'photo', name);
-  const stored = await api('POST', '/api/do/photo', form);
-  await pictureMade(stored.result[0]);
-  return stored;
+  return upload('photo', form);
 }
 
-export function pictureMade(photo) {
+export class Unmade extends Error {}
+
+export function pictureMade(id, column = 'image') {
   return new Promise((resolve, reject) => {
-    const events = new EventSource(`/api/blob/${photo}/image`);
+    const events = new EventSource(`/api/blob/${id}/${column}`);
     events.onmessage = event => {
       events.close();
       const {error} = JSON.parse(event.data);
       if (error) {
-        reject(new Error(error));
+        reject(new Unmade(error));
         return;
       }
       resolve();
     };
     events.onerror = () => {
       events.close();
-      reject(new Error('Couldn’t finish saving that picture.'));
+      reject(new Unmade('Couldn’t finish saving that.'));
     };
   });
 }
@@ -55,14 +71,14 @@ export async function postFlyer(group, name) {
   const form = new FormData();
   form.append('group', group);
   appendPicture(form, 'flyer', name);
-  return api('POST', '/api/do/flyer', form);
+  return upload('flyer', form, 'flyer');
 }
 
 export async function postSharePicture(group, name) {
   const form = new FormData();
   form.append('group', group);
   appendPicture(form, 'picture', name);
-  return api('POST', '/api/do/share-picture', form);
+  return upload('share-picture', form, 'share_picture');
 }
 
 export async function setPicture(groupId, name, old) {

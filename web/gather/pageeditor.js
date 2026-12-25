@@ -5,7 +5,7 @@ import {navigate, load} from '/router.js';
 import {lookTheme} from '/themes.js';
 import {textTools, indentLists} from '/texttools.js';
 import {writeGuestWords} from '/aiwrite.js';
-import {savePage, removePage, setPagePicture, clearPagePicture} from './state.js';
+import {savePage, removePage, setPagePicture, pagePictureNow, clearPagePicture} from './state.js';
 import {pictureInput, firstHex} from './editor.js';
 
 function backgroundField(inv, current) {
@@ -36,7 +36,9 @@ function pictureSlot(page) {
     wrap.append(el('span', '', 'Background picture'), el('small', '', 'Add the page first, then add a picture here.'));
     return wrap;
   }
-  return pictureInput('Background picture', page.pictureUrl, file => setPagePicture(page, file), () => clearPagePicture(page), () => load());
+  return pictureInput('Background picture', page.pictureUrl, {
+    upload: file => setPagePicture(page, file), now: () => pagePictureNow(page), clear: () => clearPagePicture(page), changed: () => load(),
+  });
 }
 
 export function openPageEditor(inv, page, key) {

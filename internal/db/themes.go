@@ -355,7 +355,11 @@ func (a *InvitationArt) themes(w http.ResponseWriter, r *http.Request) {
 
 func (a *InvitationArt) themePicture(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	row, err := a.pics.waitMade(r.Context(), madeColumn{"THEME_PICTURE", "original", "picture"}, id)
+	var row store.Row
+	err := a.pics.wait(r.Context(), id, func(m *Model) (made, found bool) {
+		row, _ = m.Table("THEME_PICTURE").Get(id)
+		return row["picture"] != "", row["original"] != ""
+	})
 	if err != nil {
 		serve.Error(w, r, err)
 		return

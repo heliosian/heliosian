@@ -1171,10 +1171,10 @@ export async function savePartyFields(p, changes) {
     } else if (changes.flyer !== undefined) {
       await write([{set: p.id, cells: {flyer_original: ''}}]);
     }
-    await load();
   } catch (err) {
     toast(err.message);
   }
+  await load();
 }
 
 export async function setPartyStatus(p, status) {
@@ -1414,7 +1414,12 @@ async function saveSharePicture(x, picked) {
     return;
   }
   if (picked) {
-    await postSharePicture(x.id, picked);
+    try {
+      await postSharePicture(x.id, picked);
+    } catch (err) {
+      await load();
+      throw err;
+    }
     return;
   }
   await write([{set: x.id, cells: {share_picture_original: ''}}]);

@@ -163,51 +163,47 @@ func (p *Pictures) notify() {
 	p.changed = make(chan struct{})
 }
 
-func (p *Pictures) waitPhoto(ctx context.Context, env Env, id string) error {
+func (m *Model) pictureMade(env Env, id, column string) (made, found bool) {
+	name, _ := TableOf(id)
+	table, ok := Lookup(name)
+	if !ok {
+		return false, false
+	}
+	r := m.newRun(env)
+	shown, ok := r.table(name).Get(id)
+	if !ok || !r.readable(table, shown) {
+		return false, false
+	}
+	row, _ := m.Table(name).Get(id)
+	if name == "PHOTO" && column == "image" {
+		return row["ready"] == "Yes", true
+	}
+	at := slices.IndexFunc(madeColumns, func(c madeColumn) bool { return c.table == name && c.made == column })
+	if at < 0 {
+		return false, false
+	}
+	return row[column] != "", row[madeColumns[at].original] != ""
+}
+
+func (p *Pictures) wait(ctx context.Context, id string, look func(*Model) (made, found bool)) error {
 	for {
 		p.mu.Lock()
 		changed, failed := p.changed, p.failed[id]
 		p.mu.Unlock()
-		m := p.s.Model()
-		r := m.newRun(env)
-		row, ok := r.table("PHOTO").Get(id)
-		table, _ := Lookup("PHOTO")
-		if !ok || !r.readable(table, row) {
+		made, found := look(p.s.Model())
+		if !found {
 			return access.Missing("no such picture")
 		}
-		if row["ready"] == "Yes" {
+		if made {
 			return nil
 		}
 		if failed != nil {
-			return errors.New("could not process that picture")
+			return errors.New("could not process that upload")
 		}
 		select {
 		case <-changed:
 		case <-ctx.Done():
 			return ctx.Err()
-		}
-	}
-}
-
-func (p *Pictures) waitMade(ctx context.Context, made madeColumn, id string) (store.Row, error) {
-	for {
-		p.mu.Lock()
-		changed, failed := p.changed, p.failed[id]
-		p.mu.Unlock()
-		row, ok := p.s.Model().Table(made.table).Get(id)
-		if !ok || row[made.original] == "" {
-			return nil, access.Missing("no such picture")
-		}
-		if row[made.made] != "" {
-			return row, nil
-		}
-		if failed != nil {
-			return nil, errors.New("could not make that picture")
-		}
-		select {
-		case <-changed:
-		case <-ctx.Done():
-			return nil, ctx.Err()
 		}
 	}
 }
@@ -337,24 +333,19 @@ func (p *Pictures) make(ctx context.Context, id string) error {
 	if row, ok := m.Table("PHOTO").Get(id); ok {
 		return p.makePhoto(ctx, id, row)
 	}
+	failed := []error{}
 	for _, made := range madeColumns {
 		row, ok := m.Table(made.table).Get(id)
 		if !ok || row[made.original] == "" {
 			continue
 		}
-		if row[made.made] != "" {
-			if madeGIFLarger(m, made, row) {
-				if err := p.shrinkMade(ctx, made, id, row); err != nil {
-					return err
-				}
-			}
-			continue
-		}
-		if err := p.makeMade(ctx, made, id, row); err != nil {
-			return err
+		if row[made.made] == "" {
+			failed = append(failed, p.makeMade(ctx, made, id, row))
+		} else if madeGIFLarger(m, made, row) {
+			failed = append(failed, p.shrinkMade(ctx, made, id, row))
 		}
 	}
-	return nil
+	return errors.Join(failed...)
 }
 
 func (p *Pictures) shrinkMade(ctx context.Context, made madeColumn, id string, row store.Row) error {

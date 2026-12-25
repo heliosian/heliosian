@@ -1,11 +1,10 @@
 import {queries, rowsOf} from '/rail.js';
 import {write, managersEdits} from '/batch.js';
-import {api} from '/api.js';
 import {gradebandsOf} from '/gradebands.js';
 import {loadThemes, forgetThemes} from '/themes.js';
 import {keyBetween, movedKey} from '/order.js';
 import {postTheme} from '/themeupload.js';
-import {pictureMade} from '/images.js';
+import {upload, madeUrlNow} from '/images.js';
 import {invitationColumns as columns, mineOrHousehold, gatherInvitation, invitationRow, inviteOf, lookThemes, answerAs, fetchPages} from '/invitation.js';
 
 export const state = {model: null, pages: {}, highlights: {}};
@@ -162,8 +161,7 @@ export async function uploadHighlight(inv, file) {
   const form = new FormData();
   form.append('highlight', inv.id);
   form.append('photo', file, file.name || 'photo');
-  const stored = await api('POST', '/api/do/photo', form);
-  await pictureMade(stored.result[0]);
+  await upload('photo', form);
 }
 
 export async function removeHighlight(inv, id) {
@@ -199,7 +197,11 @@ export async function setPagePicture(page, file) {
   const form = new FormData();
   form.append('page', page.id);
   form.append('picture', file);
-  await api('POST', '/api/do/page-picture', form);
+  await upload('page-picture', form, 'picture');
+}
+
+export function pagePictureNow(page) {
+  return madeUrlNow('INVITE_PAGE', page.id, 'picture');
 }
 
 export async function clearPagePicture(page) {
@@ -215,7 +217,11 @@ export async function setDesignPicture(inv, part, file) {
   form.append('group', inv.id);
   form.append('part', part);
   form.append('picture', file);
-  await api('POST', '/api/do/design-picture', form);
+  await upload('design-picture', form, `${part}_picture`);
+}
+
+export function designPictureNow(inv, part) {
+  return madeUrlNow('GROUP', inv.id, `${part}_picture`);
 }
 
 export async function clearDesignPicture(inv, part) {

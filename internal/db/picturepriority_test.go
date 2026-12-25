@@ -32,7 +32,7 @@ func TestAPersonsPictureIsMadeWhileRequestsRun(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 			defer cancel()
 			start := time.Now()
-			err := pics.waitPhoto(ctx, setupEnv, stored.Result[0])
+			err := pics.wait(ctx, stored.Result[0], func(m *Model) (bool, bool) { return m.pictureMade(setupEnv, stored.Result[0], "image") })
 			t.Logf("waited %s: %v", time.Since(start).Round(time.Millisecond), err)
 			if c.prompt && err != nil {
 				t.Fatalf("a person's picture waited on another request: %v", err)
@@ -94,7 +94,7 @@ func TestAPersonsPictureIsMadeWhileAnImportWaits(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 	start := time.Now()
-	err := pics.waitPhoto(ctx, setupEnv, stored.Result[0])
+	err := pics.wait(ctx, stored.Result[0], func(m *Model) (bool, bool) { return m.pictureMade(setupEnv, stored.Result[0], "image") })
 	t.Logf("waited %s: %v", time.Since(start).Round(time.Millisecond), err)
 	if err != nil {
 		t.Fatalf("a person's picture waited behind an import: %v", err)

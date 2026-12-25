@@ -235,8 +235,8 @@ export function splitHeader(md) {
 export async function placePictures(id, markdown) {
   const placed = new Map();
   for (const name of new Set(markdown.match(pickedPattern) || [])) {
-    const made = await postPhoto({document: id}, name);
-    placed.set(name, `/api/blob/${made.result[0]}/image`);
+    const photo = await postPhoto({document: id}, name);
+    placed.set(name, `/api/blob/${photo}/image`);
   }
   return markdown.replace(pickedPattern, name => placed.get(name));
 }

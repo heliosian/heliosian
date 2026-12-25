@@ -66,12 +66,8 @@ func registerBlobs(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tok
 		}
 		w.Header().Add("Vary", "Accept")
 		if stream {
-			id := r.PathValue("id")
-			table, _ := TableOf(id)
-			read := m.newRun(env)
-			photo, exists := read.table("PHOTO").Get(id)
-			t, _ := Lookup("PHOTO")
-			if table != "PHOTO" || r.PathValue("column") != "image" || !exists || !read.readable(t, photo) {
+			id, column := r.PathValue("id"), r.PathValue("column")
+			if _, found := m.pictureMade(env, id, column); !found {
 				http.NotFound(w, r)
 				return
 			}
@@ -79,7 +75,7 @@ func registerBlobs(mux *http.ServeMux, s *Store, pics *Pictures, tokens auth.Tok
 			w.Header().Set("Cache-Control", "no-store")
 			w.WriteHeader(http.StatusOK)
 			http.NewResponseController(w).Flush()
-			err := pics.waitPhoto(r.Context(), env, id)
+			err := pics.wait(r.Context(), id, func(m *Model) (bool, bool) { return m.pictureMade(env, id, column) })
 			if r.Context().Err() != nil {
 				return
 			}

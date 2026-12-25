@@ -1,9 +1,9 @@
-import {el, svg} from '/elements.js';
+import {el, svg, toast} from '/elements.js';
 import {load} from '/router.js';
-import {api} from '/api.js';
 import {today} from '/days.js';
 import {write} from '/batch.js';
 import {movedKey} from '/order.js';
+import {pictureMade, upload, Unmade} from '/images.js';
 
 function failed(status, err) {
   status.classList.add('error');
@@ -90,7 +90,7 @@ export async function uploadPhoto(target, file, status) {
   }
   form.append('photo', file, file.name || 'photo');
   try {
-    await api('POST', '/api/do/photo', form);
+    await upload('photo', form);
     if (target.person) {
       await write([{set: target.person, cells: {photo_updated: today()}}]);
     }
@@ -132,8 +132,10 @@ export async function cropPhoto(photo, box, status) {
   status.textContent = 'Saving crop…';
   try {
     await write([{set: photo.id, cells: {crop_left: box.left, crop_top: box.top, crop_width: box.width, crop_height: box.height}}]);
+    await pictureMade(photo.id);
   } catch (err) {
-    failed(status, err);
+    await load();
+    toast(err.message);
     return false;
   }
   await load();
@@ -149,10 +151,13 @@ async function record(target, blob, name, status) {
   }
   form.append('recording', blob, name);
   try {
-    await api('POST', '/api/do/pronunciation', form);
+    await upload('pronunciation', form, 'pronunciation');
   } catch (err) {
-    failed(status, err);
-    return;
+    if (!(err instanceof Unmade)) {
+      failed(status, err);
+      return;
+    }
+    toast(err.message);
   }
   await load();
 }

@@ -58,7 +58,7 @@ function linksOf(markdown) {
 }
 
 function sharePictureOf(g) {
-  return {sharePicture: g.share_picture || '', sharePictureUrl: g.share_picture ? `${pictureRoot}${g.id}/share_picture` : ''};
+  return {sharePicture: g.share_picture || '', sharePictureUrl: g.share_picture ? `${pictureRoot}${g.id}/share_picture?c=${g.share_picture}` : ''};
 }
 
 async function visitorAnswers(names) {
@@ -284,7 +284,7 @@ export async function loadModel() {
       hosts: '', hostRows, hostPeople: hostIds.map(id => ({id, email: emailOfId(id), name: nameOf(id), photoUrl: dir.byId[id] ? photoOf(dir.byId[id]) : ''})),
       category: categoryIds.has(g.parent) ? g.parent : '', celebration: under,
       start: g.start || '', end: g.end || '', location: g.location || '', address: g.address || '',
-      image: picture[g.id] || '', imageUrl: imageOf(g.id), flyer: g.flyer || '', flyerUrl: g.flyer ? `${pictureRoot}${g.id}/flyer` : '', ...sharePictureOf(g),
+      image: picture[g.id] || '', imageUrl: imageOf(g.id), flyer: g.flyer || '', flyerUrl: g.flyer ? `${pictureRoot}${g.id}/flyer?c=${g.flyer}` : '', ...sharePictureOf(g),
       price: Number(g.price) || 0, unit: g.unit || '', capacity, minimum: Number(g.minimum) || 0,
       ticketsOpen: g.join === 'direct', waitlist: Boolean(g.waitlist), waitlistGroup: g.waitlist || '',
       adults: g.eligible !== students, students: !g.eligible || g.eligible === students,

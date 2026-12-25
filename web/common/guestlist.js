@@ -1,5 +1,5 @@
 import {api} from '/api.js';
-import {postFlyer} from '/images.js';
+import {postFlyer, upload, madeNow} from '/images.js';
 import {queries, rowsOf} from '/rail.js';
 import {write} from '/batch.js';
 import {directory, listed, known, contactLine, emailOf, photoOf, wordsOf, gradeOf, isStudent, isParent, isStaff} from '/directory.js';
@@ -145,7 +145,7 @@ export async function fetchInvites(e) {
     managedBy: g.managed_by || '', hostsHidden: Boolean(hostGroup) && !hostGroup.visible_to,
     listPrivate: !g.members_visible_to, guests: g.kind === 'activity' ? Boolean(g.guests_invited_by) : g.join === 'others', autoInvite: g.auto_invite === 'Yes',
     notifyMe: Boolean(notifyRow && notifyRow.value.split(',').map(s => s.trim()).includes(e.id)), notifyRow,
-    flyer: g.flyer ? `/api/blob/${e.id}/flyer` : '',
+    flyer: g.flyer ? `/api/blob/${e.id}/flyer?c=${g.flyer}` : '',
     party: isParty(e), linked: e.source === 'celebrate' || e.source === 'team',
     can: {opened: Boolean(effective.has(viewer) || copies[viewer]) && !(myRow && myRow.opened)},
     myRow: myRow || null,
@@ -246,7 +246,11 @@ export function setSharePicture(e, file) {
   const form = new FormData();
   form.append('group', e.id);
   form.append('picture', file, file.name || 'picture');
-  return api('POST', '/api/do/share-picture', form);
+  return upload('share-picture', form, 'share_picture');
+}
+
+export function sharePictureNow(e) {
+  return madeNow('GROUP', e.id, 'share_picture');
 }
 
 export function clearSharePicture(e) {

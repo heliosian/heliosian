@@ -446,9 +446,12 @@ function flyerEdit(e, refresh) {
   return {
     uploadImage: host.uploadImage,
     save: async name => {
-      await guests.setFlyer(e, name);
-      toast(name ? 'Flyer saved' : 'Flyer removed');
-      refresh();
+      try {
+        await guests.setFlyer(e, name);
+        toast(name ? 'Flyer saved' : 'Flyer removed');
+      } finally {
+        refresh();
+      }
     },
   };
 }
@@ -711,13 +714,13 @@ function sharePanel(e, view, refresh) {
       remove.disabled = false;
       return;
     }
-    view.group.share_picture = '';
-    paint(`${gather}/open/share/drawn/${e.id}.png?v=${Date.now()}`, false);
+    paint('');
     toast('Links show the standard preview again.');
     refresh();
   });
-  const paint = (url, own) => {
-    picture.src = url;
+  const paint = own => {
+    view.group.share_picture = own;
+    picture.src = own ? `${gather}/open/share/${e.id}.png?v=${own}` : `${gather}/open/share/drawn/${e.id}.png`;
     remove.hidden = !own;
     remove.disabled = false;
     note.textContent = own ? 'Your own picture, cropped to fill the preview.' : 'The standard preview, drawn from the invitation. Download it to start your own from it.';
@@ -730,21 +733,20 @@ function sharePanel(e, view, refresh) {
     status.textContent = 'Uploading…';
     try {
       await guests.setSharePicture(e, picked);
+      status.textContent = '';
+      toast('Links show your picture now.');
     } catch (err) {
       status.textContent = err.message;
       status.classList.add('error');
-      return;
     }
-    status.textContent = '';
-    paint(URL.createObjectURL(picked), true);
-    toast('Links show your picture now.');
+    paint(await guests.sharePictureNow(e));
     refresh();
   };
   file.addEventListener('change', () => {
     send(file.files[0]);
     file.value = '';
   });
-  paint(view.group.share_picture ? `${gather}/open/share/${e.id}.png?v=${view.group.share_picture}` : `${gather}/open/share/drawn/${e.id}.png`, Boolean(view.group.share_picture));
+  paint(view.group.share_picture || '');
   const actions = el('div', 'share-preview-actions');
   wrap.append(
     el('span', '', 'Link preview'),
