@@ -81,16 +81,15 @@ func viewChanged(a, b *View) bool {
 
 func changedReads(was, is map[string]*View) reads {
 	out := reads{}
+	studentsOld := groupAt(was["GROUP"].rows, was["ALIAS"].rows, "students")["id"]
+	studentsNew := groupAt(is["GROUP"].rows, is["ALIAS"].rows, "students")["id"]
+	if studentsOld != studentsNew {
+		out[readKey{kind: readHouseholds}] = true
+	}
 	household := func(id string) bool {
-		for _, v := range []*View{was["GROUP"], is["GROUP"]} {
-			if i, ok := v.rows.byID[id]; ok {
-				g := v.rows.rows[i]
-				if g["kind"] == "family" || g["kind"] == "group" && g["slug"] == "students" {
-					return true
-				}
-			}
-		}
-		return false
+		old, _ := was["GROUP"].rows.Get(id)
+		new, _ := is["GROUP"].rows.Get(id)
+		return old["kind"] == "family" || new["kind"] == "family" || id == studentsOld || id == studentsNew
 	}
 	each := func(table string, row store.Row) {
 		switch table {
@@ -583,11 +582,7 @@ func (m *Model) search(text string) map[string]bool {
 
 func (m *Model) students() map[string]bool {
 	out := map[string]bool{}
-	g, ok := m.Table("GROUP").Distinct("slug", "students")
-	if !ok || g["kind"] != "group" || g["slug"] != "students" {
-		return out
-	}
-	for _, row := range m.Table("MEMBER").Referencing("group", g["id"]) {
+	for _, row := range m.Table("MEMBER").Referencing("group", m.slugGroup("students")) {
 		if row["member"] == "yes" {
 			out[row["person"]] = true
 		}

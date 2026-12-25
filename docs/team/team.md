@@ -46,7 +46,7 @@ An old address on this site sends whoever holds it to where the thing is now, ah
 - anything else follows Team's `REDIRECT` rows: an old address matches exactly or as a prefix (`/dl/signup/s/768d91` sent to a party sends `/dl/signup/s/768d91/r/x` under it), a chain is followed to its end and one that comes back on itself goes nowhere, and the answer is `302` to an activity's address, a whole address elsewhere, or another path here;
 - what neither places, under one of Team's old prefixes (`Moved` in `internal/app/wiring.go`), answers `301` to the same rest under `/g/`.
 
-Admin Tools › Redirects lists, adds, edits and removes them. Inside the shell, a `/g/` address the page cannot place is looked up through `ALIAS` and the address bar corrected (`resolveAlias` in `web/team/state.js`).
+Admin Tools › Redirects lists, adds, edits and removes them. Inside the shell, a `/g/` address the page cannot place is looked up by past address and the address bar corrected (`fetchActivity` in `web/team/state.js`).
 
 ## Names and photos
 

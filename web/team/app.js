@@ -1,8 +1,8 @@
-import {state, loadModel, resolvePath, resolveAlias, isFamily} from './state.js';
+import {state, loadModel, resolvePath, fetchActivity, isFamily} from './state.js';
 import {initChrome} from './chrome.js';
 import {showPage, clearSearch} from '/shell.js';
 import {initModal} from '/modal.js';
-import {startApp, load, loadRow, notFound} from '/router.js';
+import {startApp, load, loadRow, showAddressOf, notFound} from '/router.js';
 import {signUpPage} from './pages/signup.js';
 import {myPage} from './pages/my.js';
 import {calendarPage} from './pages/calendar.js';
@@ -13,12 +13,8 @@ import {approvalsPage} from './pages/approvals.js';
 function activity() {
   return loadRow(location.pathname, {
     find: resolvePath,
-    load: resolveAlias,
-    settle: found => {
-      if (found.path !== location.pathname) {
-        history.replaceState(null, '', found.path);
-      }
-    },
+    load: fetchActivity,
+    settle: showAddressOf,
     show: activityPage,
     missing: 'That activity',
   });

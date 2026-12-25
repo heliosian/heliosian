@@ -1,7 +1,7 @@
 import {parseWhen, sameDay} from '/datecard.js';
 import {formatDate, formatMoment} from '/days.js';
-import {api} from '/api.js';
-import {queries, rowsOf} from '/rail.js';
+import {queries, rowsOf, by} from '/rail.js';
+import {groupFormerlyAt} from '/groupaddress.js';
 import {directory, emailOf, photoOf} from '/directory.js';
 
 export const state = {model: null, showPrevious: false, showHidden: false, year: '', category: ''};
@@ -59,23 +59,16 @@ export async function loadModel() {
   for (const ph of rowsOf(answers.photos, 'PHOTO')) {
     picture[ph.group] = picture[ph.group] || ph;
   }
-  const by = (answer, table, key) => {
-    const out = {};
-    for (const row of rowsOf(answer, table)) {
-      (out[row[key]] = out[row[key]] || []).push(row);
-    }
-    return out;
-  };
-  const members = by(answers.members, 'MEMBER', 'group');
-  const managers = by(answers.managers, 'MEMBER', 'group');
+  const members = by(rowsOf(answers.members, 'MEMBER'), 'group');
+  const managers = by(rowsOf(answers.managers, 'MEMBER'), 'group');
   const said = {};
   for (const [answer, word] of [[answers.yes, 'Yes'], [answers.no, 'No']]) {
     for (const m of rowsOf(answer, 'MEMBER')) {
       said[m.group + '/' + m.person] = word;
     }
   }
-  const offers = by(answers.offers, 'MEMBER', 'group');
-  const leads = by(answers.leads, 'MEMBER', 'group');
+  const offers = by(rowsOf(answers.offers, 'MEMBER'), 'group');
+  const leads = by(rowsOf(answers.leads, 'MEMBER'), 'group');
   const reaching = new Set(rowsOf(answers.rules, 'RULE').map(r => r.group));
   const groups = {};
   for (const g of [...rowsOf(answers.activities, 'GROUP'), ...rowsOf(answers.headings, 'GROUP')]) {
@@ -325,17 +318,9 @@ export function resolvePath(path) {
   return null;
 }
 
-export async function resolveAlias(path) {
+export async function fetchActivity(path) {
   const segs = path.split('/').filter(Boolean).map(decodeURIComponent);
-  const last = segs[segs.length - 1] || '';
-  const answer = await api('QUERY', '/api/q', ['from', 'ALIAS', ['where', ['=', {n: 'alias'}, last]], ['columns', 'target']]);
-  for (const id of answer.result) {
-    const node = activity(answer.resources.ALIAS[id].target);
-    if (node) {
-      return node;
-    }
-  }
-  return null;
+  return activity(await groupFormerlyAt(segs[segs.length - 1]));
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-US', {weekday: 'short', month: 'short', day: 'numeric'});

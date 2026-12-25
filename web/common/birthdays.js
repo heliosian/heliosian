@@ -1,7 +1,8 @@
 import {queries, rowsOf} from '/rail.js';
+import {addressed} from '/groupaddress.js';
 import {formatDate} from '/days.js';
 
-export const birthdayTeam = 'bday';
+export const birthdayTeam = addressed('bday', '(= kind "activity")');
 
 export function birthdaySchoolYear(today, start) {
   const y = Number(today.slice(0, 4));
@@ -91,7 +92,7 @@ export async function birthdayWork() {
     years: '(from BIRTHDAY_YEAR (columns person year assigned_to contacted charity published))',
     charities: '(from CHARITY (columns name allowed))',
     issues: '(from GROUP (where (in parent (select GROUP.parent (in id (select BIRTHDAY.newsletter)))) (>= start today)) (order start asc) (limit 2) (columns start))',
-    comms: `(from MEMBER (where (= person @viewer) (= member "yes") (in group (select GROUP.leads (= slug "${birthdayTeam}")))) (columns group))`,
+    comms: `(from MEMBER (where (= person @viewer) (= member "yes") (in group (select GROUP.leads ${birthdayTeam}))) (columns group))`,
     photos: '(from PHOTO (where ready (in person (select BIRTHDAY.person))) (order order asc) (columns person))',
   });
   const viewer = a.viewer.result[0] || '';

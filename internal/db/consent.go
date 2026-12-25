@@ -90,12 +90,13 @@ func (m *Model) consentWrites(responses []map[string]string) ([]Edit, error) {
 	groups := m.Table("GROUP")
 	familiesOf := map[string][]string{}
 	staff := map[string]bool{}
+	staffGroup := m.slugGroup("staff")
 	for _, row := range m.Table("MEMBER").All() {
 		g, _ := groups.Get(row["group"])
 		if g["kind"] == "family" && !slices.Contains(familiesOf[row["person"]], row["group"]) {
 			familiesOf[row["person"]] = append(familiesOf[row["person"]], row["group"])
 		}
-		if g["kind"] == "group" && g["slug"] == "staff" {
+		if g["id"] == staffGroup {
 			staff[row["person"]] = true
 		}
 	}

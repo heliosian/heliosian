@@ -164,7 +164,7 @@ func savedSearchSlugs(m *Model, c Change) ([]Edit, error) {
 			if wordCalls[w] != "" {
 				continue
 			}
-			if _, ok := m.Table("GROUP").Distinct("slug", w); !ok {
+			if m.groupAt(w) == nil {
 				return nil, fmt.Errorf("no group has the slug %q", w)
 			}
 		}

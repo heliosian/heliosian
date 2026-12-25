@@ -1,9 +1,9 @@
-import {queries, rowsOf} from '/rail.js';
+import {queries, rowsOf, by} from '/rail.js';
 import {formatDate, formatMoment, lastOfMonth, shiftMonth} from '/days.js';
 import {teamQueries, teamWidget} from './team.js';
 import {partyQueries, partiesWidget} from './parties.js';
 import {birthdayWork} from '/birthdays.js';
-import {loadCalendar, askAhead, loadBlocks, buildCalendar, matchingQuery, roomsOn, by} from '/calendar.js';
+import {loadCalendar, askAhead, loadBlocks, buildCalendar, matchingQuery, roomsOn} from '/calendar.js';
 
 export const state = {model: null};
 

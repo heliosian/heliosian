@@ -1,4 +1,5 @@
 import {queries, rowsOf, all} from '/rail.js';
+import {roleQueries, rolesOf} from '/groupaddress.js';
 import {visitor} from '/api.js';
 
 let asked = null;
@@ -13,14 +14,15 @@ async function load() {
     index = emptyIndex();
     return index;
   }
-  const {people, emails, photos, members, roles, groups} = await queries({
+  const answers = await queries({
     people: '(from PERSON (where (in id (members (slug "everyone"))) (not hidden)) (order name_sort asc) (columns name_show grade classroom department job_title pronouns phone who_href))',
     emails: '(from PERSON_EMAIL (where primary) (columns person address))',
     photos: '(from PHOTO (where ready (or (not (blank person)) (in group (select GROUP.id (= kind "family"))))) (order order asc) (columns person group))',
     members: '(from MEMBER (where (= member "yes") (in group (select GROUP.id (= kind "family")))) (columns person group))',
-    roles: '(from EFFECTIVE_MEMBER (where (in group (slug "students" "parents" "staff"))) (include group) (columns person group))',
+    ...roleQueries(),
     groups: '(from GROUP (where (in kind "grade" "classroom" "department")) (columns kind name slug))',
   });
+  const {people, emails, photos, members, groups} = answers;
   const out = emptyIndex();
   out.people = rowsOf(people, 'PERSON');
   for (const p of out.people) {
@@ -40,13 +42,7 @@ async function load() {
     (out.members[m.group] = out.members[m.group] || []).push(m.person);
     (out.families[m.person] = out.families[m.person] || []).push(m.group);
   }
-  const slugs = {};
-  for (const g of all(roles, 'GROUP')) {
-    slugs[g.id] = g.slug;
-  }
-  for (const e of all(roles, 'EFFECTIVE_MEMBER')) {
-    out.roles[slugs[e.group]].add(e.person);
-  }
+  out.roles = rolesOf(answers);
   for (const g of rowsOf(groups, 'GROUP')) {
     out.groups[g.id] = g;
   }

@@ -666,12 +666,9 @@ func schoolGroups(m *Model, c Change) ([]Edit, error) {
 
 func studentSchoolGroups(m *Model, c Change) ([]Edit, error) {
 	people := map[string]bool{}
+	students := m.slugGroup("students")
 	for _, row := range []store.Row{c.Old, c.New} {
-		if row == nil {
-			continue
-		}
-		g, _ := m.Table("GROUP").Get(row["group"])
-		if g["kind"] == "group" && g["slug"] == "students" {
+		if row != nil && row["group"] == students {
 			people[row["person"]] = true
 		}
 	}
@@ -711,14 +708,13 @@ func (m *Model) schoolGroupsOf(p store.Row) (map[string]bool, error) {
 	if grade == "" {
 		return out, nil
 	}
-	groups := m.Table("GROUP")
 	slug := "grade-" + strings.ToLower(grade)
-	i := slices.IndexFunc(groups.All(), func(g store.Row) bool { return g["kind"] == "grade" && strings.EqualFold(g["slug"], slug) })
-	if i < 0 {
+	g, _ := m.Table("GROUP").Distinct("slug", slug)
+	if g["kind"] != "grade" {
 		return nil, fmt.Errorf("%s is in grade %s, and no grade group has the slug %s", p["id"], grade, slug)
 	}
 	if student {
-		out[groups.All()[i]["id"]] = true
+		out[g["id"]] = true
 	}
 	return out, nil
 }

@@ -1,6 +1,7 @@
 import {me as whoAmI} from '/data.js';
 import {listed, known, contactLine, emailOf, photoOf, wordsOf, gradeOf, isStudent, directory} from '/directory.js';
-import {navQueries, navLists, viewerListCondition, listIncludes, listKinds, queries, groupQueries, rowsOf, listDomain} from '/rail.js';
+import {navQueries, navLists, viewerListCondition, listIncludes, listKinds, queries, groupQueries, rowsOf, by, listDomain} from '/rail.js';
+import {addressed} from '/groupaddress.js';
 import {nameRulesWith} from '/listrules.js';
 import {api} from '/api.js';
 
@@ -88,19 +89,12 @@ function buildGroups(answers) {
   for (const g of Object.values(answers.rules.resources.GROUP || {})) {
     groupNames[g.id] = g;
   }
-  const by = (answer, table, key) => {
-    const out = {};
-    for (const row of rowsOf(answer, table)) {
-      (out[row[key]] = out[row[key]] || []).push(row);
-    }
-    return out;
-  };
-  const members = {...by(answers.members, 'EFFECTIVE_MEMBER', 'group'), ...by(answers.going, 'EFFECTIVE_MEMBER', 'group')};
-  const hand = by(answers.hand, 'MEMBER', 'group');
-  const managers = by(answers.managers, 'MEMBER', 'group');
-  const rules = by(answers.rules, 'RULE', 'group');
-  const aliases = by(answers.aliases, 'ALIAS', 'target');
-  const sent = by(answers.sent, 'MESSAGE', 'group');
+  const members = {...by(rowsOf(answers.members, 'EFFECTIVE_MEMBER'), 'group'), ...by(rowsOf(answers.going, 'EFFECTIVE_MEMBER'), 'group')};
+  const hand = by(rowsOf(answers.hand, 'MEMBER'), 'group');
+  const managers = by(rowsOf(answers.managers, 'MEMBER'), 'group');
+  const rules = by(rowsOf(answers.rules, 'RULE'), 'group');
+  const aliases = by(rowsOf(answers.aliases, 'ALIAS'), 'target');
+  const sent = by(rowsOf(answers.sent, 'MESSAGE'), 'group');
   const mailMember = new Set(answers.mailMember.result);
   const off = new Set(rowsOf(answers.unsubscribed, 'MEMBER').map(m => m.group));
   return rowsOf(answers.groups, 'GROUP').map(g => {
@@ -203,8 +197,7 @@ export async function loadModel() {
 }
 
 export async function fetchGroup(key) {
-  const column = /^grp[0-9A-Za-z]{11}$/.test(key) ? 'id' : 'slug';
-  const sel = `(select GROUP.id (!= status "closed") (= ${column} ${JSON.stringify(key)}))`;
+  const sel = `(select GROUP.id ${addressed(key, '(!= status "closed")')})`;
   const [g] = buildGroups(await queries({
     ...groupQueries(sel),
     mailMember: `(from GROUP @g (where (in id ${sel}) (list_post_member @g)) (columns id))`,

@@ -141,6 +141,33 @@ func TestWhoamiLeavesOutHiddenGroups(t *testing.T) {
 	}
 }
 
+func TestRolesOutliveTheirListsAddresses(t *testing.T) {
+	set, s := sample(t)
+	asks := []struct{ tool, input string }{{"helios_find_people", `{"role": "staff"}`}, {"helios_find_people", `{"role": "student"}`}, {"helios_group", `{"id": "` + ashdown + `"}`}, {"helios_classroom", `{"name": "Hummingbirds"}`}}
+	answers := func() []string {
+		out := []string{}
+		for _, a := range asks {
+			answer, err := run(t, set, s, a.tool, a.input)
+			if err != nil {
+				t.Fatalf("%s %s: %v", a.tool, a.input, err)
+			}
+			out = append(out, answer.Text)
+		}
+		return out
+	}
+	before := answers()
+	write(t, s,
+		db.Edit{Set: "grp00000000001", Cells: map[string]any{"slug": "pupils"}},
+		db.Edit{Set: "grp00000000002", Cells: map[string]any{"slug": "grownfolk"}},
+		db.Edit{Set: "grp00000000003", Cells: map[string]any{"slug": "faculty"}},
+	)
+	for i, after := range answers() {
+		if after != before[i] {
+			t.Errorf("%s %s answers\n%s\nonce the role lists change address, not\n%s", asks[i].tool, asks[i].input, after, before[i])
+		}
+	}
+}
+
 func TestAnEventIsForWhomItsAudienceHolds(t *testing.T) {
 	set, s := sample(t)
 	write(t, s,

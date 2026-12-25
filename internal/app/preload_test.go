@@ -1,6 +1,7 @@
 package app
 
 import (
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -70,7 +71,7 @@ func moduleGraph(t *testing.T, app, entry string) []string {
 	})
 }
 
-func TestEveryPagePreloadsItsWholeModuleGraph(t *testing.T) {
+func TestEveryPagePreloadsExactlyItsModuleGraph(t *testing.T) {
 	pages, err := filepath.Glob("../../web/*/index.html")
 	if err != nil {
 		t.Fatal(err)
@@ -107,9 +108,13 @@ func TestEveryPagePreloadsItsWholeModuleGraph(t *testing.T) {
 				if url != entry && !listed[url] {
 					missing = append(missing, url)
 				}
+				delete(listed, url)
 			}
 			if len(missing) > 0 {
 				t.Errorf("%s does not preload %d modules %s imports: %s", rel, len(missing), entry, strings.Join(missing, " "))
+			}
+			if len(listed) > 0 {
+				t.Errorf("%s preloads modules %s never imports: %s", rel, entry, strings.Join(slices.Sorted(maps.Keys(listed)), " "))
 			}
 		}
 	}

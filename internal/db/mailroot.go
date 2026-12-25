@@ -8,7 +8,6 @@ import (
 	"mime"
 	netmail "net/mail"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -149,41 +148,29 @@ func (m *Model) mailGroups(list string) ([]string, error) {
 	}
 	name := schoolList(list)
 	if slugs, ok := listGroups[name]; ok {
-		return m.groupsWhere(func(g map[string]string) bool { return g["kind"] == "group" && slices.Contains(slugs, g["slug"]) }, len(slugs), name)
+		return m.groupsAt(name, slugs...)
 	}
 	if slug, ok := gradebandLists[name]; ok {
-		return m.groupsWhere(func(g map[string]string) bool { return g["kind"] == "group" && g["slug"] == slug }, 1, name)
+		return m.groupsAt(name, slug)
 	}
 	room := schoolYear.ReplaceAllString(name, "")
-	if r, ok := strings.CutSuffix(room, ".parents"); ok && m.classroomNamed(r) {
-		return m.groupsWhere(func(g map[string]string) bool {
-			return g["kind"] == "group" && g["slug"] == strings.ToLower(r)+"-parents"
-		}, 1, name)
+	if r, ok := strings.CutSuffix(room, ".parents"); ok && len(m.classroomsNamed(r)) > 0 {
+		return m.groupsAt(name, r+"-parents")
 	}
-	if r, ok := strings.CutSuffix(room, ".students"); ok && m.classroomNamed(r) {
-		return m.groupsWhere(func(g map[string]string) bool { return g["kind"] == "classroom" && strings.EqualFold(g["name"], r) }, 1, name)
+	if r, ok := strings.CutSuffix(room, ".students"); ok {
+		if classrooms := m.classroomsNamed(r); len(classrooms) > 0 {
+			return exactly(1, name, classrooms)
+		}
 	}
 	return nil, access.Invalid("the list %q is not the community's", list)
 }
 
-func (m *Model) classroomNamed(name string) bool {
-	for _, g := range m.Table("GROUP").All() {
-		if g["kind"] == "classroom" && strings.EqualFold(g["name"], name) {
-			return true
-		}
-	}
-	return false
-}
-
-func (m *Model) groupsWhere(match func(map[string]string) bool, want int, list string) ([]string, error) {
+func (m *Model) classroomsNamed(name string) []string {
 	out := []string{}
 	for _, g := range m.Table("GROUP").All() {
-		if match(g) {
+		if g["kind"] == "classroom" && strings.EqualFold(g["name"], name) {
 			out = append(out, g["id"])
 		}
 	}
-	if len(out) != want {
-		return nil, fmt.Errorf("the list %q should name %d groups and names %d", list, want, len(out))
-	}
-	return out, nil
+	return out
 }

@@ -1,4 +1,5 @@
 import {queries, rowsOf} from '/rail.js';
+import {roleQueries, rolesOf} from '/groupaddress.js';
 import {firstName} from '/directory.js';
 
 const personColumns = 'name_show name_short photo_updated facts facts_updated';
@@ -12,7 +13,7 @@ export async function viewerAlerts() {
   const a = await queries({
     staleMe: `(from PERSON (where (= id @viewer)) (columns ${personColumns} address_consent phone_consent vc_address_visibility vc_phone_visibility))`,
     staleHousehold: `(from PERSON (where (in id (household @viewer))) (columns ${personColumns}))`,
-    staleRoles: '(from EFFECTIVE_MEMBER (where (in group (slug "students" "parents" "staff")) (or (= person @viewer) (in person (household @viewer)))) (include group) (columns group person))',
+    ...roleQueries('(or (= person @viewer) (in person (household @viewer)))'),
     staleFamily: '(from MEMBER (where (= person @viewer) (= member "yes") (= group.kind "family")) (columns group))',
     stalePhotos: '(from PHOTO (where ready (or (= person @viewer) (in person (household @viewer)) (in group (select MEMBER.group (= person @viewer) (= group.kind "family"))))) (columns person group))',
     staleYears: '(from SETTING (where (= app "platform") (in key "Photo Stale Years" "Facts Stale Years")) (columns key value))',
@@ -21,11 +22,7 @@ export async function viewerAlerts() {
   if (!me) {
     return {stale: [], privacy: []};
   }
-  const groups = a.staleRoles.resources.GROUP || {};
-  const roles = {students: new Set(), parents: new Set(), staff: new Set()};
-  for (const m of rowsOf(a.staleRoles, 'EFFECTIVE_MEMBER')) {
-    roles[(groups[m.group] || {}).slug].add(m.person);
-  }
+  const roles = rolesOf(a);
   const years = Object.fromEntries(rowsOf(a.staleYears, 'SETTING').map(s => [s.key, Number(s.value)]));
   const photographed = new Set(rowsOf(a.stalePhotos, 'PHOTO').map(p => p.person || p.group));
   const family = (rowsOf(a.staleFamily, 'MEMBER')[0] || {}).group || '';

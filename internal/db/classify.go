@@ -249,5 +249,5 @@ func (m *Model) audienceGroups(classrooms, grades []string, schoolwide bool) ([]
 	if len(slugs) == 0 {
 		return []string{}, nil
 	}
-	return m.groupsWhere(func(g map[string]string) bool { return g["kind"] == "group" && slices.Contains(slugs, g["slug"]) }, len(slugs), strings.Join(slugs, ", "))
+	return m.groupsAt(strings.Join(slugs, ", "), slugs...)
 }

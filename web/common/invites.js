@@ -20,7 +20,7 @@ import {familiesOf, familySwitch, familySaid, familyRow} from '/families.js';
 import {countList} from '/countlist.js';
 import {openPersonCard} from '/personcard.js';
 import {memberAdders, membersCard} from '/members.js';
-import {rulesCard, ruleWords} from '/listrules.js';
+import {rulesCard, ruleWords, ruleSaysSomething} from '/listrules.js';
 import {tabbedFields} from '/tabs.js';
 import {writeGuestWords} from '/aiwrite.js';
 import * as guests from '/guestlist.js';
@@ -697,14 +697,14 @@ function paintGuests(e, view, panel, again) {
   const counts = new Map();
   const status = el('span', 'save-status');
   const save = button('Save rules', 'check', 'button button-small', async () => {
-    await guests.saveRules(e, view, draft.filter(r => r.target || r.person || r.search));
+    await guests.saveRules(e, view, draft.filter(ruleSaysSomething));
     toast('Rules saved');
     again();
   }, status);
   save.disabled = true;
   let timer = null;
   const preview = async () => {
-    const said = draft.filter(r => r.target || r.person || r.search);
+    const said = draft.filter(ruleSaysSomething);
     try {
       const answer = await guests.previewRules(e, view, said);
       counts.clear();

@@ -24,6 +24,7 @@ export function startApp(config) {
 
 export async function load() {
   await app.model();
+  waiting.clear();
   render();
 }
 
@@ -69,6 +70,13 @@ function leave(to) {
 export function setPath(path) {
   history.pushState(null, '', path);
   render();
+}
+
+export function showAddressOf(row) {
+  const path = row.path.split('?')[0];
+  if (path !== location.pathname) {
+    history.replaceState(history.state, '', path + location.search);
+  }
 }
 
 const waiting = new Map();

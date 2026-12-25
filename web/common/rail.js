@@ -111,6 +111,17 @@ export function all(answer, table) {
   return Object.values(answer.resources[table] || {});
 }
 
+export function by(rows, key) {
+  const out = {};
+  for (const row of rows) {
+    if (!row[key]) {
+      continue;
+    }
+    (out[row[key]] = out[row[key]] || []).push(row);
+  }
+  return out;
+}
+
 export function datedFrom(g, groups) {
   for (let at = g; at; at = groups[at.parent]) {
     if (at.start) {

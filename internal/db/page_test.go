@@ -20,17 +20,13 @@ func TestTheRailAndDirectoryQueriesAreTheShippedOnes(t *testing.T) {
 			t.Fatalf("%s: %v\n%s", name, err, src)
 		}
 		switch name {
-		case "navManaged", "groups":
+		case "navManaged", "groups", "effective":
 			if q.scan.probeSet == nil {
 				t.Errorf("%s does not probe a set", name)
 			}
 		case "roomGroups":
 			if len(q.scan.probes) == 0 && q.scan.probeSet == nil {
 				t.Errorf("%s does not probe", name)
-			}
-		case "effective":
-			if q.scan.union == nil {
-				t.Errorf("%s does not probe each branch", name)
 			}
 		}
 		for _, viewer := range []string{parent, staff} {
@@ -295,7 +291,7 @@ func TestWikiAndDirectoryQueriesBatchAndProbe(t *testing.T) {
 	}
 	dirSrc := readSource(t, "../../web/common/directory.js")
 	dirQs := jsObject(t, bind, dirSrc, "queries({", "")
-	for _, name := range []string{"people", "emails", "photos", "members", "roles", "groups"} {
+	for _, name := range []string{"people", "emails", "photos", "members", "groups"} {
 		if dirQs[name] == "" {
 			t.Fatalf("directory missing query %s", name)
 		}
@@ -437,10 +433,16 @@ func parseObject(src string, i int, bind map[string]string) (map[string]string, 
 	for i < len(src) && src[i] != '}' {
 		if strings.HasPrefix(src[i:], "...") {
 			i = skipJS(src, i+3)
-			if !strings.HasPrefix(src[i:], "navQueries()") {
-				return nil, i, fmt.Errorf("page query at %d spreads something other than navQueries()", i)
+			shared := ""
+			for _, call := range []string{"navQueries()", "roleQueries()"} {
+				if strings.HasPrefix(src[i:], call) {
+					shared = call
+				}
 			}
-			i = skipJS(src, i+len("navQueries()"))
+			if shared == "" {
+				return nil, i, fmt.Errorf("page query at %d spreads something other than navQueries() or roleQueries()", i)
+			}
+			i = skipJS(src, i+len(shared))
 			if i < len(src) && src[i] == ',' {
 				i = skipJS(src, i+1)
 			}

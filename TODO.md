@@ -33,10 +33,6 @@ Last verified: bff8f634
 - Load the calendar's events by period instead of all at once
   Every load of When and of Heliosian's home page downloads every event, party and activity ever added (874 today, most of the remaining 283 KB compressed), and When does it again after each RSVP. It grows every year. `calendarQueries` in `web/common/calendar.js` could fetch the current school year first and older or later months when someone pages to them. Search, links to old events and saved calendars all read the full list today, so they need to keep working.
   Source: [Audit of e2364d5: Performance Audit](byre-app://task/tskFQ6APrndBZ8?server=https://byre-iso.tailcecab.ts.net)
-- Keep Helios When working after a class's parents list changes address
-  Renaming a class's parents list in Helios Loop (hummingbirds-parents to hummers on the sample data) leaves Helios When empty for that class's families, with either answer to "Keep the old address?". The page error is: no group has the slug "hummingbirds-parents".
-  The calendar builds the list's address from the class's own, adding `-parents` (`wordsFor` in `web/common/calendar.js`), so it keeps asking for the original one. Reproduced by viewing the sample site as Rowan Ashdown after the rename.
-  Source: [Audit of 80e1a3b: Consistency Audit](byre-app://task/tskrjBodHVxQcU?server=https://byre-iso.tailcecab.ts.net)
 - Keep category edits made while Helios When is saving
   Save categories turns off only its own button while it saves. Anything changed in the list before it finishes, such as removing a new category or rewording a description, is replaced when the page reloads the saved list, with no warning. The wait is longest when a picture is being saved. The code review reproduced it by delaying the save.
   Turn off the list's controls until the save and reload finish (`categoriesTool` in `web/when/pages/admin.js`).
@@ -51,6 +47,10 @@ Last verified: bff8f634
 - Let sample parents add public events
   On the sample site, anyone but an admin who adds a public event in Helios When gets "you may not add to GROUP". Its Misc and Community categories have no `adding` value, where production's have `approval`. Set it in `sampledata/datagroups/GROUP.csv`, so sharing and approving can be tried there.
   Source: [Audit of 2628282: Consistency Audit](byre-app://task/tskZcNGOMmgwOq?server=https://byre-iso.tailcecab.ts.net)
+- Keep When and Staff Birthdays working if the Staff list is closed
+  Closing the Staff list in Helios Loop leaves both apps blank for a parent. Reproduced on the sample data, on main too. Their queries use `(slug "staff")`, which fails when the list can't be seen (`calendarQueries` in `web/common/calendar.js`, `loadModel` in `web/birthday/state.js`).
+  `roleGroup` in `web/common/groupaddress.js` finds the same list without failing. `internal/db/page_test.go` reads the calendar's queries as plain text, so it has to learn to read that.
+  Source: [Simplicity audit 00079d8](byre-app://task/tskexAnaGmAOXF?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Gather
 - Try a real Google Photos pick on the live Gather
@@ -75,16 +75,6 @@ Last verified: bff8f634
   An outside guest's link (`/open/ext/{token}`) can send endless answer emails to hosts who turned on answer notices, with the guest's own words in the subject, because a guest they bring can be given any name. On the sample data, a guest named with an insult and a web address had their answer flipped 20 times, and the host got 20 emails with that name in the subject. `tellHosts` in `internal/db/invitemail.go` sends one for every answer.
   A plain hourly limit isn't the fix, because it hides real cancellations: at 5 an hour, a party of five that answers yes and then no within the hour sends the host five Yes emails and never says they cancelled. Whatever bounds the mail has to leave the host with each person's latest answer.
   Source: [Audit of 80e1a3b: Security Audit](byre-app://task/tskvHjRFbQrRTc?server=https://byre-iso.tailcecab.ts.net)
-
-# Helios Loop
-- Open an email list at its old address in Helios Loop
-  After a list's address changes, its old address shows "Not here" in Loop, even when it was kept as an alias. Pressing Back right after the change lands there too. `docs/loop/loop.md` says past addresses are kept so an old link still finds the list.
-  `fetchGroup` in `web/loop/state.js` looks a list up only by its ID or current address, never by its `ALIAS` rows.
-  Source: [Show new list address](byre-app://task/tsk50OHHo0cV7e?server=https://byre-biggie-davis.tailcecab.ts.net)
-- Stop showing "Not here" for an address that has since been given to a list
-  In Helios Loop, open `/g/egrets-new` on the sample data while no list has that address, go to egrets-parents without reloading, and change its address to egrets-new. That works, but then saving only a description shows "Not here" at the correct address until the page is reloaded.
-  `loadRow` in `web/common/router.js` remembers an address it couldn't find until the page is reloaded, and the save clears the list that was hiding that.
-  Source: [Show new list address](byre-app://task/tsk50OHHo0cV7e?server=https://byre-biggie-davis.tailcecab.ts.net)
 
 # Helios Celebrate
 - Test the Celebrate-hosted guest page
@@ -120,10 +110,6 @@ Last verified: bff8f634
 - Stop Edit celebration linking an invitation another celebration already uses
   Add a celebration refuses an invitation that is already a celebration. Edit celebration's Invitation menu still lists every Gather invitation (`openCelebration` in `web/celebrate/edit.js`), so an admin can point two celebrations at one invitation there, and the write API allows it too. Found by reading the code, not tried. A check on the server when `GROUP.invitation` is set would cover both.
   Source: [Audit of 80e1a3b: Consistency Audit](byre-app://task/tskrjBodHVxQcU?server=https://byre-iso.tailcecab.ts.net)
-- Keep Celebrate working after the adults list changes address
-  Changing the address of the "adults" list in Helios Loop stops Helios Celebrate loading for everyone, even with the old address kept as an alias. The page error is: adults: no group has the slug "adults". Reproduced on the sample data as a super admin, on main too.
-  Celebrate looks the list up by its address (`web/celebrate/state.js`). Helios When has the same problem with a class's parents list, already in this file.
-  Source: [Simplicity audit a728995](byre-app://task/tskEbPr6rr4QsR?server=https://byre-iso.tailcecab.ts.net)
 
 # HCA-Team
 - Keep the whole week in view on HCA-Team's Calendar on a computer
@@ -186,5 +172,15 @@ Last verified: bff8f634
   A resend already in the outbox still goes to an unanswered guest after a host cancels the event: they get "Reminder: you're invited". Reminders and invitations are stopped.
   The cancelled check in `sendQueued` (`internal/db/invitemail.go`) names `invitation` and `reminder` but not `resend`. Reproduced on the code before and after the answered check was added.
   Source: [Stop queued reminders to guests who have answered](byre-app://task/tskd4gMtBoRnvp?server=https://byre-biggie-davis.tailcecab.ts.net)
+- Follow renamed school lists in the imports and permission rules
+  The pages and the server's own lookups now find a list at a past address, but these still compare the current one only:
+  1. Permission rules (`internal/db/policy.go`). After Staff is renamed, `role_group` no longer recognizes it as a list the import keeps. That was run on the sample data. By reading, this lifts the rule that stops people who manage such a list from changing its members by hand, and My Heliosian would stop including staff events for staff. `super_admin` finds its group by address too, so renaming super-admins would leave nobody a super admin.
+  2. `tools/import` finds lists by their current address, so an import after a rename makes a second list at the old address. This was run on the sample data for a class's parents list (`parentsGroups` in `tools/import/plan.go`), where the second list also takes that class's school mail, and for Staff, where the people the import brought in were only on the new list, so anything shared with the original list would miss them. By reading, Students, Parents, Adults (`roles`) and Everyone (`ensureEveryone`) are looked up the same way and need the same check. Classroom updates (`planUpdates` in `tools/import/updates.go`) would stop with "no parents group".
+  3. The calendar import would stop with "no role group" if the everyone, parents or staff list is renamed (`NewVocabulary` in `internal/db/calendar.go`). Found by reading the code.
+  Either follow past addresses there too, or don't let these lists be renamed. The permission rules' text is also part of the Query page's Claude prompt, so changing it means trying that prompt again.
+  Source: [Simplicity audit 00079d8](byre-app://task/tskexAnaGmAOXF?server=https://byre-iso.tailcecab.ts.net)
+- Delete the unused provider_id column
+  Nothing writes `RECIPIENT.provider_id`, and no production row has a value in it. Take it out of `internal/db/schema.go`, the `RECIPIENT` rule in `internal/db/policy.go` and the sample data. The production sheet's column has to go at the same time, which needs Ian's explicit go.
+  Source: [Simplicity audit 00079d8](byre-app://task/tskexAnaGmAOXF?server=https://byre-iso.tailcecab.ts.net)
 
 # Issues

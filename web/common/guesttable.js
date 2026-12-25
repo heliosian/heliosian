@@ -4,7 +4,6 @@ import {mailList} from '/guestlist.js';
 import {chipToggle, filterControl} from '/rules.js';
 import {dataGrid} from '/datagrid.js';
 import {answerLabel, answerIcon, answerButtons, ticketWords, stamp, answerWords} from '/inviteparts.js';
-import {host} from '/guesthost.js';
 import {personRow} from '/personrow.js';
 import {writeGuestWords} from '/aiwrite.js';
 

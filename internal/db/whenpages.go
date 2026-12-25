@@ -10,7 +10,6 @@ import (
 
 	"heliosian/internal/auth"
 	"heliosian/internal/blob"
-	"heliosian/internal/cells"
 	"heliosian/internal/serve"
 	"heliosian/internal/sharecard"
 	"heliosian/internal/store"
@@ -122,17 +121,11 @@ func (p *WhenPages) registerCards(mux *http.ServeMux) {
 }
 
 func (m *Model) sharedGroup(key string) store.Row {
-	groups := m.Table("GROUP")
-	g, ok := groups.Get(key)
+	g, ok := m.Table("GROUP").Get(key)
 	if !ok {
-		g, ok = groups.Distinct("slug", cells.NormalizePretty(key))
+		g = m.groupAt(key)
 	}
-	if !ok {
-		if a, found := m.Table("ALIAS").Find(key); found {
-			g, ok = groups.Get(a["target"])
-		}
-	}
-	if !ok || !slices.Contains(sharedKinds, g["kind"]) {
+	if !slices.Contains(sharedKinds, g["kind"]) {
 		return nil
 	}
 	return g

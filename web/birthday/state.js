@@ -24,8 +24,8 @@ export async function loadModel() {
     years: '(from BIRTHDAY_YEAR)',
     charities: '(from CHARITY (order name asc))',
     issues: '(from GROUP (where (in parent (select GROUP.parent (in id (select BIRTHDAY.newsletter))))) (order start asc) (columns start))',
-    activity: `(from GROUP (where (= slug "${birthdayTeam}")) (columns leads))`,
-    members: `(from MEMBER (where (= member "yes") (or (in group (select GROUP.id (= slug "${birthdayTeam}"))) (in group (select GROUP.leads (= slug "${birthdayTeam}"))))) (columns group person))`,
+    activity: `(from GROUP (where ${birthdayTeam}) (columns leads))`,
+    members: `(from MEMBER (where (= member "yes") (or (in group (select GROUP.id ${birthdayTeam})) (in group (select GROUP.leads ${birthdayTeam})))) (columns group person))`,
   }), directory()]);
   const viewer = rowsOf(a.viewer, 'PERSON')[0];
   const settings = {};

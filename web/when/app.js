@@ -21,7 +21,7 @@ setGuestHost({
 });
 import {initChrome, clearSearch} from './chrome.js';
 import {showPage} from '/shell.js';
-import {startApp, load, loadRow, notFound} from '/router.js';
+import {startApp, load, loadRow, showAddressOf, notFound} from '/router.js';
 import {initModal} from '/modal.js';
 import {homePage} from './pages/home.js';
 import {eventPage} from './pages/event.js';
@@ -33,11 +33,7 @@ function eventRoute(parts) {
   return loadRow(id, {
     find: event,
     load: fetchEvent,
-    settle: e => {
-      if (e.path !== location.pathname) {
-        history.replaceState(null, '', e.path + location.search);
-      }
-    },
+    settle: showAddressOf,
     show: e => {
       state.day = eventDates(e)[0];
       return eventPage(e);

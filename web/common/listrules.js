@@ -1,6 +1,7 @@
 import {el, button, iconButton, say} from '/elements.js';
 import {select as selectInput, text as textInput} from '/form.js';
 import {queries, rowsOf} from '/rail.js';
+import {roleGroup} from '/groupaddress.js';
 
 const whoWords = {'': 'the people', parents: 'their parents', children: 'their children', household: 'their households'};
 
@@ -22,7 +23,7 @@ export async function ruleChoices() {
   }
   const answers = await queries({
     groups: `(from GROUP @g (where (sees_members @g) (!= status "closed") (in kind ${Object.keys(kindWords).map(k => JSON.stringify(k)).join(' ')}) (not (implementation_only @g))) (order name asc) (columns name kind slug parent start color))`,
-    roles: `(from GROUP (where (= kind "group") (in slug ${roleSlugs.map(s => JSON.stringify(s)).join(' ')})) (columns name slug))`,
+    roles: `(from GROUP (where (or ${roleSlugs.map(s => `(and ${roleGroup(s)})`).join(' ')})) (columns name))`,
   });
   const groups = rowsOf(answers.groups, 'GROUP');
   const roles = rowsOf(answers.roles, 'GROUP');
@@ -57,12 +58,22 @@ export function ruleSaysSomething(r) {
   return Boolean(r.target || r.person || r.search);
 }
 
+const ruleColumns = ['target', 'replace_with', 'within', 'person', 'search'];
+
+function ruleCells(row) {
+  return Object.fromEntries(ruleColumns.map(column => [column, row[column] || '']));
+}
+
 export function newRule() {
-  return {exclude: false, target: '', replace_with: '', within: '', person: '', search: ''};
+  return {exclude: false, ...ruleCells({})};
 }
 
 export function ruleOf(row) {
-  return {id: row.id, exclude: row.exclude === 'Yes', target: row.target || '', replace_with: row.replace_with || '', within: row.within || '', person: row.person || '', search: row.search || ''};
+  return {id: row.id, exclude: row.exclude === 'Yes', ...ruleCells(row)};
+}
+
+export function draftRule(r) {
+  return {exclude: r.exclude, ...ruleCells(r)};
 }
 
 export function ruleRow(group, r, order) {
@@ -70,7 +81,7 @@ export function ruleRow(group, r, order) {
   if (r.exclude) {
     row.exclude = true;
   }
-  for (const column of ['target', 'replace_with', 'within', 'person', 'search']) {
+  for (const column of ruleColumns) {
     if (r[column]) {
       row[column] = r[column];
     }

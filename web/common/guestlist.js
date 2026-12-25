@@ -3,7 +3,7 @@ import {postFlyer, upload, madeNow} from '/images.js';
 import {queries, rowsOf} from '/rail.js';
 import {write} from '/batch.js';
 import {directory, listed, known, contactLine, emailOf, photoOf, wordsOf, gradeOf, isStudent, isParent, isStaff} from '/directory.js';
-import {nameRulesWith, ruleOf, ruleRow} from '/listrules.js';
+import {nameRulesWith, ruleOf, ruleRow, draftRule} from '/listrules.js';
 import {keptOff} from '/members.js';
 import {keyBetween} from '/order.js';
 import {host} from '/guesthost.js';
@@ -324,7 +324,7 @@ export function putBack(rows) {
 
 export function previewRules(e, view, rules) {
   const hand = view.memberRows.map(r => ({person: r.person, member: r.member, invited: r.invited}));
-  return api('POST', '/api/do/draft-members', {list: e.id, rules: rules.map(r => ({exclude: r.exclude, target: r.target, replace_with: r.replace_with, within: r.within, person: r.person, search: r.search})), members: hand});
+  return api('POST', '/api/do/draft-members', {list: e.id, rules: rules.map(draftRule), members: hand});
 }
 
 export function mailList(e, body) {

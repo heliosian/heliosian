@@ -13,8 +13,6 @@ import (
 	"heliosian/internal/store"
 )
 
-var roleSlugs = map[string]string{"students": "student", "parents": "parent", "staff": "staff"}
-
 var roleOrder = []string{"staff", "parent", "student"}
 
 type member struct {
@@ -41,18 +39,14 @@ func (c *call) roles(ids []string) (map[string][]string, error) {
 	if len(ids) == 0 {
 		return out, nil
 	}
-	found, res, err := c.rows(scan("EFFECTIVE_MEMBER", where(among("person", ids), tree{"in", path("group"), tree{"slug", "students", "parents", "staff"}}), tree{"include", "group"}))
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range found {
-		role := roleSlugs[res.Resources["GROUP"][r["group"]]["slug"]]
-		if !slices.Contains(out[r["person"]], role) {
+	for _, role := range roleOrder {
+		found, _, err := c.rows(scan("EFFECTIVE_MEMBER", where(among("person", ids), tree{"in", path("group"), tree{"slug", roleGroups[role]}})))
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range found {
 			out[r["person"]] = append(out[r["person"]], role)
 		}
-	}
-	for id := range out {
-		slices.SortFunc(out[id], func(a, b string) int { return slices.Index(roleOrder, a) - slices.Index(roleOrder, b) })
 	}
 	return out, nil
 }

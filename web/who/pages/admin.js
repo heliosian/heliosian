@@ -1,5 +1,6 @@
 import {model} from '../state.js';
 import {queries, rowsOf, all} from '/rail.js';
+import {roleQueries, rolesOf} from '/groupaddress.js';
 import {write} from '/batch.js';
 import {el, attempt, say, button, report} from '/elements.js';
 import {adminPage as buildAdminPage} from '/admin.js';
@@ -21,28 +22,22 @@ function byId(rows) {
 }
 
 async function fetchState() {
-  const {people, emails, roles, groups, roomParents, roomRows, photos, settings} = await queries({
+  const answers = await queries({
     people: '(from PERSON (where (!= source "guest") (in id (members (slug "everyone")))) (order name_sort asc))',
     emails: '(from PERSON_EMAIL (where primary))',
-    roles: '(from EFFECTIVE_MEMBER (where (in group (slug "students" "parents" "staff"))) (include group))',
+    ...roleQueries(),
     groups: '(from GROUP (where (in kind "classroom" "grade" "gradeband" "crew" "department")) (order order asc name asc))',
     roomParents: '(from GROUP (where (= kind "group") (in parent (select GROUP.id (= kind "gradeband")))) (order order asc name asc))',
     roomRows: '(from MEMBER (where (in group (select GROUP.id (= kind "group") (in parent (select GROUP.id (= kind "gradeband")))))))',
     photos: '(from PHOTO (where ready (in group (select GROUP.id (in kind "classroom" "grade")))) (order order asc))',
     settings: '(from SETTING (where (= app "platform")))',
   });
+  const {people, emails, groups, roomParents, roomRows, photos, settings} = answers;
   const emailOf = {};
   for (const e of all(emails, 'PERSON_EMAIL')) {
     emailOf[e.person] = e;
   }
-  const slugs = {};
-  for (const g of all(roles, 'GROUP')) {
-    slugs[g.id] = g.slug;
-  }
-  const inRole = {students: new Set(), parents: new Set(), staff: new Set()};
-  for (const e of all(roles, 'EFFECTIVE_MEMBER')) {
-    inRole[slugs[e.group]].add(e.person);
-  }
+  const inRole = rolesOf(answers);
   const groupRows = [...rowsOf(groups, 'GROUP'), ...rowsOf(roomParents, 'GROUP')];
   const ofKind = kind => groupRows.filter(g => g.kind === kind);
   const tiles = {};

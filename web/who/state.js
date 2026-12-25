@@ -1,6 +1,7 @@
 import {api} from '/api.js';
 import {me as whoAmI} from '/data.js';
 import {tagCondition, navQueries, navLists, listItem, queries, fetchGroups, q, rowsOf, all} from '/rail.js';
+import {roleQueries, rolesOf} from '/groupaddress.js';
 
 function pageState() {
   return {editing: '', tab: 'everyone', classTab: 'by-classroom', rosterTab: 'students', rosterSectionExcluded: new Set(), q: '', filterGrades: new Set(), filterClassrooms: new Set(), filterRoles: new Set(), filterRoleExcluded: new Set(), filterCities: new Set(), filterPronouns: new Set(), filterTags: new Set(), filterTagRelations: new Set(), staffDeptExcluded: new Set(), tagListView: 'faces', gvGreeting: '', gvSiblings: true, gvKidEmail: false, gvInviteBy: 'group', gvSystem: ''};
@@ -154,7 +155,8 @@ export async function loadModel() {
       groups: '(from GROUP (where (!= status "closed") (in kind "family" "classroom" "grade" "gradeband" "crew" "department")) (order order asc name asc))',
       roomGroups: '(from GROUP (where (!= status "closed") (= kind "group") (in parent (select GROUP.id (= kind "gradeband")))) (order order asc name asc))',
       members: '(from MEMBER (where (= member "yes") (in group (select GROUP.id (= kind "family")))) (columns group person))',
-      effective: '(from EFFECTIVE_MEMBER (where (or (in group (select GROUP.id (in slug "students" "parents" "staff"))) (in group (select GROUP.id (= kind "group") (in parent (select GROUP.id (= kind "gradeband"))))))) (include group) (columns group person))',
+      effective: '(from EFFECTIVE_MEMBER (where (in group (select GROUP.id (= kind "group") (in parent (select GROUP.id (= kind "gradeband")))))) (columns group person))',
+      ...roleQueries(),
       coords: '(from GEOCODE)',
       settings: '(from SETTING (where (= app "platform")))',
       tagMembers: `(from MEMBER (where (= member "yes") (in group (select GROUP.id @g ${tagCondition}))) (columns group person))`,
@@ -222,17 +224,8 @@ export async function loadModel() {
       (familiesByPerson[id] = familiesByPerson[id] || []).push(f);
     }
   }
-  roles = {students: new Set(), parents: new Set(), staff: new Set()};
-  const slugs = {};
-  for (const g of all(effective, 'GROUP')) {
-    slugs[g.id] = g.slug;
-  }
+  roles = rolesOf(answers);
   for (const e of rowsOf(effective, 'EFFECTIVE_MEMBER')) {
-    const slug = slugs[e.group];
-    if (roles[slug]) {
-      roles[slug].add(e.person);
-      continue;
-    }
     if (groupById[e.group]) {
       (membersByGroup[e.group] = membersByGroup[e.group] || []).push(e.person);
     }

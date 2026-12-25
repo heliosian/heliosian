@@ -1,7 +1,8 @@
 import {parseWhen} from '/datecard.js';
 import {parseDate, formatDate, addDays, clock} from '/days.js';
 import {gradebandsOf} from '/gradebands.js';
-import {queries, rowsOf} from '/rail.js';
+import {rowsOf} from '/rail.js';
+import {groupFormerlyAt} from '/groupaddress.js';
 import {api} from '/api.js';
 import {render} from '/router.js';
 import {loadCalendar, askAhead, askNow, loadBlocks, buildCalendar, builtinSearch, wordsFor as wordsOfCalendar, wordsCondition, matchingQuery, answerEvent, roomsOn} from '/calendar.js';
@@ -115,13 +116,11 @@ export function event(id) {
 }
 
 export async function fetchEvent(id) {
-  const a = await queries({alias: `(from ALIAS (where (= alias ${JSON.stringify(id.toLowerCase())})) (columns target))`});
-  const row = rowsOf(a.alias, 'ALIAS')[0];
-  const e = row ? byId.get(row.target) : null;
+  const e = event(await groupFormerlyAt(id));
   if (e) {
     byId.set(id, e);
   }
-  return e || null;
+  return e;
 }
 
 export function defaultFeedName() {

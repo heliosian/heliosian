@@ -1,6 +1,7 @@
 package db
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -53,5 +54,74 @@ func TestSlug(t *testing.T) {
 	}
 	if got := run(parent, `(from EFFECTIVE_MEMBER (where (in group (slug "students" "nope"))))`); got.Err == nil || !strings.Contains(got.Err.Error(), `no group has the slug "nope"`) {
 		t.Errorf("a missing slug among several answered %v, %v", got.IDs, got.Err)
+	}
+}
+
+func TestARenamedListIsStillFoundAtItsPastAddress(t *testing.T) {
+	const adults = "grp00000000008"
+	s := sample(t)
+	apply(t, s, []Edit{{Set: parentsList, Cells: map[string]any{"slug": "hummers"}}, {Set: adults, Cells: map[string]any{"slug": "grownups"}}})
+	m := s.Model()
+	for _, address := range []string{"hummers", "hummingbirds-parents"} {
+		if got := m.slugGroup(address); got != parentsList {
+			t.Errorf("%s names %q", address, got)
+		}
+		if got := m.Run(t.Context(), mustParse(t, `(from GROUP (where (= id (slug "`+address+`"))))`), Env{Viewer: parent, Now: testNow}); got.Err != nil || !slices.Equal(got.IDs, []string{parentsList}) {
+			t.Errorf("a query for the slug %s answered %v, %v", address, got.IDs, got.Err)
+		}
+	}
+	for list, want := range map[string]string{"hummingbirds.parents.heliosns.org": parentsList, "parentsandstaff.heliosschool.org": "grp00000000002 grp00000000003"} {
+		if got, err := m.mailGroups(list); err != nil || strings.Join(got, " ") != want {
+			t.Errorf("%s was sent to %v, %v", list, got, err)
+		}
+	}
+	if got, err := m.audienceGroups([]string{"Hummingbirds"}, nil, false); err != nil || !slices.Equal(got, []string{parentsList}) {
+		t.Errorf("a letter for Hummingbirds goes to %v, %v", got, err)
+	}
+	taker := apply(t, s, []Edit{{Insert: "GROUP", Row: map[string]any{"kind": "group", "status": "open", "slug": "hummingbirds-parents", "name": "New List", "posting": "members", "replying": "members"}}})[0]
+	if got := s.Model().slugGroup("hummingbirds-parents"); got != taker {
+		t.Errorf("an address given to a new list still names %s", got)
+	}
+	apply(t, s, []Edit{{Set: taker, Cells: map[string]any{"status": "closed"}}})
+	if got := s.Model().slugGroup("hummingbirds-parents"); got != taker {
+		t.Errorf("a closed list's own address names %s", got)
+	}
+	if got := s.Model().mailList("hummingbirds-parents")["id"]; got != parentsList {
+		t.Errorf("mail to a closed list's address reaches %q, not the open list that had it before", got)
+	}
+}
+
+func TestStudentsMovingRefreshesTheirParentsLists(t *testing.T) {
+	s := sample(t)
+	apply(t, s, []Edit{{Set: s.Model().slugGroup("students"), Cells: map[string]any{"slug": "pupils"}}})
+	if len(s.Model().effectiveRows(parentsList)) == 0 {
+		t.Fatal("renaming Students emptied a class's parents list")
+	}
+	a, ok := s.Model().Table("ALIAS").Find("students")
+	if !ok {
+		t.Fatal("renaming Students kept no past address")
+	}
+	apply(t, s, []Edit{{Delete: a["id"]}})
+	m := s.Model()
+	if held, fresh := len(m.effectiveRows(parentsList)), len(m.effectiveOf(parentsList, reads{})); held != fresh {
+		t.Errorf("the parents list holds %d people and works out to %d", held, fresh)
+	}
+}
+
+func TestTwoClassroomsOfOneNameTakeNoStudentsMail(t *testing.T) {
+	s := sample(t)
+	apply(t, s, []Edit{{Insert: "GROUP", Row: map[string]any{"kind": "classroom", "status": "open", "slug": "hummingbirds-two", "name": "Hummingbirds", "posting": "none", "replying": "none"}}})
+	if got, err := s.Model().mailGroups("hummingbirds.students.heliosns.org"); err == nil {
+		t.Errorf("mail for one of two Hummingbirds classrooms was sent to %v", got)
+	}
+}
+
+func TestAListsFactsCountRolesAfterTheirListsMove(t *testing.T) {
+	s := sample(t)
+	members := []draftPerson{{Person: student}, {Person: parent}, {Person: staff}}
+	before := s.Model().groupFacts(groupDraft{}, members).Roles
+	apply(t, s, []Edit{{Set: "grp00000000001", Cells: map[string]any{"slug": "pupils"}}, {Set: "grp00000000002", Cells: map[string]any{"slug": "grownfolk"}}, {Set: "grp00000000003", Cells: map[string]any{"slug": "faculty"}}})
+	if after := s.Model().groupFacts(groupDraft{}, members).Roles; len(before) == 0 || !maps.Equal(before, after) {
+		t.Errorf("the roles count %v once their lists change address, not %v", after, before)
 	}
 }

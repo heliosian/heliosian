@@ -2,7 +2,7 @@ import {state, person, personView, loadModel, fetchGroup} from '../state.js';
 import {queries, sourceLine, rowsOf, listDomain} from '/rail.js';
 import {write, guestEdits, managersEdits} from '/batch.js';
 import {csvField} from '/datagrid.js';
-import {rulesCard, ruleWords, ruleSaysSomething, newRule, ruleOf, ruleRow} from '/listrules.js';
+import {rulesCard, ruleWords, ruleSaysSomething, newRule, ruleOf, ruleRow, draftRule} from '/listrules.js';
 import {visibilityWords} from './groups.js';
 import {el, svg, button, iconButton, copyText, toast, lazyImage, attempt, say, report} from '/elements.js';
 import {plain} from '/markdown.js';
@@ -261,7 +261,7 @@ function draftBody(ed) {
       list: ed.draft.id,
       name: ed.draft.title,
       ruleWords: rules.map(ruleWords),
-      rules: rules.map(r => ({exclude: r.exclude, target: r.target, replace_with: r.replace_with, within: r.within, person: r.person, search: r.search})),
+      rules: rules.map(draftRule),
       members: ed.draft.hand.filter(m => state.model.people[m.person]),
     },
   };

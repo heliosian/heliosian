@@ -199,12 +199,10 @@ func (m *Model) draftMembers(ctx context.Context, env Env, d groupDraft) (draftA
 func (m *Model) groupFacts(d groupDraft, members []draftPerson) describe.GroupFacts {
 	facts := describe.GroupFacts{Title: d.Name, Rules: d.RuleWords, Members: len(members), Roles: map[string]int{}, Grades: map[string]int{}, Classrooms: map[string]int{}}
 	roles := map[string]map[string]bool{}
-	for _, g := range m.Table("GROUP").All() {
-		if word := roleWord[g["slug"]]; g["kind"] == "group" && word != "" {
-			roles[word] = map[string]bool{}
-			for _, row := range m.effectiveRows(g["id"]) {
-				roles[word][row["person"]] = true
-			}
+	for slug, word := range roleWord {
+		roles[word] = map[string]bool{}
+		for _, row := range m.effectiveRows(m.slugGroup(slug)) {
+			roles[word][row["person"]] = true
 		}
 	}
 	people, groups := m.Shown("PERSON"), m.Table("GROUP")

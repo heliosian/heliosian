@@ -1,10 +1,13 @@
 package db
 
 import (
+	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
 	"heliosian/internal/logging"
+	"heliosian/internal/store"
 )
 
 var groupID = typ{kind: ID, table: "GROUP"}
@@ -61,18 +64,64 @@ func (r *run) slugged(slug string, policy bool) string {
 	}
 	found := ""
 	groups := r.table("GROUP")
-	row, ok := groups.Distinct("slug", slug)
+	g := groupAt(groups, r.table("ALIAS"), slug)
 	switch {
-	case policy && !ok:
+	case policy && g == nil:
 		logging.Fatal("a policy's slug names no group", "slug", slug)
-	case policy || ok && r.readable(groups.Table(), row):
-		found = row["id"]
+	case policy || g != nil && r.readable(groups.Table(), g):
+		found = g["id"]
 	}
 	r.remember(key, found)
 	return found
 }
 
+type addressBook interface {
+	Get(id string) (store.Row, bool)
+	Find(values ...string) (store.Row, bool)
+	Distinct(column, value string) (store.Row, bool)
+}
+
+func addressHolders(groups, aliases addressBook, address string) []store.Row {
+	out := []store.Row{}
+	if g, ok := groups.Distinct("slug", strings.TrimSpace(address)); ok {
+		out = append(out, g)
+	}
+	if a, ok := aliases.Find(address); ok {
+		if g, ok := groups.Get(a["target"]); ok {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+func groupAt(groups, aliases addressBook, address string) store.Row {
+	for _, g := range addressHolders(groups, aliases, address) {
+		return g
+	}
+	return nil
+}
+
+func (m *Model) groupAt(address string) store.Row {
+	return groupAt(m.Table("GROUP"), m.Table("ALIAS"), address)
+}
+
 func (m *Model) slugGroup(slug string) string {
-	g, _ := m.Table("GROUP").Distinct("slug", slug)
-	return g["id"]
+	return m.groupAt(slug)["id"]
+}
+
+func (m *Model) groupsAt(list string, slugs ...string) ([]string, error) {
+	out := []string{}
+	for _, slug := range slugs {
+		if g := m.groupAt(slug); g["kind"] == "group" && !slices.Contains(out, g["id"]) {
+			out = append(out, g["id"])
+		}
+	}
+	return exactly(len(slugs), list, out)
+}
+
+func exactly(want int, list string, groups []string) ([]string, error) {
+	if len(groups) != want {
+		return nil, fmt.Errorf("the list %q should name %d groups and names %d", list, want, len(groups))
+	}
+	return groups, nil
 }

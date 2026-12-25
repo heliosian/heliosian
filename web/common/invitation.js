@@ -1,4 +1,5 @@
 import {queries, rowsOf} from '/rail.js';
+import {addressed} from '/groupaddress.js';
 import {write} from '/batch.js';
 import {pictureRoot} from '/api.js';
 import {sheetStamp, eventPassed} from '/stamp.js';
@@ -21,22 +22,8 @@ export const mineOrHousehold = '(or (= person @viewer) (in person (household @vi
 export const gatherInvitation = '(= kind "event") (not (blank theme))';
 
 export async function invitationRow(key) {
-  const lower = JSON.stringify(key.toLowerCase());
-  const named = /^grp[0-9A-Za-z]{11}$/.test(key) ? `(= id ${JSON.stringify(key)})` : `(= slug ${lower})`;
-  const a = await queries({
-    group: `(from GROUP @g (where (= kind "event") ${named}) ${invitationColumns})`,
-    alias: `(from ALIAS (where (= alias ${lower})) (columns target))`,
-  });
-  const found = rowsOf(a.group, 'GROUP')[0];
-  if (found) {
-    return found;
-  }
-  const alias = rowsOf(a.alias, 'ALIAS')[0];
-  if (!alias) {
-    return null;
-  }
-  const b = await queries({group: `(from GROUP @g (where (= kind "event") (= id ${JSON.stringify(alias.target)})) ${invitationColumns})`});
-  return rowsOf(b.group, 'GROUP')[0] || null;
+  const {group} = await queries({group: `(from GROUP @g (where ${addressed(key, '(= kind "event")')}) ${invitationColumns})`});
+  return rowsOf(group, 'GROUP')[0] || null;
 }
 
 export function guestListShown(inv) {

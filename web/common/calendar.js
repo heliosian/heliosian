@@ -1,4 +1,4 @@
-import {queries, rowsOf} from '/rail.js';
+import {queries, rowsOf, by} from '/rail.js';
 import {write} from '/batch.js';
 import {api} from '/api.js';
 import {parseWhen} from '/datecard.js';
@@ -38,17 +38,6 @@ export function googleEventUrl(key) {
 export const builtinSearch = JSON.stringify([[myHeliosian]]);
 
 const dayRoles = {'Regular': 'regular', 'No School': 'no-school', 'Early Dismissal': 'early-dismissal'};
-
-export function by(rows, key) {
-  const out = {};
-  for (const row of rows) {
-    if (!row[key]) {
-      continue;
-    }
-    (out[row[key]] = out[row[key]] || []).push(row);
-  }
-  return out;
-}
 
 function datesBetween(start, end) {
   const out = [];

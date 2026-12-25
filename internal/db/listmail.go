@@ -103,17 +103,10 @@ func groupOpen(g store.Row) bool {
 }
 
 func (m *Model) mailList(local string) store.Row {
-	local = strings.ToLower(strings.TrimSpace(local))
-	groups := m.Table("GROUP")
-	if g, ok := groups.Distinct("slug", local); ok && groupOpen(g) {
-		return g
-	}
-	a, ok := m.Table("ALIAS").Find(local)
-	if !ok {
-		return nil
-	}
-	if g, ok := groups.Get(a["target"]); ok && groupOpen(g) && g["slug"] != "" {
-		return g
+	for _, g := range addressHolders(m.Table("GROUP"), m.Table("ALIAS"), strings.ToLower(strings.TrimSpace(local))) {
+		if groupOpen(g) && g["slug"] != "" {
+			return g
+		}
 	}
 	return nil
 }

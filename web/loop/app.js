@@ -1,7 +1,7 @@
 import {loadModel, group, fetchGroup} from './state.js';
 import {initChrome} from './chrome.js';
 import {showPage, clearSearch} from '/shell.js';
-import {startApp, load, loadRow} from '/router.js';
+import {startApp, load, loadRow, showAddressOf} from '/router.js';
 import {initModal} from '/modal.js';
 import {groupsPage} from './pages/groups.js';
 import {groupPage, newGroupModal} from './pages/group.js';
@@ -17,6 +17,7 @@ const routes = {
     return loadRow(key, {
       find: group,
       load: fetchGroup,
+      settle: showAddressOf,
       show: groupPage,
       missing: 'That email list',
     });

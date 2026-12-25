@@ -176,9 +176,10 @@ func (r *run) relatives() relatives {
 		}
 		return out
 	}
+	students := r.m.slugGroup("students")
 	return relatives{
 		student: func(person string) bool {
-			return len(groupsOf(person, func(g store.Row) bool { return g["kind"] == "group" && g["slug"] == "students" })) > 0
+			return len(groupsOf(person, func(g store.Row) bool { return g["id"] == students })) > 0
 		},
 		families: func(person string) []string {
 			return groupsOf(person, func(g store.Row) bool { return g["kind"] == "family" })

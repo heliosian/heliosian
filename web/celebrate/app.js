@@ -7,7 +7,7 @@ import {showPage, clearSearch, setTitle} from '/shell.js';
 import {visitor} from '/api.js';
 import {el, toast} from '/elements.js';
 import {initModal, openModal} from '/modal.js';
-import {startApp, load, loadRow, notFound} from '/router.js';
+import {startApp, load, loadRow, showAddressOf, notFound} from '/router.js';
 import {partiesPage, invitationPage, rsvpPage, photosPage, signInPanel} from './pages/parties.js';
 import {partyPage} from './pages/party.js';
 import {myPage} from './pages/my.js';
@@ -48,11 +48,7 @@ function party(parts) {
   return loadRow(segment, {
     find: partyAt,
     load: fetchParty,
-    settle: p => {
-      if (p.path !== location.pathname) {
-        history.replaceState(null, '', p.path);
-      }
-    },
+    settle: showAddressOf,
     show: partyPage,
     missing: 'That party',
   });

@@ -1,6 +1,7 @@
 import {googleCalendarLink, parseWhen, sameDay} from '/datecard.js';
 import {api, visitor, pictureRoot} from '/api.js';
-import {queries, rowsOf} from '/rail.js';
+import {queries, rowsOf, by} from '/rail.js';
+import {groupFormerlyAt} from '/groupaddress.js';
 import {availabilityOf, offSaleWords} from '/calendar.js';
 import {directory, emailOf, photoOf, isStudent, isParent, isStaff, gradeOf, relativesOf} from '/directory.js';
 import {chipsOf, withoutChips, plain} from '/markdown.js';
@@ -32,14 +33,6 @@ export function familyShown(p) {
 }
 
 const byId = new Map();
-
-function groupBy(rows, key) {
-  const out = {};
-  for (const row of rows) {
-    (out[row[key]] = out[row[key]] || []).push(row);
-  }
-  return out;
-}
 
 function statusOf(g) {
   if (!g.visible_to) {
@@ -199,15 +192,15 @@ export async function loadModel() {
   const categoryParent = Object.fromEntries(categoryRows.map(c => [c.id, c.parent]));
   const latestId = celebrations[0] ? celebrations[0].id : '';
 
-  const members = groupBy(rowsOf(a.tickets, 'MEMBER'), 'group');
-  const hostsOf = groupBy(rowsOf(a.hosts, 'MEMBER'), 'group');
+  const members = by(rowsOf(a.tickets, 'MEMBER'), 'group');
+  const hostsOf = by(rowsOf(a.hosts, 'MEMBER'), 'group');
   const said = {};
   for (const [answer, word] of [[a.yes, 'yes'], [a.no, 'no']]) {
     for (const m of rowsOf(answer, 'MEMBER')) {
       said[m.group + '/' + m.person] = word;
     }
   }
-  const paymentsOf = groupBy(rowsOf(a.payments, 'PAYMENT'), 'group');
+  const paymentsOf = by(rowsOf(a.payments, 'PAYMENT'), 'group');
   const invited = new Set(rowsOf(a.invitations, 'MESSAGE').map(m => m.group));
   const eligibleHas = new Set(rowsOf(a.eligible, 'EFFECTIVE_MEMBER').map(e => e.group + '/' + e.person));
 
@@ -595,14 +588,7 @@ export async function fetchParty(segment) {
   if (visitor) {
     return null;
   }
-  const answer = await api('QUERY', '/api/q', ['from', 'ALIAS', ['where', ['=', {n: 'alias'}, segment]], ['columns', 'target']]);
-  for (const id of answer.result) {
-    const p = party(answer.resources.ALIAS[id].target);
-    if (p) {
-      return p;
-    }
-  }
-  return null;
+  return party(await groupFormerlyAt(segment));
 }
 
 export function household() {

@@ -7,7 +7,7 @@ import {createPersonPicker} from '/picker.js';
 import {listed} from '/directory.js';
 import {appOrigin} from '/origins.js';
 import {api} from '/api.js';
-import {rulesCard, ruleOf, ruleSaysSomething, nameRulesWith} from '/listrules.js';
+import {rulesCard, ruleOf, ruleSaysSomething, draftRule, nameRulesWith} from '/listrules.js';
 import {tabStrip} from '/tabs.js';
 import {movedKey} from '/order.js';
 import {widgetRows} from './widgets.js';
@@ -78,7 +78,7 @@ function audienceCard(mount, thing, everyoneNote, people = () => []) {
       }
       try {
         const answer = await api('POST', '/api/do/draft-members', {
-          rules: said.map(r => ({exclude: r.exclude, target: r.target, replace_with: r.replace_with, within: r.within, person: r.person, search: r.search})),
+          rules: said.map(draftRule),
           members: named.map(person => ({person, member: 'yes'})),
         });
         counts.clear();
