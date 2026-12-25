@@ -178,7 +178,9 @@ func (w *WikiShare) page(ctx context.Context, m *Model, id string) (wikiShared, 
 		page.top, at = above["name"], above["parent"]
 	}
 	for _, child := range m.wikiChildren(id) {
-		page.outline = append(page.outline, child["name"])
+		if child["hidden"] != "Yes" {
+			page.outline = append(page.outline, child["name"])
+		}
 	}
 	markdown, err := w.markdown(ctx, m, row)
 	if err != nil {
