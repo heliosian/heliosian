@@ -124,8 +124,8 @@ export async function saveActivity(fields) {
   }
   const parent = fields.parent ? activity(fields.parent) : null;
   const policy = (fields.category && category(fields.category)) || parent;
-  const runs = parent ? parent.canEdit : state.model.allowances.includes('team.curate');
-  const live = runs || state.model.allowances.includes('team.curate') || Boolean(policy && policy.allowAdding === 'Yes');
+  const runs = parent ? parent.canEdit : state.model.admin;
+  const live = runs || state.model.admin || Boolean(policy && policy.allowAdding === 'Yes');
   const cells = activityCells({...fields, directSignUp: 'Yes', volunteersHidden: 'No', allowAdding: fields.allowAdding || 'No'}, null, edits);
   edits.push({insert: 'GROUP', as: 'made', row: {
     ...cells, kind: 'activity', status: live ? 'open' : 'pending',
@@ -232,20 +232,12 @@ export async function removeSignUp(node, volunteer) {
   await write(removeSignUpEdits(node, volunteer));
 }
 
-function deleteMemberGroup(node, column, rows) {
-  const id = node.row[column];
-  if (!id) {
-    return [];
-  }
-  return [...rows.map(m => ({delete: m.id})), {set: node.id, cells: {[column]: ''}}, {delete: id}];
-}
-
 export async function setOffers(node, open) {
-  if (!open) {
-    await write(deleteMemberGroup(node, 'chair_offers', node.offerRows));
+  if (open === node.offersOpen) {
     return;
   }
-  if (node.row.chair_offers) {
+  if (!open) {
+    await write([...node.offerRows.map(m => ({delete: m.id})), {set: node.id, cells: {chair_offers: ''}}, {delete: node.row.chair_offers}]);
     return;
   }
   await write([
@@ -258,14 +250,7 @@ export async function setOffers(node, open) {
 }
 
 export async function deleteActivity(node) {
-  await write([
-    ...deleteMemberGroup(node, 'chair_offers', node.offerRows),
-    ...deleteMemberGroup(node, 'leads', node.leadRows),
-    ...deleteMemberGroup(node, 'rsvp_yes', node.yesRows),
-    ...deleteMemberGroup(node, 'rsvp_no', node.noRows),
-    ...node.inactiveMembers.map(m => ({delete: m.id})),
-    ...(node.image ? [{delete: node.image}] : []), {delete: node.id},
-  ]);
+  await write([...node.offerRows, ...node.leadRows, ...node.inactiveMembers].map(m => ({delete: m.id})).concat({delete: node.id}));
 }
 
 export async function reorder(list, id, before) {

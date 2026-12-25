@@ -1,4 +1,4 @@
-import {state, me, allows, household, billable, admits, inAudience, audienceWords, ticketFor, money, currentCelebration, partyPath, partiesPath, party, celebration, category, categoriesOf, celebrationLabel, celebrationPath, celebrationPagePath, whenLine, menuEntry, menuList, menuArranged, footList, buttonPrefix} from './state.js';
+import {state, me, household, billable, admits, inAudience, audienceWords, ticketFor, money, currentCelebration, partyPath, partiesPath, party, celebration, category, categoriesOf, celebrationLabel, celebrationPath, celebrationPagePath, whenLine, menuEntry, menuList, menuArranged, footList, buttonPrefix} from './state.js';
 import {queries, rowsOf} from '/rail.js';
 import {write, guestEdits, managersEdits} from '/batch.js';
 import {addressSuggest} from '/address.js';
@@ -906,7 +906,7 @@ export function openParty(p) {
   paintPretty();
   const prettyField = field('Custom URL', pretty);
   prettyField.append(prettyHint);
-  const curates = allows('celebrate.curate');
+  const curates = state.model.curates;
   const basics = [
     field('Title (the “fun” title)', title, 'Up to 40 characters, so it fits a flyer.', true),
     field('Subtitle (a short, obvious description)', subtitle, 'Up to 60 characters: what you’ll actually do.'),
@@ -1000,28 +1000,17 @@ export function openParty(p) {
         }
       }
     },
-    onDelete: p && curates ? () => write(deleteEdits(p)) : null,
+    onDelete: p && curates ? () => deleteParty(p) : null,
     confirmDelete: p ? `Delete ${p.title}? This can’t be undone.` : '',
     afterDelete: () => navigate(partiesPath()),
   });
 }
 
-function deleteEdits(p) {
+function deleteParty(p) {
   if (p.attendees.length || p.waitlisted.length) {
     throw new Error('Remove its tickets and waitlist first, or hide it instead.');
   }
-  const edits = [];
-  if (p.image) {
-    edits.push({delete: p.image});
-  }
-  if (p.waitlistGroup) {
-    edits.push({set: p.id, cells: {waitlist: ''}}, {delete: p.waitlistGroup});
-  }
-  for (const answers of [p.row.rsvp_yes, p.row.rsvp_no].filter(Boolean)) {
-    edits.push({set: p.id, cells: {[answers === p.row.rsvp_yes ? 'rsvp_yes' : 'rsvp_no']: ''}}, {delete: answers});
-  }
-  edits.push({delete: p.id});
-  return edits;
+  return write([{delete: p.id}]);
 }
 
 function ticketFields(p, saleSwitches) {
@@ -1401,7 +1390,7 @@ export function openCelebration(c) {
         await write([{delete: c.image}]);
       }
     },
-    onDelete: state.model.admin ? () => write([...(c.image ? [{delete: c.image}] : []), {delete: c.id}]) : null,
+    onDelete: state.model.admin ? () => write([{delete: c.id}]) : null,
     confirmDelete: `Delete ${c.title}? Only a celebration with no parties or categories can be deleted.`,
   });
 }

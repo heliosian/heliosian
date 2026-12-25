@@ -303,7 +303,7 @@ export async function loadModel() {
     user,
     admin,
     roleGroups: {adults: a.adults.result[0] || '', students},
-    allowances: admin ? ['celebrate.see-all', 'celebrate.curate', 'celebrate.configure', 'celebrate.act-as-host'] : runsCelebrations.size ? ['celebrate.see-all', 'celebrate.curate', 'celebrate.act-as-host'] : [],
+    curates: admin || runsCelebrations.size > 0,
     runsCelebrations,
     inviteCounts: a.counts || {},
     can: {host: admin || Boolean(latest && latest.adding === 'approval')},
@@ -335,14 +335,6 @@ function applyModel(model) {
 
 export function me() {
   return state.model.user;
-}
-
-export function allows(name) {
-  return state.model.allowances.includes(name);
-}
-
-export function anyAllowance() {
-  return state.model.allowances.some(a => a.startsWith('celebrate.'));
 }
 
 export function settings() {
@@ -593,10 +585,6 @@ export function household() {
   return [user, ...user.adults, ...user.children];
 }
 
-export function isFamily(email) {
-  return household().some(p => p.email === email);
-}
-
 export function familyMember(seg) {
   const want = (seg || '').toLowerCase();
   return household().find(p => p.email === want || p.email.split('@')[0] === want) || null;
@@ -655,7 +643,7 @@ export function canApprove(p) {
 }
 
 export function seesAllHosting() {
-  return allows('celebrate.see-all') && parties(shownCelebration()).length > 0;
+  return state.model.curates && parties(shownCelebration()).length > 0;
 }
 
 export function hostedParties() {

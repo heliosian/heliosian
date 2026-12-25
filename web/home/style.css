@@ -362,7 +362,6 @@ html[data-theme="quan"] .sidebar { background-image: url('/brand/sidebar-camp.we
   z-index: 30;
 }
 
-
 /* Main */
 
 main {
@@ -668,7 +667,6 @@ main {
 
 .wg-email.is-open .wg-email-summary { display: none; }
 
-
 .widget-school { container-type: inline-size; }
 
 .wg-points { position: relative; margin: 0; padding: 0; list-style: none; font-size: 14.5px; line-height: 1.45; color: var(--ink); }
@@ -821,8 +819,6 @@ main {
 
 .widget-foot .widget-more { font-size: 14px; }
 
-.button-small { padding: 6px 12px; font-size: 13px; }
-
 .link-button { color: var(--alert); font: inherit; }
 
 #category-emoji-clear { color: var(--danger-ink, var(--alert)); }
@@ -924,8 +920,6 @@ main {
 
 /* Upcoming Events - the portal's next few, as cards with a date stamp. */
 
-
-
 /* Yes and No share one slot, the one given filled. */
 .event-rsvp { flex: 1 1 0; min-width: 0; display: flex; gap: 6px; }
 
@@ -943,8 +937,6 @@ main {
 .rail-rsvp .event-said strong, .rail-rsvp .event-said-change { color: #fff; }
 
 .event-rsvp .button { flex: 1 1 0; }
-
-
 
 .event-body { padding: 20px 14px 12px; }
 
@@ -1075,7 +1067,6 @@ main {
 .chip .button.chip-open svg { width: 16px; height: 16px; }
 
 .chip.is-hidden > * { opacity: 0.55; }
-
 
 /* Tiles - the "tiles" style: a picture beside the initial, the title and a
    line about it. */
@@ -1382,7 +1373,6 @@ main {
 
 /* The category's emoji: the swatch, the box, and the grid of ones on offer. */
 
-
 .emoji-row input {
   flex: 1;
   min-width: 0;
@@ -1392,35 +1382,15 @@ main {
   font: inherit;
 }
 
-
-
 .emoji-group:first-child { margin-top: 0; }
 
-
-
-
 .emoji-library .emoji-group { margin: 12px 0 4px; }
-
 
 .modal-page { max-width: 860px; }
 
 /* The picture search sheet, as HCA-Team's: the box and its Search, and
    the grid. */
 .modal-wide { max-width: 900px; }
-
-.segment {
-  border: 0;
-  border-radius: 999px;
-  padding: 7px 16px;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.segment.is-on { background: var(--card); color: var(--brand-ink, var(--brand)); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
 
 .image-search-bar { display: flex; gap: 8px; }
 
@@ -1469,7 +1439,6 @@ main {
   font-size: 13px;
   color: var(--muted);
 }
-
 
 #item-list {
   display: flex;

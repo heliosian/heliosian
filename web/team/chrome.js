@@ -1,4 +1,4 @@
-import {state, me, allows, pendingItems, selectedYear, yearPath, categoryPath, listedIn, years, resolvePath, rootOf, eventCategories, descendants, family, myRows, revealed, runsAnything, parentOf, shownVolunteers, activitiesIn, allYears, sortByStart, matches} from './state.js';
+import {state, me, pendingItems, selectedYear, yearPath, categoryPath, listedIn, years, resolvePath, rootOf, eventCategories, descendants, family, myRows, revealed, runsAnything, parentOf, shownVolunteers, activitiesIn, allYears, sortByStart, matches} from './state.js';
 import {el, svg, link, button} from '/elements.js';
 import {initShell, appSymbol} from '/shell.js';
 import {initResults, showResults, closeResults, resultDay} from '/searchmenu.js';
@@ -13,7 +13,7 @@ const primary = [
 ];
 
 function navItems() {
-  return primary.filter(item => !item.admin || allows('team.curate'));
+  return primary.filter(item => !item.admin || state.model.admin);
 }
 
 function active(href) {
@@ -223,7 +223,7 @@ hiddenBox.addEventListener('change', () => {
 });
 
 function renderHiddenRow() {
-  hiddenRow.hidden = !allows('team.see-all') && !runsAnything();
+  hiddenRow.hidden = !state.model.admin && !runsAnything();
   hiddenBox.checked = state.showHidden;
 }
 

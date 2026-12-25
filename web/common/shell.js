@@ -10,7 +10,7 @@ import {viewerAlerts} from '/staleness.js';
 import {visitor} from '/api.js';
 
 let app = null;
-let allowances = [];
+let adminOf = [];
 let onSearch = null;
 let carriedQuery = '';
 
@@ -170,7 +170,7 @@ export function renderAccount() {
 }
 
 function adminHere() {
-  return allowances.includes(currentApp() + '.admins');
+  return adminOf.includes(currentApp());
 }
 
 function renderAdmin() {
@@ -277,7 +277,7 @@ function initAccount() {
   initUserMenu();
   initSpoof();
   viewer.then(m => {
-    allowances = m.allowances;
+    adminOf = m.adminOf;
     renderAdmin();
     renderProfileLink(m.profile);
   }).catch(err => noteError('/api/me: ' + err.message));

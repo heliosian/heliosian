@@ -1,4 +1,4 @@
-import {state, me, allows, longDate, whenLabel, years, allYears, activity, parentOf, ADDING, category as categoryOf, descendants, rootOf, eventCategories, headingChoices, isFamily, selectedYear} from './state.js';
+import {state, me, longDate, whenLabel, years, allYears, activity, parentOf, ADDING, category as categoryOf, descendants, rootOf, eventCategories, headingChoices, isFamily, selectedYear} from './state.js';
 import {write} from '/batch.js';
 import * as writes from './writes.js';
 
@@ -204,7 +204,7 @@ function whenFields(act, parent) {
 
 export function openActivity(act, options) {
   const opts = options || {};
-  const admin = allows('team.curate');
+  const admin = state.model.admin;
   const suggesting = !act && !admin && !(opts.parent && opts.parent.canEdit);
   const yearOptions = allYears().map(y => ({label: y, value: y}));
   const known = new Set(yearOptions.map(y => y.value));
@@ -387,7 +387,7 @@ export function openActivity(act, options) {
     start: scheduled.start, end: scheduled.end, location: act ? act.location || '' : '', spots: act ? act.spots || 0 : 0,
     volunteersComplete: Boolean(act && act.volunteersComplete),
     priority: Boolean(act && act.priority),
-    signUp: act ? '' : signMe.value, prettyId: pretty.value.trim().toLowerCase(), allowAdding: act ? act.allowAddingOwn || '' : '',
+    signUp: act ? '' : signMe.value, prettyId: pretty.value.trim().toLowerCase(), allowAdding: act ? act.allowAdding : '',
   });
   const opened = act ? formBody(scheduledNow()) : null;
   openModal(act ? 'Edit Activity' : (suggesting ? (under ? 'Add New Activity' : 'Suggest an Idea') : (opts.parent ? `Add under ${opts.parent.title}` : 'Add Activity')), body, {

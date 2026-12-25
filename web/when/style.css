@@ -13,45 +13,7 @@
   --on-day-wash: #eef6f5;
 }
 
-* { box-sizing: border-box; }
-
-html, body { margin: 0; min-height: 100%; }
-
-html { background: var(--page); }
-
-body {
-  margin: 0;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  background: var(--page);
-  color: var(--ink);
-  font-family: Roboto, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.4;
-  -webkit-font-smoothing: antialiased;
-}
-
-a { color: inherit; }
-
-button { font: inherit; }
-
-.app-shell { display: flex; flex: 1; min-height: 0; }
-
-.sidebar {
-  width: 280px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  /* The app's own symbol, large and faint, slipping off the rail's bottom-right corner. */
-  background-image: url('/brand/symbol-watermark.png'), linear-gradient(180deg, #022427, var(--brand-fill));
-  background-size: 360px auto, auto;
-  background-position: right -120px bottom -100px, left top;
-  background-repeat: no-repeat, no-repeat;
-  border-right: 1px solid var(--line);
-  z-index: 1;
-  overflow-y: auto;
-}
+.sidebar { overflow-y: auto; }
 
 /* In the rail the small month and the day card go dark with it: glass
    over the teal, pale words, the day's plan and events the same. */
@@ -96,35 +58,7 @@ button { font: inherit; }
 /* The rail carries the long horizontal lockup, one line of name over the tagline. */
 .brand { display: flex; justify-content: center; padding: 18px 16px 8px; flex-shrink: 0; }
 
-.brand a { display: block; line-height: 0; }
-
-.brand img { height: 170px; width: auto; max-width: 100%; display: block; }
-
-.app-nav { display: flex; flex-direction: column; gap: 2px; padding: 12px 10px 6px; }
-
-.app-nav a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 10px; color: #fff; text-decoration: none; font-size: 15px; font-weight: 600; line-height: 1.25; }
-
-.app-nav a svg { width: 20px; height: 20px; flex-shrink: 0; }
-
-.app-nav a:hover { background: rgba(255, 255, 255, 0.1); }
-
-/* The item the page is on: a lighter teal wash with a lime bar at its left,
-   its icon and the chevron at its end in lime, white words. */
-.app-nav a.is-active { background: var(--nav-active); color: #fff; position: relative; border-radius: 0 10px 10px 0; overflow: hidden; }
-/* ...its icon and the chevron at its end in lime. */
-.app-nav a.is-active svg { color: var(--lime); }
-
-.app-nav a.is-active::after {
-  content: '';
-  width: 8px;
-  height: 8px;
-  margin-left: auto;
-  border-right: 2.5px solid var(--lime);
-  border-bottom: 2.5px solid var(--lime);
-  transform: rotate(-45deg);
-  flex-shrink: 0;
-}
-
+.app-nav { flex: 0 1 auto; padding: 12px 10px 6px; overflow-y: visible; }
 
 /* The pencil at Calendar's end that turns the saved calendars' tools on. */
 .app-nav a .nav-edit { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-left: auto; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; opacity: 0.7; cursor: pointer; }
@@ -493,7 +427,6 @@ summary.plan-fold-head { cursor: pointer; }
 
 .modal-default-note { font-size: 13px; color: var(--muted); }
 
-
 /* The emoji field: a small input, the usual marks to pick, and none. */
 .emoji-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 
@@ -558,9 +491,6 @@ summary.plan-fold-head { cursor: pointer; }
 .calendar-menu-lock { display: inline-flex; color: var(--muted); opacity: 0.7; }
 
 .calendar-menu-lock svg { width: 12px; height: 12px; }
-
-
-
 
 .home-filters { margin: 0 0 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
 
@@ -666,17 +596,12 @@ body.is-searching .month-pip:not(.is-match), body.is-searching .month-alert:not(
 
 .timeline-row.is-match .timeline-title, .wg-row.is-match .wg-title { background: var(--match-wash, color-mix(in srgb, var(--amber) 28%, #fff)); box-shadow: 0 0 0 3px var(--match-wash, color-mix(in srgb, var(--amber) 28%, #fff)); border-radius: 3px; }
 
-
 /* The feeds form's categories: one line per group, its name at the left. */
 .form-tag-groups { display: flex; flex-direction: column; gap: 8px; }
 
 .form-tag-group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 
 .form-tag-label { width: 120px; flex-shrink: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
-
-.content-col { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-
-main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 
 #page { display: flex; flex-direction: column; }
 
@@ -685,26 +610,11 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .icon-button { text-decoration: none; }
 
-
 .drawer { overflow-y: auto; }
 
-.drawer-head { display: flex; align-items: center; gap: 10px; padding: 0 16px 16px; font-weight: 700; font-size: 17px; }
-
-.drawer-head img { height: 32px; width: 32px; border-radius: 8px; }
-
-.drawer-head .icon-button { margin-left: auto; }
+.drawer-head img { width: 32px; border-radius: 8px; }
 
 .drawer-nav { padding: 0; }
-
-.drawer-user { margin-top: auto; padding: 16px 20px 0; border-top: 1px solid var(--line); }
-
-.drawer-user .name { font-weight: 700; }
-
-.drawer-user .email { font-size: 12px; color: var(--muted); }
-
-.drawer-user .drawer-admin { display: block; padding: 10px 0 0; font-size: 14px; font-weight: 600; color: var(--brand); }
-
-.drawer-user form { margin-top: 10px; }
 
 /* The calendar page: the month grid on the left, upcoming on the right in a
    panel as tall as the month and scrolling on its own inside that. The
@@ -716,7 +626,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .home { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
 .home-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 0 20px; align-items: stretch; }
-
 
 .home > .home-day { display: none; }
 
@@ -757,9 +666,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 @container (max-width: 640px) {
   .month-pip-time { display: none; }
 }
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin: 4px 0 18px; }
-
-.page-head-main { flex: 1 1 360px; min-width: 0; }
+.page-head-main { flex: 1 1 360px; }
 
 .page-head > .button { flex-shrink: 0; align-self: flex-start; margin-top: 8px; }
 
@@ -1063,11 +970,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .pending-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
-/* The ask under the event: a band in a green wash with a ticked calendar,
-   the question large, and the buttons big at the right - Yes green, No
-   white, the one that holds ringed. */
-.rsvp-band, .guests-start, .rsvps-pending { box-sizing: border-box; min-height: 106px; }
-
 .rsvp-band { display: flex; flex-direction: column; justify-content: center; margin: 28px 0 8px; padding: 16px 20px; border: 1.5px solid var(--yes-line, #bfe0cf); border-radius: 16px; background: linear-gradient(90deg, var(--go-band, #e3f3ea), var(--go-band-end, #eef7f2)); container-type: inline-size; }
 
 .rsvp-band-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
@@ -1081,7 +983,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .rsvp-title { font-family: Montserrat, Roboto, sans-serif; font-size: 23px; font-weight: 700; color: var(--yes-text, #1d6b48); line-height: 1.1; white-space: nowrap; }
 
 .rsvp-lead { font-size: 15px; color: var(--lift-ink, #3b5a4b); margin-top: 4px; }
-
 
 .rsvp-side { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
 
@@ -1119,24 +1020,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .rsvp-maybe.is-on, .rsvp-maybe.is-on:hover { background: var(--maybe-fill, var(--amber)); border-color: var(--maybe-fill, var(--amber)); color: #fff; box-shadow: 0 0 0 4px rgba(232, 163, 61, 0.3); }
 
-.invite-said { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
-
-.invite-said strong { color: var(--ink); }
-
-.invite-said-mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--no-fill, #b3261e); color: #fff; flex-shrink: 0; }
-
-.invite-said-mark svg { width: 15px; height: 15px; stroke-width: 3; }
-
-.invite-said.is-yes .invite-said-mark { background: #2f9e6a; }
-
-.invite-said.is-yes strong { color: var(--yes-text, #1d6b48); }
-
-.invite-said.is-maybe .invite-said-mark { background: var(--amber); }
-
-.invite-said.is-maybe strong { color: var(--maybe-text, #b8860b); }
-
-.invite-said.is-no strong { color: var(--no-text, #b3261e); }
-
 /* Edit's foot for a hand-added event's hosts: Delete before anyone is
    sent the invitation, Cancel after. */
 .editor-danger { display: flex; justify-content: flex-end; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
@@ -1150,12 +1033,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .event-form-wrap { max-width: 720px; }
 
 .event-form-wrap > form[hidden] { display: none; }
-
-.guests-plain-mark { width: 22px; height: 22px; flex-shrink: 0; }
-
-.guests-plain-mark svg { width: 12px; height: 12px; }
-
-
 
 .rsvp-links { display: flex; gap: 14px; }
 
@@ -1182,10 +1059,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .rsvp-compact-buttons .button.is-on { box-shadow: none; }
 
 .rsvp-compact-buttons .button svg { width: 14px; height: 14px; }
-
-.rsvp-clear { font-size: 12.5px; color: var(--soft-ink, #3b5a4b); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; font-family: inherit; }
-
-.rsvp-clear:hover { color: var(--lift-ink, #1d6b48); }
 
 .month-pip-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -1325,57 +1198,16 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .detail-side { display: flex; flex-direction: column; gap: 16px; }
 
-
-.side-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
-
 .side-card-facts:empty { display: none; }
 
 .side-card-help { background: var(--teal-wash, #eaf4f3); border-color: var(--teal-line, #d3e7e5); }
 
-.pick-said { flex-shrink: 0; margin-left: auto; font-size: 13px; }
-
-.pick-chip.is-on.is-yes { background: var(--yes-wash, #e3f3ea); border-color: #2f9e6a; color: var(--yes-text, #1d6b48); }
-
-.pick-chip.is-on.is-maybe { background: var(--maybe-wash, #fff8e8); border-color: var(--amber); color: var(--maybe-text, #7a5a00); }
-
-.pick-chip.is-on.is-no { background: var(--no-wash, #fbeeee); border-color: #b3261e; color: var(--no-text, #b3261e); }
-
-.pick-chip.is-on.is-none { background: var(--accent-wash, #eef6f5); border-color: var(--accent); color: var(--ticket-text, var(--brand)); }
-
-.rsvps-head.is-yes { color: var(--yes-text, #1d6b48); }
-
-.rsvps-head.is-maybe { color: var(--maybe-text, #b8860b); }
-
-.rsvps-head.is-no { color: var(--no-text, #b3261e); }
-
-.rsvps-head.is-pending { color: var(--maybe-text, #a26b00); }
-
-.rsvps-head { margin: 10px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-
 /* The links in a side card sit flush with its words. */
 .side-row-body .link-button { display: inline-flex; margin-right: 6px; padding-left: 0; }
-
-.side-row { display: flex; gap: 12px; }
-
-.side-row + .side-row { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-
-.side-icon { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; background: var(--input); color: var(--brand); flex-shrink: 0; }
-
-.side-icon svg { width: 18px; height: 18px; }
-
-.side-row-body { min-width: 0; flex: 1; }
-
-.side-title { font-weight: 700; font-size: 14.5px; color: var(--brand); }
-
-.side-line { font-size: 13.5px; color: var(--muted); margin-top: 2px; word-break: break-word; }
 
 .side-button { margin-top: 10px; width: 100%; justify-content: center; }
 
 .feed-form { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 18px 18px; margin-top: 20px; }
-
-.field { display: block; margin: 14px 0; }
-
-.field > span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 
 .field > small { display: block; font-size: 12px; color: var(--muted); margin-top: 6px; }
 
@@ -1473,14 +1305,9 @@ body.is-admin #page > :not(.home) { max-width: none; margin: 0; }
 
 .admin-when { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 12px; }
 
-
-
 .admin-tool { margin-top: 0; }
 
 .admin-tool-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 6px; }
-
-
-
 
 .admin-list { display: flex; flex-direction: column; }
 
@@ -1526,12 +1353,6 @@ body.is-admin #page > :not(.home) { max-width: none; margin: 0; }
 /* The sheet over the page, and the picture search in it - the same shapes
    the other apps' editors have. */
 .modal-intro { margin: 4px 0 10px; font-size: 14px; color: var(--muted); line-height: 1.5; }
-
-.segmented { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--input); }
-
-.segment { border: 0; border-radius: 999px; padding: 7px 16px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; }
-
-.segment.is-on { background: var(--card); color: var(--brand-ink, var(--brand)); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
 
 .image-search-bar { display: flex; gap: 8px; margin: 10px 0; }
 
@@ -1610,17 +1431,6 @@ body.is-admin #page > :not(.home) { max-width: none; margin: 0; }
   .month-alert { font-size: 9px; }
   .blocks { grid-template-columns: repeat(2, 1fr); }
   .pager-label { font-size: 17px; }
-}
-
-/* The lime bar at a selected item's left, straight, clear of the corners. */
-.app-nav a.is-active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  background: var(--lime);
 }
 
 .app-nav a.nav-sub.is-active::before {

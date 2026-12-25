@@ -1,81 +1,5 @@
-
-* { box-sizing: border-box; }
-
-html, body { margin: 0; min-height: 100%; }
-
-/* The canvas behind the page, for standalone (home screen) mode: a route
-   change can show a sliver of it for a frame at either edge, and the page
-   color reads as the page where white would read as a flash. */
-html { background: var(--page); }
-
-body {
-  margin: 0;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  background: var(--page);
-  color: var(--ink);
-  font-family: Roboto, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.4;
-  -webkit-font-smoothing: antialiased;
-}
-
-a { color: inherit; }
-
-button { font: inherit; }
-
-/* Shell: a fixed-height sidebar beside a content column whose main scrolls on
-   its own, so the toolbar stays put while the page moves. */
-.app-shell { display: flex; flex: 1; min-height: 0; }
-
-/* The rail is the viewport's height and never scrolls; the nav scrolls
-   inside it on a short screen. */
-.sidebar {
-  width: 280px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  /* The app's own symbol, large and faint, slipping off the rail's bottom-right corner. */
-  background-image: url('/brand/symbol-watermark.png'), linear-gradient(180deg, #022427, var(--brand-fill));
-  background-size: 360px auto, auto;
-  background-position: right -120px bottom -100px, left top;
-  background-repeat: no-repeat, no-repeat;
-  border-right: 1px solid var(--line);
-  z-index: 1;
-}
-
 /* The rail carries the vertical lockup, as HCA-Team's and Celebrate's do. */
 .brand { display: flex; justify-content: center; padding: 16px 16px 6px; flex-shrink: 0; }
-
-.brand a { display: block; line-height: 0; }
-
-.brand img { height: 170px; width: auto; max-width: 100%; display: block; }
-
-.app-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; padding: 14px 10px; overflow-y: auto; }
-
-.app-nav a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 10px; color: #fff; text-decoration: none; font-size: 15px; font-weight: 600; line-height: 1.25; }
-
-.app-nav a svg { width: 20px; height: 20px; flex-shrink: 0; }
-
-.app-nav a:hover { background: rgba(255, 255, 255, 0.1); }
-
-/* The item the page is on: a lighter teal wash with a lime bar at its left,
-   its icon and the chevron at its end in lime, white words. */
-.app-nav a.is-active { background: var(--nav-active); color: #fff; position: relative; border-radius: 0 10px 10px 0; overflow: hidden; }
-/* ...its icon and the chevron at its end in lime. */
-.app-nav a.is-active svg { color: var(--lime); }
-
-.app-nav a.is-active::after {
-  content: '';
-  width: 8px;
-  height: 8px;
-  margin-left: auto;
-  border-right: 2.5px solid var(--lime);
-  border-bottom: 2.5px solid var(--lime);
-  transform: rotate(-45deg);
-  flex-shrink: 0;
-}
 
 /* Beside a red circle the chevron sits in a fixed spot at the end, and
    every item with a circle keeps that room, so the circles line up whether
@@ -87,20 +11,6 @@ button { font: inherit; }
 /* The red circle an item carries at its end with its number, the active
    item's chevron after it. */
 .nav-flag { display: inline-flex; align-items: center; justify-content: center; margin-left: auto; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: var(--alert); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; flex-shrink: 0; }
-
-
-
-.content-col { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-
-/* The page scrolls inside main; the page's bottom padding keeps the last row
-   clear. */
-main {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-}
 
 #page { max-width: 1080px; }
 
@@ -156,35 +66,11 @@ main {
 
 .row-menu button.danger { color: var(--alert); }
 
-
-.drawer-head { display: flex; align-items: center; gap: 10px; padding: 0 16px 16px; font-weight: 700; font-size: 17px; }
-
-.drawer-head img { height: 32px; width: auto; }
-
-.drawer-head .icon-button { margin-left: auto; }
-
 .drawer-nav { padding: 0; }
-
-.drawer-user { margin-top: auto; padding: 16px 20px 0; border-top: 1px solid var(--line); }
-
-.drawer-user .name { font-weight: 700; }
-
-.drawer-user .email { font-size: 12px; color: var(--muted); }
-
-.drawer-user .drawer-admin { display: block; padding: 10px 0 0; font-size: 14px; font-weight: 600; color: var(--brand); }
-
-.drawer-user form { margin-top: 10px; }
-
-/* Page heads: the headline over the yellow swoosh, as Helios Who? draws it,
-   with the page's actions beside it. */
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin: 4px 0 18px; }
-
-.page-head-main { min-width: 0; }
 
 .page-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding-bottom: 14px; }
 
 .page-head .row-text { margin: 4px 0 0; }
-
 
 .admin-row {
   display: flex;
@@ -205,8 +91,6 @@ main {
 .add-row { display: flex; gap: 10px; margin-top: 16px; align-items: center; }
 
 .add-row input { flex: 1; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-
-.button-small { padding: 6px 12px; font-size: 13px; }
 
 .link-button.danger { color: var(--alert); }
 
@@ -543,10 +427,6 @@ h2.section { font-size: 20px; margin: 24px 0 12px; }
   text-overflow: ellipsis;
   text-decoration: none;
 }
-
-.field { display: block; margin: 14px 0; }
-
-.field > span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 
 .field > small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
 
@@ -1061,13 +941,3 @@ a.trow[data-stage="stage-complete"]::before { background: #3aaa5c; }
   .table-foot { padding: 10px 12px; }
 }
 
-/* The lime bar at a selected item's left, straight, clear of the corners. */
-.app-nav a.is-active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  background: var(--lime);
-}

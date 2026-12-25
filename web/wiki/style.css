@@ -1,49 +1,4 @@
-
-* { box-sizing: border-box; }
-
-html, body { margin: 0; min-height: 100%; }
-
-html { background: var(--page); }
-
-body {
-  margin: 0;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  background: var(--page);
-  color: var(--ink);
-  font-family: Roboto, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.4;
-  -webkit-font-smoothing: antialiased;
-}
-
-a { color: inherit; }
-
-button { font: inherit; }
-
-.app-shell { display: flex; flex: 1; min-height: 0; }
-
-.sidebar {
-  width: 280px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  background-image: url('/brand/symbol-watermark.png'), linear-gradient(180deg, #022427, var(--brand-fill));
-  background-size: 360px auto, auto;
-  background-position: right -120px bottom -100px, left top;
-  background-repeat: no-repeat, no-repeat;
-  border-right: 1px solid var(--line);
-  z-index: 1;
-}
-
 .brand { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 16px 8px; flex-shrink: 0; }
-
-.brand a { display: block; line-height: 0; }
-
-.brand img { height: 170px; width: auto; max-width: 100%; display: block; }
-
-.app-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; padding: 14px 10px; overflow-y: auto; }
 
 .button.nav-action { margin: 14px 4px 0; justify-content: center; width: calc(100% - 8px); }
 
@@ -52,22 +7,6 @@ button { font: inherit; }
 .app-nav a.button.nav-action:hover { background: var(--green-3); border-color: var(--green-3); color: var(--brand-deep); }
 
 .nav-heading { margin: 22px 14px 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.6); }
-
-.app-nav a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 10px; color: #fff; text-decoration: none; font-size: 15px; font-weight: 600; line-height: 1.25; }
-
-.app-nav a svg { width: 20px; height: 20px; flex-shrink: 0; }
-
-.app-nav a:hover { background: rgba(255, 255, 255, 0.1); }
-
-.app-nav a.is-active { background: var(--nav-active); color: #fff; position: relative; border-radius: 0 10px 10px 0; overflow: hidden; }
-
-.app-nav a.is-active svg { color: var(--lime); }
-
-.app-nav a.is-active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--lime); }
-
-.content-col { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-
-main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 
 #page { max-width: 1180px; }
 
@@ -80,7 +19,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .detail-tools > .button { height: 34px; box-sizing: border-box; }
 
 .detail-tools > .button { padding-top: 0; padding-bottom: 0; }
-
 
 .wiki-page .wiki-crumbs { margin: 0; }
 
@@ -138,26 +76,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .wiki-card-count { flex-shrink: 0; font-size: 14px; color: var(--muted); }
 
-
-.drawer-head { display: flex; align-items: center; gap: 10px; padding: 0 16px 16px; font-weight: 700; font-size: 17px; }
-
-.drawer-head img { height: 32px; width: auto; }
-
-.drawer-head .icon-button { margin-left: auto; }
-
 .drawer-nav { padding: 0; }
-
-.drawer-user { margin-top: auto; padding: 16px 20px 0; border-top: 1px solid var(--line); }
-
-.drawer-user .name { font-weight: 700; }
-
-.drawer-user .email { font-size: 12px; color: var(--muted); }
-
-.drawer-user form { margin-top: 10px; }
-
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin: 4px 0 18px; }
-
-.page-head-main { min-width: 0; }
 
 .page-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding-bottom: 14px; }
 
@@ -174,7 +93,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
    sections are; the active one carries the lime chevron at its end. */
 .nav-main-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.app-nav a.is-active::after { content: ''; width: 8px; height: 8px; margin-left: 4px; border-right: 2.5px solid var(--lime); border-bottom: 2.5px solid var(--lime); transform: rotate(-45deg); flex-shrink: 0; }
+.app-nav a.is-active::after { margin-left: 4px; }
 
 /* The pages under a main item, behind a rule, as HCA-Team lists its sections' rows. */
 .nav-sub { display: flex; flex-direction: column; margin: 2px 0 6px 22px; padding-left: 10px; border-left: 1.5px solid rgba(255, 255, 255, 0.14); }
@@ -216,7 +135,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .app-nav a.button.nav-action.button-small { align-self: flex-start; width: auto; min-height: 0; margin: 18px 0 0 12px; padding: 7px 14px; font-size: 13px; gap: 6px; }
 
 .app-nav a.button.nav-action.button-small svg { width: 15px; height: 15px; }
-
 
 .wiki-parent-field { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
 
@@ -279,14 +197,9 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .text-tools .wiki-insert { margin-left: auto; }
 
-.field { display: block; margin: 14px 0; }
-
-.field > span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-
 .field input { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--field); color: var(--ink); }
 
 .field input:focus { outline: none; border-color: var(--accent); }
-
 
 .wiki-insert { display: inline-flex; }
 

@@ -1,4 +1,4 @@
-import {state, anyAllowance, me, money, whenLine, celebration, categoriesOf, parties, party, celebrationLabel} from '../state.js';
+import {state, me, money, whenLine, celebration, categoriesOf, parties, party, celebrationLabel} from '../state.js';
 import {write} from '/batch.js';
 import {el, button} from '/elements.js';
 import {openCelebration, openCategory, openSettings, openCelebrationPage, pageList} from '../edit.js';
@@ -267,5 +267,5 @@ function sections() {
 }
 
 export function adminPage() {
-  return buildAdminPage({appName: 'Helios Celebrate', allowed: anyAllowance(), email: me().email, sections: sections()});
+  return buildAdminPage({appName: 'Helios Celebrate', allowed: state.model.curates, email: me().email, sections: sections()});
 }

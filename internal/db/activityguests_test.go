@@ -386,16 +386,7 @@ func TestActivityDeletionClearsInactiveInvitationsAndAnswerGroups(t *testing.T) 
 			if err := write(Edit{Set: h.event, Cells: map[string]any{"rsvp_no": group["rsvp_yes"]}}); err == nil {
 				t.Fatal("a list runner can replace an answer group")
 			}
-			edits := []Edit{}
-			for _, column := range []string{"rsvp_yes", "rsvp_no"} {
-				id := group[column]
-				for _, answer := range h.s.Model().Table("MEMBER").Referencing("group", id) {
-					edits = append(edits, Edit{Delete: answer["id"]})
-				}
-				edits = append(edits, Edit{Set: h.event, Cells: map[string]any{column: ""}}, Edit{Delete: id})
-			}
-			edits = append(edits, Edit{Delete: row["id"]}, Edit{Delete: h.event})
-			err := write(edits...)
+			err := write(Edit{Delete: row["id"]}, Edit{Delete: h.event})
 			if history {
 				if err == nil {
 					t.Fatal("an activity with mail history was deleted")

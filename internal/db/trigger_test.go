@@ -458,3 +458,49 @@ func TestServingGroupsFollowTheGroupTheyServe(t *testing.T) {
 		}
 	}
 }
+
+func TestPeopleInAServingGroupStopASuperAdminsDelete(t *testing.T) {
+	for _, kind := range []string{"event", "party", "activity", "celebration", "category", "ticket", "item", "group"} {
+		for _, column := range []string{"rsvp_yes", "rsvp_no", "rsvp_maybe", "waitlist", "chair_offers", "leads", "audience", "hidden_for"} {
+			t.Run(kind+" "+column, func(t *testing.T) {
+				s := sample(t)
+				id := apply(t, s, []Edit{{Insert: "GROUP", Row: map[string]any{"kind": kind, "name": "Chess", "status": "open"}}})[0]
+				g, _ := s.Model().Table("GROUP").Get(id)
+				serving := g[column]
+				if serving == "" {
+					row := map[string]any{"kind": "group", "status": "open"}
+					if column != "hidden_for" {
+						row["parent"] = id
+					}
+					serving = apply(t, s, []Edit{{Insert: "GROUP", As: "serving", Row: row}, {Set: id, Cells: map[string]any{column: "@serving"}}})[0]
+				}
+				person := apply(t, s, []Edit{{Insert: "MEMBER", Row: map[string]any{"group": serving, "person": guest, "member": "yes"}}})[0]
+				remove := func(edits ...Edit) error {
+					_, err := Write(context.Background(), s, access.Actor{Email: superAdmin}, Env{Viewer: s.Model().PersonOf(superAdmin), Now: testNow}, Batch{Batch: edits})
+					return err
+				}
+				held := func() int {
+					n := 0
+					for _, row := range []string{id, serving, person} {
+						if s.Model().Has(row) {
+							n++
+						}
+					}
+					return n
+				}
+				if column == "hidden_for" || strings.HasPrefix(column, "rsvp_") && slices.Contains([]string{"party", "activity"}, kind) {
+					if err := remove(Edit{Delete: id}); err != nil || held() != 0 {
+						t.Fatalf("the delete left %d of 3 rows: %v", held(), err)
+					}
+					return
+				}
+				if err := remove(Edit{Delete: id}); err == nil || held() != 3 {
+					t.Fatalf("with someone in it, the delete kept %d of 3 rows: %v", held(), err)
+				}
+				if err := remove(Edit{Delete: person}, Edit{Delete: id}); err != nil || held() != 0 {
+					t.Fatalf("once emptied, the delete left %d of 3 rows: %v", held(), err)
+				}
+			})
+		}
+	}
+}

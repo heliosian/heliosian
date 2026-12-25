@@ -140,9 +140,6 @@ export async function deleteLink(link) {
   if (dedicated(link.visibleTo)) {
     edits.push(...clearAudience(link.visibleTo));
   }
-  if (link.photo) {
-    edits.push({delete: link.photo});
-  }
   edits.push({delete: link.id});
   if (deletable(link.visibleTo)) {
     edits.push({delete: link.visibleTo});
@@ -200,9 +197,6 @@ export async function saveCategory(category, fields) {
 export async function deleteCategory(category) {
   const widget = state.model.widgets.find(w => w.id === category.id);
   const edits = dedicated(widget.visibleTo) ? clearAudience(widget.visibleTo) : [];
-  if (category.photo) {
-    edits.push({delete: category.photo});
-  }
   edits.push({delete: category.id}, {delete: category.group});
   if (deletable(widget.visibleTo)) {
     edits.push({delete: widget.visibleTo});

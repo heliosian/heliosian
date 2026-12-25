@@ -68,11 +68,9 @@ export async function loadModel() {
   const members = by(answers.members, 'MEMBER', 'group');
   const managers = by(answers.managers, 'MEMBER', 'group');
   const said = {};
-  const answerRows = {};
   for (const [answer, word] of [[answers.yes, 'Yes'], [answers.no, 'No']]) {
     for (const m of rowsOf(answer, 'MEMBER')) {
       said[m.group + '/' + m.person] = word;
-      (answerRows[m.group] = answerRows[m.group] || []).push(m);
     }
   }
   const offers = by(answers.offers, 'MEMBER', 'group');
@@ -104,8 +102,8 @@ export async function loadModel() {
     const h = {
       id: g.id, title: g.name, description: g.description || '', eventId: isYear(owner) ? '' : owner.id, year: isYear(owner) ? owner.name : '',
       image: picture[g.id] ? picture[g.id].id : '', imageUrl: picture[g.id]?.ready === 'Yes' ? `/api/blob/${picture[g.id].id}/image` : '',
-      allowAdding: addingWords[g.adding] || ADDING.no, allowAddingOwn: addingWords[g.adding] || ADDING.no,
-      showOnMain: g.listed !== 'No', hidden: !g.visible_to, volunteersHidden: !g.members_visible_to, order: g.order,
+      allowAdding: addingWords[g.adding] || ADDING.no,
+      showOnMain: g.listed !== 'No', hidden: !g.visible_to, order: g.order,
       can: {add: runs.has(g.id) || g.adding === 'anyone' || g.adding === 'approval', delete: runs.has(g.id)}, row: g,
     };
     headings.set(g.id, h);
@@ -157,16 +155,15 @@ export async function loadModel() {
       flyer: g.flyer || '', flyerUrl: g.flyer ? `/api/blob/${g.id}/flyer` : '',
       timing: g.timing || '', start: g.start || '', end: g.end || '', location: g.location || '',
       spots, taken, volunteersComplete: g.join === 'none', full: g.join === 'none' || (spots > 0 && taken >= spots),
-      directSignUp: g.join === 'direct' || g.join === 'others', directSignUpOwn: g.join === 'direct' || g.join === 'others' ? 'Yes' : 'No',
-      volunteersHidden: !g.members_visible_to, volunteersHiddenOwn: g.members_visible_to ? 'No' : 'Yes',
-      allowAdding: addingWords[g.adding] || ADDING.no, allowAddingOwn: addingWords[g.adding] || ADDING.no,
+      directSignUp: g.join === 'direct' || g.join === 'others',
+      volunteersHidden: !g.members_visible_to,
+      allowAdding: addingWords[g.adding] || ADDING.no,
       priority: g.priority === 'Yes', prettyId: g.slug || '', added: g.added || '', addedBy: nameOf(g.added_by),
       reachesUnder: reaching.has(g.id), path: g.path,
-      canEdit: runs.has(g.id), runs: runs.has(g.id), children: [], volunteers, managerRows: managers[g.managed_by] || [],
+      canEdit: runs.has(g.id), children: [], volunteers, managerRows: managers[g.managed_by] || [],
       offersOpen: Boolean(g.chair_offers), offerRows, leadRows: leads[g.leads] || [], inactiveMembers,
-      yesRows: answerRows[g.rsvp_yes] || [], noRows: answerRows[g.rsvp_no] || [],
       can: {
-        edit: runs.has(g.id), delete: runs.has(g.id) && inactiveMembers.length === rows.length,
+        delete: runs.has(g.id) && inactiveMembers.length === rows.length,
         add: runs.has(g.id) || g.adding === 'anyone' || g.adding === 'approval',
         'sign-up': (g.join === 'direct' || g.join === 'others') && status === 'Open',
       },
@@ -184,9 +181,8 @@ export async function loadModel() {
   for (const node of nodes.values()) {
     node.year = year(node);
     node.categories = [...headings.values()].filter(h => h.eventId === node.id);
-    const parentOk = !node.parent || (nodes.get(node.parent) && nodes.get(node.parent).runs);
+    const parentOk = !node.parent || (nodes.get(node.parent) && nodes.get(node.parent).canEdit);
     node.can.approve = node.status === 'Pending' && (admin || parentOk && Boolean(node.parent));
-    node.can.decline = node.can.approve;
   }
   for (const node of nodes.values()) {
     node.categoryHidden = Boolean(node.category && headings.get(node.category) && headings.get(node.category).hidden);
@@ -202,7 +198,7 @@ export async function loadModel() {
   }
   applyModel({
     user: {id: viewer.id, email: emailOf(viewer), name: viewer.name_show, initial: (viewer.name_show || '?')[0].toUpperCase(), photoUrl: photoOf(viewer), family},
-    allowances: admin ? ['team.see-all', 'team.curate', 'team.configure', 'team.act-as-cochair'] : [],
+    admin,
     everyone: answers.everyone.result[0] || '',
     years: schoolYears(new Date()),
     settings: {intro: settings['Intro'] || '', expenseFormUrl: settings['Expense Form URL'] || ''},
@@ -249,10 +245,6 @@ function applyModel(model) {
 
 export function me() {
   return state.model.user;
-}
-
-export function allows(name) {
-  return state.model.allowances.includes(name);
 }
 
 export function years() {
@@ -421,7 +413,7 @@ export function listHidden(node) {
 }
 
 export function listRevealed(node, editing) {
-  return !listHidden(node) || editing || allows('team.see-all') || (state.showHidden && Boolean(node.canEdit));
+  return !listHidden(node) || editing || state.model.admin || (state.showHidden && Boolean(node.canEdit));
 }
 
 export function shownVolunteers(node, editing) {
@@ -491,7 +483,7 @@ export function revealed(node) {
 
 export function runsAnything() {
   for (const node of index.values()) {
-    if (node.runs) {
+    if (node.canEdit) {
       return true;
     }
   }

@@ -237,6 +237,54 @@ func TestHostingAPartyWithItsWaitlistInOneWrite(t *testing.T) {
 	}
 }
 
+func TestDeletingAPartyTakesWhatBelongsToIt(t *testing.T) {
+	for _, admin := range []string{"celebrate", "super"} {
+		t.Run(admin, func(t *testing.T) {
+			s, write := celebrateSample(t)
+			viewer := student
+			if admin == "super" {
+				viewer = s.Model().PersonOf(superAdmin)
+			}
+			serving := func(word string) Edit {
+				return Edit{Insert: "GROUP", As: word, Row: map[string]any{"kind": "group", "parent": "@p", "status": "open", "slug": "dumplings-" + word}}
+			}
+			made := apply(t, s, []Edit{
+				{Insert: "GROUP", As: "p", Row: map[string]any{"kind": "party", "parent": celebration, "name": "Dumpling Night", "status": "open", "visible_to": "grp00000000004"}},
+				serving("yes"), serving("no"), serving("waitlist"),
+				{Set: "@p", Cells: map[string]any{"rsvp_yes": "@yes", "rsvp_no": "@no", "waitlist": "@waitlist"}},
+				{Insert: "MEMBER", Row: map[string]any{"group": "@yes", "person": parent, "member": "yes"}},
+				{Insert: "MEMBER", Row: map[string]any{"group": "@no", "person": staff, "member": "yes"}},
+				{Insert: "MEMBER", As: "waiting", Row: map[string]any{"group": "@waitlist", "person": guest, "member": "yes"}},
+				{Insert: "ALIAS", Row: map[string]any{"alias": "potstickers", "target": "@yes", "hidden": true}},
+				{Insert: "CONTENT", As: "c", Row: map[string]any{"hash": "d1", "blob": "content/d1", "mime": "image/png", "size": "100"}},
+				{Insert: "PHOTO", Row: map[string]any{"group": "@p", "original": "@c", "order": "m"}},
+			})
+			party, waiting := made[0], made[7]
+			row, _ := s.Model().Table("GROUP").Get(party)
+			belongs := append([]string{row["hidden_for"]}, slices.Delete(slices.Clone(made), 9, 10)...)
+			if _, err := write(viewer, Edit{Delete: party}); err == nil {
+				t.Fatal("a party was deleted while someone waits for a place")
+			}
+			for _, id := range belongs {
+				if !s.Model().Has(id) {
+					t.Errorf("a refused delete removed %s", id)
+				}
+			}
+			if _, err := write(guest, Edit{Delete: waiting}, Edit{Delete: party}); err == nil {
+				t.Fatal("someone who runs nothing deleted a party")
+			}
+			if _, err := write(viewer, Edit{Delete: waiting}, Edit{Delete: party}); err != nil {
+				t.Fatalf("a party people have answered, with nobody waiting, can't be deleted: %v", err)
+			}
+			for _, id := range belongs {
+				if s.Model().Has(id) {
+					t.Errorf("%s outlived the party it belonged to", id)
+				}
+			}
+		})
+	}
+}
+
 func TestCelebrateAdminsKeepACelebrationsCategories(t *testing.T) {
 	_, write := celebrateSample(t)
 	made, err := write(student, Edit{Insert: "GROUP", Row: map[string]any{"kind": "category", "parent": celebration, "name": "Adult Social", "status": "open", "order": "m", "added_by": student, "visible_to": "grp00000000004", "members_visible_to": "grp00000000004"}})

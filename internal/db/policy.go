@@ -301,6 +301,10 @@ const PolicySource = `
 (define (own_group @g)
   (and (= @g.kind "group") (blank @g.parent) (blank @g.url) (blank @g.visible_to)))
 
+; @c is @g's own waitlist, answer, co-chair offers or leads group, which a delete of @g takes with it
+(define (goes_with @c @g)
+  (or (= @g.waitlist @c) (= @g.rsvp_yes @c) (= @g.rsvp_no @c) (= @g.rsvp_maybe @c) (= @g.chair_offers @c) (= @g.leads @c)))
+
 ; the row's reference column c names a group other than the row itself, of which the row is not a managers, waitlist, answer, unsubscribed, co-chair offers, leads, audience or hidden group
 (define (counted c)
   (and (!= c id) (!= c.managed_by id) (!= c.waitlist id) (!= c.rsvp_yes id) (!= c.rsvp_no id) (!= c.rsvp_maybe id) (!= c.unsubscribed id) (!= c.chair_offers id)
@@ -1535,12 +1539,6 @@ const PolicySource = `
 (set GROUP.notify (and (runs_list @old) (or (blank @new.notify) (sees_members @new.notify))))
 ; a group's managers open it to offers to co-chair it, naming a group under it, or close it
 (set GROUP.chair_offers (and (runs_list @old) (or (blank @new.chair_offers) (= @new.chair_offers.parent @old.id))))
-(set GROUP.rsvp_yes
-  (and (= @old.kind "activity") (runs_list @old) (blank @new.rsvp_yes)
-       (not (exists MEMBER (= group @old.rsvp_yes)))))
-(set GROUP.rsvp_no
-  (and (= @old.kind "activity") (runs_list @old) (blank @new.rsvp_no)
-       (not (exists MEMBER (= group @old.rsvp_no)))))
 ; a group's managers give it a co-chair offers group: open, under it, joined directly by its own members alone, seen as it is, and who offered seen by its managers alone
 (insert GROUP
   (and (= @new.kind "group") (runs_list @new.parent) (= @new.status "open") (= @new.added_by @viewer)
@@ -1589,10 +1587,11 @@ const PolicySource = `
 (set GROUP.status (and (event_alone @old) (runs_list @old) (= @old.status "pending") (= @new.status "open") (not @new.listed)))
 ; an event's hosts name the group under it of those it is for
 (set GROUP.audience (and (= @old.kind "event") (runs_list @old) (= @new.audience.parent @old.id)))
-; a group's managers remove one under it that holds no one and nothing
+; a group's managers remove one under it, but for an event, that holds no one and nothing but its own answer, waitlist, co-chair offers and leads groups, with no one waiting
 (delete GROUP
-  (and (not (blank @old.parent)) (runs_list @old.parent)
-       (not (exists GROUP (= parent @old))) (not (exists MEMBER (= group @old))) (not (exists RULE (= group @old)))
+  (and (not (blank @old.parent)) (runs_list @old.parent) (!= @old.kind "event")
+       (not (exists GROUP @c (= parent @old) (not (goes_with @c @old))))
+       (not (exists MEMBER (or (= group @old) (= group @old.waitlist)))) (not (exists RULE (= group @old)))
        (not (exists PAYMENT (= group @old)))))
 ; whoever runs every group a plain group manages runs that group too: makes someone a co-chair, or stops them being one
 (insert MEMBER

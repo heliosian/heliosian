@@ -10,6 +10,5 @@ export async function me() {
   });
   const email = (Object.values(a.meEmail.resources.PERSON_EMAIL || {})[0] || {}).address || '';
   const profile = a.meProfile.result.length ? a.meProfile.resources.PERSON[a.meProfile.result[0]].who_href : '';
-  const keys = a.meAdmin.result.map(id => a.meAdmin.resources.APP[id].key);
-  return {email, profile, allowances: keys.map(k => k + '.admins')};
+  return {email, profile, adminOf: a.meAdmin.result.map(id => a.meAdmin.resources.APP[id].key)};
 }

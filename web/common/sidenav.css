@@ -1,0 +1,46 @@
+/* The rail is the viewport's height and never scrolls; the nav scrolls
+   inside it on a short screen. */
+.sidebar {
+  width: 280px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  /* The app's own symbol, large and faint, slipping off the rail's bottom-right corner. */
+  background-image: url('/brand/symbol-watermark.png'), linear-gradient(180deg, #022427, var(--brand-fill));
+  background-size: 360px auto, auto;
+  background-position: right -120px bottom -100px, left top;
+  background-repeat: no-repeat, no-repeat;
+  border-right: 1px solid var(--line);
+  z-index: 1;
+}
+
+.brand a { display: block; line-height: 0; }
+
+.brand img { height: 170px; width: auto; max-width: 100%; display: block; }
+
+.app-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; padding: 14px 10px; overflow-y: auto; }
+
+.app-nav a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 10px; color: #fff; text-decoration: none; font-size: 15px; font-weight: 600; line-height: 1.25; }
+
+.app-nav a svg { width: 20px; height: 20px; flex-shrink: 0; }
+
+.app-nav a:hover { background: rgba(255, 255, 255, 0.1); }
+
+/* The item the page is on: a lighter teal wash with a lime bar at its left,
+   its icon and the chevron at its end in lime, white words. */
+.app-nav a.is-active { background: var(--nav-active); color: #fff; position: relative; border-radius: 0 10px 10px 0; overflow: hidden; }
+
+.app-nav a.is-active svg { color: var(--lime); }
+
+.app-nav a.is-active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--lime); }
+
+.app-nav a.is-active::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-right: 2.5px solid var(--lime);
+  border-bottom: 2.5px solid var(--lime);
+  transform: rotate(-45deg);
+  flex-shrink: 0;
+}

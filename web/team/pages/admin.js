@@ -1,4 +1,4 @@
-import {state, allows, me, yearGroup, years} from '../state.js';
+import {state, me, yearGroup, years} from '../state.js';
 import {el, button} from '/elements.js';
 import {categoryList, openSettings, openRedirect} from '../edit.js';
 import {api} from '/api.js';
@@ -103,5 +103,5 @@ const sections = [
 ];
 
 export function adminPage() {
-  return buildAdminPage({appName: 'HCA-Team', allowed: allows('team.configure'), email: me().email, sections});
+  return buildAdminPage({appName: 'HCA-Team', allowed: state.model.admin, email: me().email, sections});
 }

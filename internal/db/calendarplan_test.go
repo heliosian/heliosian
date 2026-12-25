@@ -361,9 +361,21 @@ func TestARemovedEventTakesItsAnswers(t *testing.T) {
 		{Set: event, Cells: map[string]any{"rsvp_yes": "@going", "rsvp_no": "@notGoing"}},
 		{Insert: "MEMBER", Row: map[string]any{"group": "@going", "person": "per00000000002", "member": "yes"}},
 	})
+	g, _ := s.Model().Table("GROUP").Get(event)
+	if g["audience"] == "" {
+		t.Fatal("the event has no audience group")
+	}
+	linked := apply(t, s, []Edit{
+		{Insert: "DOCUMENT", As: "flyer", Row: map[string]any{"kind": "file", "name": "CAFE flyer"}},
+		{Insert: "DOCUMENT_GROUP", Row: map[string]any{"document": "@flyer", "group": g["audience"], "relation": "attached"}},
+		{Insert: "GROUP", Row: map[string]any{"kind": "group", "parent": answers[0], "name": "Bringing pastries", "status": "open"}},
+	})
 	sync(nil)
 	m := s.Model()
-	for _, id := range []string{event, answers[0], answers[1], answers[3]} {
+	if !m.Has(linked[0]) {
+		t.Error("the event took the document linked to it")
+	}
+	for _, id := range []string{event, answers[0], answers[1], answers[3], g["audience"], linked[1], linked[2]} {
 		if m.Has(id) {
 			t.Errorf("%s outlived its event leaving the feed", id)
 		}

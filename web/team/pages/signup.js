@@ -1,4 +1,4 @@
-import {state, allows, years, allYears, sortByStart, selectedYear, listedIn, addLabel, categoryPath, categoryFromAddress, PRIORITY, isPriority, descendants} from '../state.js';
+import {state, years, allYears, sortByStart, selectedYear, listedIn, addLabel, categoryPath, categoryFromAddress, PRIORITY, isPriority, descendants} from '../state.js';
 import {searchOpportunities} from '../chrome.js';
 import {toggle} from '../dom.js';
 import {el, imageThumb, button, svg} from '/elements.js';
@@ -45,7 +45,7 @@ function yearGrid(year) {
     }
     head.append(heading);
     if (c.can.add) {
-      const add = button(allows('team.curate') ? 'Add' : addLabel(c), 'plus', 'button button-secondary button-small group-add',
+      const add = button(state.model.admin ? 'Add' : addLabel(c), 'plus', 'button button-secondary button-small group-add',
         () => openActivity(null, {category: c.id}));
       add.title = `Add to ${c.title}`;
       head.append(add);

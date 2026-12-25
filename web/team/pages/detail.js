@@ -1,4 +1,4 @@
-import {state, me, family, allows, descendants, parentOf, rootOf, category, eventCategories, longDate, coChairs, mySignUp, canJoin, matches, shownVolunteers, listHidden, listRevealed, addLabel} from '../state.js';
+import {state, me, family, descendants, parentOf, rootOf, category, eventCategories, longDate, coChairs, mySignUp, canJoin, matches, shownVolunteers, listHidden, listRevealed, addLabel} from '../state.js';
 import {treeFilter} from '../dom.js';
 import {searchBox} from '/searchbox.js';
 import {el, link, svg, button, toast, badge} from '/elements.js';
@@ -411,7 +411,7 @@ function ownVolunteers(view, labeled) {
 }
 
 function priorityButton(node, save) {
-  if (!allows('team.curate') || node.full) {
+  if (!state.model.admin || node.full) {
     return null;
   }
   const on = Boolean(node.priority);

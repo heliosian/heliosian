@@ -19,12 +19,9 @@ export function approvalButtons(node) {
   if (node.can.approve) {
     const approve = button('Approve', 'check', 'button button-small', () => decide(node, 'approve'));
     approve.title = `Approve ${node.title}`;
-    out.push(approve);
-  }
-  if (node.can.decline) {
     const hide = button('Hide', 'close', 'button button-secondary button-small', () => decide(node, 'decline'));
     hide.title = `Hide ${node.title}`;
-    out.push(hide);
+    out.push(approve, hide);
   }
   return out;
 }

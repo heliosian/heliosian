@@ -30,7 +30,7 @@ The avatar is the hero photo the directory leads with for the viewer - their own
 
 ## Admins
 
-There is no admin mode. An app's admins hold every allowance its admin list confers (`docs/dev.md`, The rules live with the thing) always, and a super admin every app's admin powers and the super-admin ones; their pages show every control those allow. Staff Birthdays, Helios Celebrate, HCA-Team and Heliosian know an admin by asking `/api/q` for their `APP` row under `(admin_of "<app>")`, and show their admin pages and controls by it (`isAdmin` in `web/home/state.js` for Heliosian). The Admin Tools links in the account menu and the drawer are the shell's, shown while `me()` (`web/common/data.js`) holds `<app>.admins` for the app being viewed: the viewer is in that app's `APP.admins` group or is a super admin, asked for Who?, HCA-Team, Helios When and Heliosian.
+There is no admin mode. An app's admins always hold the powers its admin list confers (`docs/dev.md`, The rules live with the thing), and a super admin every app's admin powers and the super-admin ones; their pages show every control those allow. Staff Birthdays, Helios Celebrate, HCA-Team and Heliosian know an admin by asking `/api/q` for their `APP` row under `(admin_of "<app>")`, and show their admin pages and controls by it (`isAdmin` in `web/home/state.js` for Heliosian). The Admin Tools links in the account menu and the drawer are the shell's, shown while `me()` (`web/common/data.js`) lists the app being viewed in `adminOf`: the viewer is in that app's `APP.admins` group or is a super admin, asked for Who?, HCA-Team, Helios When and Heliosian.
 
 ## Spoof Mode
 

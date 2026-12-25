@@ -5,6 +5,9 @@ Last verified: bff8f634
 - Fit Heliosian's front page to a phone's width
   With the sample data at 390 pixels wide, the "Helios Community Apps" heading runs past its card and makes the whole page 452 pixels wide. Seen in a Chrome capture, not checked on a phone or against production.
   Source: [Audit of 5a55358: Performance Audit](byre-app://task/tskaEGkoPGcHpk?server=https://byre-iso.tailcecab.ts.net)
+- Share the image search styles
+  Celebrate, When, Wiki, HCA-Team and Heliosian each style the same Find an image window (`imageTools` in `web/common/images.js`) in their own `style.css`. Celebrate, When and Wiki match. HCA-Team and Heliosian draw taller 4:3 tiles and fade the picked one. Pick one look, move it to a shared stylesheet in `web/common`, and drop the five copies.
+  Source: [Audit of ffaa5fc: Simplicity Audit](byre-app://task/tskELNuBv9HyVt?server=https://byre-iso.tailcecab.ts.net)
 
 # Helios Staff Birthdays
 
@@ -77,10 +80,6 @@ Last verified: bff8f634
   Celebrate and HCA-Team show an approved party or activity that was later cancelled as Open: `statusOf` in `web/celebrate/state.js` and `web/team/state.js` has no word for cancelled. The server also still accepts a free sign-up to a cancelled party (`joins` in `internal/db/policy.go` doesn't look at `status`), which reproduces on the sample data.
   Mark it Cancelled in both apps, and refuse new sign-ups and ticket purchases for it.
   Source: [Audit of e2364d5: Security Audit](byre-app://task/tskbG55vmEa6vR?server=https://byre-iso.tailcecab.ts.net)
-- Let Celebrate admins delete a party someone has answered
-  Deleting a party with no tickets or waitlist but with a Yes or No on its invitation fails with "MEMBER …: group … names no row". `deleteEdits` in `web/celebrate/edit.js` deletes the answer groups without the answers in them; HCA-Team's `deleteActivity` deletes both. Reproduced on the sample data.
-  Either delete the answers too, or say plainly why it can't be deleted.
-  Source: [Audit of c26b93b: Simplicity Audit](byre-app://task/tskcCfwbI1h4bT?server=https://byre-iso.tailcecab.ts.net)
 - Stop one Celebrate payment taking several places
   At a priced party, a member can buy a place, pass the ticket on (Reassign), then take the place again on the same unpaid bill, and repeat. It works only through the write API, not Celebrate's form, and reproduces on the sample data. The rule that takes a paid place (`insert MEMBER` in `internal/db/policy.go`) only asks that an unpaid `PAYMENT` names the person, and passing a ticket on leaves its payment naming the old holder.
   Tie each place to its own bill, so a bill that has been used can't be used again. Checks that infer it from the rows there today were tried, and each was got round:
@@ -90,6 +89,10 @@ Last verified: bff8f634
   Totals can't settle it because nothing records which bill paid for which place, so one family's spare bill covers another's place. They can also refuse someone rightly billed, when the hosts gave a free place after that bill.
   Keep these working: a ticket passed on leaves its payment with whoever bought it, hosts give free places, and someone billed in an earlier write can be added later (`TestPartyInvitationsAcceptPaidExistingPeople`).
   Source: [Audit of ffaa5fc: Security Audit](byre-app://task/tskDN5x1GYyFIe?server=https://byre-iso.tailcecab.ts.net)
+- Say plainly why a party or activity that has had mail can't be deleted
+  Deleting one with a letter on record fails with "MESSAGE …: group … names no row". That includes any dated party someone has said Yes to, since they are sent a calendar invite, and any activity that has made someone a co-chair. Mail keeps naming the group it was about, so such a group is closed, not deleted (`docs/datamodel.md`). Reproduced on the sample data in Celebrate (`deleteParty` in `web/celebrate/edit.js`) and HCA-Team (`deleteActivity` in `web/team/writes.js`).
+  Either say so in those words, or have Delete close it.
+  Source: [Audit of ffaa5fc: Simplicity Audit](byre-app://task/tskELNuBv9HyVt?server=https://byre-iso.tailcecab.ts.net)
 
 # HCA-Team
 - Darken HCA-Team's no-picture tiles in dark mode

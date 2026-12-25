@@ -1,47 +1,3 @@
-
-* { box-sizing: border-box; }
-
-html, body { margin: 0; min-height: 100%; }
-
-body {
-  margin: 0;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  background: var(--page);
-  color: var(--ink);
-  font-family: Roboto, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.4;
-  -webkit-font-smoothing: antialiased;
-}
-
-a { color: inherit; }
-
-button { font: inherit; }
-
-/* Shell: a fixed-height sidebar beside a content column whose main scrolls on
-   its own, so the toolbar and search bar stay put while the page moves. */
-.app-shell {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
-.sidebar {
-  width: 280px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  /* The app's own symbol, large and faint, slipping off the rail's bottom-right corner. */
-  background-image: url('/brand/symbol-watermark.png'), linear-gradient(180deg, #022427, var(--brand-fill));
-  background-size: 360px auto, auto;
-  background-position: right -120px bottom -100px, left top;
-  background-repeat: no-repeat, no-repeat;
-  border-right: 1px solid var(--line);
-  z-index: 1;
-}
-
 /* The rail carries the vertical lockup: its tagline is ~7% of the image height,
    against 11% of a much shorter image for the horizontal one, so it survives at
    rail width where the horizontal lockup's tagline rendered ~4px tall. */
@@ -51,43 +7,6 @@ button { font: inherit; }
   padding: 16px 16px 10px;
   flex-shrink: 0;
 }
-
-.brand a { display: block; line-height: 0; }
-
-.brand img { height: 170px; width: auto; max-width: 100%; display: block; }
-
-.app-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  padding: 14px 10px;
-  overflow-y: auto;
-}
-
-.app-nav a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 10px; color: #fff; text-decoration: none; font-size: 15px; font-weight: 600; line-height: 1.25; }
-
-.app-nav a svg { width: 20px; height: 20px; flex-shrink: 0; }
-
-.app-nav a:hover { background: rgba(255, 255, 255, 0.1); }
-
-/* The item the page is on: a lighter teal wash with a lime bar at its left,
-   its icon and the chevron at its end in lime, white words. */
-.app-nav a.is-active { background: var(--nav-active); color: #fff; position: relative; border-radius: 0 10px 10px 0; overflow: hidden; }
-/* ...its icon and the chevron at its end in lime. */
-.app-nav a.is-active svg { color: var(--lime); }
-
-.app-nav a.is-active::after {
-  content: '';
-  width: 8px;
-  height: 8px;
-  margin-left: auto;
-  border-right: 2.5px solid var(--lime);
-  border-bottom: 2.5px solid var(--lime);
-  transform: rotate(-45deg);
-  flex-shrink: 0;
-}
-
 
 .nav-sub {
   display: flex;
@@ -228,66 +147,11 @@ button { font: inherit; }
   text-align: center;
 }
 
-.content-col {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-
 /* Mobile chrome: the sidebar becomes a drawer, the search bar an overlay. */
-
-.drawer-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 16px 16px;
-  font-weight: 700;
-  font-size: 17px;
-}
-
-.drawer-head img { height: 32px; width: auto; }
-
-.drawer-head .icon-button { margin-left: auto; }
-
-.drawer-user {
-  margin-top: auto;
-  padding: 16px 20px 0;
-  border-top: 1px solid var(--line);
-}
-
-.drawer-user .name { font-weight: 700; }
-
-.drawer-user .email { font-size: 12px; color: var(--muted); }
-
-.drawer-user .drawer-admin { display: block; padding: 10px 0 0; font-size: 14px; font-weight: 600; color: var(--brand); }
-
-.drawer-user form { margin-top: 10px; }
-
-main {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-}
 
 #page { max-width: 1240px; }
 
 #page.wide { max-width: none; }
-
-/* The opportunities hero: an oversized title with the brand's yellow swipe
-   under it, and the page's actions on the right of the same row. */
-.page-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
-  margin: 4px 0 18px;
-}
-
-.page-head-main { min-width: 0; }
 
 /* A native <select> under a pill, so keyboard and mobile pickers stay stock:
    the select is transparent and stretched over the pill, with the icon and
@@ -553,8 +417,6 @@ main {
 
 .card-under-when { font-size: 12.5px; font-weight: 500; color: var(--muted); }
 
-.link-button.danger { color: var(--danger-ink, var(--alert)); }
-
 .link-button.move-under { font-size: 13.5px; padding: 0; }
 
 .toggle-row {
@@ -592,7 +454,6 @@ main {
 .switch input:checked + span { background: var(--brand-fill); }
 
 .switch input:checked + span::after { transform: translateX(18px); }
-
 
 .year-title { font-size: 44px; font-weight: 700; margin: 12px 0 4px; }
 
@@ -731,7 +592,6 @@ main {
 }
 
 .need svg { width: 14px; height: 14px; }
-
 
 /* The volunteers, under the row's text. */
 .row-people { font-size: 12.5px; color: var(--muted); font-weight: 500; margin-top: 6px; }
@@ -990,7 +850,6 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 
 .side-need { color: var(--wait-ink, #a95f1b); font-weight: 600; margin-top: 8px; }
 
-
 /* The question whoever runs it is asked in place of the ask for a co-chair,
    with the way into editing at its right. */
 .side-ask {
@@ -1095,8 +954,6 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 }
 
 .side-switch input { width: 18px; height: 18px; accent-color: var(--brand); flex-shrink: 0; }
-
-
 
 .side-button { width: 100%; justify-content: center; margin-top: 12px; }
 
@@ -1268,30 +1125,6 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 
 .vol-full { font-weight: 600; }
 
-/* A segmented switch: every choice visible, the chosen one filled. */
-.segmented {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--input);
-}
-
-.segment {
-  border: 0;
-  border-radius: 999px;
-  padding: 7px 16px;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.segment.is-on { background: var(--card); color: var(--brand-ink, var(--brand)); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
-
-
 .form-tab-body { min-height: 300px; }
 
 /* Settings rows: the setting and a sentence about it, the control beside. */
@@ -1373,7 +1206,6 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 
 .roster-link:hover { text-decoration: underline; }
 
-
 /* Inline editing, as Helios Who? does it: a quiet pencil beside a value that
    swaps it for an input in place. */
 .edit-icon {
@@ -1419,8 +1251,6 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 
 /* Stacked, not label-beside-input: the rail is 320px and a date picker next to
    a time picker does not fit beside a label there. */
-.field-when { display: flex; flex-direction: column; gap: 3px; }
-
 .field-when > .field-when-label:not(:first-child) { margin-top: 8px; }
 
 .field-when-label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
@@ -1502,14 +1332,13 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 .field-when-block.is-all-day input[type=time] { display: none; }
 
 /* A link standing in a field's slot lines up with the select beside it. */
-.field-link-slot { display: flex; align-items: center; padding-top: 24px; }
+.field-link-slot { padding-top: 24px; }
 
 .detail-heading { display: flex; align-items: center; gap: 8px; }
 
 .detail-heading .detail-title { margin-bottom: 0; }
 
 .detail-heading + .detail-blurb { margin-top: 12px; }
-
 
 .side-title .edit-icon svg { width: 13px; height: 13px; }
 
@@ -1722,10 +1551,6 @@ h2.section .link-button { font-size: 14px; }
   margin-bottom: 16px;
 }
 
-.field { display: block; margin: 14px 0; }
-
-.field > span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-
 .field > small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
 
 .field input[type=text], .field input[type=url], .field input[type=email], .field input[type=number], .field textarea, .field select {
@@ -1755,7 +1580,6 @@ h2.section .link-button { font-size: 14px; }
 .address-line { display: flex; align-items: center; gap: 10px; margin: -6px 0 16px; }
 
 .address-text { font-size: 13.5px; color: var(--brand); word-break: break-all; }
-
 
 .image-row { display: flex; align-items: center; gap: 12px; }
 
@@ -1863,8 +1687,6 @@ h2.section .link-button { font-size: 14px; }
   .calendar .chip { font-size: 10px; padding: 1px 4px; }
 }
 
-
-
 .emoji-row { display: flex; align-items: flex-start; gap: 12px; }
 
 /* Offering to co-chair, right under the ask for one. */
@@ -1892,17 +1714,6 @@ h2.section .link-button { font-size: 14px; }
 .row-under-chip { border: 0; font: inherit; font-size: 12px; font-weight: 600; color: var(--brand); background: var(--wash, #eaf3f3); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
 
 .row-under-chip:hover { background: var(--glass-strong, #d8e9e9); }
-
-/* The lime bar at a selected item's left, straight, clear of the corners. */
-.app-nav a.is-active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  background: var(--lime);
-}
 
 .nav-sub-item.is-on::before {
   content: '';

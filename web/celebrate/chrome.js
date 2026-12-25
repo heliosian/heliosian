@@ -1,4 +1,4 @@
-import {state, me, anyAllowance, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, celebrationPagePath, guestsPath, managePath, questionsPath, notesPath, rsvpPath, photosPath, highlightYears, moneyPath, menuEntry, menuList, menuRowShown, footList, seesAllHosting} from './state.js';
+import {state, me, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, celebrationPagePath, guestsPath, managePath, questionsPath, notesPath, rsvpPath, photosPath, highlightYears, moneyPath, menuEntry, menuList, menuRowShown, footList, seesAllHosting} from './state.js';
 import {el, svg, link, button} from '/elements.js';
 import {initShell, appSymbol} from '/shell.js';
 import {initResults, showResults, closeResults, resultDay} from '/searchmenu.js';
@@ -21,7 +21,7 @@ function familyParties() {
 }
 
 function navItems() {
-  return primary.map(item => ({...item, n: item.count ? item.count() : 0})).filter(item => (!item.admin || anyAllowance()) && (!item.count || item.n || (item.kept && item.kept())) && (!item.shown || item.shown()));
+  return primary.map(item => ({...item, n: item.count ? item.count() : 0})).filter(item => (!item.admin || state.model.curates) && (!item.count || item.n || (item.kept && item.kept())) && (!item.shown || item.shown()));
 }
 
 export function shownTabs(onList) {

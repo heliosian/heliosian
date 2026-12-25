@@ -113,15 +113,14 @@ func (p *calendarPlan) remove(id string) {
 	p.edits = append(p.edits, Edit{Delete: id})
 }
 
-func (p *calendarPlan) deleteGroup(id string) {
-	if p.deleted[id] {
-		return
-	}
-	if g := p.groups[id]; g["rsvp_yes"] != "" || g["rsvp_no"] != "" || g["rsvp_maybe"] != "" || g["audience"] != "" {
-		p.edits = append(p.edits, Edit{Set: id, Cells: map[string]any{"rsvp_yes": "", "rsvp_no": "", "rsvp_maybe": "", "audience": ""}})
-	}
+func (p *calendarPlan) empty(id string) {
 	for _, child := range p.children[id] {
-		if !p.kept[child] {
+		serves := slices.ContainsFunc(servingColumns, func(column string) bool { return p.groups[id][column] == child })
+		switch {
+		case p.kept[child]:
+		case serves:
+			p.empty(child)
+		default:
 			p.deleteGroup(child)
 		}
 	}
@@ -130,6 +129,13 @@ func (p *calendarPlan) deleteGroup(id string) {
 			p.remove(row["id"])
 		}
 	}
+}
+
+func (p *calendarPlan) deleteGroup(id string) {
+	if p.deleted[id] {
+		return
+	}
+	p.empty(id)
 	p.remove(id)
 }
 

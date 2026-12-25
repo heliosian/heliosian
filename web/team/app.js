@@ -1,4 +1,4 @@
-import {state, loadModel, resolvePath, resolveAlias, isFamily, allows} from './state.js';
+import {state, loadModel, resolvePath, resolveAlias, isFamily} from './state.js';
 import {initChrome} from './chrome.js';
 import {showPage, clearSearch} from '/shell.js';
 import {initModal} from '/modal.js';
@@ -30,7 +30,7 @@ const routes = {
   my: parts => parts[1] && !isFamily(parts[1]) ? notFound('That person') : myPage(parts[1] || null),
   calendar: () => calendarPage(),
   admin: () => adminPage(),
-  approvals: () => allows('team.curate') ? approvalsPage() : notFound('That page'),
+  approvals: () => state.model.admin ? approvalsPage() : notFound('That page'),
   g: activity,
 };
 

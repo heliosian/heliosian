@@ -34,7 +34,6 @@ var stagedTriggers = []stagedTrigger{
 	{table: "GROUP", fire: groupSlugMoved},
 	{table: "GROUP", fire: hiddenFor},
 	{table: "GROUP", fire: answerGroups},
-	{table: "GROUP", fire: hiddenGone},
 	{table: "GROUP", fire: designChecked},
 	{table: "INVITE_PAGE", fire: madeNotMade},
 	{table: "THEME_PICTURE", fire: madeNotMade},
@@ -59,12 +58,14 @@ var deleteTriggers = []stagedTrigger{
 	{table: "DOCUMENT", fire: deleteReferencing("DOCUMENT_GROUP", "document")},
 	{table: "DOCUMENT", fire: deleteReferencing("PHOTO", "document")},
 	{table: "TODO", fire: deleteReferencing("TODO_MARK", "todo")},
+	{table: "GROUP", fire: servingGone},
 	{table: "GROUP", fire: deleteReferencing("QUESTION", "group")},
 	{table: "GROUP", fire: deleteReferencing("ANSWER", "family")},
 	{table: "QUESTION", fire: deleteReferencing("ANSWER", "question")},
 	{table: "GROUP", fire: deleteReferencing("COMMENT", "group")},
 	{table: "GROUP", fire: deleteReferencing("INVITE_PAGE", "group")},
 	{table: "GROUP", fire: deleteReferencing("CELEBRATION_PAGE", "group")},
+	{table: "GROUP", fire: deleteReferencing("PHOTO", "group")},
 	{table: "GROUP", fire: deleteReferencing("PHOTO", "highlight")},
 	{table: "THEME", fire: themeInUse},
 	{table: "THEME", fire: deleteReferencing("THEME_PICTURE", "theme")},
@@ -368,15 +369,29 @@ func answerGroupEdits(g store.Row) []Edit {
 	return writes
 }
 
-func hiddenGone(m *Model, c Change) ([]Edit, error) {
-	if c.New != nil || c.Old == nil || c.Old["hidden_for"] == "" {
-		return nil, nil
-	}
+// Anyone still in a group left out here stops the delete, as a ticket does: their row still names it.
+func takesPeople(kind, column string) bool {
+	answers := slices.ContainsFunc(answerColumns, func(a struct{ column, word string }) bool { return a.column == column })
+	return column == "hidden_for" || answers && (kind == "party" || kind == "activity")
+}
+
+func servingGone(m *Model, c Change) ([]Edit, error) {
 	writes := []Edit{}
-	for _, row := range m.Table("MEMBER").Referencing("group", c.Old["hidden_for"]) {
-		writes = append(writes, Edit{Delete: row["id"]})
+	for _, column := range servingColumns {
+		g, ok := m.Table("GROUP").Get(c.Old[column])
+		if !ok || g["parent"] != c.Old["id"] && column != "hidden_for" {
+			continue
+		}
+		held := m.Table("RULE").Referencing("group", g["id"])
+		if takesPeople(c.Old["kind"], column) {
+			held = append(held, m.Table("MEMBER").Referencing("group", g["id"])...)
+		}
+		for _, row := range held {
+			writes = append(writes, Edit{Delete: row["id"]})
+		}
+		writes = append(writes, Edit{Delete: g["id"]})
 	}
-	return append(writes, Edit{Delete: c.Old["hidden_for"]}), nil
+	return writes, nil
 }
 
 func deleteReferencing(table, column string) func(*Model, Change) ([]Edit, error) {

@@ -1,31 +1,3 @@
-
-* { box-sizing: border-box; }
-
-html, body { margin: 0; min-height: 100%; }
-
-html { background: var(--page); }
-
-body {
-  margin: 0;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  background: var(--page);
-  color: var(--ink);
-  font-family: Roboto, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.4;
-  -webkit-font-smoothing: antialiased;
-}
-
-a { color: inherit; }
-
-button { font: inherit; }
-
-.app-shell { display: flex; flex: 1; min-height: 0; }
-
-.content-col { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-
 /* The editor's window over a group's page (Edit): a box in the middle of
    the screen, scrolling on its own, the editor's Save bar stuck to its
    foot. The overlay sits over the drawer and the tab strip's menus. */
@@ -45,37 +17,13 @@ button { font: inherit; }
   .modal-editor .editor-actions { margin: 8px -16px 0; padding: 10px 16px; }
 }
 
-main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
-
 #page { max-width: 960px; }
 
 .icon-button.tiny { width: 24px; height: 24px; }
 
 .icon-button.tiny svg { width: 14px; height: 14px; }
 
-
-.drawer-head { display: flex; align-items: center; gap: 10px; padding: 0 16px 16px; font-weight: 700; font-size: 17px; }
-
-.drawer-head img { height: 32px; width: auto; }
-
-.drawer-head .icon-button { margin-left: auto; }
-
 .drawer-nav { padding: 0; }
-
-.drawer-user { margin-top: auto; padding: 16px 20px 0; border-top: 1px solid var(--line); }
-
-.drawer-user .name { font-weight: 700; }
-
-.drawer-user .email { font-size: 12px; color: var(--muted); }
-
-.drawer-user .drawer-admin { display: block; padding: 10px 0 0; font-size: 14px; font-weight: 600; color: var(--brand); }
-
-.drawer-user form { margin-top: 10px; }
-
-/* Page heads: the headline over the yellow swoosh, as every app draws it. */
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin: 4px 0 18px; }
-
-.page-head-main { min-width: 0; }
 
 .page-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding-bottom: 14px; }
 
@@ -90,11 +38,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 .add-row input, .add-row .person-picker { flex: 1; min-width: 200px; }
 
 .add-row input { padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-
-
-.button-small { padding: 6px 12px; font-size: 13px; }
-
-.link-button.danger { color: var(--danger-ink, var(--alert)); }
 
 .link-button:disabled { opacity: 0.4; cursor: default; }
 
@@ -243,7 +186,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 
 .manager-edit-row:first-of-type, .copy-row:first-of-type { border-top: 0; }
 
-
 .group-tabs .tab-strip { margin: 0 0 18px; }
 
 .card h3:first-child { margin-top: 0; }
@@ -297,10 +239,6 @@ main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: 
 /* Every member list runs its full length and the page scrolls; nothing on
    the page hides a scroll of its own. */
 
-/* The editor. */
-.field { display: block; margin: 14px 0; }
-
-.field > span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 /* A label with a small action at its right: the address's Add alias. */
 .field > .field-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .field-head .button-small { padding: 4px 10px; font-size: 12.5px; }

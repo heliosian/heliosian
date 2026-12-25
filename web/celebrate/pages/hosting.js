@@ -1,4 +1,4 @@
-import {state, allows, canApprove, hostedParties, pendingParties, parties, shownCelebration, partyPath, whenLine, money, canHost} from '../state.js';
+import {state, canApprove, hostedParties, pendingParties, parties, shownCelebration, partyPath, whenLine, money, canHost} from '../state.js';
 import {el, link, button, imageThumb, svg} from '/elements.js';
 import {tabStrip} from '/tabs.js';
 import {hostingShown, themedPage, pageHeadMain, siteName} from '../chrome.js';
@@ -64,10 +64,10 @@ export function hostingPage() {
   const bar = el('div', 'list-bar');
   page.append(bar, body);
   const items = [{key: 'mine', label: 'My Parties', count: hostedParties().length}];
-  if (allows('celebrate.curate')) {
+  if (state.model.curates) {
     items.push({key: 'approvals', label: 'Approval Needed', count: pendingParties().length});
   }
-  if (allows('celebrate.see-all')) {
+  if (state.model.curates) {
     items.push({key: 'all', label: 'All Parties', count: parties(shownCelebration()).length});
   }
   state.hostingTab = hostingShown();
