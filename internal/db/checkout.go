@@ -252,7 +252,7 @@ func (c *Checkout) open(ctx context.Context, ids []string, back, link string) (s
 	if err != nil {
 		return "", err
 	}
-	_, err = serverBuild(ctx, c.s, stripeSystem, func(m *Model, w *pendingWrites) error {
+	_, err = serverBuildFor(ctx, c.s, access.Asked(stripeSystem), stripeSystem, func(m *Model, w *pendingWrites) error {
 		if len(m.owedRows(paying)) < len(paying) {
 			return access.Refuse(http.StatusConflict, "One of these has just been paid or cancelled. Open the link again for what's left.")
 		}
@@ -408,7 +408,7 @@ func (c *Checkout) event(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *Checkout) settle(ctx context.Context, e stripe.Event) error {
-	done, err := serverBuild(ctx, c.s, stripeSystem, func(m *Model, w *pendingWrites) error {
+	done, err := serverBuildFor(ctx, c.s, access.Asked(stripeSystem), stripeSystem, func(m *Model, w *pendingWrites) error {
 		return m.settle(ctx, w, e)
 	})
 	if err != nil || len(done.ids) == 0 {

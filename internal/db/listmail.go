@@ -530,7 +530,7 @@ func (l *ListMailer) unsubscribePage(w http.ResponseWriter, r *http.Request) {
 
 func (l *ListMailer) unsubscribeAddress(ctx context.Context, g store.Row, email, how string) error {
 	person := ""
-	done, err := serverBuild(ctx, l.s, mailerSystem, func(m *Model, w *pendingWrites) error {
+	done, err := serverBuildFor(ctx, l.s, access.Asked(mailerSystem), mailerSystem, func(m *Model, w *pendingWrites) error {
 		person = m.personAt(email)
 		if person == "" {
 			return access.Missing("no one has the address %s", email)

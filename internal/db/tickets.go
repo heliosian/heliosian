@@ -677,7 +677,7 @@ func (iv *Invitations) closeStoppedCheckout(ctx context.Context, payment string)
 	if closed, err := hold.closeCheckout(ctx, row["stripe_checkout"]); err != nil || !closed {
 		return err
 	}
-	_, err := serverBuild(ctx, iv.s, stripeSystem, func(m *Model, w *pendingWrites) error {
+	_, err := serverBuildFor(ctx, iv.s, access.Asked(stripeSystem), stripeSystem, func(m *Model, w *pendingWrites) error {
 		if now, ok := m.Table("PAYMENT").Get(payment); ok && now["status"] == "" && now["stripe_checkout"] == row["stripe_checkout"] {
 			w.add(Edit{Set: payment, Cells: map[string]any{"stripe_checkout": ""}})
 		}
@@ -708,7 +708,7 @@ func (iv *Invitations) dropDeclinedPick(ctx context.Context, payment string) err
 	if err := hold.closeCheckouts(ctx, []store.Row{row}); err != nil {
 		return err
 	}
-	_, err := serverBuild(ctx, iv.s, ticketSystem, func(m *Model, w *pendingWrites) error {
+	_, err := serverBuildFor(ctx, iv.s, access.Asked(ticketSystem), ticketSystem, func(m *Model, w *pendingWrites) error {
 		if p, ok := m.Table("PAYMENT").Get(payment); ok && m.tentative(p) && m.declined(p) {
 			w.edits = m.dropPicks([]store.Row{p}, "")
 		}
