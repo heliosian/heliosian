@@ -22,7 +22,7 @@ func TestRefreshDuringAnActivePassRereadsBeforeFlushReturns(t *testing.T) {
 		read := make(chan struct{})
 		s.Add(func() { close(read) })
 		<-read
-		if err := f.dir.Insert("app", "Things", []Row{{"Name": "sock"}}); err != nil {
+		if err := f.dir.Insert("app", "Things", []Row{{"id": "sock"}}); err != nil {
 			t.Fatal(err)
 		}
 		s.Refresh()
@@ -34,7 +34,7 @@ func TestRefreshDuringAnActivePassRereadsBeforeFlushReturns(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatalf("refresh rerun did not finish: %+v", s.Status())
 	}
-	if s.Model().things != 3 || count(s, "app", "Things", Row{"Name": "sock"}) != 1 {
+	if s.Model().things != 3 || count(s, "app", "Things", Row{"id": "sock"}) != 1 {
 		t.Fatal("flush returned without the sheet edit requested during the first refresh")
 	}
 	if status := s.Status(); status.Held != 0 {
@@ -45,11 +45,11 @@ func TestRefreshDuringAnActivePassRereadsBeforeFlushReturns(t *testing.T) {
 func TestRefreshWaitingForCPUDoesNotBlockPersistence(t *testing.T) {
 	f := newFixture(t)
 	paused := pausedSource{Dir: f.dir, pause: &atomic.Bool{}, reading: make(chan struct{}), release: make(chan struct{})}
-	s, err := New([]Part[counts]{part()}, consent, noCheck, paused, f.dir)
+	s, err := New([]Part[counts]{part()}, testChanges, consent, noCheck, paused, f.dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.dir.Insert("app", "Things", []Row{{"Name": "sock"}}); err != nil {
+	if err := f.dir.Insert("app", "Things", []Row{{"id": "sock"}}); err != nil {
 		t.Fatal(err)
 	}
 	end := s.Work.Foreground()
@@ -62,7 +62,7 @@ func TestRefreshWaitingForCPUDoesNotBlockPersistence(t *testing.T) {
 	<-read
 	done := make(chan error, 1)
 	go func() {
-		done <- commitAndWait(s, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"Name": "cap"}))
+		done <- commitAndWait(s, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"id": "cap"}))
 	}()
 	select {
 	case err := <-done:
@@ -80,7 +80,7 @@ func TestRefreshWaitingForCPUDoesNotBlockPersistence(t *testing.T) {
 	}
 	end()
 	s.Flush()
-	if m := s.Model(); m.things != 4 || count(s, "app", "Things", Row{"Name": "cap"}) != 1 {
+	if m := s.Model(); m.things != 4 || count(s, "app", "Things", Row{"id": "cap"}) != 1 {
 		t.Fatalf("refresh lost or duplicated the persisted commit: %+v", *m)
 	}
 }
@@ -100,7 +100,7 @@ func TestRequestSystemTransactionDoesNotWaitForBackgroundCPU(t *testing.T) {
 	go func() {
 		defer close(done)
 		h := s.Work.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if err := commit(s, r.Context(), access.System("feedback"), "app", Update("Things", Row{"Name": "hat"}, Row{"Color": "green"})); err != nil {
+			if err := commit(s, r.Context(), access.System("feedback"), "app", Update("Things", "hat", Row{"Color": "green"})); err != nil {
 				t.Error(err)
 			}
 		}))
@@ -108,7 +108,7 @@ func TestRequestSystemTransactionDoesNotWaitForBackgroundCPU(t *testing.T) {
 	}()
 	select {
 	case <-done:
-		if count(s, "app", "Things", Row{"Name": "hat", "Color": "green"}) != 1 {
+		if count(s, "app", "Things", Row{"id": "hat", "Color": "green"}) != 1 {
 			t.Fatal("system request did not commit")
 		}
 	case <-time.After(time.Second):
@@ -119,7 +119,7 @@ func TestRequestSystemTransactionDoesNotWaitForBackgroundCPU(t *testing.T) {
 func TestRefreshSheetReadDoesNotHoldBackgroundCPU(t *testing.T) {
 	f := newFixture(t)
 	paused := pausedSource{Dir: f.dir, pause: &atomic.Bool{}, reading: make(chan struct{}), release: make(chan struct{})}
-	s, err := New([]Part[counts]{part()}, consent, noCheck, paused, f.dir)
+	s, err := New([]Part[counts]{part()}, testChanges, consent, noCheck, paused, f.dir)
 	if err != nil {
 		t.Fatal(err)
 	}

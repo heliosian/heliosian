@@ -1,6 +1,6 @@
 import {api} from '/api.js';
 import {me as whoAmI} from '/data.js';
-import {tagCondition, navQueries, listKinds, datedFrom, liveLists, queries, fetchGroups, q, rowsOf, all} from '/rail.js';
+import {tagCondition, navQueries, navLists, listItem, queries, fetchGroups, q, rowsOf, all} from '/rail.js';
 
 function pageState() {
   return {editing: '', tab: 'everyone', classTab: 'by-classroom', rosterTab: 'students', rosterSectionExcluded: new Set(), q: '', filterGrades: new Set(), filterClassrooms: new Set(), filterRoles: new Set(), filterRoleExcluded: new Set(), filterCities: new Set(), filterPronouns: new Set(), filterTags: new Set(), filterTagRelations: new Set(), staffDeptExcluded: new Set(), tagListView: 'faces', gvGreeting: '', gvSiblings: true, gvKidEmail: false, gvInviteBy: 'group', gvSystem: ''};
@@ -82,18 +82,19 @@ export function groupKeyOf(name) {
     return tagKey(name);
   }
   const all = {...opened, ...lists};
-  return Object.keys(all).find(key => all[key].id === name || all[key].groupSlug.toLowerCase() === lower) || '';
+  return Object.keys(all).find(key => all[key].id === name || all[key].slug.toLowerCase() === lower) || '';
 }
 
-function listOf(g, more) {
-  return {key: listKey(g.id), id: g.id, name: g.name, kind: listKinds[g.kind] || 'group', slug: g.slug || g.id, groupSlug: g.slug || '', group: g, rsvp: g.rsvp_yes || '', run: false, member: false, start: '', people: null, guests: [], ...more};
+function listOf(item) {
+  return {...item, people: item.kind === 'room' ? roomFamilies(groupById[item.group.parent]) : null, guests: []};
 }
 
 export async function openGroup(name) {
   const column = /^grp[0-9A-Za-z]{11}$/.test(name) ? 'id' : 'slug';
   const answer = await q(`(from GROUP (where (= ${column} ${JSON.stringify(name)}) (!= status "closed")))`);
   for (const g of rowsOf(answer, 'GROUP')) {
-    opened[listKey(g.id)] = listOf(g);
+    const item = listOf(listItem(g));
+    opened[item.key] = item;
   }
 }
 
@@ -162,7 +163,7 @@ export async function loadModel() {
     }),
     oldTarget(name),
   ]);
-  const {viewer, admin, people, addresses, pictures, groups, roomGroups, members, effective, coords, settings, tagMembers, ownManagers, navTags, navTagManagers, navManaged, navJoined, navMine} = answers;
+  const {viewer, admin, people, addresses, pictures, groups, roomGroups, members, effective, coords, settings, tagMembers, ownManagers, navTags, navTagManagers} = answers;
   model.email = who.email;
   model.viewer = viewer.result.length ? rowsOf(viewer, 'PERSON')[0] : null;
   model.admin = admin.result.length > 0;
@@ -237,7 +238,10 @@ export async function loadModel() {
     }
   }
   loadTags(navTags, [tagMembers, navTagManagers], new Set(ownManagers.result));
-  loadLists(navManaged, navJoined, navMine);
+  lists = {};
+  for (const item of navLists(answers).lists) {
+    lists[item.key] = listOf(item);
+  }
   model.moved = movedTo(oldId);
   model.movedFrom = location.pathname + location.search;
 }
@@ -273,41 +277,17 @@ export function tagManagers(t) {
   return Object.keys(t.managerRows);
 }
 
-function loadLists(managed, joined, mineAnswer) {
-  lists = {};
-  const groups = {};
-  for (const g of [...all(managed, 'GROUP'), ...all(joined, 'GROUP')]) {
-    groups[g.id] = g;
-  }
-  const run = liveLists(rowsOf(managed, 'GROUP'), groups);
-  const rows = [...run, ...liveLists(rowsOf(joined, 'GROUP'), groups)];
-  const running = new Set(run.map(g => g.id));
-  const room = model.roomParents.filter(g => (membersByGroup[g.id] || []).includes(model.viewer && model.viewer.id));
-  if (!rows.length && !room.length) {
-    return;
-  }
-  const mine = new Set(rowsOf(mineAnswer, 'EFFECTIVE_MEMBER').map(e => e.group));
-  for (const g of rows) {
-    if (tags[tagKey(g.id)]) {
-      continue;
-    }
-    const dated = datedFrom(g, groups);
-    lists[listKey(g.id)] = listOf(g, {run: running.has(g.id), member: mine.has(g.id), start: dated ? dated.start : ''});
-  }
-  for (const g of room) {
-    const gradeband = groupById[g.parent];
-    const kids = model.people.filter(p => isStudent(p) && gradebandOf(p) === gradeband);
-    const ids = new Set();
-    for (const k of kids) {
-      ids.add(k.id);
-      for (const f of familiesOf(k)) {
-        for (const a of adultsOf(f)) {
-          ids.add(a.id);
-        }
+function roomFamilies(gradeband) {
+  const ids = new Set();
+  for (const k of model.people.filter(p => isStudent(p) && gradebandOf(p) === gradeband)) {
+    ids.add(k.id);
+    for (const f of familiesOf(k)) {
+      for (const a of adultsOf(f)) {
+        ids.add(a.id);
       }
     }
-    lists[listKey(g.id)] = listOf(g, {name: `${gradeband.name} Families`, kind: 'room', slug: '', rsvp: '', run: true, member: true, people: [...ids]});
   }
+  return [...ids];
 }
 
 export async function loadMembers(keys) {
@@ -326,7 +306,7 @@ export async function loadMembers(keys) {
     (people[e.group] = people[e.group] || []).push(e.person);
   }
   for (const l of pending) {
-    const ids = people[l.kind === 'event' ? l.rsvp : l.id] || [];
+    const ids = people[l.kind === 'event' ? l.group.rsvp_yes : l.id] || [];
     l.people = ids.filter(id => !guests[id]);
     l.guests = ids.filter(id => guests[id]).map(id => guests[id]);
   }

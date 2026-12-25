@@ -7,7 +7,7 @@ import {createPersonPicker} from '/picker.js';
 import {listed, known, personByEmail, emailOf, photoOf, wordsOf, isStudent, relativesOf, roleTitle, withFamily, familyRelations} from '/directory.js';
 import {openPersonCard} from '/personcard.js';
 import {api, visitor} from '/api.js';
-import {keyBetween} from '/order.js';
+import {keyBetween, movedKey} from '/order.js';
 import {el, svg, toast, button, link} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {personRow} from '/personrow.js';
@@ -1589,8 +1589,7 @@ function missingRows(c, items) {
 }
 
 function moveBatch(c, items, from, to) {
-  const rest = items.filter((_, i) => i !== from);
-  const moved = {...items[from], order: keyBetween(rest[to - 1] ? rest[to - 1].order : undefined, rest[to] ? rest[to].order : undefined)};
+  const moved = {...items[from], order: movedKey(items.map(item => item.order), from, to)};
   const all = items.map((item, i) => (i === from ? moved : item));
   const id = moved.page ? moved.page.id : moved.entry.row && moved.entry.row.id;
   return [...missingRows(c, all), ...(id ? [{set: id, cells: {order: storedOrder(moved)}}] : [])];

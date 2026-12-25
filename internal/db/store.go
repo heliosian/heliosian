@@ -21,7 +21,7 @@ func NewStore(source data.Source, writer data.Writer, index *SearchIndex, origin
 			in.deliver(delivery{change: Change{Table: tab, Old: before, New: after}, env: Env{System: refreshSystem, Now: time.Now()}})
 		}
 	}
-	s, err := store.New(parts(index, newServices(index), origin, refreshed), consentStep, checkModel, source, writer)
+	s, err := store.New(parts(index, newServices(index), origin, refreshed), changeLog, consentStep, checkModel, source, writer)
 	return s, err
 }
 
@@ -35,10 +35,10 @@ const ChangesTab = "CHANGES"
 
 var ChangesColumns = []string{"id", "at", "actor", "real_actor", "action", "table", "row", "column", "previous"}
 
-var changeLog = &store.ChangeLog{Tab: ChangesTab, Columns: ChangesColumns, Row: func(c store.Change) store.Row {
+var changeLog = store.ChangeLog{Tab: ChangesTab, Columns: ChangesColumns, Row: func(c store.Change) store.Row {
 	return store.Row{
 		"id": Mint(ChangePrefix, func(string) bool { return false }), "at": stamp(c.At),
-		"actor": c.Actor, "real_actor": c.Real, "action": c.Action, "table": c.Tab, "row": c.Named["id"],
+		"actor": c.Actor, "real_actor": c.Real, "action": c.Action, "table": c.Tab, "row": c.Row,
 		"column": c.Column, "previous": c.Previous,
 	}
 }}
@@ -49,10 +49,10 @@ func parts(index *SearchIndex, sv *services, origin func(app string) string, ref
 		tabs := []store.Tab{}
 		for _, t := range Tables {
 			if t.In(sheet) {
-				tabs = append(tabs, store.Tab{Name: t.Name, Columns: t.Stored(), Key: []string{"id"}, AppendOnly: t.AppendOnly})
+				tabs = append(tabs, store.Tab{Name: t.Name, Columns: t.Stored(), AppendOnly: t.AppendOnly})
 			}
 		}
-		out = append(out, store.Part[Model]{App: sheet, Tabs: tabs, Changes: changeLog, Build: build(sheet, index, sv, origin), Loaded: loaded(sheet), Refreshed: refreshed})
+		out = append(out, store.Part[Model]{App: sheet, Tabs: tabs, Build: build(sheet, index, sv, origin), Loaded: loaded(sheet), Refreshed: refreshed})
 	}
 	return out
 }

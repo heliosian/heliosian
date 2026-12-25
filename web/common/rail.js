@@ -99,7 +99,7 @@ export function navQueries() {
     navManaged: `(from GROUP @g (where ${runCondition}) (order name asc) ${listIncludes})`,
     navJoined: `(from GROUP @g (where ${joinedCondition}) (order name asc) ${listIncludes})`,
     navMine: '(from EFFECTIVE_MEMBER (where (= person @viewer)) (columns group))',
-    navRooms: '(from GROUP (where (= kind "group") (= parent.kind "gradeband") (in id (select EFFECTIVE_MEMBER.group (= person @viewer)))) (include parent) (columns name slug parent path))',
+    navRooms: '(from GROUP (where (= kind "group") (!= status "closed") (= parent.kind "gradeband") (in id (select EFFECTIVE_MEMBER.group (= person @viewer)))) (include parent) (columns name slug parent path))',
   };
 }
 
@@ -120,7 +120,7 @@ export function datedFrom(g, groups) {
   return null;
 }
 
-export function liveLists(rows, groups) {
+function liveLists(rows, groups) {
   const now = today();
   const live = rows.filter(g => {
     const dated = datedFrom(g, groups);
@@ -135,6 +135,10 @@ export function liveLists(rows, groups) {
     }
   }
   return live.filter(g => !ids.has(g.parent) && (!instance(g) || next[g.parent] === g));
+}
+
+export function listItem(g, more) {
+  return {key: 'list:' + g.id, id: g.id, name: g.name, kind: listKinds[g.kind] || 'group', slug: g.slug || '', path: g.path, group: g, run: false, member: false, start: '', ...more};
 }
 
 export function navLists(answers) {
@@ -156,17 +160,7 @@ export function navLists(answers) {
   const mine = new Set(rowsOf(answers.navMine, 'EFFECTIVE_MEMBER').map(e => e.group));
   const lists = [...run, ...liveLists(rowsOf(answers.navJoined, 'GROUP'), groups)].map(g => {
     const dated = datedFrom(g, groups);
-    return {
-      key: 'list:' + g.id,
-      id: g.id,
-      name: g.name,
-      kind: listKinds[g.kind] || 'group',
-      slug: g.slug || '',
-      path: g.path,
-      run: running.has(g.id),
-      member: mine.has(g.kind === 'event' ? g.rsvp_yes : g.id),
-      start: dated ? dated.start : '',
-    };
+    return listItem(g, {run: running.has(g.id), member: mine.has(g.kind === 'event' ? g.rsvp_yes : g.id), start: dated ? dated.start : ''});
   });
   const gradebands = answers.navRooms.resources.GROUP || {};
   const rooms = rowsOf(answers.navRooms, 'GROUP');
@@ -174,7 +168,7 @@ export function navLists(answers) {
   const kept = lists.filter(l => !shownElsewhere.has(l.id));
   for (const g of rooms) {
     const gradeband = gradebands[g.parent];
-    kept.push({key: 'list:' + g.id, id: g.id, name: `${gradeband ? gradeband.name : g.name} Families`, kind: 'room', slug: g.slug || '', path: g.path, run: true, member: true, start: ''});
+    kept.push(listItem(g, {name: `${gradeband ? gradeband.name : g.name} Families`, kind: 'room', run: true, member: true}));
   }
   return {tags, lists: kept};
 }
@@ -190,12 +184,12 @@ export function navSections({tags, lists}) {
   const shown = lists.filter(l => !backstage(l));
   const byName = (a, b) => a.name.localeCompare(b.name);
   const tagItems = tags.map(t => ({...t, tag: true, title: t.shared ? `${t.name} - shared with others` : t.name, run: false, start: ''}));
-  const listItem = dated => l => ({...l, title: l.name, run: dated && l.run, start: dated ? l.start : ''});
+  const titled = dated => l => ({...l, title: l.name, run: dated && l.run, start: dated ? l.start : ''});
   return [
-    {key: 'running', title: 'Running', open: true, items: [...tagItems, ...shown.filter(l => l.run && !l.start).map(listItem(false))].sort(byName)},
-    {key: 'upcoming', title: 'Coming Up', open: true, items: shown.filter(l => l.start).sort((a, b) => a.start.localeCompare(b.start)).map(listItem(true))},
-    {key: 'joined', title: 'Joined', open: true, items: shown.filter(l => !l.run && !l.start).sort(byName).map(listItem(false))},
-    {key: 'managing', title: 'Managing', open: false, items: lists.filter(backstage).sort(byName).map(listItem(false))},
+    {key: 'running', title: 'Running', open: true, items: [...tagItems, ...shown.filter(l => l.run && !l.start).map(titled(false))].sort(byName)},
+    {key: 'upcoming', title: 'Coming Up', open: true, items: shown.filter(l => l.start).sort((a, b) => a.start.localeCompare(b.start)).map(titled(true))},
+    {key: 'joined', title: 'Joined', open: true, items: shown.filter(l => !l.run && !l.start).sort(byName).map(titled(false))},
+    {key: 'managing', title: 'Managing', open: false, items: lists.filter(backstage).sort(byName).map(titled(false))},
   ].filter(section => section.items.length && !hiddenSections.has(section.key));
 }
 

@@ -33,15 +33,7 @@ func (s *sharedRows) Insert(app, table string, rows []map[string]string) error {
 	return nil
 }
 
-func (s *sharedRows) Update(string, string, map[string]string, map[string]string) error {
-	panic("not the weekly copy's write")
-}
-
 func (s *sharedRows) SetMany(string, string, string, map[string]map[string]string) error {
-	panic("not the weekly copy's write")
-}
-
-func (s *sharedRows) Delete(string, string, map[string]string) error {
 	panic("not the weekly copy's write")
 }
 

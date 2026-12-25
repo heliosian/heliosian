@@ -3,7 +3,7 @@ import {load} from '/router.js';
 import {api} from '/api.js';
 import {today} from '/days.js';
 import {write} from '/batch.js';
-import {keyBetween} from '/order.js';
+import {movedKey} from '/order.js';
 
 function failed(status, err) {
   status.classList.add('error');
@@ -102,8 +102,7 @@ export async function uploadPhoto(target, file, status) {
 }
 
 export async function movePhoto(photos, from, to, status) {
-  const rest = photos.filter((_, i) => i !== from);
-  const key = keyBetween(rest[to - 1] && rest[to - 1].order, rest[to] && rest[to].order);
+  const key = movedKey(photos.map(p => p.order), from, to);
   status.classList.remove('error');
   try {
     await write([{set: photos[from].id, cells: {order: key}}]);

@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 )
 
@@ -31,16 +30,12 @@ type Tab struct {
 }
 
 type Source interface {
-	Table(app, name string) ([]string, []map[string]string, error)
-	Header(app, name string) ([]string, error)
 	Tabs(ctx context.Context, app string, tables, headers []string) (map[string]Tab, error)
 }
 
 type Writer interface {
 	Insert(app, table string, rows []map[string]string) error
-	Update(app, table string, match, cells map[string]string) error
 	SetMany(app, table, keyColumn string, cells map[string]map[string]string) error
-	Delete(app, table string, match map[string]string) error
 	DeleteMany(app, table, keyColumn string, keys []string) error
 }
 
@@ -145,34 +140,6 @@ func (t *table) has(name string, columns ...map[string]string) error {
 	return nil
 }
 
-func (d *Dir) Update(app, name string, match, cells map[string]string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	t, err := d.load(app, name)
-	if err != nil {
-		return err
-	}
-	if err := t.has(name, match, cells); err != nil {
-		return err
-	}
-	if !t.update(match, cells) {
-		return fmt.Errorf("table %s has no row matching %v", name, match)
-	}
-	return nil
-}
-
-func (t *table) update(match, cells map[string]string) bool {
-	found := false
-	for _, row := range t.rows {
-		if !Matches(row, match) {
-			continue
-		}
-		Fill(row, cells)
-		found = true
-	}
-	return found
-}
-
 func (d *Dir) SetMany(app, name, keyColumn string, cells map[string]map[string]string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -188,14 +155,11 @@ func (d *Dir) SetMany(app, name, keyColumn string, cells map[string]map[string]s
 			return err
 		}
 	}
-	keys := map[string]string{}
-	for key := range cells {
-		keys[Key(key)] = key
-	}
 	seen := map[string]bool{}
 	for _, row := range t.rows {
-		if key, ok := keys[Key(row[keyColumn])]; ok {
-			Fill(row, cells[key])
+		key := row[keyColumn]
+		if c, ok := cells[key]; ok {
+			Fill(row, c)
 			seen[key] = true
 		}
 	}
@@ -227,29 +191,6 @@ func (d *Dir) Insert(app, name string, rows []map[string]string) error {
 	return nil
 }
 
-func (d *Dir) Delete(app, name string, match map[string]string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	t, err := d.load(app, name)
-	if err != nil {
-		return err
-	}
-	if err := t.has(name, match); err != nil {
-		return err
-	}
-	kept := []map[string]string{}
-	for _, row := range t.rows {
-		if !Matches(row, match) {
-			kept = append(kept, row)
-		}
-	}
-	if len(kept) == len(t.rows) {
-		return fmt.Errorf("table %s has no row matching %v", name, match)
-	}
-	t.rows = kept
-	return nil
-}
-
 func (d *Dir) DeleteMany(app, name, keyColumn string, keys []string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -260,40 +201,22 @@ func (d *Dir) DeleteMany(app, name, keyColumn string, keys []string) error {
 	if err := t.has(name, map[string]string{keyColumn: ""}); err != nil {
 		return err
 	}
-	wanted := map[string]bool{}
-	for _, key := range keys {
-		wanted[Key(key)] = true
-	}
 	seen := map[string]bool{}
 	kept := []map[string]string{}
 	for _, row := range t.rows {
-		key := Key(row[keyColumn])
-		if wanted[key] {
-			seen[key] = true
+		if slices.Contains(keys, row[keyColumn]) {
+			seen[row[keyColumn]] = true
 			continue
 		}
 		kept = append(kept, row)
 	}
 	for _, key := range keys {
-		if !seen[Key(key)] {
+		if !seen[key] {
 			return fmt.Errorf("table %s has no row matching %s %q", name, keyColumn, key)
 		}
 	}
 	t.rows = kept
 	return nil
-}
-
-func Key(value string) string {
-	return strings.ToLower(strings.TrimSpace(value))
-}
-
-func Matches(row, match map[string]string) bool {
-	for column, value := range match {
-		if Key(row[column]) != Key(value) {
-			return false
-		}
-	}
-	return true
 }
 
 func Fill(row, cells map[string]string) {

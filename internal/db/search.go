@@ -48,15 +48,18 @@ const (
 var searchTables = []string{"GROUP", "PERSON", "DOCUMENT"}
 
 var searchExclusions = []string{
-	`(from GROUP (where (or (in id (select GROUP.rsvp_yes)) (in id (select GROUP.rsvp_no)) (in id (select GROUP.rsvp_maybe)))))`,
+	servingQuery(),
 	`(from GROUP (where (= kind "event") (= parent.kind "event")))`,
 	`(from GROUP (where (in kind "day_part" "day" "category")))`,
-	`(from GROUP (where (in id (select GROUP.waitlist))))`,
-	`(from GROUP (where (in id (select GROUP.leads))))`,
-	`(from GROUP (where (in id (select GROUP.audience))))`,
-	`(from GROUP (where (in id (select GROUP.hidden_for))))`,
 	`(from GROUP (where (= kind "admins")))`,
-	`(from GROUP (where (in id (select GROUP.managed_by)) (!= kind "family")))`,
+}
+
+func servingQuery() string {
+	serves := []string{}
+	for _, column := range servingColumns {
+		serves = append(serves, `(in id (select GROUP.`+column+`))`)
+	}
+	return `(from GROUP (where (!= kind "family") (or ` + strings.Join(serves, " ") + `)))`
 }
 
 var searchFiller = map[string]bool{

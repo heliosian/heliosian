@@ -3,7 +3,7 @@ import {write, managersEdits} from '/batch.js';
 import {api} from '/api.js';
 import {gradebandsOf} from '/gradebands.js';
 import {loadThemes, forgetThemes} from '/themes.js';
-import {keyBetween} from '/order.js';
+import {keyBetween, movedKey} from '/order.js';
 import {postTheme} from '/themeupload.js';
 import {pictureMade} from '/images.js';
 import {invitationColumns as columns, mineOrHousehold, gatherInvitation, invitationRow, inviteOf, lookThemes, answerAs, fetchPages} from '/invitation.js';
@@ -171,13 +171,16 @@ export async function removeHighlight(inv, id) {
   state.highlights[inv.id] = highlightsOf(inv).filter(p => p.id !== id);
 }
 
-export async function moveHighlight(inv, id, ids) {
-  const byId = new Map(highlightsOf(inv).map(p => [p.id, p]));
-  const at = ids.indexOf(id);
-  const order = keyBetween(at > 0 ? byId.get(ids[at - 1]).order : undefined, at < ids.length - 1 ? byId.get(ids[at + 1]).order : undefined);
+async function moveRow(held, inv, rows, id, ids) {
+  const byId = new Map(rows.map(r => [r.id, r]));
+  const order = movedKey(rows.map(r => r.order), rows.findIndex(r => r.id === id), ids.indexOf(id));
   byId.get(id).order = order;
-  state.highlights[inv.id] = ids.map(x => byId.get(x));
+  held[inv.id] = ids.map(x => byId.get(x));
   await write([{set: id, cells: {order}}]);
+}
+
+export async function moveHighlight(inv, id, ids) {
+  await moveRow(state.highlights, inv, highlightsOf(inv), id, ids);
 }
 
 export async function savePage(inv, page, body) {
@@ -204,14 +207,7 @@ export async function clearPagePicture(page) {
 }
 
 export async function movePage(inv, id, ids) {
-  const byId = new Map(pagesOf(inv).map(p => [p.id, p]));
-  const at = ids.indexOf(id);
-  const before = at > 0 ? byId.get(ids[at - 1]).order : undefined;
-  const after = at < ids.length - 1 ? byId.get(ids[at + 1]).order : undefined;
-  const order = keyBetween(before, after);
-  byId.get(id).order = order;
-  state.pages[inv.id] = ids.map(x => byId.get(x));
-  await write([{set: id, cells: {order}}]);
+  await moveRow(state.pages, inv, pagesOf(inv), id, ids);
 }
 
 export async function setDesignPicture(inv, part, file) {

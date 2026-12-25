@@ -315,14 +315,21 @@ func column(all [][]string, tab, name string) int {
 	return i
 }
 
-func matching(all [][]string, keyIndex int, keyCol, key string) []int {
+func cell(row []string, i int) string {
+	if i >= len(row) {
+		return ""
+	}
+	return row[i]
+}
+
+func sameKey(a, b string) bool {
+	return strings.ToLower(strings.TrimSpace(a)) == strings.ToLower(strings.TrimSpace(b))
+}
+
+func matching(all [][]string, keyIndex int, key string) []int {
 	out := []int{}
 	for i, row := range all[1:] {
-		cell := ""
-		if keyIndex < len(row) {
-			cell = row[keyIndex]
-		}
-		if data.Matches(map[string]string{keyCol: cell}, map[string]string{keyCol: key}) {
+		if sameKey(cell(row, keyIndex), key) {
 			out = append(out, i+1)
 		}
 	}
@@ -346,20 +353,15 @@ func set(args []string) {
 	present := map[string]map[string]string{}
 	absent := []string{}
 	for _, key := range keys {
-		found := matching(all, keyIndex, *keyCol, key)
+		found := matching(all, keyIndex, key)
 		for _, i := range found {
-			from := ""
-			if colIndex < len(all[i]) {
-				from = all[i][colIndex]
-			}
-			slog.Info("would set", "row", i+1, "column", *col, "from", from, "to", *value)
+			slog.Info("would set", "row", i+1, "column", *col, "from", cell(all[i], colIndex), "to", *value)
+			present[cell(all[i], keyIndex)] = map[string]string{*col: *value}
 		}
 		if len(found) == 0 {
 			slog.Info("no row has the key, so a row is appended", "keycol", *keyCol, "key", key)
 			absent = append(absent, key)
-			continue
 		}
-		present[key] = map[string]string{*col: *value}
 	}
 	if !*apply {
 		slog.Info("reporting only, pass --apply to write")
@@ -370,20 +372,12 @@ func set(args []string) {
 			logging.Fatal("set", "tab", *tab, "column", *col, "keycol", *keyCol, "keys", fmt.Sprintf("%q", keys), "error", err)
 		}
 	}
-	rows := []map[string]string{}
-	for key := range present {
-		rows = append(rows, map[string]string{*keyCol: key, *col: *value})
-	}
-	existing := len(rows)
+	added := []map[string]string{}
 	for _, key := range absent {
-		i := slices.IndexFunc(rows, func(row map[string]string) bool { return data.Key(row[*keyCol]) == data.Key(key) })
-		if i < 0 {
-			rows = append(rows, map[string]string{*keyCol: key})
-			i = len(rows) - 1
+		if !slices.ContainsFunc(added, func(row map[string]string) bool { return sameKey(row[*keyCol], key) }) {
+			added = append(added, map[string]string{*keyCol: key, *col: *value})
 		}
-		rows[i][*col] = *value
 	}
-	added := rows[existing:]
 	if err := source.Insert("sheet", *tab, added); err != nil {
 		logging.Fatal("append rows", "tab", *tab, "keycol", *keyCol, "keys", fmt.Sprintf("%q", absent), "error", err)
 	}
@@ -413,14 +407,15 @@ func deleteRows(args []string) {
 	}, "tab", "keycol", "key")
 	all := raw(source, *tab)
 	index := column(all, *tab, *keyCol)
-	found := 0
+	found, held := 0, []string{}
 	for _, key := range keys {
-		rows := matching(all, index, *keyCol, key)
+		rows := matching(all, index, key)
 		if len(rows) == 0 {
 			logging.Fatal("the tab has no row with the key", "tab", *tab, "keycol", *keyCol, "key", key)
 		}
 		for _, i := range rows {
 			slog.Info("would delete", "row", i+1, "cells", fmt.Sprintf("%q", all[i]))
+			held = append(held, cell(all[i], index))
 		}
 		found += len(rows)
 	}
@@ -428,7 +423,7 @@ func deleteRows(args []string) {
 		slog.Info("reporting only, pass --apply to delete", "rows", found)
 		return
 	}
-	if err := source.DeleteMany("sheet", *tab, *keyCol, keys); err != nil {
+	if err := source.DeleteMany("sheet", *tab, *keyCol, held); err != nil {
 		logging.Fatal("delete", "tab", *tab, "keycol", *keyCol, "keys", fmt.Sprintf("%q", keys), "error", err)
 	}
 	slog.Info("deleted rows", "rows", found, "tab", *tab, "keycol", *keyCol, "keys", fmt.Sprintf("%q", keys))

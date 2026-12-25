@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -24,7 +23,6 @@ const (
 type Part[M any] struct {
 	App       string
 	Tabs      []Tab
-	Changes   *ChangeLog
 	Build     func(ctx context.Context, tables Tables, m *M) error
 	Loaded    func(m *M, took time.Duration)
 	Refreshed func(tab string, before, after Row)
@@ -61,15 +59,11 @@ type Store[M any] struct {
 
 type Settle func() (swap func(), err error)
 
-func New[M any](parts []Part[M], finish func(ctx context.Context, m *M) error, check func(ctx context.Context, base, m *M) error, source data.Source, writer data.Writer) (*Store[M], error) {
+func New[M any](parts []Part[M], changes ChangeLog, finish func(ctx context.Context, m *M) error, check func(ctx context.Context, base, m *M) error, source data.Source, writer data.Writer) (*Store[M], error) {
 	s := &Store[M]{Work: workload.New(), parts: parts, finish: finish, check: check, books: map[string]*Book{}, first: make(chan struct{}), done: make(chan struct{})}
 	s.cond = sync.NewCond(&s.work)
 	for _, p := range parts {
-		book, err := NewBook(p.App, p.Tabs, p.Changes, source, writer)
-		if err != nil {
-			return nil, err
-		}
-		s.books[p.App] = book
+		s.books[p.App] = newBook(p.App, p.Tabs, changes, source, writer)
 	}
 	settle, err := s.load(context.Background())
 	if err != nil {
@@ -197,17 +191,16 @@ func (s *Store[M]) refreshed(before, after map[string]Tables, edited map[string]
 		}
 		changed := 0
 		for _, tab := range p.Tabs {
-			was := byKey(tab, before[p.App][tab.Name])
-			is := byKey(tab, after[p.App][tab.Name])
-			for _, key := range slices.Sorted(maps.Keys(was)) {
-				if now, ok := is[key]; !ok || !maps.Equal(was[key], now) {
-					p.Refreshed(tab.Name, was[key], now)
+			was, is := byID(before[p.App][tab.Name]), byID(after[p.App][tab.Name])
+			for _, id := range slices.Sorted(maps.Keys(was)) {
+				if now, ok := is[id]; !ok || !maps.Equal(was[id], now) {
+					p.Refreshed(tab.Name, was[id], now)
 					changed++
 				}
 			}
-			for _, key := range slices.Sorted(maps.Keys(is)) {
-				if _, ok := was[key]; !ok {
-					p.Refreshed(tab.Name, nil, is[key])
+			for _, id := range slices.Sorted(maps.Keys(is)) {
+				if _, ok := was[id]; !ok {
+					p.Refreshed(tab.Name, nil, is[id])
 					changed++
 				}
 			}
@@ -218,14 +211,10 @@ func (s *Store[M]) refreshed(before, after map[string]Tables, edited map[string]
 	}
 }
 
-func byKey(tab Tab, rows []Row) map[string]Row {
+func byID(rows []Row) map[string]Row {
 	out := map[string]Row{}
 	for _, row := range rows {
-		parts := []string{}
-		for _, k := range tab.Key {
-			parts = append(parts, row[k])
-		}
-		out[strings.Join(parts, "\x00")] = row
+		out[row["id"]] = row
 	}
 	return out
 }

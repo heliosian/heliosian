@@ -3,11 +3,13 @@ package store
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -33,17 +35,13 @@ func noCheck(context.Context, *counts, *counts) error {
 	return nil
 }
 
-var testChanges = &ChangeLog{
+var testChanges = ChangeLog{
 	Tab:     "Change Log",
 	Columns: []string{"Timestamp", "Actor", "Real Actor", "Action", "Tab", "Key", "Column", "Previous"},
 	Row: func(c Change) Row {
-		key := []string{}
-		for _, column := range c.Key {
-			key = append(key, column+"="+c.Named[column])
-		}
 		return Row{
 			"Timestamp": c.At.Format(time.RFC3339), "Actor": c.Actor, "Real Actor": c.Real, "Action": c.Action,
-			"Tab": c.Tab, "Key": strings.Join(key, "; "), "Column": c.Column, "Previous": c.Previous,
+			"Tab": c.Tab, "Key": c.Row, "Column": c.Column, "Previous": c.Previous,
 		}
 	},
 }
@@ -67,7 +65,7 @@ func count(s *Store[counts], app, tab string, match Row) int {
 	defer s.mu.RUnlock()
 	n := 0
 	for _, row := range s.tables[app][tab] {
-		if data.Matches(row, match) {
+		if !slices.ContainsFunc(slices.Collect(maps.Keys(match)), func(column string) bool { return row[column] != match[column] }) {
 			n++
 		}
 	}
@@ -93,11 +91,10 @@ func part() Part[counts] {
 	return Part[counts]{
 		App: "app",
 		Tabs: []Tab{
-			{Name: "Things", Columns: []string{"Name", "Color", "Size"}, Key: []string{"Name"}},
-			{Name: "Uses", Columns: []string{"Thing", "By"}, Key: []string{"Thing", "By"}},
-			{Name: "Events", Columns: []string{"When", "What"}, Key: []string{"When"}, AppendOnly: true},
+			{Name: "Things", Columns: []string{"id", "Color", "Size"}},
+			{Name: "Uses", Columns: []string{"id", "Thing", "By"}},
+			{Name: "Events", Columns: []string{"id", "What"}, AppendOnly: true},
 		},
-		Changes: testChanges,
 		Build: func(_ context.Context, tables Tables, m *counts) error {
 			for _, row := range tables["Things"] {
 				if row["Color"] == "plaid" {
@@ -113,9 +110,8 @@ func part() Part[counts] {
 
 func reportPart() Part[counts] {
 	return Part[counts]{
-		App:     "report",
-		Tabs:    []Tab{{Name: "Notes", Columns: []string{"Note"}, Key: []string{"Note"}}},
-		Changes: testChanges,
+		App:  "report",
+		Tabs: []Tab{{Name: "Notes", Columns: []string{"id"}}},
 		Build: func(_ context.Context, tables Tables, m *counts) error {
 			m.report = len(tables["Notes"])
 			m.reportBuilds++
@@ -128,14 +124,14 @@ func reportPart() Part[counts] {
 func newFixture(t *testing.T) fixture {
 	t.Helper()
 	root := t.TempDir()
-	write(t, root, "app", "Things", "Name,Color,Size\nhat,red,small\nboot,black,large\n")
-	write(t, root, "app", "Uses", "Thing,By\nhat,ann\nhat,bo\nboot,ann\n")
-	write(t, root, "app", "Events", "When,What\n1,made\n")
+	write(t, root, "app", "Things", "id,Color,Size\nhat,red,small\nboot,black,large\n")
+	write(t, root, "app", "Uses", "id,Thing,By\nhat-ann,hat,ann\nhat-bo,hat,bo\nboot-ann,boot,ann\n")
+	write(t, root, "app", "Events", "id,What\n1,made\n")
 	write(t, root, "app", testChanges.Tab, strings.Join(testChanges.Columns, ",")+"\n")
-	write(t, root, "report", "Notes", "Note\nfirst\n")
+	write(t, root, "report", "Notes", "id\nfirst\n")
 	write(t, root, "report", testChanges.Tab, strings.Join(testChanges.Columns, ",")+"\n")
 	dir := &data.Dir{Root: root}
-	s, err := New([]Part[counts]{part()}, consent, noCheck, dir, dir)
+	s, err := New([]Part[counts]{part()}, testChanges, consent, noCheck, dir, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,9 +173,9 @@ func TestCommitKeepsPreviousValuesOnly(t *testing.T) {
 	f := newFixture(t)
 	ctx := signedIn("admin@example.org")
 	err := commitAndWait(f.store, ctx, access.Actor{Email: "ann@example.org"}, "app",
-		Insert("Things", Row{"Name": "cap", "Color": "blue"}),
-		Update("Things", Row{"Name": "boot"}, Row{"Color": "brown", "Size": ""}),
-		Delete("Uses", Row{"Thing": "boot"}),
+		Insert("Things", Row{"id": "cap", "Color": "blue"}),
+		Update("Things", "boot", Row{"Color": "brown", "Size": ""}),
+		Delete("Uses", "boot-ann"),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -188,21 +184,22 @@ func TestCommitKeepsPreviousValuesOnly(t *testing.T) {
 		t.Fatalf("model %v", m)
 	}
 	equal(t, "change log", f.log(t), []string{
-		"ann@example.org|admin@example.org|insert|Things|Name=cap||",
-		"ann@example.org|admin@example.org|set|Things|Name=boot|Color|black",
-		"ann@example.org|admin@example.org|set|Things|Name=boot|Size|large",
-		"ann@example.org|admin@example.org|delete|Uses|Thing=boot; By=ann|By|ann",
-		"ann@example.org|admin@example.org|delete|Uses|Thing=boot; By=ann|Thing|boot",
+		"ann@example.org|admin@example.org|insert|Things|cap||",
+		"ann@example.org|admin@example.org|set|Things|boot|Color|black",
+		"ann@example.org|admin@example.org|set|Things|boot|Size|large",
+		"ann@example.org|admin@example.org|delete|Uses|boot-ann|By|ann",
+		"ann@example.org|admin@example.org|delete|Uses|boot-ann|Thing|boot",
+		"ann@example.org|admin@example.org|delete|Uses|boot-ann|id|boot-ann",
 	})
 	things := f.rows(t, "Things")
-	if len(things) != 3 || things[1]["Color"] != "brown" || things[1]["Size"] != "" || things[2]["Name"] != "cap" {
+	if len(things) != 3 || things[1]["Color"] != "brown" || things[1]["Size"] != "" || things[2]["id"] != "cap" {
 		t.Fatalf("sheet %v", things)
 	}
 }
 
 func TestUpdateMatchingNothingWritesNothing(t *testing.T) {
 	f := newFixture(t)
-	if err := commitAndWait(f.store, context.Background(), access.System("job"), "app", Update("Things", Row{"Name": "sock"}, Row{"Color": "grey"})); err != nil {
+	if err := commitAndWait(f.store, context.Background(), access.System("job"), "app", Update("Things", "sock", Row{"Color": "grey"})); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.rows(t, "Things")) != 2 || len(f.log(t)) != 0 {
@@ -212,10 +209,10 @@ func TestUpdateMatchingNothingWritesNothing(t *testing.T) {
 
 func TestAppendOnlyIsWrittenNotLogged(t *testing.T) {
 	f := newFixture(t)
-	if err := commitAndWait(f.store, context.Background(), access.System("job"), "app", Insert("Events", Row{"When": "2", "What": "sent"})); err != nil {
+	if err := commitAndWait(f.store, context.Background(), access.System("job"), "app", Insert("Events", Row{"id": "2", "What": "sent"})); err != nil {
 		t.Fatal(err)
 	}
-	if err := commitAndWait(f.store, context.Background(), access.System("job"), "app", Delete("Events", Row{"When": "1"})); err != nil {
+	if err := commitAndWait(f.store, context.Background(), access.System("job"), "app", Delete("Events", "1")); err != nil {
 		t.Fatal(err)
 	}
 	if events := f.rows(t, "Events"); len(events) != 1 || events[0]["What"] != "sent" {
@@ -224,7 +221,7 @@ func TestAppendOnlyIsWrittenNotLogged(t *testing.T) {
 	if len(f.log(t)) != 0 {
 		t.Fatalf("an append-only tab was logged: %v", f.log(t))
 	}
-	if err := commitAndWait(f.store, context.Background(), access.System("job"), "app", Update("Events", Row{"When": "2"}, Row{"What": "bounced"})); err == nil || !strings.Contains(err.Error(), "append-only") {
+	if err := commitAndWait(f.store, context.Background(), access.System("job"), "app", Update("Events", "2", Row{"What": "bounced"})); err == nil || !strings.Contains(err.Error(), "append-only") {
 		t.Fatalf("an edit of an append-only tab was taken: %v", err)
 	}
 }
@@ -235,21 +232,21 @@ func TestCommitAndWaitWaitsItsTurn(t *testing.T) {
 	f.store.Add(func() { <-release })
 	done := make(chan error, 1)
 	go func() {
-		done <- commitAndWait(f.store, context.Background(), access.System("job"), "app", Insert("Things", Row{"Name": "cap"}))
+		done <- commitAndWait(f.store, context.Background(), access.System("job"), "app", Insert("Things", Row{"id": "cap"}))
 	}()
 	select {
 	case err := <-done:
 		t.Fatalf("returned ahead of earlier queued work: %v", err)
 	case <-time.After(50 * time.Millisecond):
 	}
-	if count(f.store, "app", "Things", Row{"Name": "cap"}) != 1 {
+	if count(f.store, "app", "Things", Row{"id": "cap"}) != 1 {
 		t.Fatal("the memory half waited on the queue")
 	}
 	close(release)
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if things := f.rows(t, "Things"); len(things) != 3 || things[2]["Name"] != "cap" {
+	if things := f.rows(t, "Things"); len(things) != 3 || things[2]["id"] != "cap" {
 		t.Fatalf("returned before the row was written: %v", things)
 	}
 }
@@ -257,7 +254,7 @@ func TestCommitAndWaitWaitsItsTurn(t *testing.T) {
 func TestRefusedWriteIsFatal(t *testing.T) {
 	if os.Getenv("STORE_REFUSED_WRITE") == "1" {
 		f := newFixture(t)
-		commitAndWait(f.store, context.Background(), access.System("job"), "app", Insert("Things", Row{"Name": "sock", "Weight": "1"}))
+		commitAndWait(f.store, context.Background(), access.System("job"), "app", Insert("Things", Row{"id": "sock", "Weight": "1"}))
 		return
 	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestRefusedWriteIsFatal$")
@@ -269,27 +266,17 @@ func TestRefusedWriteIsFatal(t *testing.T) {
 	}
 }
 
-func TestPaddedMatchReachesTheSheet(t *testing.T) {
-	f := newFixture(t)
-	if err := commitAndWait(f.store, context.Background(), access.System("job"), "app", Delete("Uses", Row{"Thing": " HAT ", "By": "bo "})); err != nil {
-		t.Fatal(err)
-	}
-	if count(f.store, "app", "Uses", Row{"Thing": "hat"}) != 1 || len(f.rows(t, "Uses")) != 2 {
-		t.Fatalf("memory and sheet split: memory %d, sheet %v", count(f.store, "app", "Uses", Row{"Thing": "hat"}), f.rows(t, "Uses"))
-	}
-}
-
 func TestUnmatchedSheetWriteIsFatal(t *testing.T) {
 	if op := os.Getenv("STORE_UNMATCHED_WRITE"); op != "" {
 		f := newFixture(t)
-		if err := f.dir.Delete("app", "Uses", Row{"Thing": "boot"}); err != nil {
+		if err := f.dir.DeleteMany("app", "Uses", "Thing", []string{"boot"}); err != nil {
 			t.Fatal(err)
 		}
 		switch op {
 		case "update":
-			commitAndWait(f.store, context.Background(), access.System("job"), "app", Update("Uses", Row{"Thing": "boot", "By": "ann"}, Row{"By": "bo"}))
+			commitAndWait(f.store, context.Background(), access.System("job"), "app", Update("Uses", "boot-ann", Row{"By": "bo"}))
 		case "delete":
-			commitAndWait(f.store, context.Background(), access.System("job"), "app", Delete("Uses", Row{"Thing": "boot"}))
+			commitAndWait(f.store, context.Background(), access.System("job"), "app", Delete("Uses", "boot-ann"))
 		}
 		return
 	}
@@ -298,7 +285,7 @@ func TestUnmatchedSheetWriteIsFatal(t *testing.T) {
 		cmd.Env = append(os.Environ(), "STORE_UNMATCHED_WRITE="+op)
 		out, err := cmd.CombinedOutput()
 		var exit *exec.ExitError
-		if !errors.As(err, &exit) || exit.ExitCode() != 1 || !strings.Contains(string(out), "no row matching") {
+		if !errors.As(err, &exit) || exit.ExitCode() != 1 || !strings.Contains(string(out), "has no row") {
 			t.Fatalf("an unmatched %s did not end the process: %v\n%s", op, err, out)
 		}
 	}
@@ -306,7 +293,7 @@ func TestUnmatchedSheetWriteIsFatal(t *testing.T) {
 
 func TestRefusedChangeWritesNothing(t *testing.T) {
 	f := newFixture(t)
-	if err := commitAndWait(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Update("Things", Row{"Name": "hat"}, Row{"Color": "plaid"})); err == nil {
+	if err := commitAndWait(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Update("Things", "hat", Row{"Color": "plaid"})); err == nil {
 		t.Fatal("a change the model refuses was taken")
 	}
 	if count(f.store, "app", "Things", Row{"Color": "plaid"}) != 0 || f.rows(t, "Things")[0]["Color"] != "red" || len(f.log(t)) != 0 {
@@ -317,14 +304,14 @@ func TestRefusedChangeWritesNothing(t *testing.T) {
 func TestACellTooLongForASheetIsRefusedBeforeItIsWritten(t *testing.T) {
 	f := newFixture(t)
 	long := strings.Repeat("é", CellLimit+1)
-	err := commitAndWait(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Update("Things", Row{"Name": "hat"}, Row{"Color": long}))
+	err := commitAndWait(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Update("Things", "hat", Row{"Color": long}))
 	if err == nil || !strings.Contains(err.Error(), "Things.Color would hold 50001 characters") {
 		t.Fatalf("a cell over the limit answered %v", err)
 	}
 	if count(f.store, "app", "Things", Row{"Color": long}) != 0 || f.rows(t, "Things")[0]["Color"] != "red" || len(f.log(t)) != 0 {
 		t.Fatal("a cell over the limit reached memory, the sheet or the log")
 	}
-	if err := commitAndWait(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Update("Things", Row{"Name": "hat"}, Row{"Color": strings.Repeat("é", CellLimit)})); err != nil {
+	if err := commitAndWait(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Update("Things", "hat", Row{"Color": strings.Repeat("é", CellLimit)})); err != nil {
 		t.Fatalf("a cell at the limit was refused: %v", err)
 	}
 }
@@ -335,36 +322,36 @@ func TestATransactionCommitsEveryStageOrNone(t *testing.T) {
 	_, err := f.store.Transact(context.Background(), access.Actor{Email: "ann"}, func(tx *Tx[counts]) error {
 		tx.After(func() { ran = true })
 		tx.Swapped(func() { swapped = f.store.Model().things })
-		if err := f.store.Stage(tx, "app", Insert("Things", Row{"Name": "cap"})); err != nil {
+		if err := f.store.Stage(tx, "app", Insert("Things", Row{"id": "cap"})); err != nil {
 			return err
 		}
 		if f.store.In(tx).things != 3 || f.store.Model().things != 2 {
 			t.Errorf("staged %v, current %v", f.store.In(tx), f.store.Model())
 		}
-		return f.store.Stage(tx, "app", Update("Things", Row{"Name": "hat"}, Row{"Color": "plaid"}))
+		return f.store.Stage(tx, "app", Update("Things", "hat", Row{"Color": "plaid"}))
 	})
 	if err == nil {
 		t.Fatal("a transaction with a refused stage was taken")
 	}
-	if ran || swapped != 0 || count(f.store, "app", "Things", Row{"Name": "cap"}) != 0 || len(f.rows(t, "Things")) != 2 || len(f.log(t)) != 0 {
+	if ran || swapped != 0 || count(f.store, "app", "Things", Row{"id": "cap"}) != 0 || len(f.rows(t, "Things")) != 2 || len(f.log(t)) != 0 {
 		t.Fatal("a refused transaction reached memory, the sheet, the log or its after-work")
 	}
 	done, err := f.store.Transact(context.Background(), access.Actor{Email: "ann"}, func(tx *Tx[counts]) error {
 		tx.After(func() { ran = true })
 		tx.Swapped(func() { swapped = f.store.Model().things })
-		if err := f.store.Stage(tx, "app", Insert("Things", Row{"Name": "cap"})); err != nil {
+		if err := f.store.Stage(tx, "app", Insert("Things", Row{"id": "cap"})); err != nil {
 			return err
 		}
-		return f.store.Stage(tx, "app", Update("Things", Row{"Name": "cap"}, Row{"Color": "blue"}))
+		return f.store.Stage(tx, "app", Update("Things", "cap", Row{"Color": "blue"}))
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	<-done
-	if !ran || swapped != 3 || count(f.store, "app", "Things", Row{"Name": "cap", "Color": "blue"}) != 1 {
+	if !ran || swapped != 3 || count(f.store, "app", "Things", Row{"id": "cap", "Color": "blue"}) != 1 {
 		t.Fatalf("a transaction's stages did not all land, or its swap work saw %d things, not 3", swapped)
 	}
-	equal(t, "change log", f.log(t), []string{"ann||insert|Things|Name=cap||", "ann||set|Things|Name=cap|Color|"})
+	equal(t, "change log", f.log(t), []string{"ann||insert|Things|cap||", "ann||set|Things|cap|Color|"})
 }
 
 func TestATransactionIsCheckedWhole(t *testing.T) {
@@ -375,24 +362,24 @@ func TestATransactionIsCheckedWhole(t *testing.T) {
 		}
 		return nil
 	}
-	s, err := New([]Part[counts]{part()}, consent, atMostTwo, f.dir, f.dir)
+	s, err := New([]Part[counts]{part()}, testChanges, consent, atMostTwo, f.dir, f.dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	done, err := s.Transact(context.Background(), access.Actor{Email: "ann"}, func(tx *Tx[counts]) error {
-		if err := s.Stage(tx, "app", Insert("Things", Row{"Name": "cap"})); err != nil {
+		if err := s.Stage(tx, "app", Insert("Things", Row{"id": "cap"})); err != nil {
 			return err
 		}
-		return s.Stage(tx, "app", Delete("Things", Row{"Name": "boot"}))
+		return s.Stage(tx, "app", Delete("Things", "boot"))
 	})
 	if err != nil {
 		t.Fatalf("a transaction that ends within the check was refused for a state between its stages: %v", err)
 	}
 	<-done
-	if s.Model().things != 2 || count(s, "app", "Things", Row{"Name": "cap"}) != 1 {
+	if s.Model().things != 2 || count(s, "app", "Things", Row{"id": "cap"}) != 1 {
 		t.Fatalf("after the transaction: %+v", *s.Model())
 	}
-	if err := commit(s, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"Name": "sock"})); err == nil || !strings.Contains(err.Error(), "three things") {
+	if err := commit(s, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"id": "sock"})); err == nil || !strings.Contains(err.Error(), "three things") {
 		t.Fatalf("a transaction ending outside the check: %v", err)
 	}
 }
@@ -400,7 +387,7 @@ func TestATransactionIsCheckedWhole(t *testing.T) {
 func reportFixture(t *testing.T) (fixture, *Store[counts]) {
 	t.Helper()
 	f := newFixture(t)
-	s, err := New([]Part[counts]{reportPart(), part()}, consent, noCheck, f.dir, f.dir)
+	s, err := New([]Part[counts]{reportPart(), part()}, testChanges, consent, noCheck, f.dir, f.dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -412,13 +399,13 @@ func TestACommitRebuildsOnlyThePartItChanged(t *testing.T) {
 	if m := s.Model(); m.report != 1 || m.reportBuilds != 1 {
 		t.Fatalf("loaded %+v", *m)
 	}
-	if err := commitAndWait(s, context.Background(), access.System("job"), "app", Insert("Things", Row{"Name": "cap"})); err != nil {
+	if err := commitAndWait(s, context.Background(), access.System("job"), "app", Insert("Things", Row{"id": "cap"})); err != nil {
 		t.Fatal(err)
 	}
 	if m := s.Model(); m.things != 3 || m.report != 1 || m.reportBuilds != 1 {
 		t.Fatalf("after a change to another part: %+v", *m)
 	}
-	if err := commitAndWait(s, context.Background(), access.System("job"), "report", Insert("Notes", Row{"Note": "second"})); err != nil {
+	if err := commitAndWait(s, context.Background(), access.System("job"), "report", Insert("Notes", Row{"id": "second"})); err != nil {
 		t.Fatal(err)
 	}
 	if m := s.Model(); m.report != 2 || m.reportBuilds != 2 {
@@ -434,7 +421,7 @@ func TestConsentRunsAfterEveryPart(t *testing.T) {
 	if m := s.Model(); m.consents != 1 || m.reportAtConsent != 1 {
 		t.Fatalf("loaded %+v", *m)
 	}
-	if err := commitAndWait(s, context.Background(), access.System("job"), "report", Insert("Notes", Row{"Note": "second"})); err != nil {
+	if err := commitAndWait(s, context.Background(), access.System("job"), "report", Insert("Notes", Row{"id": "second"})); err != nil {
 		t.Fatal(err)
 	}
 	if m := s.Model(); m.consents != 2 || m.reportAtConsent != 2 {
@@ -450,11 +437,11 @@ func TestConsentThatRefusesRefusesTheWrite(t *testing.T) {
 		}
 		return nil
 	}
-	s, err := New([]Part[counts]{part()}, refusing, noCheck, f.dir, f.dir)
+	s, err := New([]Part[counts]{part()}, testChanges, refusing, noCheck, f.dir, f.dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = commitAndWait(s, context.Background(), access.System("job"), "app", Insert("Things", Row{"Name": "cap"}))
+	err = commitAndWait(s, context.Background(), access.System("job"), "app", Insert("Things", Row{"id": "cap"}))
 	if err == nil || !strings.Contains(err.Error(), "three things") {
 		t.Fatalf("a write the consent step refuses: %v", err)
 	}
@@ -470,19 +457,9 @@ func (w *countingWriter) Insert(app, table string, rows []map[string]string) err
 	return w.Dir.Insert(app, table, rows)
 }
 
-func (w *countingWriter) Update(app, table string, match, cells map[string]string) error {
-	w.calls = append(w.calls, "update "+table)
-	return w.Dir.Update(app, table, match, cells)
-}
-
 func (w *countingWriter) SetMany(app, table, keyColumn string, cells map[string]map[string]string) error {
 	w.calls = append(w.calls, "setmany "+table)
 	return w.Dir.SetMany(app, table, keyColumn, cells)
-}
-
-func (w *countingWriter) Delete(app, table string, match map[string]string) error {
-	w.calls = append(w.calls, "delete "+table)
-	return w.Dir.Delete(app, table, match)
 }
 
 func (w *countingWriter) DeleteMany(app, table, keyColumn string, keys []string) error {
@@ -493,13 +470,14 @@ func (w *countingWriter) DeleteMany(app, table, keyColumn string, keys []string)
 func TestConsecutiveDeletesAreOneCall(t *testing.T) {
 	f := newFixture(t)
 	writer := &countingWriter{Dir: f.dir}
-	s, err := New([]Part[counts]{part()}, consent, noCheck, f.dir, writer)
+	s, err := New([]Part[counts]{part()}, testChanges, consent, noCheck, f.dir, writer)
 	if err != nil {
 		t.Fatal(err)
 	}
 	err = commitAndWait(s, context.Background(), access.System("job"), "app",
-		Delete("Uses", Row{"Thing": "boot"}),
-		Delete("Uses", Row{"Thing": "hat"}),
+		Delete("Uses", "boot-ann"),
+		Delete("Uses", "hat-ann"),
+		Delete("Uses", "hat-bo"),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -513,34 +491,34 @@ func TestConsecutiveDeletesAreOneCall(t *testing.T) {
 func TestWritesToOneTabAreBatched(t *testing.T) {
 	f := newFixture(t)
 	writer := &countingWriter{Dir: f.dir}
-	s, err := New([]Part[counts]{part()}, consent, noCheck, f.dir, writer)
+	s, err := New([]Part[counts]{part()}, testChanges, consent, noCheck, f.dir, writer)
 	if err != nil {
 		t.Fatal(err)
 	}
 	err = commitAndWait(s, context.Background(), access.System("job"), "app",
-		Insert("Things", Row{"Name": "cap"}),
-		Insert("Things", Row{"Name": "sock"}),
-		Update("Things", Row{"Name": "hat"}, Row{"Color": "green"}),
-		Update("Things", Row{"Name": "boot"}, Row{"Size": "small"}),
-		Update("Things", Row{"Name": "HAT"}, Row{"Size": "large"}),
-		Update("Things", Row{"Name": "cap"}, Row{"Name": "beret"}),
-		Delete("Uses", Row{"Thing": "boot"}),
+		Insert("Things", Row{"id": "cap"}),
+		Insert("Things", Row{"id": "sock"}),
+		Update("Things", "hat", Row{"Color": "green"}),
+		Update("Things", "boot", Row{"Size": "small"}),
+		Update("Things", "hat", Row{"Size": "large"}),
+		Update("Things", "cap", Row{"Color": "blue"}),
+		Delete("Uses", "boot-ann"),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	equal(t, "calls", writer.calls, []string{"insert Things", "setmany Things", "update Things", "delete Uses", "insert Change Log"})
+	equal(t, "calls", writer.calls, []string{"insert Things", "setmany Things", "delete Uses", "insert Change Log"})
 	got := []string{}
 	for _, row := range f.rows(t, "Things") {
-		got = append(got, row["Name"]+"|"+row["Color"]+"|"+row["Size"])
+		got = append(got, row["id"]+"|"+row["Color"]+"|"+row["Size"])
 	}
-	equal(t, "sheet", got, []string{"hat|green|large", "boot|black|small", "beret||", "sock||"})
+	equal(t, "sheet", got, []string{"hat|green|large", "boot|black|small", "cap|blue|", "sock||"})
 }
 
 func TestWaitingCommitsAreWrittenTogether(t *testing.T) {
 	f := newFixture(t)
 	writer := &countingWriter{Dir: f.dir}
-	s, err := New([]Part[counts]{part()}, consent, noCheck, f.dir, writer)
+	s, err := New([]Part[counts]{part()}, testChanges, consent, noCheck, f.dir, writer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -548,9 +526,9 @@ func TestWaitingCommitsAreWrittenTogether(t *testing.T) {
 	s.Add(func() { <-release })
 	dones := []<-chan struct{}{}
 	for _, ops := range [][]Op{
-		{Insert("Things", Row{"Name": "cap"}), Insert("Uses", Row{"Thing": "cap", "By": "cy"})},
-		{Insert("Things", Row{"Name": "sock"}), Insert("Uses", Row{"Thing": "sock", "By": "cy"})},
-		{Update("Things", Row{"Name": "hat"}, Row{"Color": "green"})},
+		{Insert("Things", Row{"id": "cap"}), Insert("Uses", Row{"id": "cap-cy", "Thing": "cap", "By": "cy"})},
+		{Insert("Things", Row{"id": "sock"}), Insert("Uses", Row{"id": "sock-cy", "Thing": "sock", "By": "cy"})},
+		{Update("Things", "hat", Row{"Color": "green"})},
 	} {
 		done, err := s.Transact(context.Background(), access.System("job"), func(tx *Tx[counts]) error { return s.Stage(tx, "app", ops...) })
 		if err != nil {
@@ -565,7 +543,7 @@ func TestWaitingCommitsAreWrittenTogether(t *testing.T) {
 	equal(t, "calls", writer.calls, []string{"insert Things", "insert Uses", "setmany Things", "insert Change Log"})
 	things, uses := []string{}, []string{}
 	for _, row := range f.rows(t, "Things") {
-		things = append(things, row["Name"]+"|"+row["Color"])
+		things = append(things, row["id"]+"|"+row["Color"])
 	}
 	for _, row := range f.rows(t, "Uses") {
 		uses = append(uses, row["Thing"]+"|"+row["By"])
@@ -588,10 +566,10 @@ func TestBatchingReachesPastOtherTabs(t *testing.T) {
 		{
 			name: "interleaved tabs collapse to one call each",
 			ops: []Op{
-				Insert("Things", Row{"Name": "cap"}), Insert("Uses", Row{"Thing": "hat", "By": "cy"}),
-				Insert("Things", Row{"Name": "sock"}), Insert("Uses", Row{"Thing": "boot", "By": "cy"}),
-				Update("Things", Row{"Name": "hat"}, Row{"Color": "green"}), Insert("Things", Row{"Name": "scarf"}),
-				Update("Things", Row{"Name": "boot"}, Row{"Color": "brown"}),
+				Insert("Things", Row{"id": "cap"}), Insert("Uses", Row{"id": "hat-cy", "Thing": "hat", "By": "cy"}),
+				Insert("Things", Row{"id": "sock"}), Insert("Uses", Row{"id": "boot-cy", "Thing": "boot", "By": "cy"}),
+				Update("Things", "hat", Row{"Color": "green"}), Insert("Things", Row{"id": "scarf"}),
+				Update("Things", "boot", Row{"Color": "brown"}),
 			},
 			calls:  []string{"insert Things", "insert Uses", "setmany Things", "insert Change Log"},
 			things: []string{"hat|green", "boot|brown", "cap|", "sock|", "scarf|"},
@@ -599,14 +577,14 @@ func TestBatchingReachesPastOtherTabs(t *testing.T) {
 		},
 		{
 			name:   "a delete holds back a later insert of the row it matched",
-			ops:    []Op{Insert("Things", Row{"Name": "cap"}), Delete("Things", Row{"Name": "cap"}), Insert("Things", Row{"Name": "cap", "Color": "blue"})},
+			ops:    []Op{Insert("Things", Row{"id": "cap"}), Delete("Things", "cap"), Insert("Things", Row{"id": "cap", "Color": "blue"})},
 			calls:  []string{"insert Things", "delete Things", "insert Things", "insert Change Log"},
 			things: []string{"hat|red", "boot|black", "cap|blue"},
 			uses:   []string{"hat|ann", "hat|bo", "boot|ann"},
 		},
 		{
 			name:   "a row naming another tab's new row waits for it",
-			ops:    []Op{Insert("Uses", Row{"Thing": "hat", "By": "cy"}), Insert("Things", Row{"Name": "newt"}), Insert("Uses", Row{"Thing": "newt", "By": "cy"})},
+			ops:    []Op{Insert("Uses", Row{"id": "hat-cy", "Thing": "hat", "By": "cy"}), Insert("Things", Row{"id": "newt"}), Insert("Uses", Row{"id": "newt-cy", "Thing": "newt", "By": "cy"})},
 			calls:  []string{"insert Uses", "insert Things", "insert Uses", "insert Change Log"},
 			things: []string{"hat|red", "boot|black", "newt|"},
 			uses:   []string{"hat|ann", "hat|bo", "boot|ann", "hat|cy", "newt|cy"},
@@ -615,7 +593,7 @@ func TestBatchingReachesPastOtherTabs(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			f := newFixture(t)
 			writer := &countingWriter{Dir: f.dir}
-			s, err := New([]Part[counts]{part()}, consent, noCheck, f.dir, writer)
+			s, err := New([]Part[counts]{part()}, testChanges, consent, noCheck, f.dir, writer)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -625,7 +603,7 @@ func TestBatchingReachesPastOtherTabs(t *testing.T) {
 			equal(t, "calls", writer.calls, c.calls)
 			things, uses := []string{}, []string{}
 			for _, row := range f.rows(t, "Things") {
-				things = append(things, row["Name"]+"|"+row["Color"])
+				things = append(things, row["id"]+"|"+row["Color"])
 			}
 			for _, row := range f.rows(t, "Uses") {
 				uses = append(uses, row["Thing"]+"|"+row["By"])
@@ -654,22 +632,22 @@ func (p pausedSource) Tabs(ctx context.Context, app string, tables, headers []st
 func TestACommitDuringARefreshIsKeptAndTheRefreshSwaps(t *testing.T) {
 	f := newFixture(t)
 	paused := pausedSource{Dir: f.dir, pause: &atomic.Bool{}, reading: make(chan struct{}), release: make(chan struct{})}
-	s, err := New([]Part[counts]{part()}, consent, noCheck, paused, f.dir)
+	s, err := New([]Part[counts]{part()}, testChanges, consent, noCheck, paused, f.dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	paused.pause.Store(true)
-	if err := f.dir.Delete("app", "Uses", Row{"By": "bo"}); err != nil {
+	if err := f.dir.DeleteMany("app", "Uses", "By", []string{"bo"}); err != nil {
 		t.Fatal(err)
 	}
 	s.Refresh()
 	<-paused.reading
-	if err := commit(s, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"Name": "cap"})); err != nil {
+	if err := commit(s, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"id": "cap"})); err != nil {
 		t.Fatal(err)
 	}
 	close(paused.release)
 	s.Flush()
-	if count(s, "app", "Things", Row{"Name": "cap"}) != 1 || s.Model().things != 3 {
+	if count(s, "app", "Things", Row{"id": "cap"}) != 1 || s.Model().things != 3 {
 		t.Fatal("a refresh read before the commit put the older sheet back")
 	}
 	if s.Model().uses != 2 {
@@ -685,24 +663,24 @@ func TestARefreshReportsTheRowsTheSheetChanged(t *testing.T) {
 	seen := []string{}
 	p := part()
 	p.Refreshed = func(tab string, before, after Row) {
-		seen = append(seen, tab+" "+before["Name"]+before["Thing"]+before["By"]+" -> "+after["Name"]+after["Thing"]+after["By"])
+		seen = append(seen, tab+" "+before["id"]+" -> "+after["id"])
 	}
-	s, err := New([]Part[counts]{p}, consent, noCheck, f.dir, f.dir)
+	s, err := New([]Part[counts]{p}, testChanges, consent, noCheck, f.dir, f.dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := commitAndWait(s, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"Name": "cap"})); err != nil {
+	if err := commitAndWait(s, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"id": "cap"})); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.dir.Insert("app", "Things", []map[string]string{{"Name": "sock"}}); err != nil {
+	if err := f.dir.Insert("app", "Things", []map[string]string{{"id": "sock"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.dir.Delete("app", "Uses", Row{"By": "bo"}); err != nil {
+	if err := f.dir.DeleteMany("app", "Uses", "By", []string{"bo"}); err != nil {
 		t.Fatal(err)
 	}
 	s.Refresh()
 	s.Flush()
-	equal(t, "refreshed rows", seen, []string{"Things  -> sock", "Uses hatbo -> "})
+	equal(t, "refreshed rows", seen, []string{"Things  -> sock", "Uses hat-bo -> "})
 }
 
 func TestARefreshRebuildsOnlyThePartsWhoseSheetsChanged(t *testing.T) {
@@ -714,7 +692,7 @@ func TestARefreshRebuildsOnlyThePartsWhoseSheetsChanged(t *testing.T) {
 		appBuilds++
 		return build(ctx, tables, m)
 	}
-	s, err := New([]Part[counts]{app, report}, consent, noCheck, f.dir, f.dir)
+	s, err := New([]Part[counts]{app, report}, testChanges, consent, noCheck, f.dir, f.dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -728,13 +706,13 @@ func TestARefreshRebuildsOnlyThePartsWhoseSheetsChanged(t *testing.T) {
 	if m := refresh(); m != loaded || appBuilds != 1 || m.reportBuilds != 1 {
 		t.Fatalf("a refresh of unchanged sheets rebuilt: same model %v, app built %d times, report %d", m == loaded, appBuilds, m.reportBuilds)
 	}
-	if err := f.dir.Insert("report", "Notes", []map[string]string{{"Note": "second"}}); err != nil {
+	if err := f.dir.Insert("report", "Notes", []map[string]string{{"id": "second"}}); err != nil {
 		t.Fatal(err)
 	}
 	if m := refresh(); appBuilds != 1 || m.reportBuilds != 2 || m.report != 2 {
 		t.Fatalf("a new note rebuilt app %d times and report %d times, report %d", appBuilds, m.reportBuilds, m.report)
 	}
-	if err := f.dir.Insert("app", "Things", []map[string]string{{"Name": "sock"}}); err != nil {
+	if err := f.dir.Insert("app", "Things", []map[string]string{{"id": "sock"}}); err != nil {
 		t.Fatal(err)
 	}
 	if m := refresh(); appBuilds != 2 || m.reportBuilds != 2 || m.things != 3 {
@@ -751,17 +729,17 @@ func TestARefreshThatCannotTakeACommitKeepsTheModel(t *testing.T) {
 		}
 		return nil
 	}
-	s, err := New([]Part[counts]{part()}, consent, atMostThree, paused, f.dir)
+	s, err := New([]Part[counts]{part()}, testChanges, consent, atMostThree, paused, f.dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	paused.pause.Store(true)
 	s.Refresh()
 	<-paused.reading
-	if err := f.dir.Insert("app", "Things", []map[string]string{{"Name": "sock"}}); err != nil {
+	if err := f.dir.Insert("app", "Things", []map[string]string{{"id": "sock"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := commit(s, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"Name": "cap"})); err != nil {
+	if err := commit(s, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"id": "cap"})); err != nil {
 		t.Fatal(err)
 	}
 	paused.release <- struct{}{}
@@ -778,7 +756,7 @@ func TestARefreshThatCannotTakeACommitKeepsTheModel(t *testing.T) {
 
 func TestACommitHeldOverARefreshIsKept(t *testing.T) {
 	f := newFixture(t)
-	if err := f.dir.Delete("app", "Uses", Row{"By": "bo"}); err != nil {
+	if err := f.dir.DeleteMany("app", "Uses", "By", []string{"bo"}); err != nil {
 		t.Fatal(err)
 	}
 	entered, hold := make(chan struct{}), make(chan struct{})
@@ -787,7 +765,7 @@ func TestACommitHeldOverARefreshIsKept(t *testing.T) {
 		_, err := f.store.Transact(context.Background(), access.Actor{Email: "ann"}, func(tx *Tx[counts]) error {
 			close(entered)
 			<-hold
-			return f.store.Stage(tx, "app", Insert("Things", Row{"Name": "cap"}))
+			return f.store.Stage(tx, "app", Insert("Things", Row{"id": "cap"}))
 		})
 		committed <- err
 	}()
@@ -799,25 +777,25 @@ func TestACommitHeldOverARefreshIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.store.Flush()
-	if count(f.store, "app", "Things", Row{"Name": "cap"}) != 1 || f.store.Model().uses != 2 {
+	if count(f.store, "app", "Things", Row{"id": "cap"}) != 1 || f.store.Model().uses != 2 {
 		t.Fatal("a refresh waiting out a commit put the older sheet back")
 	}
 }
 
 func TestAWriteWaitingBehindARefreshIsKept(t *testing.T) {
 	f := newFixture(t)
-	if err := f.dir.Delete("app", "Uses", Row{"By": "bo"}); err != nil {
+	if err := f.dir.DeleteMany("app", "Uses", "By", []string{"bo"}); err != nil {
 		t.Fatal(err)
 	}
 	release := make(chan struct{})
 	f.store.Add(func() { <-release })
 	f.store.Refresh()
-	if err := commit(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"Name": "cap"})); err != nil {
+	if err := commit(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"id": "cap"})); err != nil {
 		t.Fatal(err)
 	}
 	close(release)
 	f.store.Flush()
-	if count(f.store, "app", "Things", Row{"Name": "cap"}) != 1 || f.store.Model().uses != 2 {
+	if count(f.store, "app", "Things", Row{"id": "cap"}) != 1 || f.store.Model().uses != 2 {
 		t.Fatal("a refresh ahead of a commit's write put the older sheet back")
 	}
 	if len(f.rows(t, "Things")) != 3 {
@@ -830,7 +808,7 @@ func TestRefreshedClosesWithTheFirstRefreshDespiteWrites(t *testing.T) {
 	release := make(chan struct{})
 	f.store.Add(func() { <-release })
 	f.store.Refresh()
-	if err := commit(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"Name": "cap"})); err != nil {
+	if err := commit(f.store, context.Background(), access.Actor{Email: "ann"}, "app", Insert("Things", Row{"id": "cap"})); err != nil {
 		t.Fatal(err)
 	}
 	close(release)
@@ -844,10 +822,10 @@ func TestRefreshedClosesWithTheFirstRefreshDespiteWrites(t *testing.T) {
 
 func TestARefreshSwapsEveryPartOrNone(t *testing.T) {
 	f, s := reportFixture(t)
-	if err := f.dir.Delete("app", "Uses", Row{"By": "bo"}); err != nil {
+	if err := f.dir.DeleteMany("app", "Uses", "By", []string{"bo"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.dir.Insert("report", "Notes", []map[string]string{{"Note": "second"}}); err != nil {
+	if err := f.dir.Insert("report", "Notes", []map[string]string{{"id": "second"}}); err != nil {
 		t.Fatal(err)
 	}
 	s.Refresh()
@@ -855,13 +833,13 @@ func TestARefreshSwapsEveryPartOrNone(t *testing.T) {
 	if m := s.Model(); m.uses != 2 || m.report != 2 {
 		t.Fatalf("a refresh missed a part: %+v", *m)
 	}
-	if err := f.dir.Insert("report", "Notes", []map[string]string{{"Note": "third"}}); err != nil {
+	if err := f.dir.Insert("report", "Notes", []map[string]string{{"id": "third"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.dir.Delete("app", "Uses", Row{"By": "ann"}); err != nil {
+	if err := f.dir.DeleteMany("app", "Uses", "By", []string{"ann"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.dir.Update("app", "Things", Row{"Name": "hat"}, Row{"Color": "plaid"}); err != nil {
+	if err := f.dir.SetMany("app", "Things", "id", map[string]Row{"hat": {"Color": "plaid"}}); err != nil {
 		t.Fatal(err)
 	}
 	s.Refresh()

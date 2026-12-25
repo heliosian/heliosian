@@ -234,22 +234,22 @@ func TestALoadRefusesRowsWithoutTheirOwnID(t *testing.T) {
 func TestARefreshRefusesAHandEditThatLeavesADanglingReference(t *testing.T) {
 	for name, edit := range map[string]func(dir *data.Dir) error{
 		"a person still named deleted": func(dir *data.Dir) error {
-			return dir.Delete(PeopleSheet, "PERSON", map[string]string{"id": "per00000000004"})
+			return dir.DeleteMany(PeopleSheet, "PERSON", "id", []string{"per00000000004"})
 		},
 		"content still named deleted": func(dir *data.Dir) error {
-			return dir.Delete(DocumentsSheet, "CONTENT", map[string]string{"id": "cnt00000000101"})
+			return dir.DeleteMany(DocumentsSheet, "CONTENT", "id", []string{"cnt00000000101"})
 		},
 		"a membership naming nobody added": func(dir *data.Dir) error {
 			return dir.Insert(GroupsSheet, "MEMBER", []map[string]string{{"id": "mem00000000999", "group": "grp00000000040", "person": "per99999999999", "member": "yes"}})
 		},
 		"an existing membership retargeted to nobody": func(dir *data.Dir) error {
-			return dir.Update(GroupsSheet, "MEMBER", map[string]string{"group": "grp00000000040", "person": "per00000000002"}, map[string]string{"person": "per99999999999"})
+			return dir.SetMany(GroupsSheet, "MEMBER", "id", map[string]map[string]string{"mem00000000014": {"person": "per99999999999"}})
 		},
 		"a person removed beside an edit to their membership": func(dir *data.Dir) error {
-			if err := dir.Update(GroupsSheet, "MEMBER", map[string]string{"person": "per00000000004"}, map[string]string{"note": "edited without changing the reference"}); err != nil {
+			if err := dir.SetMany(GroupsSheet, "MEMBER", "person", map[string]map[string]string{"per00000000004": {"note": "edited without changing the reference"}}); err != nil {
 				return err
 			}
-			return dir.Delete(PeopleSheet, "PERSON", map[string]string{"id": "per00000000004"})
+			return dir.DeleteMany(PeopleSheet, "PERSON", "id", []string{"per00000000004"})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

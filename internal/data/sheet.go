@@ -67,18 +67,6 @@ func NewSheet(spreadsheets map[string]string) (*Sheet, error) {
 	return &Sheet{service: service, spreadsheets: spreadsheets}, nil
 }
 
-func (s *Sheet) Table(app, name string) ([]string, []map[string]string, error) {
-	id, err := s.spreadsheet(app)
-	if err != nil {
-		return nil, nil, err
-	}
-	resp, err := call("get "+name, s.service.Spreadsheets.Values.Get(id, quoteTab(name)).Do)
-	if err != nil {
-		return nil, nil, err
-	}
-	return parseTable(name, resp.Values)
-}
-
 func (s *Sheet) Header(app, name string) ([]string, error) {
 	id, err := s.spreadsheet(app)
 	if err != nil {
@@ -179,45 +167,6 @@ func rawRows(values [][]any) [][]string {
 	return rows
 }
 
-func (s *Sheet) Update(app, table string, match, cells map[string]string) error {
-	g, err := s.read(app, table)
-	if err != nil {
-		return err
-	}
-	if err := requireColumns(table, g.index, slices.Collect(maps.Keys(match))...); err != nil {
-		return err
-	}
-	if err := requireColumns(table, g.index, slices.Collect(maps.Keys(cells))...); err != nil {
-		return err
-	}
-	quoted := quoteTab(table)
-	ranges := []*sheets.ValueRange{}
-	matched := false
-	for i, row := range g.values[1:] {
-		if !valuesMatch(row, g.index, match) {
-			continue
-		}
-		matched = true
-		for column, value := range cells {
-			ranges = append(ranges, &sheets.ValueRange{
-				Range:  fmt.Sprintf("%s!%s%d", quoted, columnName(g.index[column]), i+2),
-				Values: [][]any{{value}},
-			})
-		}
-	}
-	if !matched {
-		return fmt.Errorf("table %s has no row matching %v", table, match)
-	}
-	if len(ranges) == 0 {
-		return nil
-	}
-	_, err = call("set "+table, s.service.Spreadsheets.Values.BatchUpdate(g.id, &sheets.BatchUpdateValuesRequest{
-		ValueInputOption: "RAW",
-		Data:             ranges,
-	}).Do)
-	return err
-}
-
 func (s *Sheet) SetMany(app, table, keyColumn string, cells map[string]map[string]string) error {
 	g, k, err := s.keyed(app, table, keyColumn, slices.Collect(maps.Keys(cells)))
 	if err != nil {
@@ -229,18 +178,14 @@ func (s *Sheet) SetMany(app, table, keyColumn string, cells map[string]map[strin
 		}
 	}
 	quoted := quoteTab(table)
-	keys := map[string]string{}
-	for key := range cells {
-		keys[Key(key)] = key
-	}
 	ranges := []*sheets.ValueRange{}
 	seen := map[string]bool{}
 	for i, row := range g.values[1:] {
 		if k >= len(row) {
 			continue
 		}
-		key, ok := keys[Key(fmt.Sprint(row[k]))]
-		if !ok {
+		key := cellAt(row, k)
+		if _, ok := cells[key]; !ok {
 			continue
 		}
 		seen[key] = true
@@ -341,66 +286,15 @@ func (s *Sheet) lastRow(id, table string, grid int64) (int64, error) {
 	}
 }
 
-func deleteRetried(table string, once func(retry bool) error) error {
+func (s *Sheet) DeleteMany(app, table, keyColumn string, keys []string) error {
 	for attempt := 0; ; attempt++ {
-		err := once(attempt > 0)
+		err := s.deleteManyOnce(app, table, keyColumn, keys, attempt > 0)
 		if err == nil || !unavailable(err) || attempt >= len(retryWaits) {
 			return err
 		}
 		slog.Warn("sheets failed a delete; reading the tab again before retrying", "table", table, "error", err, "wait", retryWaits[attempt])
 		time.Sleep(retryWaits[attempt])
 	}
-}
-
-func (s *Sheet) Delete(app, table string, match map[string]string) error {
-	return deleteRetried(table, func(retry bool) error {
-		return s.deleteOnce(app, table, match, retry)
-	})
-}
-
-func (s *Sheet) deleteOnce(app, table string, match map[string]string, retry bool) error {
-	g, err := s.read(app, table)
-	if err != nil {
-		return err
-	}
-	if err := requireColumns(table, g.index, slices.Collect(maps.Keys(match))...); err != nil {
-		return err
-	}
-	tab, err := s.tabID(g.id, table)
-	if err != nil {
-		return err
-	}
-	requests := []*sheets.Request{}
-	// Descending, so deleting a row never shifts one still queued behind it.
-	for i := len(g.values) - 1; i >= 1; i-- {
-		if !valuesMatch(g.values[i], g.index, match) {
-			continue
-		}
-		requests = append(requests, &sheets.Request{DeleteDimension: &sheets.DeleteDimensionRequest{
-			Range: &sheets.DimensionRange{
-				SheetId:    tab,
-				Dimension:  "ROWS",
-				StartIndex: int64(i),
-				EndIndex:   int64(i + 1),
-			},
-		}})
-	}
-	if len(requests) == 0 && retry {
-		return nil
-	}
-	if len(requests) == 0 {
-		return fmt.Errorf("table %s has no row matching %v", table, match)
-	}
-	_, err = callOnce("delete "+table, s.service.Spreadsheets.BatchUpdate(g.id, &sheets.BatchUpdateSpreadsheetRequest{
-		Requests: requests,
-	}).Do)
-	return err
-}
-
-func (s *Sheet) DeleteMany(app, table, keyColumn string, keys []string) error {
-	return deleteRetried(table, func(retry bool) error {
-		return s.deleteManyOnce(app, table, keyColumn, keys, retry)
-	})
 }
 
 func (s *Sheet) deleteManyOnce(app, table, keyColumn string, keys []string, retry bool) error {
@@ -412,10 +306,6 @@ func (s *Sheet) deleteManyOnce(app, table, keyColumn string, keys []string, retr
 	if err != nil {
 		return err
 	}
-	wanted := map[string]string{}
-	for _, key := range keys {
-		wanted[Key(key)] = key
-	}
 	seen := map[string]bool{}
 	requests := []*sheets.Request{}
 	// Descending, so deleting a row never shifts one still queued behind it.
@@ -423,8 +313,8 @@ func (s *Sheet) deleteManyOnce(app, table, keyColumn string, keys []string, retr
 		if k >= len(g.values[i]) {
 			continue
 		}
-		key, ok := wanted[Key(fmt.Sprint(g.values[i][k]))]
-		if !ok {
+		key := cellAt(g.values[i], k)
+		if !slices.Contains(keys, key) {
 			continue
 		}
 		seen[key] = true
@@ -449,16 +339,6 @@ func (s *Sheet) deleteManyOnce(app, table, keyColumn string, keys []string, retr
 		Requests: requests,
 	}).Do)
 	return err
-}
-
-func valuesMatch(row []any, index map[string]int, match map[string]string) bool {
-	cells := map[string]string{}
-	for column := range match {
-		if i := index[column]; i < len(row) {
-			cells[column] = fmt.Sprint(row[i])
-		}
-	}
-	return Matches(cells, match)
 }
 
 func (s *Sheet) tabID(id, title string) (int64, error) {
@@ -549,7 +429,7 @@ func (s *Sheet) read(app, table string) (*grid, error) {
 
 // The key column alone, but for a blank key, whose rows are told apart from empty ones only by their other cells.
 func (s *Sheet) keyed(app, table, keyColumn string, keys []string) (*grid, int, error) {
-	if slices.ContainsFunc(keys, func(key string) bool { return Key(key) == "" }) {
+	if slices.Contains(keys, "") {
 		g, err := s.read(app, table)
 		if err != nil {
 			return nil, 0, err

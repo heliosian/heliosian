@@ -192,7 +192,7 @@ function fillNav(nav) {
 function listItems() {
   return {
     tags: tagKeys().map(key => ({key, id: tagOf(key).id, name: tagOf(key).name, slug: '', path: tagOf(key).group.path, shared: sharedTag(key)})),
-    lists: listKeys().map(key => ({...listOf(key), slug: listOf(key).groupSlug, path: listOf(key).group.path})),
+    lists: listKeys().map(listOf),
   };
 }
 

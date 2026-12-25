@@ -28,32 +28,30 @@ const (
 	insert kind = iota
 	update
 	remove
-	keyed
 )
 
 type Op struct {
 	kind  kind
 	tab   string
-	match Row
+	id    string
 	cells Row
 }
 
 func Insert(tab string, cells Row) Op {
-	return Op{kind: insert, tab: tab, cells: cells}
+	return Op{kind: insert, tab: tab, id: cells["id"], cells: cells}
 }
 
-func Update(tab string, match, cells Row) Op {
-	return Op{kind: update, tab: tab, match: match, cells: cells}
+func Update(tab, id string, cells Row) Op {
+	return Op{kind: update, tab: tab, id: id, cells: cells}
 }
 
-func Delete(tab string, match Row) Op {
-	return Op{kind: remove, tab: tab, match: match}
+func Delete(tab, id string) Op {
+	return Op{kind: remove, tab: tab, id: id}
 }
 
 type Tab struct {
 	Name       string
 	Columns    []string
-	Key        []string
 	AppendOnly bool
 }
 
@@ -63,8 +61,7 @@ type Change struct {
 	Real     string
 	Action   string
 	Tab      string
-	Key      []string
-	Named    Row
+	Row      string
 	Column   string
 	Previous string
 }
@@ -78,8 +75,7 @@ type ChangeLog struct {
 type Book struct {
 	app     string
 	tabs    []Tab
-	byName  map[string]Tab
-	changes *ChangeLog
+	changes ChangeLog
 	source  data.Source
 	writer  data.Writer
 
@@ -109,18 +105,8 @@ type change struct {
 	before, after Row
 }
 
-func NewBook(app string, tabs []Tab, changes *ChangeLog, source data.Source, writer data.Writer) (*Book, error) {
-	b := &Book{app: app, tabs: tabs, byName: map[string]Tab{}, changes: changes, source: source, writer: writer}
-	for _, t := range tabs {
-		if len(t.Key) == 0 {
-			return nil, fmt.Errorf("%s: tab %s names no key", app, t.Name)
-		}
-		b.byName[t.Name] = t
-	}
-	if changes == nil && b.logged() {
-		return nil, fmt.Errorf("%s names no change log", app)
-	}
-	return b, nil
+func newBook(app string, tabs []Tab, changes ChangeLog, source data.Source, writer data.Writer) *Book {
+	return &Book{app: app, tabs: tabs, changes: changes, source: source, writer: writer}
 }
 
 func (b *Book) Read(ctx context.Context) (Tables, error) {
@@ -128,11 +114,7 @@ func (b *Book) Read(ctx context.Context) (Tables, error) {
 	for _, t := range b.tabs {
 		names = append(names, t.Name)
 	}
-	headers := []string{}
-	if b.logged() {
-		headers = []string{b.changes.Tab}
-	}
-	read, err := b.source.Tabs(ctx, b.app, names, headers)
+	read, err := b.source.Tabs(ctx, b.app, names, []string{b.changes.Tab})
 	if err != nil {
 		return nil, err
 	}
@@ -144,21 +126,10 @@ func (b *Book) Read(ctx context.Context) (Tables, error) {
 		}
 		tables[t.Name] = tab.Rows
 	}
-	if b.logged() {
-		if err := data.CheckColumns(b.changes.Tab, read[b.changes.Tab].Header, b.changes.Columns); err != nil {
-			return nil, err
-		}
+	if err := data.CheckColumns(b.changes.Tab, read[b.changes.Tab].Header, b.changes.Columns); err != nil {
+		return nil, err
 	}
 	return tables, nil
-}
-
-func (b *Book) logged() bool {
-	for _, t := range b.tabs {
-		if !t.AppendOnly {
-			return true
-		}
-	}
-	return false
 }
 
 func (b *Book) Plan(ctx context.Context, tables Tables, actor string, ops []Op) (Plan, error) {
@@ -168,10 +139,11 @@ func (b *Book) Plan(ctx context.Context, tables Tables, actor string, ops []Op) 
 	writes := []Op{}
 	log := []Row{}
 	for _, op := range ops {
-		tab, ok := b.byName[op.tab]
-		if !ok {
+		i := slices.IndexFunc(b.tabs, func(t Tab) bool { return t.Name == op.tab })
+		if i < 0 {
 			return Plan{}, fmt.Errorf("%s has no tab %s", b.app, op.tab)
 		}
+		tab := b.tabs[i]
 		if tab.AppendOnly && op.kind == update {
 			return Plan{}, fmt.Errorf("%s: tab %s is append-only", b.app, op.tab)
 		}
@@ -180,17 +152,14 @@ func (b *Book) Plan(ctx context.Context, tables Tables, actor string, ops []Op) 
 				return Plan{}, access.Invalid("%s.%s would hold %d characters, more than the %d a spreadsheet cell takes", op.tab, column, n, CellLimit)
 			}
 		}
-		rows, changes := apply(tables[op.tab], op)
-		if len(changes) == 0 {
+		rows, c, changed := apply(tables[op.tab], op)
+		if !changed {
 			continue
 		}
 		tables[op.tab] = rows
-		writes = append(writes, planned(op, changes)...)
-		if tab.AppendOnly {
-			continue
-		}
-		for _, c := range changes {
-			log = append(log, entries(b.changes, at, actor, real, tab, c)...)
+		writes = append(writes, op)
+		if !tab.AppendOnly {
+			log = append(log, b.entries(Change{At: at, Actor: actor, Real: real, Tab: op.tab, Row: op.id}, c)...)
 		}
 	}
 	return Plan{Tables: tables, writes: writes, log: log}, nil
@@ -232,7 +201,7 @@ func (b *Book) replay(tables Tables, plans []Plan) Tables {
 	tables = maps.Clone(tables)
 	for _, p := range plans {
 		for _, op := range p.writes {
-			tables[op.tab], _ = apply(tables[op.tab], op)
+			tables[op.tab], _, _ = apply(tables[op.tab], op)
 		}
 	}
 	return tables
@@ -260,7 +229,7 @@ func (b *Book) flush() {
 }
 
 func (b *Book) write(writes []Op, log []Row) {
-	for _, run := range b.batches(writes) {
+	for _, run := range batches(writes) {
 		if err := b.put(run); err != nil {
 			logging.Fatal("write", "app", b.app, "tab", run[0].tab, "error", err)
 		}
@@ -272,29 +241,10 @@ func (b *Book) write(writes []Op, log []Row) {
 	}
 }
 
-func planned(op Op, changes []change) []Op {
-	if op.kind != update || len(op.match) != 1 {
-		return []Op{op}
-	}
-	column := slices.Collect(maps.Keys(op.match))[0]
-	if _, renames := op.cells[column]; renames {
-		return []Op{op}
-	}
-	out := []Op{}
-	for _, c := range changes {
-		key := c.before[column]
-		if c.before == nil || key == "" || key != strings.TrimSpace(key) {
-			return []Op{op}
-		}
-		out = append(out, Op{kind: keyed, tab: op.tab, match: Row{column: key}, cells: op.cells})
-	}
-	return out
-}
-
-func (b *Book) batches(writes []Op) [][]Op {
+func batches(writes []Op) [][]Op {
 	out := [][]Op{}
 	for _, w := range writes {
-		if i := b.joinable(out, w); i >= 0 {
+		if i := joinable(out, w); i >= 0 {
 			out[i] = append(out[i], w)
 			continue
 		}
@@ -303,194 +253,93 @@ func (b *Book) batches(writes []Op) [][]Op {
 	return out
 }
 
-func (b *Book) joinable(out [][]Op, w Op) int {
-	if w.kind == remove {
-		last := len(out) - 1
-		if last >= 0 && len(w.match) == 1 && out[last][0].kind == remove && out[last][0].tab == w.tab && slices.Equal(slices.Collect(maps.Keys(out[last][0].match)), slices.Collect(maps.Keys(w.match))) {
-			return last
-		}
-		return -1
-	}
-	if w.kind != insert && w.kind != keyed {
-		return -1
-	}
+func joinable(out [][]Op, w Op) int {
 	for i := len(out) - 1; i >= 0; i-- {
-		first := out[i][0]
-		if first.kind == w.kind && first.tab == w.tab && slices.Equal(slices.Sorted(maps.Keys(first.match)), slices.Sorted(maps.Keys(w.match))) {
+		if out[i][0].kind == w.kind && out[i][0].tab == w.tab {
 			return i
 		}
-		for _, p := range out[i] {
-			if b.blocks(p, w) {
-				return -1
-			}
+		if w.kind == remove || slices.ContainsFunc(out[i], func(p Op) bool { return blocks(p, w) }) {
+			return -1
 		}
 	}
 	return -1
 }
 
-func (b *Book) blocks(p, w Op) bool {
-	if p.tab != w.tab {
-		return p.kind == insert && b.references(w, p)
+func blocks(p, w Op) bool {
+	if p.tab == w.tab {
+		return p.id == w.id
 	}
-	if w.kind == insert {
-		return p.kind == insert || data.Matches(w.cells, p.match)
-	}
-	if p.kind == insert {
-		return data.Matches(p.cells, w.match)
-	}
-	if !overlap(p.match, w.match) {
-		return false
-	}
-	return p.kind == remove || sharesColumn(p.cells, w.cells) || sharesColumn(p.cells, w.match) || sharesColumn(w.cells, p.match)
-}
-
-func (b *Book) references(w, p Op) bool {
-	keys := []string{}
-	for _, column := range b.byName[p.tab].Key {
-		for _, row := range []Row{p.match, p.cells} {
-			if k := data.Key(row[column]); k != "" {
-				keys = append(keys, k)
-			}
-		}
-	}
-	for _, row := range []Row{w.match, w.cells} {
-		for _, v := range row {
-			for _, k := range keys {
-				if strings.Contains(data.Key(v), k) {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
-func overlap(a, b Row) bool {
-	for column, v := range a {
-		if other, ok := b[column]; ok && data.Key(other) != data.Key(v) {
-			return false
-		}
-	}
-	return true
-}
-
-func sharesColumn(a, b Row) bool {
-	for column := range a {
-		if _, ok := b[column]; ok {
-			return true
-		}
-	}
-	return false
+	return p.kind == insert && slices.ContainsFunc(slices.Collect(maps.Values(w.cells)), func(v string) bool { return strings.Contains(v, p.id) })
 }
 
 func (b *Book) put(run []Op) error {
-	op := run[0]
-	switch op.kind {
+	tab := run[0].tab
+	switch run[0].kind {
 	case insert:
 		rows := []Row{}
 		for _, w := range run {
 			rows = append(rows, w.cells)
 		}
-		return b.writer.Insert(b.app, op.tab, rows)
-	case keyed:
-		column := slices.Collect(maps.Keys(op.match))[0]
-		cells := map[string]map[string]string{}
+		return b.writer.Insert(b.app, tab, rows)
+	case update:
+		cells := map[string]Row{}
 		for _, w := range run {
-			key := w.match[column]
-			if cells[key] == nil {
-				cells[key] = Row{}
+			if cells[w.id] == nil {
+				cells[w.id] = Row{}
 			}
-			maps.Copy(cells[key], w.cells)
+			maps.Copy(cells[w.id], w.cells)
 		}
-		return b.writer.SetMany(b.app, op.tab, column, cells)
-	case remove:
-		if len(op.match) != 1 {
-			return b.writer.Delete(b.app, op.tab, op.match)
-		}
-		column := slices.Collect(maps.Keys(op.match))[0]
-		keys := []string{}
-		for _, w := range run {
-			keys = append(keys, w.match[column])
-		}
-		return b.writer.DeleteMany(b.app, op.tab, column, keys)
+		return b.writer.SetMany(b.app, tab, "id", cells)
 	}
-	return b.writer.Update(b.app, op.tab, op.match, op.cells)
+	ids := []string{}
+	for _, w := range run {
+		ids = append(ids, w.id)
+	}
+	return b.writer.DeleteMany(b.app, tab, "id", ids)
 }
 
-func apply(rows []Row, op Op) ([]Row, []change) {
-	switch op.kind {
-	case insert:
+func apply(rows []Row, op Op) ([]Row, change, bool) {
+	if op.kind == insert {
 		row := Row{}
 		data.Fill(row, op.cells)
-		if len(row) == 0 {
-			return rows, nil
-		}
-		return append(slices.Clone(rows), row), []change{{after: row}}
-	case remove:
-		kept := []Row{}
-		changes := []change{}
-		for _, row := range rows {
-			if data.Matches(row, op.match) {
-				changes = append(changes, change{before: row})
-				continue
-			}
-			kept = append(kept, row)
-		}
-		return kept, changes
+		return append(slices.Clone(rows), row), change{after: row}, true
+	}
+	i := slices.IndexFunc(rows, func(row Row) bool { return row["id"] == op.id })
+	if i < 0 {
+		return rows, change{}, false
+	}
+	if op.kind == remove {
+		return slices.Delete(slices.Clone(rows), i, i+1), change{before: rows[i]}, true
+	}
+	updated := maps.Clone(rows[i])
+	data.Fill(updated, op.cells)
+	if maps.Equal(rows[i], updated) {
+		return rows, change{}, false
 	}
 	next := slices.Clone(rows)
-	changes := []change{}
-	for i, row := range next {
-		if !data.Matches(row, op.match) {
-			continue
-		}
-		updated := maps.Clone(row)
-		data.Fill(updated, op.cells)
-		if len(differing(row, updated)) == 0 {
-			continue
-		}
-		next[i] = updated
-		changes = append(changes, change{before: row, after: updated})
-	}
-	return next, changes
+	next[i] = updated
+	return next, change{before: rows[i], after: updated}, true
 }
 
-func entries(changes *ChangeLog, at time.Time, actor, real string, tab Tab, c change) []Row {
-	named := c.after
-	action := "set"
-	switch {
-	case c.before == nil:
-		action = "insert"
-	case c.after == nil:
-		action = "delete"
-		named = c.before
-	}
-	base := Change{At: at, Actor: actor, Real: real, Action: action, Tab: tab.Name, Key: tab.Key, Named: named}
+func (b *Book) entries(entry Change, c change) []Row {
 	if c.before == nil {
-		return []Row{changes.Row(base)}
+		entry.Action = "insert"
+		return []Row{b.changes.Row(entry)}
+	}
+	entry.Action = "set"
+	if c.after == nil {
+		entry.Action = "delete"
 	}
 	out := []Row{}
 	for _, column := range differing(c.before, c.after) {
-		one := base
-		one.Column, one.Previous = column, c.before[column]
-		out = append(out, changes.Row(one))
+		entry.Column, entry.Previous = column, c.before[column]
+		out = append(out, b.changes.Row(entry))
 	}
 	return out
 }
 
 func differing(before, after Row) []string {
-	columns := slices.Sorted(maps.Keys(before))
-	for column := range after {
-		if !slices.Contains(columns, column) {
-			columns = append(columns, column)
-		}
-	}
-	slices.Sort(columns)
-	out := []string{}
-	for _, column := range columns {
-		if before[column] != after[column] {
-			out = append(out, column)
-		}
-	}
-	return out
+	both := maps.Clone(before)
+	maps.Copy(both, after)
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(both)), func(column string) bool { return before[column] == after[column] })
 }

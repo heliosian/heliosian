@@ -412,10 +412,12 @@ func TestListsAdminsManagersSessionsDaysAndCategoriesAreNotSearched(t *testing.T
 		{Insert: "GROUP", Row: map[string]any{"posting": "members", "replying": "members", "kind": "group", "name": "Book Club Chat", "status": "open", "parent": "@clubs", "visible_to": "@viewers"}},
 		{Insert: "GROUP", As: "club", Row: map[string]any{"posting": "members", "replying": "members", "kind": "event", "name": "Book Club", "parent": "@clubs", "status": "open", "visible_to": "grp00000000004", "rsvp_yes": "@going", "managed_by": "@managers", "waitlist": "@waitlist"}},
 		{Insert: "GROUP", Row: map[string]any{"posting": "members", "replying": "members", "kind": "event", "name": "Book Club", "parent": "@club", "status": "open", "visible_to": "grp00000000004", "start": "2026-11-03 15:45:00"}},
+		{Insert: "GROUP", As: "offers", Row: map[string]any{"posting": "none", "replying": "none", "kind": "group", "status": "open"}},
+		{Insert: "GROUP", Row: map[string]any{"posting": "members", "replying": "members", "kind": "activity", "name": "Book Fair", "parent": "@clubs", "status": "open", "visible_to": "grp00000000004", "chair_offers": "@offers"}},
 	})
-	clubs, pickup, noSchool, going, managers, waitlist, admins, viewers, chat, club, meeting := ids[0], ids[1], ids[2], ids[3], ids[4], ids[6], ids[7], ids[8], ids[9], ids[10], ids[11]
+	clubs, pickup, noSchool, going, managers, waitlist, admins, viewers, chat, club, meeting, offers, fair := ids[0], ids[1], ids[2], ids[3], ids[4], ids[6], ids[7], ids[8], ids[9], ids[10], ids[11], ids[12], ids[13]
 	rows := s.Model().SearchInputs(nil)
-	for id, want := range map[string]bool{noSchool: false, clubs: false, club: true, meeting: false, going: false, managers: false, waitlist: false, admins: false, viewers: true, chat: true, pickup: false} {
+	for id, want := range map[string]bool{noSchool: false, clubs: false, club: true, meeting: false, going: false, managers: false, waitlist: false, admins: false, viewers: true, chat: true, pickup: false, offers: false, fair: true} {
 		if _, got := rows[id]; got != want {
 			t.Errorf("%s searched %v, want %v", id, got, want)
 		}

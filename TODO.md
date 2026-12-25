@@ -159,5 +159,9 @@ Last verified: bff8f634
   Nothing records whether a managers group was made for that one thing or is an existing team, so the server can't safely delete it. Decide how to record that first, or have the page ask when something is deleted.
   Seven groups in production no longer manage anything. Whether to delete them is Ian's call: Carnival (`grpvnFa5BGxxdZ`), Turkey (`grpTtmhyPaorvW`), Run a Booth (`grpsUhuWRdn5jK`), Lower School Activities (`grpjoVRVaPsjtg`), Italy (`grpxDLA24Ii8cN`), Helios Spin Class (`grpxZA0nuwzRq6`) and Make Cocoa (`grp0yCT9q5mtSz`).
   Source: [Audit of c26b93b: Simplicity Audit](byre-app://task/tskcCfwbI1h4bT?server=https://byre-iso.tailcecab.ts.net)
+- Build the permission rules' lists of helper groups from the shared table
+  The permission rules (`PolicySource` in `internal/db/policy.go`) write out by hand which groups only serve another one: managers, waitlist, answers, unsubscribed, co-chair offers, leads, audience and hidden. The lists are in `goes_with`, `counted` and, twice, `implementation_only`. The server's one table of them is `servingGroups` (`internal/db/effective.go`), so a new kind of helper group has to be added in each place. Search had its own list too, and missed co-chair offers.
+  Build those lists from `servingGroups`. `goes_with` names only some of the kinds on purpose, so keep that difference. The rules' text is also part of a Claude prompt, so try that prompt again with the new text before landing.
+  Source: [Audit of 3b09741: Simplicity Audit](byre-app://task/tsk50uX5xfMZtr?server=https://byre-iso.tailcecab.ts.net)
 
 # Issues

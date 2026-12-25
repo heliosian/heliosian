@@ -3,7 +3,7 @@ import {write} from '/batch.js';
 import {el, button} from '/elements.js';
 import {openCelebration, openCategory, openSettings, openCelebrationPage, pageList} from '../edit.js';
 import {load} from '/router.js';
-import {keyBetween} from '/order.js';
+import {movedKey} from '/order.js';
 import {adminPage as buildAdminPage, adminsCard, groupMembers} from '/admin.js';
 import {openModal} from '/modal.js';
 import {field} from '/form.js';
@@ -70,10 +70,8 @@ function categoriesCard() {
       const row = el('div', 'admin-row');
       row.append(el('div', 'grow', cat.title));
       const move = async to => {
-        const rest = cats.filter(c => c.id !== cat.id);
-        const order = keyBetween(rest[to - 1] ? rest[to - 1].order : undefined, rest[to] ? rest[to].order : undefined);
         try {
-          await write([{set: cat.id, cells: {order}}]);
+          await write([{set: cat.id, cells: {order: movedKey(cats.map(c => c.order), i, to)}}]);
           await load();
         } catch (err) {
           status.classList.add('error');

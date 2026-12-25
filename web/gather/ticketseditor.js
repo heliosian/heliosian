@@ -1,7 +1,7 @@
 import {el, svg, button, toast} from '/elements.js';
 import {queries, rowsOf} from '/rail.js';
 import {write} from '/batch.js';
-import {keyBetween} from '/order.js';
+import {keyBetween, movedKey} from '/order.js';
 import {popup} from '/modal.js';
 import {field, text, textarea, checkbox, segmented} from '/form.js';
 import {amountOk, centsOf} from '/addons.js';
@@ -323,11 +323,10 @@ export function openTicketsWindow(inv) {
     return item;
   };
   const drop = (kind, target, after) => {
-    const ids = listed(kind).map(g => g.id).filter(id => id !== dragging);
+    const ids = listed(kind).map(g => g.id);
+    const from = ids.indexOf(dragging);
     const at = ids.indexOf(target) + (after ? 1 : 0);
-    const before = at > 0 ? current(ids[at - 1]).order : null;
-    const next = at < ids.length ? current(ids[at]).order : null;
-    moved[dragging] = keyBetween(before, next);
+    moved[dragging] = movedKey(ids.map(id => current(id).order), from, at > from ? at - 1 : at);
     dragging = '';
     paintSide();
   };

@@ -242,12 +242,12 @@ func (c *Consent) loop() {
 }
 
 func (c *Consent) read() {
-	_, rows, err := c.source.Table(consentApp, consentTab)
+	tabs, err := c.source.Tabs(context.Background(), consentApp, []string{consentTab}, nil)
 	if err != nil {
 		slog.Error("read the consent form's responses", "error", err)
 		return
 	}
-	c.rows = rows
+	c.rows = tabs[consentTab].Rows
 }
 
 func (c *Consent) apply() {

@@ -198,10 +198,10 @@ func TestAnIncrementalRefreshMatchesAFullLoad(t *testing.T) {
 	if err := dir.Insert(DocumentsSheet, "DOCUMENT", []map[string]string{{"id": "doc00000900001", "kind": "mail", "name": "Added by hand", "published": "2026-09-02 09:00:00"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := dir.Delete(GroupsSheet, "MEMBER", map[string]string{"id": "mem00000000101"}); err != nil {
+	if err := dir.DeleteMany(GroupsSheet, "MEMBER", "id", []string{"mem00000000101"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := dir.Update(GroupsSheet, "GROUP", map[string]string{"id": "grp00000005000"}, map[string]string{"name": "Renamed by hand"}); err != nil {
+	if err := dir.SetMany(GroupsSheet, "GROUP", "id", map[string]map[string]string{"grp00000005000": {"name": "Renamed by hand"}}); err != nil {
 		t.Fatal(err)
 	}
 	before := s.Model()

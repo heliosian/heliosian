@@ -163,7 +163,7 @@ func TestAnInsertKeepsRowsPastABlankRow(t *testing.T) {
 func TestSetsAndDeletesFindTheirRowsByTheKeyColumn(t *testing.T) {
 	tab, s := fakeSheet(t, 5, 3)
 	tab.rows[2][1] = ""
-	if err := s.SetMany("app", "T", "id", map[string]map[string]string{"ROW4": {"name": "new"}, "row6": {"note": "n"}}); err != nil {
+	if err := s.SetMany("app", "T", "id", map[string]map[string]string{"row4": {"name": "new"}, "row6": {"note": "n"}}); err != nil {
 		t.Fatal(err)
 	}
 	if tab.rows[3][2] != "new" || tab.rows[5][0] != "n" || tab.rows[4][2] != "old" {
@@ -183,6 +183,35 @@ func TestSetsAndDeletesFindTheirRowsByTheKeyColumn(t *testing.T) {
 	}
 	if tab.read > 5 {
 		t.Fatalf("read %d rows whole", tab.read)
+	}
+}
+
+func TestKeysDifferingOnlyInCaseNameDifferentRows(t *testing.T) {
+	tab, s := fakeSheet(t, 1, 0)
+	tab.rows = append(tab.rows, []string{"", "ROW2", "old"}, []string{"", " row9 ", "old"})
+	dir := dirWith(t, "id,name\nrow2,old\nROW2,old\n")
+	for _, w := range []struct {
+		Writer
+		app, table string
+	}{{s, "app", "T"}, {dir, "apps", "Categories"}} {
+		if err := w.SetMany(w.app, w.table, "id", map[string]map[string]string{"row2": {"name": "new"}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.SetMany(w.app, w.table, "id", map[string]map[string]string{"row2": {"id": "row3"}}); err != nil {
+			t.Fatalf("a key could not be renamed: %v", err)
+		}
+		if err := w.DeleteMany(w.app, w.table, "id", []string{"row3"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(tab.rows) != 3 || tab.rows[1][1] != "ROW2" || tab.rows[1][2] != "old" {
+		t.Fatalf("the sheet holds %v", tab.rows)
+	}
+	if _, rows, _ := dir.Table("apps", "Categories"); len(rows) != 1 || rows[0]["id"] != "ROW2" || rows[0]["name"] != "old" {
+		t.Fatalf("the directory holds %v", rows)
+	}
+	if err := s.SetMany("app", "T", "id", map[string]map[string]string{"row9": {"name": "new"}}); err != nil {
+		t.Fatalf("a padded cell was not found by its key: %v", err)
 	}
 }
 

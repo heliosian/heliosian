@@ -363,7 +363,7 @@ func stageWrite(s *Store, tx *store.Tx[Model], w Edit, where string, names map[s
 					updated["opened"] = row["opened"]
 				}
 				c.Old, c.New = old, updated
-				return old["id"], c, s.Stage(tx, t.Sheet, store.Update(t.Name, store.Row{"id": old["id"]}, updated))
+				return old["id"], c, s.Stage(tx, t.Sheet, store.Update(t.Name, old["id"], updated))
 			}
 		}
 		request := c
@@ -380,11 +380,11 @@ func stageWrite(s *Store, tx *store.Tx[Model], w Edit, where string, names map[s
 				}
 			}
 			c.Old = membership
-			return id, c, s.Stage(tx, t.Sheet, store.Update(t.Name, store.Row{"id": id}, row))
+			return id, c, s.Stage(tx, t.Sheet, store.Update(t.Name, id, row))
 		}
 		if past != nil {
 			c.Old = past
-			return id, c, s.Stage(tx, t.Sheet, store.Update(t.Name, store.Row{"id": id}, row))
+			return id, c, s.Stage(tx, t.Sheet, store.Update(t.Name, id, row))
 		}
 		return id, c, s.Stage(tx, t.Sheet, store.Insert(t.Name, row))
 	case w.Set != "" && w.Insert == "" && w.Delete == "" && w.Row == nil:
@@ -412,7 +412,7 @@ func stageWrite(s *Store, tx *store.Tx[Model], w Edit, where string, names map[s
 		if err := authorize(m, c); err != nil {
 			return "", Change{}, err
 		}
-		return target, c, s.Stage(tx, t.Sheet, store.Update(t.Name, store.Row{"id": target}, set))
+		return target, c, s.Stage(tx, t.Sheet, store.Update(t.Name, target, set))
 	case w.Delete != "" && w.Insert == "" && w.Set == "" && w.Row == nil && w.Cells == nil:
 		target, err := resolve(w.Delete, names)
 		if err != nil {
@@ -442,7 +442,7 @@ func stageWrite(s *Store, tx *store.Tx[Model], w Edit, where string, names map[s
 		if err != nil {
 			return "", Change{}, err
 		}
-		return target, c, s.Stage(tx, t.Sheet, store.Delete(t.Name, store.Row{"id": target}))
+		return target, c, s.Stage(tx, t.Sheet, store.Delete(t.Name, target))
 	}
 	return "", Change{}, access.Invalid("%s: a write is one of insert with row, set with cells, or delete", where)
 }
