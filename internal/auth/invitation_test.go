@@ -152,3 +152,28 @@ type invitationTransport func(*http.Request) (*http.Response, error)
 func (f invitationTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return f(r)
 }
+
+func TestSigningOutEndsAnInvitationSession(t *testing.T) {
+	const member = "rowan@example.com"
+	ended := time.Now().Add(-time.Hour)
+	s := noSessions()
+	s.out[member] = ended
+	a := New("example.test", "test", []byte("test"), Login{}, everyone, nil, s)
+	for name, tc := range map[string]struct {
+		email  string
+		issued time.Time
+		open   bool
+	}{
+		"from before they signed out": {member, ended.Add(-time.Hour), false},
+		"signed in again since":       {member, ended.Add(time.Minute), true},
+		"a guest with no account":     {"guest@example.com", ended.Add(-time.Hour), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := httptest.NewRequest("GET", "/open/invitation/first/seat-rsvp", nil)
+			r.AddCookie(&http.Cookie{Name: invitationCookie, Value: signedSession(a.invitationKey(), session{Email: tc.email, Event: "first", Issued: tc.issued.Unix(), Subject: "sample"})})
+			if got := a.InvitationAccount(r, "first"); (got.Subject != "") != tc.open {
+				t.Fatalf("the invitation reads the session as %+v", got)
+			}
+		})
+	}
+}

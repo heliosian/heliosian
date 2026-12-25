@@ -33,7 +33,7 @@ func (a *Auth) InvitationAccount(r *http.Request, event string) InvitationIdenti
 			return InvitationIdentity{Email: id.effective, ReadOnly: true}
 		}
 	}
-	if s, ok := readSession(r, invitationCookie, a.invitationKey()); ok && s.Event == event && s.Subject != "" {
+	if s, ok := a.readSession(r, invitationCookie, a.invitationKey()); ok && s.Event == event && s.Subject != "" {
 		return InvitationIdentity{Email: s.Email, Name: s.Name, Subject: s.Subject, AuthoritativeEmail: s.AuthoritativeEmail}
 	}
 	if school.Subject != "" && a.member(email) {

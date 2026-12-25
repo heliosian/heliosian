@@ -397,17 +397,14 @@ func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Auth) schoolSession(r *http.Request) session {
-	s, ok := readSession(r, cookieName, a.key)
+	s, ok := a.readSession(r, cookieName, a.key)
 	if !ok || s.Event != "" || !strings.HasSuffix(s.Email, "@"+Domain) {
-		return session{}
-	}
-	if out, ok := a.sessions.SignedOut(s.Email); ok && s.Issued <= out.Unix() {
 		return session{}
 	}
 	return s
 }
 
-func readSession(r *http.Request, name string, key []byte) (session, bool) {
+func (a *Auth) readSession(r *http.Request, name string, key []byte) (session, bool) {
 	cookie, err := r.Cookie(name)
 	if err != nil {
 		return session{}, false
@@ -428,6 +425,9 @@ func readSession(r *http.Request, name string, key []byte) (session, bool) {
 		return session{}, false
 	}
 	if time.Now().Unix() > s.Issued+int64(sessionLength.Seconds()) {
+		return session{}, false
+	}
+	if out, ok := a.sessions.SignedOut(s.Email); ok && s.Issued <= out.Unix() {
 		return session{}, false
 	}
 	return s, true

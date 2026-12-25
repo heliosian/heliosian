@@ -271,9 +271,13 @@ func stageEdits(s *Store, tx *store.Tx[Model], env Env, edits []Edit, label stri
 		}
 		start = time.Now()
 		after, err := s.Built(tx)
-		if err == nil {
-			err = checkModel(tx.Context(), before, after)
+		if err != nil {
+			return committed{}, err
 		}
+		if err := after.checkKeptOff(c, authEnv.Viewer); err != nil {
+			return committed{}, err
+		}
+		err = checkModel(tx.Context(), before, after)
 		if err == nil {
 			err = after.checkSeatRSVPChange(c)
 		}
