@@ -5,9 +5,6 @@ Last verified: bff8f634
 - Show "Uploading…" on the Flyer card
   While a flyer uploads and its picture is made, the Flyer card in Celebrate, HCA-Team and When keeps saying "No flyer yet" with Upload still live, so someone could think nothing happened and upload again. Five photos uploaded in production since December 21 took 2 to 7 seconds each to process, and flyers go through the same step. Cover a first flyer as well as a replacement.
   Source: [Add Flyer upload TODO](byre-app://task/tsk5XjSyDCuG35?server=https://byre-iso.tailcecab.ts.net)
-- Share the image search styles
-  Celebrate, When, Wiki, HCA-Team and Heliosian each style the same Find an image window (`imageTools` in `web/common/images.js`) in their own `style.css`. Celebrate, When and Wiki match. HCA-Team and Heliosian draw taller 4:3 tiles and fade the picked one. Pick one look, move it to a shared stylesheet in `web/common`, and drop the five copies.
-  Source: [Audit of ffaa5fc: Simplicity Audit](byre-app://task/tskELNuBv9HyVt?server=https://byre-iso.tailcecab.ts.net)
 - Darken the shared no-picture tile in dark mode
   The default tile for something with no picture is a pale literal, `#cfe3e2`, in `web/common/cardgrid.css` (cards) and `web/common/heroimage.css` (the picture at the top of a page). Celebrate, Gather, When and Wiki load one or both, so their tiles may stay pale in dark mode. Found by reading the code, not seen on those apps' pages. HCA-Team sets its own category colors over it.
   Source: [Darken HCA-Team's no-picture tiles in dark mode](byre-app://task/tsk4vV4D4g8Wig?server=https://byre-biggie-davis.tailcecab.ts.net)
@@ -17,6 +14,9 @@ Last verified: bff8f634
 - Tell people to reload a page that is older than the server
   When a page loaded before a deploy has a request refused because the server has changed, the person isn't told to reload. For example, tapping Yes on a Helios When event page left open across the Simplicity audit of 9f18ec57 saves the answer, but the calendar reload after it fails and the page shows neither the answer nor an error.
   Source: [Simplicity audit 9f18ec5](byre-app://task/tskywOFRkz1bcM?server=https://byre-iso.tailcecab.ts.net)
+- Show why a picture import failed when the results are scrolled
+  In the Find an image window (`openImageSearch` in `web/common/images.js`), "Importing…" and the reason an import failed appear only at the top. In Celebrate, When, Wiki and HCA-Team the whole window scrolls, so someone who picks a picture far down the list on a phone sees the tile fade and then clear, but not the reason. Heliosian scrolls only its results, so its message stays in view. Reproduced on the sample data at 375 pixels wide with a simulated failure.
+  Source: [Share image search styles](byre-app://task/tskJYBsy3WnWAT?server=https://byre-biggie-davis.tailcecab.ts.net)
 
 # Helios Staff Birthdays
 - Don't offer last year's charity once it isn't allowed

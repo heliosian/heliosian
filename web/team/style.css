@@ -865,23 +865,7 @@ a.card-chip.is-link:hover { filter: brightness(0.92); text-decoration: underline
 .edit-icon:hover { background: var(--input); color: var(--brand); }
 
 /* The picture picker. */
-.image-search-bar { display: flex; gap: 8px; }
-
-.image-search-bar input { flex: 1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-
-.image-search-status { min-height: 20px; margin: 10px 0 6px; font-size: 13.5px; color: var(--muted); }
-
-.image-search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-
-.image-search-hit { position: relative; padding: 0; border: 2px solid transparent; border-radius: 10px; background: var(--input); overflow: hidden; cursor: pointer; aspect-ratio: 4 / 3; }
-
-.image-search-hit img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity 0.2s; }
-
-.image-search-hit img.is-loaded { opacity: 1; }
-
-.image-search-hit:hover { border-color: var(--accent); }
-
-.image-search-hit.is-picked { border-color: var(--brand); opacity: 0.6; }
+.image-search-grid { --image-search-tile-height: auto; }
 
 .image-drop-buttons { display: flex; gap: 8px; margin-top: 6px; }
 
