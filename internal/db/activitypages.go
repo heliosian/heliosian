@@ -18,7 +18,7 @@ import (
 const (
 	needsCount    = 4
 	upcomingLead  = "Sign up for a shift, a booth or a committee."
-	upcomingEmpty = "Nothing needs hands just now - check back soon."
+	upcomingEmpty = "Nothing needs hands right now - check back soon."
 	fallbackDesc  = "Sign up to help on HCA-Team, the HCA Volunteer Portal."
 )
 

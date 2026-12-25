@@ -120,7 +120,7 @@ function steps(sv) {
     [mail, outlined(sv.contactedOn ? 'Mark Not Done' : 'Mark Done', 'circlecheck', () => markContacted(sv, !sv.contactedOn))], stepStatus(sv, 3)));
   const donationActions = sv.donation
     ? [outlined('Edit', 'edit', () => openDonation(sv))]
-    : [outlined('Add Donation', 'gift', () => openDonation(sv)), outlined('Use Default', 'vault', () => useDefault(sv))];
+    : [outlined('Record Donation', 'gift', () => openDonation(sv)), outlined('Use Default', 'vault', () => useDefault(sv))];
   inner.append(step(4, 'Record Response', sv.donation ? `Selected ${charityName(sv.donation.charity)} on ${mediumDate(sv.donation.recordedOn)}` : 'No donation selected', donationActions, stepStatus(sv, 4)));
   if (sv.level === 'No Newsletter') {
     inner.append(step(5, 'Newsletter', 'Not in the newsletter, by request', [], stepStatus(sv, 5)));
@@ -143,7 +143,7 @@ function askBand(sv) {
   body.append(el('div', 'row-text', `If no donation is specified, we will use ${charityName(sv.fallback.charity)}, ${whose}.`));
   band.append(body);
   const actions = el('div', 'row-actions');
-  actions.append(filled('Add Donation', null, () => openDonation(sv)));
+  actions.append(filled('Record Donation', null, () => openDonation(sv)));
   actions.append(outlined('Use Default Donation', null, () => useDefault(sv)));
   band.append(actions);
   return band;
@@ -164,7 +164,7 @@ function donationColumn(title, tint, sv, donation, actions) {
   col.append(el('h3', '', title));
   if (!donation) {
     const empty = el('div', 'year-empty');
-    empty.append(sprig('sprig'), el('div', 'year-empty-text', 'No donation selected yet'), outlined('Add Donation', 'plus', () => openDonation(sv)));
+    empty.append(sprig('sprig'), el('div', 'year-empty-text', 'No donation selected yet'), outlined('Record Donation', 'plus', () => openDonation(sv)));
     col.append(empty, sprig('sprig-corner'));
     return col;
   }

@@ -135,7 +135,7 @@ func (f *Feedback) file(w http.ResponseWriter, r *http.Request, app, appName str
 	done, err := serverWrite(r.Context(), f.s, feedbackActor, []Edit{{Insert: "REPORT", As: "report", Row: row}})
 	if err != nil {
 		slog.ErrorContext(r.Context(), "feedback: saving failed", "error", err, "kind", in.Kind, "summary", summary, "details", in.Details)
-		http.Error(w, "we couldn't take the report just now; please try again in a moment", http.StatusServiceUnavailable)
+		http.Error(w, "we couldn't take the report right now; please try again in a moment", http.StatusServiceUnavailable)
 		return
 	}
 	report := done.id("@report")

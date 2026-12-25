@@ -181,7 +181,7 @@ h1{font-size:18px;font-weight:500;margin:0}.grid{display:grid;grid-template-colu
 label{position:relative;display:block;cursor:pointer}label img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}input{position:absolute;top:8px;left:8px;width:22px;height:22px}
 button{background:#1a73e8;color:#fff;border:0;border-radius:20px;padding:10px 24px;font-size:15px;cursor:pointer}.note{padding:0 20px;font-size:13px;color:#5f6368}</style></head>
 <body><form method="post"><header><h1>Sample Google Photos: Spring Celebration album</h1><button type="submit">Done</button></header>
-<p class="note">The dev server's stand-in for Google Photos' picker. Tick the highlights, then Done.</p>
+<p class="note">The dev server's stand-in for Google Photos' picker. Select the highlights, then Done.</p>
 <div class="grid">{{range .}}<label><input type="checkbox" name="photo" value="{{.}}"><img src="/picture/{{.}}" alt="Sample photo {{.}}"></label>{{end}}</div></form></body></html>`))
 
 func (s *samplePhotos) pickerPage(w http.ResponseWriter, r *http.Request) {

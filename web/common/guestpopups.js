@@ -91,7 +91,7 @@ function guestForm(e, of, onDone) {
         return;
       }
       if (invite.checked && !email.value.trim()) {
-        status.textContent = 'An email address is needed to send them an invitation - or untick that.';
+        status.textContent = 'An email address is needed to send them an invitation - or uncheck that.';
         status.classList.add('error');
         return;
       }
@@ -212,7 +212,7 @@ export function openPending(e, view, refresh) {
   const unsent = view.list.filter(r => r.invited && !r.sent && r.email);
   const checked = new Set(unsent.map(r => r.key));
   const sent = new Set();
-  box.append(el('p', 'hint', 'Not sent the invitation yet. Untick anyone you don’t want to send it to. Each gets an email with the calendar invite; a student’s goes to them and their parents.'));
+  box.append(el('p', 'hint', 'Not sent the invitation yet. Uncheck anyone you don’t want to send it to. Each gets an email with the calendar invite; a student’s goes to them and their parents.'));
   const list = el('div', 'pending-list');
   const pager = el('div', 'member-pager');
   let shut = null;

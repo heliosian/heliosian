@@ -445,7 +445,7 @@ export function openVolunteerSettings(node, replace) {
     el('span', '', ''),
     el('span', 'vol-settings-head-name', 'Activity'),
     helped('Allow volunteers', 'Allow volunteers for this activity'),
-    helped('Show volunteers', 'Show volunteers to everyone. Hidden shows it only to chairs.'),
+    helped('Show volunteers', 'Show volunteers to everyone. Hidden shows the full list only to co-chairs and admins.'),
     helped('Allow new activities', 'Allow new groups/subactivities/roles under this item'),
   );
   list.append(head);

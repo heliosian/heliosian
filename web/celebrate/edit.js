@@ -964,7 +964,7 @@ export function openParty(p) {
     paintCategories();
     panels.push({label: 'Admin', icon: svg('shield'), fields: [
       prettyField,
-      field('Status', status, 'Open is listed for everyone; Pending waits for approval; Hidden is parked.'),
+      field('Status', status, 'Open is listed for everyone; Pending waits for approval; Hidden closes its page to guests, ticket holders too, and stops ticket sales.'),
       field('Celebration', celebrationPick, 'Which year the party belongs to.'),
       field('Category', category, 'For the filter on the parties page.'),
     ]});
@@ -1526,7 +1526,7 @@ async function insertPageSales(body, c) {
       const chosen = picks.filter(p => p.check.input.checked);
       if (!chosen.length) {
         status.classList.add('error');
-        status.textContent = 'Tick at least one.';
+        status.textContent = 'Pick at least one.';
         return;
       }
       insertLines(body, '(addon|ticket)', chosen.map(p => `> [!${p.sold.kind === 'ticket' ? 'ticket' : 'addon'}] [${p.sold.name.replace(/[[\]]/g, '')}](${p.sold.id})`));

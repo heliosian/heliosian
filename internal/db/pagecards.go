@@ -18,7 +18,7 @@ const (
 	hostTitle    = "Donate a Party"
 	hostWords    = "Host a fun(d)raiser party for the Helios community: pick a date and an idea, and families take tickets to raise money for the school."
 	partiesNamed = 6
-	partiesNone  = "No parties are coming up just now - check back soon."
+	partiesNone  = "No parties are coming up right now - check back soon."
 )
 
 var (

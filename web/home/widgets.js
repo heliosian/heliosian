@@ -214,7 +214,7 @@ function teamWidget() {
     const end = widgetFoot('team-' + teamChip, items.length, {href: appOrigin('team')});
     foot.replaceChildren(...(end ? [end] : []));
     if (!items.length) {
-      body.append(el('p', 'wg-empty', mine ? 'You\u2019re not signed up for anything coming up.' : 'Nothing needs hands just now.'));
+      body.append(el('p', 'wg-empty', mine ? 'You\u2019re not signed up for anything coming up.' : 'Nothing needs hands right now.'));
       return;
     }
     body.append(pictureList('team-' + teamChip, items, (item, i) => {
@@ -344,7 +344,7 @@ function celebrateWidget() {
     const end = widgetFoot('celebrate-' + partyChip, items.length, {href: appOrigin('celebrate')});
     foot.replaceChildren(...(end ? [end] : []));
     if (!items.length) {
-      const empty = {mine: 'Your household has no tickets to anything coming up.', upcoming: 'Nothing with tickets to be had or held just now.'}[partyChip] || 'No parties coming up.';
+      const empty = {mine: 'Your household has no tickets to anything coming up.', upcoming: 'Nothing with tickets to be had or held right now.'}[partyChip] || 'No parties coming up.';
       body.append(el('p', 'wg-empty', empty));
       return;
     }
@@ -676,7 +676,7 @@ function todoWidget() {
   const items = todosUnder(todoChip);
   const name = 'todo-' + todoChip;
   if (!items.length) {
-    const empty = {open: 'Nothing to do from the school’s email just now.', saved: 'Save a to-do to keep it here after its day passes.', done: 'Nothing checked off yet.'}[todoChip];
+    const empty = {open: 'Nothing to do from the school’s email right now.', saved: 'Save a to-do to keep it here after its day passes.', done: 'Nothing checked off yet.'}[todoChip];
     card.append(el('p', 'wg-empty', empty));
     return card;
   }

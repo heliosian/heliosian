@@ -36,14 +36,14 @@ export function staleItems() {
     const whose = p.id === me.id ? 'your' : `${p.name_show}’s`;
     const shortWhose = p.id === me.id ? 'your' : `${firstName(p.name_show)}’s`;
     if (photoNeedsUpdate(p)) {
-      items.push({type: 'photo', target: {person: p.id}, text: `Update ${whose} photo for new year`, label: `${shortWhose} photo`, person: p});
+      items.push({type: 'photo', target: {person: p.id}, text: `Update ${whose} photo for the new year`, label: `${shortWhose} photo`, person: p});
     }
     if (factsNeedUpdate(p)) {
-      items.push({type: 'facts', target: {person: p.id}, text: `Update ${whose} facts for new year`, label: `${shortWhose} facts`, person: p});
+      items.push({type: 'facts', target: {person: p.id}, text: `Update ${whose} facts for the new year`, label: `${shortWhose} facts`, person: p});
     }
   }
   if (family && canEditFamily(family) && familyPhotoNeedsUpdate(family)) {
-    items.push({type: 'photo', target: {group: family.id}, family: true, text: 'Update your family photo for new year', label: 'your family photo'});
+    items.push({type: 'photo', target: {group: family.id}, family: true, text: 'Update your family photo for the new year', label: 'your family photo'});
   }
   return items;
 }

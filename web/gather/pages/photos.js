@@ -231,7 +231,7 @@ function hostTools(inv, line, redraw, show) {
   const pick = el('div', 'highlight-pick');
   pick.append(
     el('h3', 'highlight-host-title', 'Highlights'),
-    el('p', 'album-help', 'Pick the best photos to show here. Google Photos opens on your own library: search for the album by name, tick the ones you want, then Done. For an album someone else shared with you, first add the photos you want to an album of your own in Google Photos. The site keeps its own copy, so they stay even if the album changes. Drag to reorder.'),
+    el('p', 'album-help', 'Pick the best photos to show here. Google Photos opens on your own library: search for the album by name, select the ones you want, then Done. For an album someone else shared with you, first add the photos you want to an album of your own in Google Photos. The site keeps its own copy, so they stay even if the album changes. Drag to reorder.'),
   );
   const buttons = el('div', 'highlight-buttons');
   buttons.append(button('Choose from Google Photos', 'image', 'button', () => pickFromGoogle(inv, line, redraw, show)), uploadButton(inv, line, redraw));

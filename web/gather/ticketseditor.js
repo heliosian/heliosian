@@ -112,7 +112,7 @@ export function openTicketsWindow(inv) {
       }
       const cells = () => ({name: name.value.trim(), price: amount(price.value), pricing: open.input.checked ? 'suggested' : '', description: about.value.trim(), per_person: most.value.trim(), sales_closed: sales()});
       const bottom = el('div', 'tickets-window-row');
-      bottom.append(field('Most per person', most, 'At 1, guests just tick it; above 1, they choose how many.'));
+      bottom.append(field('Most per person', most, 'At 1, guests just check it; above 1, they choose how many.'));
       return {parts: [selling.wrap, top, open.wrap, field('What it pays for', about, 'Optional, shown under it, like “Art supplies for a classroom”.'), el('hr', 'tickets-window-rule'), bottom], cells, name};
     }
     const suggested = checkbox('Buyers choose what to pay', g.pricing === 'suggested', 'The price only suggests what to pay: buyers may pay more, less, or nothing.');
