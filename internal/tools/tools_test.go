@@ -124,6 +124,23 @@ func TestEachToolAnswersTheSampleParent(t *testing.T) {
 	}
 }
 
+func TestWhoamiLeavesOutHiddenGroups(t *testing.T) {
+	set, s := sample(t)
+	event := write(t, s, db.Edit{Insert: "GROUP", Row: map[string]any{"kind": "event", "parent": "grp00000000062", "name": "Kite Morning", "status": "open", "start": "2026-10-03 10:00", "end": "2026-10-03 12:00", "visible_to": "grp00000000004"}})[0]
+	g, _ := s.Model().Table("GROUP").Get(event)
+	write(t, s,
+		db.Edit{Insert: "MEMBER", Row: map[string]any{"group": g["rsvp_no"], "person": rowan, "member": "yes"}},
+		db.Edit{Insert: "MEMBER", Row: map[string]any{"group": g["hidden_for"], "person": rowan, "member": "yes"}},
+	)
+	answer, err := run(t, set, s, "helios_whoami", `{}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(answer.Text, "Kite Morning Not Going") || strings.Contains(answer.Text, "Kite Morning Hidden") {
+		t.Errorf("whoami says %s, want the answer and not the hidden group", answer.Text)
+	}
+}
+
 func TestAnEventIsForWhomItsAudienceHolds(t *testing.T) {
 	set, s := sample(t)
 	write(t, s,

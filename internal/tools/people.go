@@ -165,7 +165,7 @@ var whoami = define("helios_whoami", "Looking you up", "The person connected to 
 	if err != nil {
 		return nil, err
 	}
-	in, res, err := c.rows(scan("MEMBER", where(eq("person", path("@viewer")), eq("member", "yes"), tree{"!=", path("group.kind"), "family"}), tree{"include", "group"}))
+	in, res, err := c.rows(scan("MEMBER", where(eq("person", path("@viewer")), eq("member", "yes"), tree{"!=", path("group.kind"), "family"}, tree{"not", tree{"in", path("group"), tree{"select", "GROUP.hidden_for"}}}), tree{"include", "group"}))
 	if err != nil {
 		return nil, err
 	}

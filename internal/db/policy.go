@@ -629,6 +629,8 @@ const PolicySource = `
 (read GROUP (manages_visible @row))
 ; who said they are coming, or not, to a group the viewer may see
 (read GROUP (answers_visible @row))
+; the group of those who hid something the viewer may see, so they can join it, though not who is in it
+(read GROUP (exists GROUP @t (= hidden_for @row) (visible @t)))
 ; every column of a group but what its family's form shares
 (read GROUP
   (id parent kind status slug name subtitle description color flyer share_picture pronunciation url listed
@@ -717,12 +719,13 @@ const PolicySource = `
       (blank audience)
       (= audience "helios")
       (and (= audience "invited") (on_celebration_list group))))
-; the viewer's own, household's and guests' memberships, those in groups they manage, the managers of visible groups, and everyone where members are shown, but never who hid something, nor a past celebration's party guests to anyone but its hosts
+; the viewer's own, household's and guests' memberships, those in groups they manage, the managers of visible groups, and everyone where members are shown, but never who else hid something, nor a past celebration's party guests to anyone but its hosts
 (read MEMBER
-  (or (self_or_household person)
+  (or (= person @viewer)
       (= guest_of @viewer)
       (and (not (hides group))
-           (or (manages group)
+           (or (self_or_household person)
+               (manages group)
                (and (not (declines group))
                     (or (manages_visible group) (sees_members group)))))
       (and (answers_visible group) (answers_for @row))
@@ -825,9 +828,10 @@ const PolicySource = `
 (set MEMBER.person
   (and (= @old.group.kind "party") (= @old.member "yes")
        (or (self_or_household @old.person) (= @old.guest_of @viewer) (runs_list @old.group))))
-; the viewer's own and household's effective memberships, the managers of visible groups, and members of groups that show them, but never who hid something
+; the viewer's own and household's effective memberships, the managers of visible groups, and members of groups that show them, but never who else hid something
 (read EFFECTIVE_MEMBER
-  (or (self_or_household person)
+  (or (= person @viewer)
+      (and (not (hides group)) (self_or_household person))
       (and (not (hides group)) (not (declines group))
            (or (manages_visible group)
                (sees_members group)))

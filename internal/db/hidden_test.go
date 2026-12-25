@@ -33,6 +33,14 @@ func TestHidingIsJoiningForOneselfAlone(t *testing.T) {
 	if _, err := hide(parent, staff); err == nil {
 		t.Error("someone hides an activity for someone else")
 	}
+	for _, viewer := range []string{staff, student, parent} {
+		if rows := as(t, s, viewer, `(from GROUP (where (= id "`+decor["id"]+`")) (columns hidden_for))`); len(rows) != 1 || rows[0]["hidden_for"] != hidden["id"] {
+			t.Errorf("%s sees an activity but not the group to join to hide it: %v", viewer, rows)
+		}
+	}
+	if rows := as(t, s, guest, `(from GROUP (where (= id "`+hidden["id"]+`")))`); len(rows) != 0 {
+		t.Errorf("a guest who can't see an activity reads its hidden group: %v", rows)
+	}
 	staffHid, err := hide(staff, staff)
 	if err != nil {
 		t.Fatalf("someone can't hide an activity they see: %v", err)
@@ -62,6 +70,15 @@ func TestHidingIsJoiningForOneselfAlone(t *testing.T) {
 	parentHid, err := hide(parent, parent)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, table := range []string{"MEMBER", "EFFECTIVE_MEMBER"} {
+		src := `(from ` + table + ` (where (= group "` + hidden["id"] + `")))`
+		if rows := as(t, s, student, src); len(rows) != 0 {
+			t.Errorf("someone reads in %s what their family hid: %v", table, rows)
+		}
+		if rows := as(t, s, parent, src); len(rows) != 1 || rows[0]["person"] != parent {
+			t.Errorf("someone who hid an activity reads %v in %s, want themselves alone", rows, table)
+		}
 	}
 	if _, err := write(student, Edit{Delete: parentHid[0]}); err == nil {
 		t.Error("someone shows an activity again for someone in their family")
