@@ -227,7 +227,7 @@ func NewCore(cfg Config) *Core {
 		{Key: "ask", Title: "Helios Ask", Mux: askMux, Preview: askAbout.PreviewHead},
 		{Key: "admin", Title: "Helios Admin", Mux: adminMux},
 		{Key: "wiki", Title: "Helios Wiki", Mux: wikiMux, Preview: wikiShare.PreviewHead},
-		{Key: "mcp", Title: "Helios MCP", Mux: mcpMux},
+		{Key: "mcp", Title: "Helios MCP", Mux: mcpMux, Wrap: mcp.NoStream},
 		{Key: "gather", Title: "Helios Gather: Invitations in an envelope", Mux: gatherMux, Preview: whenPages.PreviewHead, Visitors: whenPages.GatherVisitors(), Wrap: whenPages.SeatInvitations},
 	}
 	ask.Register(askMux, api, ask.Sources{Data: dataStore, Tools: shared, Now: schoolNow}, cfg.Asker, spend, cfg.ChatKey, askAbout)

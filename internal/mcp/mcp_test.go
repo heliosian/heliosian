@@ -99,7 +99,7 @@ func setup(t *testing.T) fixture {
 		Tools:  tools.New(tools.Deps{Search: search, Bucket: bucket, Now: time.Now}),
 		Tokens: tokens,
 	})
-	server := httptest.NewServer(authtest.Fixed(rowan, mux))
+	server := httptest.NewServer(NoStream(authtest.Fixed(rowan, mux)))
 	t.Cleanup(server.Close)
 	return fixture{server: server, sessions: signed, search: search, data: s, dir: dir}
 }
@@ -263,6 +263,24 @@ func TestTheRootServesMCPToo(t *testing.T) {
 	json.NewDecoder(res.Body).Decode(&resource)
 	if got, _ := resource["resource"].(string); !strings.HasSuffix(got, "/") || strings.HasSuffix(got, "/mcp") {
 		t.Errorf("the root's resource is %q", got)
+	}
+}
+
+func TestAskingForAStreamIsRefusedAtBothAddresses(t *testing.T) {
+	f := setup(t)
+	token := f.token(t)
+	for _, endpoint := range []string{"/", "/mcp"} {
+		req, _ := http.NewRequest(http.MethodGet, f.server.URL+endpoint, nil)
+		req.Header.Set("Accept", "text/event-stream")
+		req.Header.Set("Authorization", "Bearer "+token)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusMethodNotAllowed || res.Header.Get("Allow") != http.MethodPost {
+			t.Errorf("%s answered %d, allowing %q", endpoint, res.StatusCode, res.Header.Get("Allow"))
+		}
 	}
 }
 

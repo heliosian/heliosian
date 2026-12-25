@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"net/http"
+	"strings"
 
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -58,6 +59,17 @@ func Register(mux, api *http.ServeMux, deps Deps) {
 	api.HandleFunc("POST /api/mcp/durable", serve.JSON(s.durable))
 	mux.HandleFunc("POST /{$}", s.guarded(""))
 	mux.HandleFunc("/mcp", s.guarded("/mcp"))
+}
+
+func NoStream(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/" && strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
+			w.Header().Set("Allow", http.MethodPost)
+			http.Error(w, "this server offers no event stream", http.StatusMethodNotAllowed)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) guarded(suffix string) http.HandlerFunc {
