@@ -55,6 +55,7 @@ func parseAll(kind string, raw []byte) ([]string, []*Query, bool, error) {
 	}
 	names := slices.Sorted(maps.Keys(named))
 	qs := []*Query{}
+	size := 0
 	for _, name := range names {
 		var text string
 		var q *Query
@@ -66,6 +67,9 @@ func parseAll(kind string, raw []byte) ([]string, []*Query, bool, error) {
 		}
 		if err != nil {
 			return nil, nil, true, fmt.Errorf("queries.%s: %v", name, err)
+		}
+		if size += q.size; size > maxConditions {
+			return nil, nil, true, errConditions
 		}
 		qs = append(qs, q)
 	}

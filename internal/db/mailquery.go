@@ -30,7 +30,7 @@ func (r *run) addressedMail(since string) *valueSet {
 		return held.(*valueSet)
 	}
 	out := newValueSet(true)
-	r.memo[key] = out
+	defer func() { r.remember(key, out) }()
 	if r.viewer == nil {
 		return out
 	}
@@ -69,7 +69,7 @@ func (r *run) mailToDos(since string) *valueSet {
 		return held.(*valueSet)
 	}
 	out := newValueSet(false)
-	r.memo[key] = out
+	defer func() { r.remember(key, out) }()
 	docs, todos := r.table("DOCUMENT"), r.table("TODO")
 	for id := range r.addressedMail(since).keys {
 		for _, todo := range todos.Referencing("document", id) {

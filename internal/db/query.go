@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"maps"
 	"math/big"
@@ -26,6 +27,7 @@ type Query struct {
 	columns []Column
 	selects []*selectSpec
 	slugs   []string
+	size    int
 }
 
 type Env struct {
@@ -84,10 +86,17 @@ type run struct {
 	policy  *trace.Span
 	span    *trace.Span
 	visited int
+	held    int
 	limited bool
 }
 
-const queryVisits = 10_000_000
+const (
+	queryVisits   = 10_000_000
+	queryHolds    = 256 << 20
+	maxConditions = 10_000
+)
+
+var errConditions = fmt.Errorf("more than %d conditions once the definitions it calls are written out; ask for less at once", maxConditions)
 
 func (r *run) spend(n int) bool {
 	select {
@@ -101,6 +110,26 @@ func (r *run) spend(n int) bool {
 		return false
 	}
 	return true
+}
+
+// hold counts, roughly, the memory of what the run builds up: the answers it remembers, the rows it answers and the
+// values it sorts them by.
+func (r *run) hold(bytes int) {
+	r.held += bytes
+	if r.limited && r.held > queryHolds {
+		r.cancel(errors.New("the query holds too much at once; narrow it with a where that names the rows it needs, or ask for fewer columns"))
+	}
+}
+
+func (r *run) remember(key string, v any) {
+	r.memo[key] = v
+	size := 128 + len(key)
+	if set, ok := v.(*valueSet); ok {
+		for k := range set.keys {
+			size += keyBytes + len(k)
+		}
+	}
+	r.hold(size)
 }
 
 type cellKey struct {
@@ -181,6 +210,7 @@ type compiler struct {
 	touched []*scope
 	selects []*selectSpec
 	slugs   []string
+	size    int
 }
 
 func newCompiler(policy bool) *compiler {
@@ -268,7 +298,7 @@ func (cx *compiler) query(tree *sexp) (*Query, error) {
 		}
 	}
 	s.pickProbe()
-	q.selects, q.slugs = cx.selects, cx.slugs
+	q.selects, q.slugs, q.size = cx.selects, cx.slugs, cx.size
 	return q, nil
 }
 
@@ -395,7 +425,7 @@ func remembered[T any](f *frame, s *scan, work func() T) T {
 		return v.(T)
 	}
 	v := work()
-	f.run.memo[key] = v
+	f.run.remember(key, v)
 	return v
 }
 
@@ -590,6 +620,9 @@ func (cx *compiler) conds(items []*sexp, sc *scope) ([]cond, error) {
 }
 
 func (cx *compiler) cond(s *sexp, sc *scope) (cond, error) {
+	if cx.size++; !cx.policy && cx.size > maxConditions {
+		return cond{}, errConditions
+	}
 	if !s.isList() {
 		if s.kind == atomName && (s.text == "true" || s.text == "false") {
 			holds := s.text == "true"
@@ -726,7 +759,7 @@ func (cx *compiler) cond(s *sexp, sc *scope) (cond, error) {
 					return held.(bool)
 				}
 				held := work(f)
-				f.run.memo[k] = held
+				f.run.remember(k, held)
 				return held
 			}
 			return c, nil
@@ -1110,7 +1143,7 @@ func (cx *compiler) set(s *sexp, sc *scope, x typ) (func(f *frame) *valueSet, ty
 					pending = append(pending, child["id"])
 				}
 			}
-			f.run.memo[memo] = out
+			f.run.remember(memo, out)
 			return out
 		}, t, outer, nil
 	default:
@@ -1191,7 +1224,7 @@ func (cx *compiler) selectSet(s *sexp, sc *scope, x typ) (func(f *frame) *valueS
 // fuse fills, in one pass over the table, every whole-table select on it the run's queries hold, spec among them.
 func (r *run) fuse(f *frame, spec *selectSpec) bool {
 	group := r.fusable[spec.inner.table.Name]
-	if !slices.Contains(group, spec) || r.filling[spec] {
+	if !r.spend(0) || !slices.Contains(group, spec) || r.filling[spec] {
 		return false
 	}
 	pending := []*selectSpec{}
@@ -1239,7 +1272,7 @@ func (r *run) fuse(f *frame, spec *selectSpec) bool {
 				checked, readable = true, r.readable(t, row)
 			}
 			if readable && s.inner.matches(inner, false) {
-				outs[i].add(r.cell(true, t, row, s.column))
+				r.hold(outs[i].add(r.cell(true, t, row, s.column)))
 			}
 		}
 	}
@@ -1720,6 +1753,7 @@ func (q *Query) sorted(rows []store.Row, top *frame) []store.Row {
 			return nil
 		}
 		f := &frame{table: q.scan.table, row: row, name: q.scan.name, outer: top, run: top.run}
+		top.run.hold(128 * len(q.order))
 		k := keyed{row: row}
 		for _, o := range q.order {
 			k.keys = append(k.keys, o.path.eval(f))

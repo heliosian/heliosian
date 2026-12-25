@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -100,8 +101,13 @@ func readForms(src string) ([]annotatedForm, error) {
 	}
 }
 
-// Running out of stack ends the server and can't be caught. encoding/json holds a query sent as JSON to the same depth.
-const maxBrackets = 10_000
+// Compiling a query takes time that grows with the cube of its depth, and running out of stack ends the server.
+const maxBrackets = 100
+
+var errBrackets = fmt.Errorf("more than %d brackets inside each other", maxBrackets)
+
+// A number's exponent or length would otherwise say how much memory reading it takes.
+var plainNumber = regexp.MustCompile(`^-?[0-9]{1,30}(\.[0-9]{1,30})?$`)
 
 type reader struct {
 	src      []rune
@@ -137,7 +143,7 @@ func (p *reader) read() (*sexp, error) {
 	switch {
 	case r == '(':
 		if p.depth == maxBrackets {
-			return nil, fmt.Errorf("at %d: more than %d brackets inside each other", start+1, maxBrackets)
+			return nil, fmt.Errorf("at %d: %w", start+1, errBrackets)
 		}
 		p.depth++
 		defer func() { p.depth-- }()
@@ -187,8 +193,8 @@ func (p *reader) read() (*sexp, error) {
 			p.at++
 		}
 		text := string(p.src[start:p.at])
-		if _, err := strconv.ParseFloat(text, 64); err != nil || text == "-" {
-			return nil, fmt.Errorf("at %d: %q is not a number", start+1, text)
+		if !plainNumber.MatchString(text) {
+			return nil, fmt.Errorf("at %d: %.40q is not a number like 12 or 12.5", start+1, text)
 		}
 		return &sexp{kind: atomNumber, text: text, pos: start}, nil
 	case r == '@':

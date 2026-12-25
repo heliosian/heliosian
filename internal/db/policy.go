@@ -2263,6 +2263,7 @@ func (r *run) redact(t *Table, row store.Row, columns []Column) store.Row {
 			out[c.Name] = v
 		}
 	}
+	r.hold(256 + 64*len(out))
 	return out
 }
 

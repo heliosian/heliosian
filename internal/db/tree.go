@@ -17,7 +17,7 @@ func ParseJSON(raw []byte) (*Query, error) {
 	if d.More() {
 		return nil, fmt.Errorf("text after the query")
 	}
-	s, err := fromJSON(tree, "query", false)
+	s, err := fromJSON(tree, "query", false, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +49,7 @@ func nameFromJSON(s, at string) (*sexp, error) {
 	return &sexp{kind: atomName, text: s, pos: -1}, nil
 }
 
-func fromJSON(v any, at string, named bool) (*sexp, error) {
+func fromJSON(v any, at string, named bool, depth int) (*sexp, error) {
 	switch x := v.(type) {
 	case string:
 		if named {
@@ -57,6 +57,9 @@ func fromJSON(v any, at string, named bool) (*sexp, error) {
 		}
 		return &sexp{kind: atomString, text: x, pos: -1}, nil
 	case json.Number:
+		if !plainNumber.MatchString(x.String()) {
+			return nil, fmt.Errorf("%s: %.40q is not a number like 12 or 12.5", at, x.String())
+		}
 		return &sexp{kind: atomNumber, text: x.String(), pos: -1}, nil
 	case bool:
 		return &sexp{kind: atomName, text: fmt.Sprint(x), pos: -1}, nil
@@ -70,13 +73,16 @@ func fromJSON(v any, at string, named bool) (*sexp, error) {
 		if len(x) == 0 {
 			return nil, fmt.Errorf("%s is an empty list", at)
 		}
+		if depth == maxBrackets {
+			return nil, fmt.Errorf("%s: %w", at, errBrackets)
+		}
 		head, ok := x[0].(string)
 		if !ok {
 			return nil, fmt.Errorf("%s does not start with an operator's name", at)
 		}
 		out := &sexp{pos: -1, list: []*sexp{{kind: atomName, text: head, pos: -1}}}
 		for i := 1; i < len(x); i++ {
-			item, err := fromJSON(x[i], fmt.Sprintf("%s[%d]", at, i), namedAt(head, i))
+			item, err := fromJSON(x[i], fmt.Sprintf("%s[%d]", at, i), namedAt(head, i), depth+1)
 			if err != nil {
 				return nil, err
 			}

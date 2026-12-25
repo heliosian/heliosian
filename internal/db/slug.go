@@ -68,7 +68,7 @@ func (r *run) slugged(slug string, policy bool) string {
 	case policy || ok && r.readable(groups.Table(), row):
 		found = row["id"]
 	}
-	r.memo[key] = found
+	r.remember(key, found)
 	return found
 }
 

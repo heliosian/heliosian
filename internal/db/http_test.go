@@ -546,7 +546,7 @@ func TestCancelledQueriesDoNotAnswerInvalidInput(t *testing.T) {
 
 func TestServeDeepQueries(t *testing.T) {
 	s := sample(t)
-	const depth = 2000
+	const depth = maxBrackets - 2
 	queries := map[string]string{
 		"text/plain":       `(from PERSON (where ` + strings.Repeat(`(not `, depth) + `true` + strings.Repeat(`)`, depth) + `) (limit 1) (columns id))`,
 		"application/json": `["from","PERSON",["where",` + strings.Repeat(`["not",`, depth) + `true` + strings.Repeat(`]`, depth) + `],["limit",1],["columns","id"]]`,
@@ -567,7 +567,7 @@ func TestServeDeepQueries(t *testing.T) {
 
 func TestServeDeepScanQueries(t *testing.T) {
 	s := sample(t)
-	const depth = 2000
+	const depth = maxBrackets - 2
 	for kind, query := range map[string]string{
 		"text/plain":       `(from PERSON (where ` + strings.Repeat(`(exists PERSON `, depth) + `true` + strings.Repeat(`)`, depth) + `) (limit 1) (columns id))`,
 		"application/json": `["from","PERSON",["where",` + strings.Repeat(`["exists","PERSON",`, depth) + `true` + strings.Repeat(`]`, depth) + `],["limit",1],["columns","id"]]`,

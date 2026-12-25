@@ -22,6 +22,7 @@ import (
 
 	"heliosian/internal/blob"
 	"heliosian/internal/claude"
+	"heliosian/internal/parallel"
 	"heliosian/internal/store"
 	"heliosian/internal/workload"
 )
@@ -144,17 +145,26 @@ func (x *Extractor) readPDF(ctx context.Context, m *Model, doc, content store.Ro
 	if before, read, err := x.readBefore(ctx, m, doc["id"], content); read || err != nil {
 		return before, err
 	}
-	pages, err := workload.Run(ctx, x.s.Work, func() (pdfPages, error) { return readPDFPages(ctx, raw) })
+	// Left unread, a pdf refused after it took much of the server's memory would take it again at every start.
+	refused := func(err error) ([]extracted, error) {
+		slog.Warn("extract: unreadable pdf", "document", doc["id"], "bytes", len(raw), "error", err)
+		return nil, nil
+	}
+	pages, err := workload.Run(ctx, x.s.Work, func() (pdfPages, error) {
+		return parallel.Read(func() (pdfPages, error) { return readPDFPages(ctx, raw) })
+	})
 	if err != nil {
-		return nil, err
+		return refused(err)
 	}
 	if len(raw) > pdfRangeBytes || pages.ctx.PageCount > pdfRangePages {
 		if pages.ctx.PageCount == 1 {
 			return nil, fmt.Errorf("a one-page pdf of %d bytes is larger than claude reads, %d", len(raw), pdfRangeBytes)
 		}
-		ranges, err := workload.Run(ctx, x.s.Work, func() ([]pageRange, error) { return pages.ranges(ctx) })
+		ranges, err := workload.Run(ctx, x.s.Work, func() ([]pageRange, error) {
+			return parallel.Read(func() ([]pageRange, error) { return pages.ranges(ctx) })
+		})
 		if err != nil {
-			return nil, err
+			return refused(err)
 		}
 		return pageChildren(pages, ranges), nil
 	}

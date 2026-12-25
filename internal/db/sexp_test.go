@@ -24,7 +24,7 @@ func (s *sexp) equal(o *sexp) bool {
 }
 
 func TestDeepQueryFormattingDoesLinearWork(t *testing.T) {
-	const depth = 500
+	const depth = maxBrackets - 2
 	source := `(from PERSON (where ` + strings.Repeat(`(not `, depth) + `true` + strings.Repeat(`)`, depth) + `) (limit 1))`
 	q := mustParse(t, source)
 	allocations := testing.AllocsPerRun(1, func() { _ = q.String() })
@@ -37,7 +37,7 @@ func TestDeepQueryFormattingDoesLinearWork(t *testing.T) {
 }
 
 func TestDeepQueryFormattingStopsIndentingAtTheLineWidth(t *testing.T) {
-	const depth = 100
+	const depth = maxBrackets - 2
 	source := `(from PERSON (where ` + strings.Repeat(`(and true `, depth) + `true` + strings.Repeat(`)`, depth) + `) (limit 1))`
 	q := mustParse(t, source)
 	got := q.String()
@@ -67,7 +67,7 @@ func TestQueryFormattingKeepsItsLayout(t *testing.T) {
 }
 
 func TestNestedScansCompileWithBoundedAllocations(t *testing.T) {
-	const depth = 1000
+	const depth = maxBrackets - 2
 	source := `(from PERSON (where ` + strings.Repeat(`(exists PERSON `, depth) + `true` + strings.Repeat(`)`, depth) + `) (limit 1))`
 	result := testing.Benchmark(func(b *testing.B) {
 		for range b.N {

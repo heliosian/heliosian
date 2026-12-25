@@ -136,6 +136,8 @@ func compareValues(a, b value) (int, bool) {
 	return strings.Compare(strings.ToLower(a.s), strings.ToLower(b.s)), true
 }
 
+const keyBytes = 64
+
 type valueSet struct {
 	exact bool
 	keys  map[string]int
@@ -159,11 +161,17 @@ func (s *valueSet) key(v value) string {
 	return strings.ToLower(v.s)
 }
 
-func (s *valueSet) add(v value) {
+// add answers roughly how many bytes the set grew by.
+func (s *valueSet) add(v value) int {
 	if v.blank {
-		return
+		return 0
 	}
-	s.keys[s.key(v)]++
+	key := s.key(v)
+	s.keys[key]++
+	if s.keys[key] > 1 {
+		return 0
+	}
+	return keyBytes + len(key)
 }
 
 func (s *valueSet) has(v value) bool {

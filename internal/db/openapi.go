@@ -1,6 +1,7 @@
 package db
 
 import (
+	"fmt"
 	"net/http"
 	"regexp"
 	"slices"
@@ -319,7 +320,7 @@ func spec() schema {
 			},
 			"post": schema{
 				"tags":        []string{"write"},
-				"summary":     "Apply a batch of writes, all or none",
+				"summary":     fmt.Sprintf("Apply a batch of writes, all or none, at most %d from anyone but a super admin", batchEdits),
 				"operationId": "write",
 				"requestBody": schema{"required": true, "content": schema{"application/json": schema{"schema": component("Batch")}}},
 				"responses": refusals(schema{

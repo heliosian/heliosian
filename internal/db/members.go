@@ -58,7 +58,7 @@ func (cx *compiler) membersSet(s *sexp, sc *scope) (func(f *frame) *valueSet, ty
 		for person := range f.run.relatives().replace(people, how) {
 			out.add(value{kind: ID, s: person})
 		}
-		f.run.memo[key] = out
+		f.run.remember(key, out)
 		return out
 	}, typ{kind: ID, table: "PERSON"}, outer, nil
 }
@@ -131,7 +131,7 @@ func (r *run) membersReadable(group string) bool {
 	}
 	em, _ := Lookup("EFFECTIVE_MEMBER")
 	held := r.check(em.Name, policies.read[em.Name], &frame{table: em, row: store.Row{"group": group}, name: "row", run: r})
-	r.memo[key] = held
+	r.remember(key, held)
 	return held
 }
 

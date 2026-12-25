@@ -102,7 +102,12 @@ func resolve(text string, names map[string]string) (string, error) {
 	return id, nil
 }
 
+const batchEdits = 2000
+
 func Write(ctx context.Context, s *Store, actor access.Actor, env Env, b Batch) ([]string, error) {
+	if len(b.Batch) > batchEdits && env.System == "" && !s.Model().superAdmin(env.Viewer) {
+		return nil, access.Invalid("a batch holds at most %d edits, not %d; send them in parts", batchEdits, len(b.Batch))
+	}
 	done, err := commitEdits(ctx, s, actor, env, "batch", func(_ *Model, w *pendingWrites) error {
 		w.edits = b.Batch
 		return nil
