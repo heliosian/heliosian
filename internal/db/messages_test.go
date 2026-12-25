@@ -143,6 +143,10 @@ func TestListMessageViewAndAttachmentsFollowCurrentMembership(t *testing.T) {
 		strings.Contains(rec.Body.String(), "Managers only") {
 		t.Fatalf("hidden list archive: %s", rec.Body)
 	}
+	apply(t, s, s.Model().unsubscribeEdits(s.Model().openList(parentsList), parent, "Unsubscribed by the page"))
+	if got := get(member, archives, http.StatusOK).Body.String(); !strings.Contains(got, `"unsubscribed":true`) {
+		t.Fatalf("an unsubscribed member of a hidden list needs a way back: %s", got)
+	}
 	if got := as(t, s, parent, `(from GROUP (where (= id "`+parentsList+`")))`); len(got) != 0 {
 		t.Fatalf("the full group must stay hidden: %v", got)
 	}

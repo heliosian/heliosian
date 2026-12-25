@@ -20,9 +20,10 @@ import (
 const messagePath = "/api/message"
 
 type messageArchive struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Slug string `json:"slug"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Slug         string `json:"slug"`
+	Unsubscribed bool   `json:"unsubscribed"`
 }
 
 func (m *Model) messageArchives(env Env) []messageArchive {
@@ -41,7 +42,7 @@ func (m *Model) messageArchives(env Env) []messageArchive {
 		}) {
 			continue
 		}
-		archives = append(archives, messageArchive{ID: group["id"], Name: group["name"], Slug: group["slug"]})
+		archives = append(archives, messageArchive{ID: group["id"], Name: group["name"], Slug: group["slug"], Unsubscribed: m.unsubscribed(group, env.Viewer)})
 	}
 	return archives
 }

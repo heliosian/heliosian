@@ -175,6 +175,11 @@ Last verified: bff8f634
   Nothing reads this setting, and Helios Who?'s Admin Tools no longer offers it. The production `SETTING` row is `set3gdqWUpmFSV` (value 1.5). Deleting it writes production data, so it needs Ian's explicit go. Then take the key out of the Who? admins' settings rule in `internal/db/policy.go` and out of `sampledata/dataconfig/SETTING.csv`.
   Source: [Audit of 3b09741: Consistency Audit](byre-app://task/tskRMj5yRJBZ4O?server=https://byre-iso.tailcecab.ts.net)
 
+# Helios Loop
+- Tell someone who left a Hidden list that they're unsubscribed
+  On a Hidden email list's page in Helios Loop, someone who has unsubscribed sees only a Resubscribe button. Other lists also say "You unsubscribed and get no mail from it. Resubscribe to get its mail again." Show the same line there.
+  Source: [Consistency audit 816040b](byre-app://task/tskwu5cO4o8GFF?server=https://byre-iso.tailcecab.ts.net)
+
 # Helios Ask
 - Stop Helios Ask answering with a blank reply
   Ask gets `maxRounds` (8) rounds with Claude per question, the last with no lookups allowed (`Respond` in `internal/ask/claude.go`). When that last round comes back with no words, the person sees an empty answer and no error.

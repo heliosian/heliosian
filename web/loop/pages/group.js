@@ -21,7 +21,7 @@ import {keyBetween} from '/order.js';
 import {infoBanner} from '/infobanner.js';
 
 const visibilityNotes = {
-  hidden: 'Only the email list’s managers and the super admins see it.',
+  hidden: 'The people on the email list see only its name, its address and the messages sent to it. Its managers and the super admins see the rest, including who is on it.',
   members: 'The people on the email list see it and can unsubscribe from its mail or resubscribe; they stay members either way. Only managers can change it.',
   everyone: 'Anyone in Loop can see it, and only managers can change it.',
 };
@@ -814,7 +814,7 @@ export function groupPage(g) {
   if (g.archiveOnly) {
     const {panel, onShow} = historyTab(g);
     panel.prepend(el('h2', '', 'History'));
-    page.append(pageHead(g.title), panel);
+    page.append(pageHead(g.title, [unsubscribeButton(g)]), panel);
     onShow();
     return page;
   }

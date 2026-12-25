@@ -177,7 +177,7 @@ export async function loadModel() {
   state.model.groups = summaries(answers);
   byId = {};
   bySlug = {};
-  for (const {id, name, slug} of archives) {
+  for (const {id, name, slug, unsubscribed} of archives) {
     const g = {
       id,
       slug,
@@ -186,6 +186,7 @@ export async function loadModel() {
       address: slug ? `${slug}@${listDomain}` : '',
       description: '',
       member: true,
+      unsubscribed,
       archiveOnly: true,
     };
     remember(g);

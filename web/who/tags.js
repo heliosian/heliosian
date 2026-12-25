@@ -3,7 +3,7 @@ import {loadLastTag, saveLastTag, loadTagUsage, recordTagUsage} from './storage.
 import {el, svg, attempt, report} from '/elements.js';
 import {photoOrInitials, personPhotoUrl} from './people.js';
 import {clampFilterPanel} from '/rules.js';
-import {groupApp, q, rowsOf} from '/rail.js';
+import {groupApp, listDomain, q, rowsOf} from '/rail.js';
 import {write, managersEdits} from '/batch.js';
 import {createPersonPicker} from '/picker.js';
 import {listed, firstName} from '/directory.js';
@@ -99,6 +99,12 @@ function changed() {
   pageChanged();
 }
 
+const usedAsEmailList = '(not (blank slug)) (exists RULE (= group @g)) (exists MESSAGE (= group @g) (= kind "post"))';
+
+async function tagIfAny(t, conditions) {
+  return rowsOf(await q(`(from GROUP @g (where (= id ${JSON.stringify(t.id)}) (or ${conditions})) (columns slug))`), 'GROUP')[0];
+}
+
 function closing(t) {
   const out = [{set: t.id, cells: {status: 'closed'}}];
   if (t.ownManagers) {
@@ -161,10 +167,11 @@ async function setTag(id, key, on) {
     const {tagged} = await write([{insert: 'MEMBER', as: 'tagged', row: {group: t.id, person: id, member: 'yes'}}]);
     t.memberRows[id] = tagged;
   } else if (!on && t.memberRows[id]) {
-    const last = tagPeople(t).length === 1;
-    await write([{delete: t.memberRows[id]}, ...(last ? closing(t) : [])]);
+    const othersTagged = `(exists MEMBER (= group @g) (= member "yes") (!= person ${JSON.stringify(id)}))`;
+    const closes = tagPeople(t).length === 1 && !await tagIfAny(t, `${usedAsEmailList} ${othersTagged}`);
+    await write([{delete: t.memberRows[id]}, ...(closes ? closing(t) : [])]);
     delete t.memberRows[id];
-    if (last) {
+    if (closes) {
       delete tags[key];
     }
   }
@@ -259,11 +266,15 @@ export function manageControl(key, onManagersChange) {
       navigate('/people');
     }).classList.add('manage-item-danger');
   }
-  item('trash', 'Delete tag', 'Delete this tag - nobody is removed from the directory, just untagged', async () => {
+  item('trash', 'Delete tag', 'Delete this tag - nobody is removed from the directory', async () => {
     open(null);
     const count = members(key).length;
     const who = count === 1 ? 'the one person' : `all ${count} people`;
-    if (!confirm(`Delete the tag “${name}”? It comes off ${who} in it, for everyone who manages it.`)) {
+    const list = await tagIfAny(tags[key], usedAsEmailList);
+    const gone = list
+      ? `It is also an email list on Helios Loop, which closes for everyone${list.slug ? `, and mail sent to ${list.slug}@${listDomain} will go nowhere` : ''}.`
+      : `It comes off ${who} in it, for everyone who manages it.`;
+    if (!confirm(`Delete the tag “${name}”? ${gone}`)) {
       return;
     }
     await deleteTag(key);
