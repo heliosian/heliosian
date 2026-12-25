@@ -144,12 +144,13 @@ func asc(p string) tree {
 }
 
 type call struct {
-	ctx   context.Context
-	m     *db.Model
-	env   db.Env
-	deps  Deps
-	mu    sync.Mutex
-	links map[string]string
+	ctx    context.Context
+	m      *db.Model
+	env    db.Env
+	deps   Deps
+	mu     sync.Mutex
+	links  map[string]string
+	roleOf map[string][]string
 }
 
 func (c *call) run(q tree) (db.Result, *db.Query, error) {

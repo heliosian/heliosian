@@ -34,13 +34,13 @@ type member struct {
 	sort       string
 }
 
-func (c *call) roles(ids []string) (map[string][]string, error) {
-	out := map[string][]string{}
-	if len(ids) == 0 {
-		return out, nil
+func (c *call) roles() (map[string][]string, error) {
+	if c.roleOf != nil {
+		return c.roleOf, nil
 	}
+	out := map[string][]string{}
 	for _, role := range roleOrder {
-		found, _, err := c.rows(scan("EFFECTIVE_MEMBER", where(among("person", ids), tree{"in", path("group"), tree{"slug", roleGroups[role]}})))
+		found, _, err := c.rows(scan("EFFECTIVE_MEMBER", where(eq("group", tree{"slug", roleGroups[role]}))))
 		if err != nil {
 			return nil, err
 		}
@@ -48,6 +48,7 @@ func (c *call) roles(ids []string) (map[string][]string, error) {
 			out[r["person"]] = append(out[r["person"]], role)
 		}
 	}
+	c.roleOf = out
 	return out, nil
 }
 
@@ -69,7 +70,7 @@ func (c *call) people(ids []string, contact bool) ([]member, error) {
 	if err != nil {
 		return nil, err
 	}
-	roles, err := c.roles(ids)
+	roles, err := c.roles()
 	if err != nil {
 		return nil, err
 	}

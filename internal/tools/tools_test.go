@@ -15,6 +15,7 @@ import (
 	"heliosian/internal/db"
 	"heliosian/internal/intercept"
 	"heliosian/internal/testkit"
+	"heliosian/internal/trace"
 )
 
 const (
@@ -138,6 +139,27 @@ func TestWhoamiLeavesOutHiddenGroups(t *testing.T) {
 	}
 	if !strings.Contains(answer.Text, "Kite Morning Not Going") || strings.Contains(answer.Text, "Kite Morning Hidden") {
 		t.Errorf("whoami says %s, want the answer and not the hidden group", answer.Text)
+	}
+}
+
+func TestListsReadEachRoleOnce(t *testing.T) {
+	set, s := sample(t)
+	root := trace.New("test")
+	answer, err := set.Run(trace.With(t.Context(), root), s.Model(), rowan, "helios_lists", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lists := strings.Count(answer.Text, `"address":`)
+	scans := 0
+	for _, run := range root.Children {
+		for _, c := range run.Children {
+			if c.Attrs["table"] == "EFFECTIVE_MEMBER" {
+				scans++
+			}
+		}
+	}
+	if most := 2*lists + len(roleOrder); lists < 2 || scans > most {
+		t.Errorf("%d lists read EFFECTIVE_MEMBER %d times, want at most %d: each list's managers and members, and each role once", lists, scans, most)
 	}
 }
 
