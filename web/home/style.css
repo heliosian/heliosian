@@ -505,8 +505,11 @@ main {
 
 /* The calendar's dropdown sits at the heading's right end, its menu
    opening from there; its name gives way first when the heading is tight,
-   shortened with an ellipsis. */
-.widget-head .widget-calendar { margin: 0 0 0 auto; align-self: center; flex-shrink: 1; min-width: 0; }
+   shortened with an ellipsis, and the dropdown drops under the heading once
+   it has less than its basis left. */
+.widget-head:has(> .widget-calendar) { flex-wrap: wrap; }
+
+.widget-head .widget-calendar { margin: 0 0 0 auto; align-self: center; flex: 1 1 80px; min-width: 0; max-width: max-content; }
 
 .widget-head .widget-calendar .category-calendar-menu { left: auto; right: 0; }
 
@@ -743,7 +746,7 @@ main {
 
 .wg-type-count { margin-left: auto; padding-left: 16px; color: var(--muted); font-weight: 500; }
 
-.widget-title .hidden-badge { font-family: Roboto, sans-serif; font-size: 12px; }
+.widget-title .hidden-badge { display: inline-block; margin-left: 3px; font-family: Roboto, sans-serif; font-size: 12px; line-height: 14px; vertical-align: middle; }
 
 /* More, under a widget's first few rows: a quiet button across the card. */
 .wg-more { display: block; width: 100%; margin-top: 6px; padding: 7px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--brand); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
@@ -771,7 +774,7 @@ main {
 .widget .widget-head > .widget-title { font-size: 28px; }
 
 /* The app a widget's things come from, its mark before the heading. */
-.widget-title { display: inline-flex; align-items: center; gap: 10px; }
+.widget-title { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 1; }
 
 .widget-icon { width: 34px; height: 34px; flex-shrink: 0; object-fit: contain; }
 

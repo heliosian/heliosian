@@ -2,9 +2,6 @@
 
 Last verified: bff8f634
 
-- Fit Heliosian's front page to a phone's width
-  With the sample data at 390 pixels wide, the "Helios Community Apps" heading runs past its card and makes the whole page 452 pixels wide. Seen in a Chrome capture, not checked on a phone or against production.
-  Source: [Audit of 5a55358: Performance Audit](byre-app://task/tskaEGkoPGcHpk?server=https://byre-iso.tailcecab.ts.net)
 - Share the image search styles
   Celebrate, When, Wiki, HCA-Team and Heliosian each style the same Find an image window (`imageTools` in `web/common/images.js`) in their own `style.css`. Celebrate, When and Wiki match. HCA-Team and Heliosian draw taller 4:3 tiles and fade the picked one. Pick one look, move it to a shared stylesheet in `web/common`, and drop the five copies.
   Source: [Audit of ffaa5fc: Simplicity Audit](byre-app://task/tskELNuBv9HyVt?server=https://byre-iso.tailcecab.ts.net)

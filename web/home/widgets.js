@@ -900,7 +900,7 @@ export function renderNav() {
 }
 
 function hiddenBadge(card) {
-  card.querySelector('.widget-head .widget-title').append(el('span', 'hidden-badge', 'Hidden'));
+  card.querySelector('.widget-head .widget-title > span:last-child').append(' ', el('span', 'hidden-badge', 'Hidden'));
 }
 
 function drawWidget(w, admin) {
