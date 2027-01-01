@@ -1,6 +1,6 @@
 import {api} from '/api.js';
 import {me as whoAmI} from '/data.js';
-import {tagCondition, navQueries, navLists, listItem, queries, fetchGroups, q, rowsOf, all} from '/rail.js';
+import {tagCondition, navQueries, navLists, listItem, queries, fetchGroups, q, rowsOf} from '/rail.js';
 import {roleQueries, rolesOf} from '/groupaddress.js';
 
 function pageState() {
@@ -87,7 +87,7 @@ export function groupKeyOf(name) {
 }
 
 function listOf(item) {
-  return {...item, people: item.kind === 'room' ? roomFamilies(groupById[item.group.parent]) : null, guests: []};
+  return {...item, people: item.kind === 'room' ? roomFamilies(groupById[item.group.parent]) : null};
 }
 
 export async function openGroup(name) {
@@ -106,7 +106,7 @@ const personColumns = 'source vc_legal_name name_long_override name_long name_sh
 function oldName() {
   const parts = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'p' && parts[1]) {
-    return parts[1].startsWith('guest:') ? {page: 'guest', key: parts[1].slice('guest:'.length)} : {page: 'person', key: parts[1].toLowerCase()};
+    return {page: 'person', key: parts[1].toLowerCase()};
   }
   if (parts[0] === 'g' && parts[1]) {
     return {page: 'group', key: parts[1]};
@@ -123,16 +123,8 @@ async function oldTarget(name) {
   if (!name) {
     return '';
   }
-  if (name.page === 'guest' && name.key.includes(':')) {
-    const email = await one('PERSON_EMAIL', 'address', name.key.slice(name.key.indexOf(':') + 1).toLowerCase());
-    return email ? email.person : '';
-  }
   const alias = await one('ALIAS', 'alias', name.key);
-  if (!alias || !alias.target.startsWith('mem')) {
-    return alias ? alias.target : '';
-  }
-  const ticket = await one('MEMBER', 'id', alias.target);
-  return ticket ? ticket.person : '';
+  return alias ? alias.target : '';
 }
 
 function movedTo(target) {
@@ -289,19 +281,13 @@ export async function loadMembers(keys) {
     return;
   }
   const answers = await fetchGroups(`(select GROUP.id (in id ${pending.map(l => JSON.stringify(l.id)).join(' ')}))`);
-  const guests = {};
-  for (const p of all(answers.members, 'PERSON').filter(p => p.source === 'guest')) {
-    guests[p.id] = p;
-    byId[p.id] = byId[p.id] || p;
-  }
   const people = {};
   for (const e of [...rowsOf(answers.members, 'EFFECTIVE_MEMBER'), ...rowsOf(answers.going, 'EFFECTIVE_MEMBER')]) {
     (people[e.group] = people[e.group] || []).push(e.person);
   }
   for (const l of pending) {
     const ids = people[l.kind === 'event' ? l.group.rsvp_yes : l.id] || [];
-    l.people = ids.filter(id => !guests[id]);
-    l.guests = ids.filter(id => guests[id]).map(id => guests[id]);
+    l.people = ids.filter(id => byId[id]);
   }
 }
 

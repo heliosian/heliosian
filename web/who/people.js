@@ -7,16 +7,6 @@ export function personByKey(key) {
   return key ? bySlug[key.toLowerCase()] || byId[key] : undefined;
 }
 
-export function guestCard(g) {
-  const card = link(g.path, 'person-card');
-  const wrap = el('div', 'photo-wrap photo-wrap-peek');
-  wrap.append(photoOrInitials('', g.name_show, 'person-photo'));
-  card.append(wrap);
-  card.append(el('div', 'role-label role-label-guest', 'Guest'));
-  card.append(el('div', 'person-name', g.name_show));
-  return card;
-}
-
 export function familyPhoto(family) {
   return family ? photosOf(family.id)[0] : undefined;
 }
@@ -82,9 +72,6 @@ export function tintChip(chip, color) {
 }
 
 export function baseRole(p) {
-  if (p.source === 'guest') {
-    return 'Guest';
-  }
   if (isStudent(p)) {
     return 'Student';
   }
@@ -157,9 +144,6 @@ function gradeBadge(p) {
 }
 
 export function personCard(p) {
-  if (p.source === 'guest') {
-    return guestCard(p);
-  }
   const card = link(p.path, 'person-card');
   card.append(photoWithTag(applyRingColor(photoOrInitials(personPhotoUrl(p), p.name_show, 'person-photo'), p), p.id, gradeBadge(p)));
   card.append(el('div', 'role-label role-label-' + baseRole(p).toLowerCase(), baseRole(p)));

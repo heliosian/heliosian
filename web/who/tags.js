@@ -65,17 +65,6 @@ export function ensureMembers() {
   return loadMembers([...state.filterTags]);
 }
 
-export function selectedGuests() {
-  if (state.filterTags.size !== 1 || state.filterGrades.size || state.filterClassrooms.size || state.filterRoles.size) {
-    return [];
-  }
-  const list = listAt([...state.filterTags][0]);
-  if (!list) {
-    return [];
-  }
-  return list.guests.filter(g => g.name_show.toLowerCase().includes(state.q));
-}
-
 export function tagFacetOptions() {
   return [
     ...tagKeys().map(key => ({value: key, label: tags[key].name, icon: sharedTag(key) ? 'families' : undefined})),

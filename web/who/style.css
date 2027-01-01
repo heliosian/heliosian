@@ -1624,11 +1624,6 @@ a.role-label:hover {
   background: var(--chip-tint-2, #fae7e3);
 }
 
-.role-label-guest {
-  color: var(--gray-tint-ink, var(--cat-deep-teal));
-  background: var(--gray-tint-bg, #e3e9ea);
-}
-
 /* On the profile page only - roster/grid cards center this via text-align on
    their own text-align:center container, which a bare display:flex here would
    override (a flex item ignores the parent's text-align and left-aligns by

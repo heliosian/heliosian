@@ -5,7 +5,7 @@ import {searchBox} from '/searchbox.js';
 import {familySearchText} from '../families.js';
 import {personCard} from '../people.js';
 import {sourceLine} from '/rail.js';
-import {tagControl, onTagsChange, tagLabel, tagFacetOptions, sharedTag, otherManagers, manageControl, selectedGuests, ensureMembers} from '../tags.js';
+import {tagControl, onTagsChange, tagLabel, tagFacetOptions, sharedTag, otherManagers, manageControl, ensureMembers} from '../tags.js';
 import {saveTagRelations} from '../storage.js';
 import {matchesFilters, familyMatchesFilters, roleChips, gradeOptions, classroomOptions, directoryFilter, tagRelationOptionsFor} from '../filters.js';
 import {facetDropdown, familyDropdown} from '/rules.js';
@@ -202,11 +202,11 @@ export function listPage() {
 
   function renderEmailsTable(container, rows) {
     const columns = emailColumns.map((c, i) => (i === 0 ? {...c, show: r => link(r.p.path, '', r.p.name_show)} : c));
-    const trailing = r => (r.p.source === 'guest' ? el('span') : tagControl(r.p.id, 'tag-wrap', 'row-tag', () => {
+    const trailing = r => tagControl(r.p.id, 'tag-wrap', 'row-tag', () => {
       if (state.filterTags.size) {
         renderGrid();
       }
-    }));
+    });
     container.append(dataGrid({columns, rows, trailing}).wrap);
   }
 
@@ -214,8 +214,7 @@ export function listPage() {
     grid.replaceChildren();
     grid.className = '';
     const rows = emailEntries()
-      .filter(r => (r.p.name_show.toLowerCase().includes(state.q) || emailOf(r.p).toLowerCase().includes(state.q)) && matchesFilters(r.p))
-      .concat(selectedGuests().map(g => ({p: g, role: 'Guest', grade: '', classroom: ''})));
+      .filter(r => (r.p.name_show.toLowerCase().includes(state.q) || emailOf(r.p).toLowerCase().includes(state.q)) && matchesFilters(r.p));
     const csv = [emailColumns.map(c => c.label).join(',')]
       .concat(rows.map(r => emailColumns.map(c => csvField(c.get(r))).join(',')))
       .join('\n');

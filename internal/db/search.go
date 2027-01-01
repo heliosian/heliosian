@@ -49,6 +49,7 @@ const (
 var searchTables = []string{"GROUP", "PERSON", "DOCUMENT"}
 
 var searchExclusions = []string{
+	`(from PERSON (where (not (in id (members (slug "everyone"))))))`,
 	servingQuery(),
 	`(from GROUP (where (= kind "event") (= parent.kind "event")))`,
 	`(from GROUP (where (in kind "day_part" "day" "category")))`,
@@ -246,7 +247,15 @@ func (m *Model) searchReach(c Change) []string {
 					ids = append(ids, p["id"])
 				}
 			}
+		case "MEMBER":
+			ids = append(ids, row["group"], row["person"])
+			for _, member := range m.Table("MEMBER").Referencing("person", row["person"]) {
+				ids = append(ids, member["group"])
+			}
 		case "PERSON":
+			for _, member := range m.Table("MEMBER").Referencing("person", row["id"]) {
+				ids = append(ids, member["group"])
+			}
 			for _, d := range m.Table("DOCUMENT").Referencing("author", row["id"]) {
 				ids = append(ids, m.documentsUnder(d["id"])...)
 			}
@@ -568,7 +577,13 @@ func (m *Model) searchInput(table string, row store.Row) string {
 		add("When", strings.TrimSpace(row["start"]+" "+row["end"]))
 		add("Timing", row["timing"])
 		add("Location", row["location"])
-		add("", row["description"])
+		if row["kind"] == "family" {
+			children, parents := m.familyMembers(row["id"])
+			add("Children", strings.Join(children, ", "))
+			add("Parents", strings.Join(parents, ", "))
+		} else {
+			add("", row["description"])
+		}
 	case "PERSON":
 		add("", row["name_show"])
 		add("Pronouns", row["pronouns"])
@@ -581,6 +596,22 @@ func (m *Model) searchInput(table string, row store.Row) string {
 		add("", row["vc_bio"])
 	}
 	return strings.Join(lines, "\n")
+}
+
+func (m *Model) familyMembers(family string) (children, parents []string) {
+	students := m.students()
+	for _, row := range m.Shown("MEMBER").Referencing("group", family) {
+		p, ok := m.Shown("PERSON").Get(row["person"])
+		if row["member"] != "yes" || !ok || p["deactivated"] != "" {
+			continue
+		}
+		if students[row["person"]] {
+			children = append(children, p["name_show"])
+			continue
+		}
+		parents = append(parents, p["name_show"])
+	}
+	return children, parents
 }
 
 func (x *Searcher) follow() {

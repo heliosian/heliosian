@@ -1012,6 +1012,52 @@ func TestARenamedClassroomReachesItsPeoplesEntries(t *testing.T) {
 	}
 }
 
+func TestAFamilyIsSearchedByItsMembersNotItsCaption(t *testing.T) {
+	s, _, x := searcher(t)
+	waitRows(t, s, x)
+	m := s.Model()
+	family, person := "", ""
+	for _, g := range m.Shown("GROUP").All() {
+		if children, parents := m.familyMembers(g["id"]); g["kind"] == "family" && len(children) > 0 && len(parents) > 0 {
+			family = g["id"]
+			break
+		}
+	}
+	for _, row := range m.Shown("MEMBER").Referencing("group", family) {
+		person = row["person"]
+	}
+	apply(t, s, []Edit{{Set: family, Cells: map[string]any{"description": "Rex the dog, on the left"}}})
+	apply(t, s, []Edit{{Set: person, Cells: map[string]any{"name_long_override": "Someone Renamed"}}})
+	input := waitRows(t, s, x)[family].Input
+	for _, want := range []string{"Children: ", "Parents: ", "Someone Renamed"} {
+		if !strings.Contains(input, want) {
+			t.Errorf("the family's search input lacks %q:\n%s", want, input)
+		}
+	}
+	if strings.Contains(input, "Rex the dog") {
+		t.Errorf("the family's search input holds its photo caption:\n%s", input)
+	}
+}
+
+func TestOnlyPeopleInTheDirectoryAreSearched(t *testing.T) {
+	s, _, x := searcher(t)
+	waitRows(t, s, x)
+	guest := apply(t, s, []Edit{{Insert: "PERSON", As: "guest", Row: map[string]any{"source": "guest", "name_long_override": "Visiting Cousin"}}})[0]
+	rows := waitRows(t, s, x)
+	if _, ok := rows[guest]; ok {
+		t.Errorf("a guest is searched")
+	}
+	people := 0
+	for _, r := range rows {
+		if r.Table == "PERSON" {
+			people++
+		}
+	}
+	if people == 0 {
+		t.Errorf("nobody in the directory is searched")
+	}
+}
+
 func TestIncrementalSearchAgreesWithAFullPass(t *testing.T) {
 	s, _, x := searcher(t)
 	waitRows(t, s, x)

@@ -2,8 +2,8 @@ import {state, model, familiesOf, familyOf, isStudent, thumbOf, photosOf, gradeN
 import {el, svg, link, lazyImage} from '/elements.js';
 import {searchBox} from '/searchbox.js';
 import {tabStrip, tabHref} from '/tabs.js';
-import {personCard, photoOrInitials, cardMore, gradeChain, guestCard, familyPhoto} from '../people.js';
-import {tagFacetOptions, onTagsChange, selectedGuests, ensureMembers} from '../tags.js';
+import {personCard, photoOrInitials, cardMore, gradeChain, familyPhoto} from '../people.js';
+import {tagFacetOptions, onTagsChange, ensureMembers} from '../tags.js';
 import {matchesFilters, familyMatchesFilters, roleChips, gradeOptions, classroomOptions, directoryFilter} from '../filters.js';
 import {facetDropdown} from '/rules.js';
 import {render} from '/router.js';
@@ -30,11 +30,7 @@ function renderEveryone(grid) {
   for (const p of matches) {
     grid.append(personCard(p));
   }
-  const guests = selectedGuests();
-  for (const g of guests) {
-    grid.append(guestCard(g));
-  }
-  return matches.length + guests.length;
+  return matches.length;
 }
 
 function renderStudents(grid) {
