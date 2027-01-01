@@ -17,7 +17,6 @@ import (
 const (
 	sitesCookie  = "sites"
 	sitesLength  = 400 * 24 * time.Hour
-	sitesTop     = 6
 	sitesHalf    = 30
 	sitesSettled = 7
 	dayLayout    = "2006-01-02"
@@ -34,12 +33,12 @@ var schoolZone = func() *time.Location {
 }()
 
 type siteUse struct {
-	owner   string
-	day     string
-	moved   string
-	order   []string
-	score   map[string]float64
-	counted []string
+	owner    string
+	day      string
+	arranged string
+	order    []string
+	score    map[string]float64
+	counted  []string
 }
 
 func siteOwner(email string) string {
@@ -56,7 +55,10 @@ func parseSiteUse(value, owner string) siteUse {
 	if _, err := time.Parse(dayLayout, fields[1]); err != nil {
 		return u
 	}
-	u.day, u.moved = fields[1], fields[2]
+	u.day = fields[1]
+	if day, ok := strings.CutPrefix(fields[2], "w"); ok {
+		u.arranged = day
+	}
 	order := []string{}
 	for _, key := range append(strings.Split(fields[3], ":"), siteOrder...) {
 		if slices.Contains(siteOrder, key) && !slices.Contains(order, key) {
@@ -66,8 +68,8 @@ func parseSiteUse(value, owner string) siteUse {
 	u.order = order
 	for _, part := range strings.Split(fields[4], ":") {
 		key, tenths, _ := strings.Cut(part, "~")
-		if n, err := strconv.Atoi(tenths); err == nil && n > 0 && slices.Contains(siteOrder, key) {
-			u.score[key] = float64(n) / 10
+		if n, err := strconv.ParseFloat(tenths, 64); err == nil && n > 0 && slices.Contains(siteOrder, key) {
+			u.score[key] = n / 10
 		}
 	}
 	u.counted = strings.Split(fields[5], ":")
@@ -77,11 +79,11 @@ func parseSiteUse(value, owner string) siteUse {
 func (u siteUse) String() string {
 	scores := []string{}
 	for _, key := range siteOrder {
-		if n := int(math.Round(u.score[key] * 10)); n > 0 {
-			scores = append(scores, key+"~"+strconv.Itoa(n))
+		if n := u.score[key] * 10; n > 0 {
+			scores = append(scores, key+"~"+strconv.FormatFloat(n, 'f', -1, 64))
 		}
 	}
-	return strings.Join([]string{u.owner, u.day, u.moved, strings.Join(u.order, ":"), strings.Join(scores, ":"), strings.Join(u.counted, ":")}, "|")
+	return strings.Join([]string{u.owner, u.day, "w" + u.arranged, strings.Join(u.order, ":"), strings.Join(scores, ":"), strings.Join(u.counted, ":")}, "|")
 }
 
 func daysApart(from, to string) int {
@@ -105,34 +107,21 @@ func (u *siteUse) open(site, day string) bool {
 			}
 		}
 		u.day, u.counted = day, nil
+		if u.arranged != "" && daysApart(u.arranged, day) >= sitesSettled {
+			u.arrange()
+			u.arranged = day
+		}
+	}
+	if u.arranged == "" {
+		u.arranged = day
 	}
 	u.counted = append(u.counted, site)
 	u.score[site]++
-	u.arrange()
 	return true
 }
 
-// A site outside the bar takes the least used one's place only when used clearly more, at most
-// once a week; a place nobody uses goes to any site opened on two days.
 func (u *siteUse) arrange() {
-	rest := u.order[sitesTop:]
-	slices.SortStableFunc(rest, func(a, b string) int { return cmp.Compare(u.score[b], u.score[a]) })
-	weakest := 0
-	for i, key := range u.order[:sitesTop] {
-		if u.score[key] <= u.score[u.order[weakest]] {
-			weakest = i
-		}
-	}
-	low, best := u.score[u.order[weakest]], u.score[rest[0]]
-	if low < 0.5 {
-		if best < 1.5 {
-			return
-		}
-	} else if best < max(low*1.5, low+3) || (u.moved != "" && daysApart(u.moved, u.day) < sitesSettled) {
-		return
-	}
-	u.order[weakest], rest[0] = rest[0], u.order[weakest]
-	u.moved = u.day
+	slices.SortStableFunc(u.order, func(a, b string) int { return cmp.Compare(u.score[b], u.score[a]) })
 }
 
 func (a *Auth) countSite(w http.ResponseWriter, r *http.Request, id identity) {

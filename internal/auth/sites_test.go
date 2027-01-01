@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -12,9 +11,6 @@ import (
 
 func opened(t *testing.T, u siteUse, start string, days int, sites ...string) siteUse {
 	t.Helper()
-	score := u.score
-	u = parseSiteUse(u.String(), u.owner)
-	u.score = maps.Clone(score)
 	at, err := time.Parse(dayLayout, start)
 	if err != nil {
 		t.Fatal(err)
@@ -22,41 +18,55 @@ func opened(t *testing.T, u siteUse, start string, days int, sites ...string) si
 	for i := range days {
 		for _, s := range sites {
 			u.open(s, at.AddDate(0, 0, i).Format(dayLayout))
+			u = parseSiteUse(u.String(), u.owner)
 		}
 	}
-	return parseSiteUse(u.String(), u.owner)
+	return u
 }
 
-func TestTheBarFollowsUseSlowly(t *testing.T) {
+func TestTheBarFollowsUseOnceAWeek(t *testing.T) {
 	fresh := parseSiteUse("", "me")
-	fresh.day = "2026-09-30"
 	if !slices.Equal(fresh.order, siteOrder) {
 		t.Fatalf("someone new sees %v", fresh.order)
 	}
-	once := opened(t, fresh, "2026-10-01", 1, "gather")
-	if slices.Contains(once.order[:sitesTop], "gather") {
-		t.Error("one day's visit put a site in the bar")
+	first := opened(t, fresh, "2026-10-01", 7, "gather")
+	if !slices.Equal(first.order, siteOrder) {
+		t.Errorf("the bar moved within the first week: %v", first.order)
 	}
-	twice := opened(t, fresh, "2026-10-01", 2, "gather")
-	if twice.order[5] != "gather" || !slices.Equal(twice.order[:5], siteOrder[:5]) {
-		t.Errorf("two days' visits made the bar %v, want gather in the last unused place", twice.order)
+	week := opened(t, first, "2026-10-08", 1, "loop")
+	if week.order[0] != "gather" || week.order[1] != "who" {
+		t.Errorf("a week of Gather made the bar %v", week.order)
 	}
-	settled := opened(t, fresh, "2026-10-01", 5, siteOrder[:sitesTop]...)
-	near := opened(t, settled, "2026-10-06", 7, "ask")
-	if !slices.Equal(near.order[:sitesTop], siteOrder[:sitesTop]) {
-		t.Errorf("a site used only a little more moved the bar to %v", near.order)
+	held := opened(t, week, "2026-10-09", 6, "loop", "wiki")
+	if !slices.Equal(held.order, week.order) {
+		t.Errorf("the bar moved twice in a week: %v", held.order)
 	}
-	clear := opened(t, near, "2026-10-13", 3, "ask", "gather")
-	if clear.order[5] != "ask" {
-		t.Errorf("a site used clearly more is not in the bar: %v", clear.order)
+	next := opened(t, held, "2026-10-15", 1, "who")
+	if want := []string{"loop", "wiki", "gather", "who"}; !slices.Equal(next.order[:4], want) {
+		t.Errorf("a week later the bar is %v, want it to start %v", next.order, want)
 	}
-	next := opened(t, clear, "2026-10-16", 1, "ask")
-	next.score["gather"] = 50
-	if soon := opened(t, next, "2026-10-17", 1, "gather"); slices.Contains(soon.order[:sitesTop], "gather") {
-		t.Errorf("the bar moved twice in a week: %v", soon.order)
+}
+
+func TestOldVisitsFadeForSomeoneWhoVisitsDaily(t *testing.T) {
+	tried := opened(t, parseSiteUse("", "me"), "2026-01-01", 2, "ask")
+	year := opened(t, tried, "2026-01-03", 360, "who")
+	if year.score["ask"] > 0.01 {
+		t.Errorf("two visits a year ago still score %v", year.score["ask"])
 	}
-	if later := opened(t, next, "2026-10-24", 1, "gather"); !slices.Contains(later.order[:sitesTop], "gather") {
-		t.Errorf("a week later the bar is still %v", later.order)
+	recent := opened(t, year, "2026-12-29", 7, "gather")
+	if slices.Index(recent.order, "gather") > slices.Index(recent.order, "ask") {
+		t.Errorf("a site left for a year is ahead of one in use: %v", recent.order)
+	}
+}
+
+func TestASavedHistoryGetsAQuietFirstWeek(t *testing.T) {
+	saved := parseSiteUse("me|2026-09-30|2026-09-01|who:when:team:celebrate:loop:wiki:ask:gather:birthday:admin:mcp|gather~90|gather", "me")
+	first := opened(t, saved, "2026-10-01", 7, "loop")
+	if !slices.Equal(first.order, siteOrder) {
+		t.Errorf("a saved history was sorted within its first week: %v", first.order)
+	}
+	if week := opened(t, first, "2026-10-08", 1, "loop"); week.order[0] != "gather" {
+		t.Errorf("a week later the bar is %v", week.order)
 	}
 }
 
