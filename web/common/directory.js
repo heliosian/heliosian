@@ -15,12 +15,12 @@ async function load() {
     return index;
   }
   const answers = await queries({
-    people: '(from PERSON (where (in id (members (slug "everyone"))) (not hidden)) (order name_sort asc) (columns name_show grade classroom department job_title pronouns phone who_href))',
+    people: '(from PERSON (where (in id (members (slug "everyone"))) (not hidden)) (order name_sort asc) (columns name_show grade classroom crew department job_title pronouns phone who_href))',
     emails: '(from PERSON_EMAIL (where primary) (columns person address))',
     photos: '(from PHOTO (where ready (or (not (blank person)) (in group (select GROUP.id (= kind "family"))))) (order order asc) (columns person group))',
     members: '(from MEMBER (where (= member "yes") (in group (select GROUP.id (= kind "family")))) (columns person group))',
     ...roleQueries(),
-    groups: '(from GROUP (where (in kind "grade" "classroom" "department")) (columns kind name slug))',
+    groups: '(from GROUP (where (in kind "grade" "classroom" "crew" "department")) (columns kind name slug))',
   });
   const {people, emails, photos, members, groups} = answers;
   const out = emptyIndex();
@@ -61,6 +61,10 @@ export function directory() {
     throw err;
   });
   return asked;
+}
+
+export function forgetDirectory() {
+  asked = null;
 }
 
 export async function listed() {

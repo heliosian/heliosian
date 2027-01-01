@@ -5,6 +5,7 @@ import {appOrigin, currentApp} from '/origins.js';
 import {parseWhen} from '/datecard.js';
 import {noteError} from '/feedback.js';
 import {sites, siteMark, closeBarMenus} from '/sitebar.js';
+import {loadWho, readWho, withWhoLines} from '/whosearch.js';
 
 const fullPause = 200;
 const hereRows = 6;
@@ -126,7 +127,7 @@ async function readLinks(query) {
 function merged() {
   const seen = new Set();
   const groups = new Map();
-  for (const hit of [...(layers.here || []), ...(layers.links || []), ...(layers.quick || []), ...(layers.full || [])]) {
+  for (const hit of [...(layers.here || []), ...(layers.who || []), ...(layers.links || []), ...(layers.quick || []), ...(layers.full || [])]) {
     if (seen.has(hit.id)) {
       continue;
     }
@@ -195,7 +196,7 @@ function draw() {
   const groups = merged();
   const nodes = [];
   for (const [key, hits] of groups) {
-    const cap = expanded.has(key) ? hits.length : key === currentApp() ? hereRows : otherRows;
+    const cap = expanded.has(key) ? hits.length : key === currentApp() || key === 'who' ? hereRows : otherRows;
     nodes.push(heading(key), ...hits.slice(0, cap).map(resultRow));
     if (hits.length > cap) {
       const all = el('button', 'search-row search-more', `Show all ${hits.length}`);
@@ -246,7 +247,7 @@ function ask(mine, query, layer, promise) {
 }
 
 async function askServer(body) {
-  const hits = serverHits(await api('POST', '/api/do/search', body));
+  const hits = await withWhoLines(serverHits(await api('POST', '/api/do/search', body)));
   await readDetails(hits);
   return hits;
 }
@@ -271,6 +272,7 @@ function search() {
   if (visitor) {
     return;
   }
+  ask(mine, query, 'who', readWho(query));
   ask(mine, query, 'links', readLinks(query));
   ask(mine, query, 'quick', askServer({words: query, limits: quickLimits, typing: true}));
   pause = setTimeout(() => ask(mine, query, 'full', askServer({words: query, limits: fullLimits})), fullPause);
@@ -283,6 +285,9 @@ export function openSearch() {
   button.setAttribute('aria-expanded', 'true');
   input.focus();
   input.select();
+  if (!visitor) {
+    loadWho().catch(err => noteError(`search who: ${err.message}`));
+  }
 }
 
 function closeSearch() {

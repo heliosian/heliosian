@@ -1,4 +1,5 @@
 import {state, model, listAt, loadModel, groupKeyOf, openGroup, loadMembers, kindAt} from './state.js';
+import {forgetWho} from '/whosearch.js';
 import {segments, shuffled} from './dom.js';
 import {tabParam} from '/tabs.js';
 import {el} from '/elements.js';
@@ -111,6 +112,7 @@ const routes = {
 
 async function load() {
   await loadModel();
+  forgetWho();
   state.everyoneOrder = shuffled(model.people);
   state.familyOrder = shuffled(familyEntries());
   renderUserChrome();

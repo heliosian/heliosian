@@ -6,11 +6,12 @@ Every request the bar makes - what waits on the person, the list of sites, the s
 
 ## Search
 
-The search at the bar's right end opens a panel under it that searches everything the reader may see, from any app; `/` anywhere on the page (no modifier, nothing else focused) opens it too, but on Helios Ask, where it goes to the composer. Results are grouped by the app they open in, the app being viewed first, then the others in the order of the bar, then Sites & links (the apps themselves and Heliosian's links), then Email & documents; six rows show of the app being viewed and four of each other, with Show all under a group that has more. The arrow keys and Enter pick one, Escape clears and closes.
+The search at the bar's right end opens a panel under it that searches everything the reader may see, from any app; `/` anywhere on the page (no modifier, nothing else focused) opens it too, but on Helios Ask, where it goes to the composer. Results are grouped by the app they open in, the app being viewed first, then the others in the order of the bar, then Sites & links (the apps themselves and Heliosian's links), then Email & documents; six rows show of the app being viewed and of Who?, and four of each other, with Show all under a group that has more. The arrow keys and Enter pick one, Escape clears and closes.
 
 The answers arrive in layers, each drawn as it comes, and a layer for words since typed over is dropped only once a newer one has arrived:
 
 - `here`, what the app being viewed finds in what it has already loaded, given to `initShell` as `search.here(query)`: rows of `{id, title, line, image, day, href, muted}`. A row whose `id` is a data-model row's stands for it, and the server's hit for the same row is left out.
+- `who`, the same on every app, Who? included (`whosearch.js`): the grades and classrooms whose name holds the words, then the people whose name or primary address does, in last-name order. Every person's line is made there, the server's hits for people among them: a student's grade, classroom, crew and parents, a parent's children, a staff member's job.
 - `links`, the apps and Heliosian's links by name or description.
 - `quick`, the server's search as the words are typed (`POST /api/do/search` with `typing`, `docs/datamodel.md`), names alone, the last word by its start.
 - `full`, the server's whole search, by meaning as well, once typing pauses.

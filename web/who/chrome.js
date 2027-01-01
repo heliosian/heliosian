@@ -7,7 +7,6 @@ import {myFamily} from './families.js';
 import {personByKey, photoOrInitials, personPhotoUrl} from './people.js';
 import {tagKeys, tagOf, listKeys, listApp, listOf, sharedTag, onTagsChange, onTagsChangeChrome} from './tags.js';
 import {staleItems, familyInfoBanner, familyNavPeople, personTodoCount} from './stale.js';
-import {searchHere} from './search.js';
 import {clearSearch} from '/sitesearch.js';
 import {privacyMismatchCardDismissed, myPrivacyWarnings, privacyMismatchCard} from './pages/privacy.js';
 import {initShell, renderAccount, syncViewportHeight, isEditableTarget} from '/shell.js';
@@ -323,7 +322,7 @@ export function initChrome() {
     alerts,
     fillNav,
     fillTabbar,
-    search: {placeholder: 'Search people and everything else…', here: searchHere},
+    search: {placeholder: 'Search people and everything else…'},
     menuRows: [privacyRow],
   });
   window.addEventListener('resize', updateMobileTitleInset);
