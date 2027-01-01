@@ -256,6 +256,11 @@ const policyOpening = `
                     (and (= @g.parent.kind "category") (= @g.parent.parent.kind "celebration"))))
            (and (in @g.kind "ticket" "item") (= @g.parent.kind "event")))))
 
+; @a is a photo album with a link, filed under a category, or a category: an album with neither a link nor anything above it
+(define (album_placed @a)
+  (or (and (blank @a.parent) (blank @a.url))
+      (and (not (blank @a.url)) (= @a.parent.kind "album") (blank @a.parent.parent) (blank @a.parent.url))))
+
 ; @e is an event filed under one of When's top-level categories, not one suggested under another event, so its hosts need approval only to list it, which authorizeCalendar asks for
 (define (event_alone @e)
   (and (= @e.kind "event") (= @e.parent.kind "category") (blank @e.parent.parent)))
@@ -313,9 +318,9 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
   (exists GROUP @a (= visible_to @g) (counted visible_to)
     (exists GROUP @b (= visible_to @g) (counted visible_to) (!= id @a))))
 
-; @g belongs in the rail's lists: open, not a day, a part of one or a category, and not there only to serve another group
+; @g belongs in the rail's lists: open, not a day, a part of one, a category or a photo album, and not there only to serve another group
 (define (sidebar_group @g)
-  (and (!= @g.status "closed") (not (in @g.kind "day" "day_part" "category"))
+  (and (!= @g.status "closed") (not (in @g.kind "day" "day_part" "category" "album"))
        (or (shared_audience @g) (not (implementation_only @g)))))
 
 ; the viewer manages @g, or is in it and it is not hidden from all but its managers
@@ -1700,6 +1705,45 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 (set DOCUMENT.hidden (and (admin_of "wiki") (wiki_page @old)))
 ; any wiki page with no sub-pages
 (delete DOCUMENT (and (admin_of "wiki") (wiki_page @old) (not (exists DOCUMENT (= parent @old) (= kind "wiki")))))
+
+;; Photo albums
+
+; the viewer keeps the photo album @a: they added it, or they are a Photos admin, who alone keeps the categories
+(define (keeps_album @a)
+  (and (= @a.kind "album")
+       (or (admin_of "photos") (and (= @a.added_by @viewer) (not (blank @a.url)) (!= @viewer.source "guest")))))
+
+; anyone but a guest adds an album under a category, live, for everyone to see
+(insert GROUP
+  (and (= @new.kind "album") (not (blank @new.url)) (album_placed @new) (= @new.status "open") (blank @new.slug)
+       (= @new.added_by @viewer) (!= @viewer.source "guest") (blank @new.managed_by) (= @new.visible_to (slug "everyone"))))
+; an album's name, to whoever added it, as with everything of an album below
+(set GROUP.name (keeps_album @old))
+; an album's link
+(set GROUP.url (and (keeps_album @old) (album_placed @new)))
+; the category an album is filed under
+(set GROUP.parent (and (keeps_album @old) (album_placed @new)))
+; an album's day
+(set GROUP.start (keeps_album @old))
+; an album's school year, in words, where its day is not known
+(set GROUP.timing (keeps_album @old))
+; take an album off the list
+(delete GROUP (keeps_album @old))
+; an album's cover
+(insert PHOTO (keeps_album @new.group))
+; take an album's cover away
+(delete PHOTO (keeps_album @old.group))
+
+;; Photos admins
+
+; every photo album and category, one hidden from everyone else included
+(read GROUP (and (admin_of "photos") (= kind "album")))
+; add an album for anyone to see, or a category of them
+(insert GROUP (and (admin_of "photos") (= @new.kind "album") (blank @new.slug) (album_placed @new)))
+; a category's place among the others
+(set GROUP.order (and (admin_of "photos") (= @old.kind "album")))
+; an album's audience
+(set GROUP.visible_to (and (admin_of "photos") (= @old.kind "album")))
 
 ;; Old addresses
 

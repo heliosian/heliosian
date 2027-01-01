@@ -88,6 +88,20 @@ export async function setPicture(groupId, name, old) {
   }
 }
 
+async function shrunk(file, most) {
+  const picture = await createImageBitmap(file).catch(() => null);
+  if (!picture || Math.max(picture.width, picture.height) <= most) {
+    return file;
+  }
+  const scale = most / Math.max(picture.width, picture.height);
+  const canvas = el('canvas');
+  canvas.width = Math.round(picture.width * scale);
+  canvas.height = Math.round(picture.height * scale);
+  canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+  picture.close();
+  return new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.9));
+}
+
 export function imageTools() {
   async function uploadImage(file) {
     const name = `upload:${held.size + 1}`;
@@ -222,7 +236,7 @@ export function imageTools() {
       if (!picked) {
         return;
       }
-      const made = await uploadImage(picked);
+      const made = await uploadImage(options.most ? await shrunk(picked, options.most) : picked);
       name = made.name;
       show(made.url);
       changed();

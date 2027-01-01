@@ -46,6 +46,8 @@ const paths = {
   'chevron-left': 'M15 6l-6 6 6 6',
   'chevron-right': 'M9 6l6 6-6 6',
   circlecheck: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 12l2.5 2.5 4.5-5',
+  collage: 'M4 4h9v7H4zM17 4h3v7h-3zM4 15h4v5H4zM12 15h8v5h-8z',
+  single: 'M4 7h16v10H4zM7 3h10M7 21h10',
   classrooms: 'M3 21h18M5 21V7l8-4v18M19 21V11l-6-4M9 9h.01M9 13h.01M9 17h.01',
   clock: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v5l3 2',
   close: 'M6 6l12 12M18 6L6 18',
@@ -113,6 +115,7 @@ const paths = {
   section: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z',
   send: 'M22 2L11 13M22 2l-7 20-4-9-9-4z',
   share: 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
+  'share-out': 'M12 15V3M8 7l4-4 4 4M8 10H6v11h12V10h-2',
   shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
   signup: 'M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9',
   sort: 'M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3',
@@ -138,6 +141,8 @@ const paths = {
   volunteer: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
   warn: 'M12 3l9.5 17h-19zM12 10v4M12 17h.01',
   'zoom-in': 'M3 11a8 8 0 1 0 16 0 8 8 0 1 0-16 0M21 21l-4.35-4.35M11 8v6M8 11h6',
+  'zoom-out': 'M3 11a8 8 0 1 0 16 0 8 8 0 1 0-16 0M21 21l-4.35-4.35M8 11h6',
+  play: 'M7 5v14l11-7z',
 };
 
 export function svg(name) {

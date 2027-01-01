@@ -184,6 +184,7 @@ func listenAddress(domain string) string {
 func Server(domain string, apps, aliased map[string]http.Handler) *http.Server {
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
+	protocols.SetHTTP2(true)
 	protocols.SetUnencryptedHTTP2(true)
 	return &http.Server{Addr: listenAddress(domain), Handler: compress(secure(domain, canonical(cacheControl(route(domain, apps, aliased))))), Protocols: protocols}
 }

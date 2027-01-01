@@ -28,7 +28,11 @@ var Secrets = []Secret{
 	{"GITHUB_WEBHOOK_SECRET", "heliosian-github-webhook-secret"},
 	{"STRIPE_KEY", "heliosian-stripe-key"},
 	{"STRIPE_WEBHOOK_SECRET", "heliosian-stripe-webhook-secret"},
+	{"VIDIGAMI_SCHOOL", "heliosian-vidigami-school"},
+	{"VIDIGAMI_TOKEN_KEY", "heliosian-vidigami-token-key"},
 }
+
+var Optional = []string{"VIDIGAMI_SCHOOL", "VIDIGAMI_TOKEN_KEY"}
 
 func Required(name string) string {
 	value := os.Getenv(name)

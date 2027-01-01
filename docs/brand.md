@@ -19,6 +19,8 @@ Each file under `web/public/<app>/brand/` is cut from its app's exports at the w
 
 - `splash/splash-<size>.png` - the iOS launch screens the login page lists (`web/templates/login.html`), one for every device size it names: the white vertical export, trimmed, 55% of the screen's shorter side wide, centered on the brand teal. Every app has the same set of sizes.
 
+Helios Photos has no art of its own: `web/public/photos/brand/` and its app mark hold copies of Heliosian's until the designer supplies an export; `logo-lockup-light.png` sets its name and tagline in Montserrat under Heliosian's symbol, and `symbol-watermark.png` is that symbol's outline.
+
 A lockup is always one of the exports, trimmed and scaled, and never assembled from the mark and the words: a lockup put together here does not match the designer's. When two apps' marks come out at different sizes, the fix is in the source files, not in the cut. The apps share one look - the same rail, the same toolbar, the same page ground - and there is no per-app theme to set.
 
 New art comes from the designer. Nothing here draws or extends a picture beyond cropping, resizing and compositing what an export already holds.

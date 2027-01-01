@@ -347,6 +347,19 @@ func spec() schema {
 				"responses": refusals(schema{"200": answers("The new PHOTO and the original's hash.", "Stored"), "400": failure("Not an image, no picture imported for the stock ID, a bad crop box, or not exactly one of person, group, document and highlight.")}),
 			},
 		},
+		"/api/album-cover/{id}": schema{
+			"get": schema{
+				"tags":        []string{"do"},
+				"summary":     "Read the cover of a shared Google Photos album",
+				"description": "The picture the album's own page names for link previews, read from Google Photos and kept in memory for a while.",
+				"parameters":  []schema{{"name": "id", "in": "path", "required": true, "description": "The album's GROUP ID.", "schema": schema{"type": "string"}}},
+				"responses": schema{
+					"200": schema{"description": "The cover.", "content": schema{"image/*": schema{}}},
+					"403": failure("The caller is in no person's row."),
+					"404": failure("No album the caller may read, or its link opens no shared Google Photos album."),
+				},
+			},
+		},
 		"/api/do/flyer": schema{
 			"post": schema{
 				"tags":    []string{"do"},

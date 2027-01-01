@@ -7,7 +7,7 @@ import (
 	"heliosian/internal/store"
 )
 
-var groupHome = map[string]string{"event": "when", "activity": "team", "party": "celebrate"}
+var groupHome = map[string]string{"event": "when", "activity": "team", "party": "celebrate", "album": "photos"}
 
 func pageKey(row store.Row) string {
 	if row["slug"] != "" {

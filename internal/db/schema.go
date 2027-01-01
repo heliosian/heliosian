@@ -88,6 +88,7 @@ var (
 		v("wiki", "Helios Wiki, parent-to-parent info"),
 		v("mcp", "Helios MCP, Helios's data for AI tools"),
 		v("gather", "Helios Gather, invitations in an envelope"),
+		v("photos", "Helios Photos, the index of photo albums"),
 	}
 	grades = []Value{
 		v("K", "Kindergarten"),
@@ -394,6 +395,7 @@ var Tables = []Table{
 				v("ticket", "a kind of ticket an event sells, under it: its price, who it is for by age (ages) and how many there are (capacity); each ticket held is a member"),
 				v("item", "something an event sells under it that nobody holds, such as covering a staff ticket, a donation or a level of giving, with what it pays for (description) and the most one buyer takes (per_person), each sold a payment"),
 				v("celebration", "a Celebrate celebration, holding its parties"),
+				v("album", "a photo album kept elsewhere, its url the album, filed under a category on Helios Photos: an album with no url and no parent"),
 				v("category", "a heading or filter things are filed under through their parent"),
 				v("group", "a group that is only a set of people: role groups, tags, Loop lists, audiences, room parents, a party's waitlist, a group's managers, who said they are coming or not"),
 				v("admins", "an app's admins, named by APP.admins")).required().about("What the group is, where it shows a different way."),

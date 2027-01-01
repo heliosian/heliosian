@@ -13,6 +13,7 @@ import (
 	"heliosian/internal/logging"
 	"heliosian/internal/mail"
 	"heliosian/internal/ops"
+	"heliosian/internal/vidigami"
 )
 
 const (
@@ -44,6 +45,21 @@ func OpsDeps(github *feedback.GitHubApp, adminKey string) ops.Deps {
 		logging.Fatal("cloud run client", "error", err)
 	}
 	return ops.Deps{GitHub: github, Builds: builds, Run: runs, AdminKey: adminKey}
+}
+
+func Vidigami(school string) *vidigami.Client {
+	if school == "" {
+		return nil
+	}
+	read, err := vidigami.ParseSchool(school)
+	if err != nil {
+		logging.Fatal("read the vidigami school", "error", err)
+	}
+	secret, err := vidigami.OpenSecret(context.Background())
+	if err != nil {
+		logging.Fatal("secret manager client", "error", err)
+	}
+	return vidigami.New(read, secret)
 }
 
 type CalendarMail struct {

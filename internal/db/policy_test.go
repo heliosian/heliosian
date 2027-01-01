@@ -65,9 +65,9 @@ func TestWhoSeesWhichRows(t *testing.T) {
 		"PERSON_SETTING":   {0, 0, 0, 1, 0},
 		"BIRTHDAY_YEAR":    {0, 0, 7, 7, 0},
 		"SAVED_SEARCH":     {0, 0, 1, 1, 0},
-		"GROUP":            {0, 169, 185, 221, 0},
-		"MEMBER":           {0, 368, 388, 468, 1},
-		"EFFECTIVE_MEMBER": {0, 623, 643, 726, 1},
+		"GROUP":            {0, 186, 204, 240, 0},
+		"MEMBER":           {0, 369, 389, 469, 1},
+		"EFFECTIVE_MEMBER": {0, 624, 644, 727, 1},
 		"RULE":             {0, 0, 0, 37, 0},
 		"DOCUMENT":         {8, 9, 13, 13, 8},
 		"DOCUMENT_GROUP":   {0, 1, 7, 7, 0},
@@ -76,7 +76,7 @@ func TestWhoSeesWhichRows(t *testing.T) {
 		"MESSAGE":          {0, 0, 1, 1, 0},
 		"RECIPIENT":        {0, 0, 1, 1, 0},
 		"CHARITY":          {0, 0, 5, 5, 0},
-		"APP":              {0, 8, 10, 12, 0},
+		"APP":              {0, 9, 11, 13, 0},
 		"ALIAS":            {0, 1, 1, 1, 0},
 	} {
 		for i, viewer := range viewers {

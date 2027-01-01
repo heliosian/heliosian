@@ -18,6 +18,7 @@ var Apps = []App{
 	{Key: "wiki", Hosts: []string{"wiki"}},
 	{Key: "mcp", Hosts: []string{"mcp"}},
 	{Key: "gather", Hosts: []string{"gather"}},
+	{Key: "photos", Hosts: []string{"photos"}},
 }
 
 func Qualify(label, domain string) string {

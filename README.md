@@ -122,6 +122,10 @@ Helios Wiki, in `docs/wiki/`:
 
 - [wiki.md](docs/wiki/wiki.md) — parent-to-parent info: wiki pages as data model documents, who may write them, and the app
 
+Helios Photos, in `docs/photos/`:
+
+- [photos.md](docs/photos/photos.md) — one list of the school's photo albums: the album rows, who adds and removes them, and the pages
+
 Helios MCP, in `docs/mcp/`:
 
 - [mcp.md](docs/mcp/mcp.md) — the data model for Claude and other MCP clients: connecting, signing in through OAuth, and the tools

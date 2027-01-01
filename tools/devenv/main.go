@@ -3,9 +3,13 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"net/http"
+	"slices"
 	"strings"
 
+	"google.golang.org/api/googleapi"
 	"google.golang.org/api/secretmanager/v1"
 
 	"heliosian/internal/env"
@@ -32,6 +36,11 @@ func main() {
 			continue
 		}
 		version, err := secrets.Projects.Secrets.Versions.Access("projects/" + project + "/secrets/" + s.Name + "/versions/latest").Context(ctx).Do()
+		var failed *googleapi.Error
+		if slices.Contains(env.Optional, s.Env) && errors.As(err, &failed) && failed.Code == http.StatusNotFound {
+			fmt.Printf("# %s is not set: %s has no value yet\n", s.Env, s.Name)
+			continue
+		}
 		if err != nil {
 			logging.Fatal("read secret", "secret", s.Name, "error", err)
 		}

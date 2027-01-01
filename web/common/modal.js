@@ -150,7 +150,7 @@ export function openModal(title, fields, options = {}) {
   current = opened;
   overlay().hidden = false;
   const first = f.querySelector('input:not([type=hidden]):not([type=file]):not([type=checkbox]), textarea, select');
-  if (first) {
+  if (first && !(first.matches('select, [type=date], [type=time], [type=datetime-local]') && matchMedia('(pointer: coarse)').matches)) {
     first.focus();
   }
 }

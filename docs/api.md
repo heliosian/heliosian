@@ -9,6 +9,7 @@ Every app's pages read and write the data model, and nothing else, through the s
 - the data model's API (`db.Register` in `internal/db/http.go`): `QUERY` and `POST /api/q`, the `/api/do/` calls that act on any data (`photo`, `pronunciation`, `file`, `fetched`, `person-at`, `subscription`, `wiki`), `GET /api/blob/{id}/{column}`, `GET /api/openapi.json`, `GET /api/policies` and `GET /api/explain/{id}`;
 - search, `POST /api/do/search` (`db.RegisterSearch`);
 - the drafting calls (`db.RegisterDrafts` in `internal/db/draft.go`): `POST /api/do/draft-members`, the rule editor's preview of whom a draft holds, and `describe-group`, `describe-activity` and `describe-charity`, Claude's descriptions;
+- the cover of a Google Photos album, `GET /api/album-cover/{id}` (`RegisterAlbumCover`, `docs/photos/photos.md`);
 - the guest-list calls, `POST /api/do/invite`, `/api/do/add-guests`, `/api/do/remove-guest`, `/api/do/change-guest-email` and `/api/do/guest-mail`, and `/api/do/answer`, someone's Yes, No, Maybe or Hide (`RegisterInvitations`, `docs/datamodel.md`, Guest lists);
 - Report a problem or idea, `POST /api/feedback`, and its triage, `POST /api/do/report-draft` and `POST /api/do/file-report` (`docs/feedback.md`);
 - the address suggestions, `GET /api/address/suggest` (`internal/geocode/suggest.go`);
@@ -36,6 +37,7 @@ Each app's routes outside the shared routers are registered in `internal/app/wir
 - **Helios Loop** — its page shell and about card, the list mail's hook `POST /hooks/mail/mime` and unsubscribe page (`RegisterListMail`), and the delivery webhook.
 - **Helios Ask** — its page and the school mail's hook `POST /hooks/mail/mime` (`RegisterMailHook` in `internal/db/mailhook.go`, `docs/datamodel.md`, Documents).
 - **Helios Wiki** — its pages and share cards.
+- **Helios Photos** — its page shell.
 - **Helios Admin** — its pages, the dashboard's page and the build hook (`docs/admin/admin.md`).
 - **Helios MCP** — the MCP endpoint and its OAuth server (`docs/mcp/mcp.md`).
 

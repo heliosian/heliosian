@@ -38,6 +38,7 @@ import (
 	"heliosian/internal/spreadsheets"
 	"heliosian/internal/stripe"
 	"heliosian/internal/tools"
+	"heliosian/internal/vidigami"
 	"heliosian/internal/vitals"
 )
 
@@ -71,6 +72,8 @@ type Config struct {
 	Hooks         ops.Hooks
 	Stripe        *stripe.Client
 	Photos        *googlephotos.Client
+	Vidigami      *vidigami.Client
+	VidigamiKey   string
 }
 
 type appSpec struct {
@@ -188,6 +191,8 @@ func NewCore(cfg Config) *Core {
 	serve.Pages(wikiMux, "web/wiki/index.html", "/{$}", "/new", "/p/{path...}")
 	wikiShare := db.NewWikiShare(dataStore, pictures, appName("wiki"))
 	wikiShare.Register(wikiMux)
+	photosMux := http.NewServeMux()
+	serve.Pages(photosMux, "web/photos/index.html", "/{$}", "/explore", "/feed", "/years", "/years/{year}", "/g/{key}", "/vidigami/{id}", "/vidigami/{id}/{photo}")
 	schoolNow := func() time.Time { return time.Now().In(db.School) }
 	tokens := auth.Tokens{
 		Key:      cfg.AccessKey,
@@ -229,6 +234,7 @@ func NewCore(cfg Config) *Core {
 		{Key: "wiki", Title: "Helios Wiki", Mux: wikiMux, Preview: wikiShare.PreviewHead},
 		{Key: "mcp", Title: "Helios MCP", Mux: mcpMux, Wrap: mcp.NoStream},
 		{Key: "gather", Title: "Helios Gather: Invitations in an envelope", Mux: gatherMux, Preview: whenPages.PreviewHead, Visitors: whenPages.GatherVisitors(invitations), Wrap: whenPages.SeatInvitations(invitations)},
+		{Key: "photos", Title: "Helios Photos", Mux: photosMux},
 	}
 	ask.Register(askMux, api, ask.Sources{Data: dataStore, Tools: shared, Now: schoolNow}, cfg.Asker, spend, cfg.ChatKey, askAbout)
 	feedback := db.NewFeedback(dataStore, cfg.Bucket, tokens, db.FeedbackConfig{Sender: cfg.Mail, Base: cfg.FeedbackBase, Filer: cfg.Ops.GitHub})
@@ -241,6 +247,9 @@ func NewCore(cfg Config) *Core {
 	geocode.NewSuggestions(cfg.Geocoder).Register(api)
 	db.RegisterCompose(api, dataStore, cfg.Composer, tokens)
 	db.RegisterDrafts(api, dataStore, cfg.Describer, tokens)
+	db.RegisterAlbumCover(api, dataStore, tokens)
+	db.RegisterAlbumDays(api, dataStore, tokens)
+	db.RegisterVidigami(api, photosMux, dataStore, tokens, cfg.Vidigami, cfg.VidigamiKey)
 	db.RegisterQueues(api, dataStore, tokens)
 	optIn := optInForm(func() string { return dataStore.Model().Setting("platform", "Helios Who Opt-In URL") })
 	for _, a := range apps {
@@ -280,7 +289,7 @@ func (c *Core) Handlers(gate func(key string, next http.Handler) http.Handler) m
 		if a.Wrap != nil {
 			h = a.Wrap(h)
 		}
-		out[a.Key] = Public(a.Key, h)
+		out[a.Key] = Versioned(a.Key, Public(a.Key, h))
 	}
 	return out
 }
@@ -353,6 +362,8 @@ func Production(domain, site string) (*http.Server, *db.Store) {
 		Hooks:         ops.Hooks{GitHubSecret: []byte(env.Required("GITHUB_WEBHOOK_SECRET")), Audience: "https://admin." + site + ops.BuildHookPath, PushAccount: runtimeAccount},
 		Stripe:        payments,
 		Photos:        &googlephotos.Client{ClientID: client},
+		Vidigami:      Vidigami(os.Getenv("VIDIGAMI_SCHOOL")),
+		VidigamiKey:   os.Getenv("VIDIGAMI_TOKEN_KEY"),
 	})
 	muxes := core.Muxes()
 	auths := map[string]*auth.Auth{}

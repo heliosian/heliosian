@@ -274,7 +274,7 @@ func TestRun(t *testing.T) {
 		{"", `(from GROUP (where (>= start today) (!= kind "group")))`, "id", []string{
 			"grp00000000040", "grp00000000512", "grp00000000520", "grp00000000521", "grp00000009001", "grp00000009011",
 			"grp00000009021", "grp00000009031", "grp00000009041", "grp00000009101", "grp00000009051", "grp00000009061",
-			"grp00000009071", "grp00000009081", "grp00000009091",
+			"grp00000009071", "grp00000009081", "grp00000009091", "grp00000009200", "grp00000009202",
 		}},
 		{"", `(from GROUP (where (< end now)))`, "id", []string{"grp00000009111", "grp00000009120", "grp00000009121", "grp00000009130"}},
 		{"", `(from PERSON (where (in id (select MEMBER.person (= group "grp00000000020")))))`, "id", []string{"per00000000001", "per00000000002", "per00000020018", "per00000020019"}},
@@ -854,7 +854,7 @@ func TestEffectiveMembers(t *testing.T) {
 		t.Fatalf("the picnic holds %v", got)
 	}
 	rows := runAs(t, s.Model(), "per00000000002", `(from GROUP @g (where (exists EFFECTIVE_MEMBER (= group @g) (= person @viewer))) (order id asc))`).Rows()
-	if got := ids(rows, "id"); !slices.Equal(got, []string{"grp00000000002", "grp00000000004", "grp00000000007", "grp00000000008", "grp00000000020", "grp00000000030", "grp00000000036", "grp00000000040", "grp00000000042", "grp00000000502", "grp00000000512", "grp00000000513", "grp00000000514", "grp00000000521", "grp00000000701", "grp00000000703", "grp00000009001", "grp00000009011", "grp00000009041", "grp00000009043", "grp00000009101", "grp00000009103", "grp00000009111", "grp00000009112", "grp00000009113", "grp00000009121", "grp00000009122", "grp00000009123", "grp00000020073", "grp00000020075", "grp00000020078"}) {
+	if got := ids(rows, "id"); !slices.Equal(got, []string{"grp00000000002", "grp00000000004", "grp00000000007", "grp00000000008", "grp00000000020", "grp00000000030", "grp00000000036", "grp00000000040", "grp00000000042", "grp00000000502", "grp00000000512", "grp00000000513", "grp00000000514", "grp00000000521", "grp00000000701", "grp00000000703", "grp00000009001", "grp00000009011", "grp00000009041", "grp00000009043", "grp00000009101", "grp00000009103", "grp00000009111", "grp00000009112", "grp00000009113", "grp00000009121", "grp00000009122", "grp00000009123", "grp00000009199", "grp00000020073", "grp00000020075", "grp00000020078"}) {
 		t.Fatalf("Rowan is effectively in %v", got)
 	}
 	apply(t, s, []Edit{{Insert: "MEMBER", Row: map[string]any{"group": "grp00000000030", "person": "per00000000002", "member": "excluded"}}})

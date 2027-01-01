@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -40,6 +41,7 @@ import (
 	"heliosian/internal/ops"
 	"heliosian/internal/spreadsheets"
 	"heliosian/internal/stripe"
+	"heliosian/internal/vidigami"
 )
 
 const (
@@ -195,6 +197,7 @@ func localCore(dir *data.Dir, bucket *blob.Bucket) *app.Core {
 	accounts, picker := intercept.Photos()
 	intercept.Install(googlephotos.AccountsHost, accounts)
 	intercept.Install(googlephotos.Host, picker)
+	school, tokenKey := sampleVidigami()
 	intercept.Install(stripe.Host, intercept.Stripe("https://celebrate."+app.DevDomain+":"+app.Port()+db.StripeHookPath, "sample"))
 	githubKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -230,6 +233,8 @@ func localCore(dir *data.Dir, bucket *blob.Bucket) *app.Core {
 		Hooks:         ops.Hooks{GitHubSecret: []byte("sample"), Audience: "https://admin." + app.DevDomain + ":" + app.Port() + ops.BuildHookPath, PushAccount: "sample@example.org"},
 		Stripe:        &stripe.Client{Key: "sample", WebhookSecret: "sample"},
 		Photos:        &googlephotos.Client{ClientID: "sample"},
+		Vidigami:      app.Vidigami(school),
+		VidigamiKey:   tokenKey,
 	})
 	core.Data.Refresh()
 	core.Search.StartMaking("sample")
@@ -242,6 +247,20 @@ func localCore(dir *data.Dir, bucket *blob.Bucket) *app.Core {
 		core.Invites.Start()
 	}()
 	return core
+}
+
+const sampleTokenKey = "sample-key-for-sending-vidigami-tokens"
+
+func sampleVidigami() (school, tokenKey string) {
+	text, err := json.Marshal(intercept.SampleSchool)
+	if err != nil {
+		logging.Fatal("the sample vidigami school", "error", err)
+	}
+	api, media := intercept.Vidigami()
+	intercept.Install(vidigami.APIHost, api)
+	intercept.Install(vidigami.MediaHost, media)
+	intercept.Install(intercept.SecretManagerHost, intercept.SecretManager(vidigami.SecretName, `{"token": "`+intercept.SampleVidigamiToken+`"}`))
+	return string(text), sampleTokenKey
 }
 
 func localServer(core *app.Core, user string) (*http.Server, *db.Store) {
