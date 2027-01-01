@@ -47,6 +47,7 @@
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/palette.css">
 <link rel="stylesheet" href="/toolbar.css">
+<link rel="stylesheet" href="/sitesearch.css">
 <link rel="stylesheet" href="/shell.css">
 <link rel="stylesheet" href="/admin.css">
 <link rel="stylesheet" href="/tabs.css">
@@ -60,7 +61,6 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/dark.css">
 <link rel="stylesheet" href="/quan.css">
-<link rel="modulepreload" href="/appswitch.js">
 <link rel="modulepreload" href="/origins.js">
 <link rel="modulepreload" href="/usermenu.js">
 <link rel="modulepreload" href="/alerts.js">
@@ -110,10 +110,12 @@
 <link rel="modulepreload" href="/dayrows.js">
 <link rel="modulepreload" href="/datecard.js">
 <link rel="modulepreload" href="/daytype.js">
-<link rel="modulepreload" href="/markdown.js">
+<link rel="modulepreload" href="/sitesearch.js">
+<link rel="modulepreload" href="/sitebar.js">
 <script src="/theme.js"></script>
 </head>
 <body>
+<header class="topbar" id="topbar"></header>
 <div class="shell">
 
 <div class="drawer-overlay" id="drawer-overlay" hidden></div>
@@ -127,8 +129,6 @@
 
 <div class="content">
 
-<header class="topbar" id="topbar"></header>
-
 <main id="main">
 <section class="hero">
 <div class="hero-text">
@@ -141,8 +141,6 @@
 </section>
 <div class="page-body">
 <div class="widgets" id="widgets" hidden></div>
-<div id="categories"></div>
-<p class="empty-search" id="empty-search" hidden>Nothing matches that search.</p>
 </div>
 <footer class="page-foot">
 </footer>

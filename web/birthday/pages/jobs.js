@@ -2,7 +2,8 @@ import {state, mine, matches} from '../state.js';
 import {pageHead} from '/shell.js';
 import {el} from '/elements.js';
 import {tabStrip} from '/tabs.js';
-import {setTitle, setSearch} from '/shell.js';
+import {setTitle} from '/shell.js';
+import {setSearch} from '/sitesearch.js';
 import {staffRow, emptyPanel, dateSummary} from '../cards.js';
 
 let tab = 'tasks';

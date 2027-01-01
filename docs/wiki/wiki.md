@@ -1,6 +1,6 @@
 # Helios Wiki
 
-Helios Wiki, at `wiki.heliosian.com`, is parent-to-parent info: a tree of pages anyone in the community writes and anyone signed in reads. It is an app like any other, in `hosts.Apps` with an `APP` row of its own, so whom Heliosian and the app switch show it to is that row's `visible_to` (`docs/home/data.md`).
+Helios Wiki, at `wiki.heliosian.com`, is parent-to-parent info: a tree of pages anyone in the community writes and anyone signed in reads. It is an app like any other, in `hosts.Apps` with an `APP` row of its own, so whom Heliosian and the list of sites show it to is that row's `visible_to` (`docs/home/data.md`).
 
 It is built on the data model alone (`docs/datamodel.md`): it reads through `QUERY /api/q` and writes through `/api/do/wiki` and `POST /api/q`, as the signed-in person, so the policies decide everything it shows and allows.
 

@@ -1,6 +1,7 @@
 import {loadModel, routeOf, pagePath, editPath, historyPath} from './state.js';
 import {initChrome} from './chrome.js';
-import {showPage, clearSearch} from '/shell.js';
+import {showPage} from '/shell.js';
+import {clearSearch} from '/sitesearch.js';
 import {startApp, load, notFound} from '/router.js';
 import {initModal} from '/modal.js';
 import {listPage, viewPage, editPage} from './pages.js';

@@ -6,8 +6,8 @@ A theme is one JSON file, `theme.json`, plus at most a few picture files. It set
 
 The same theme dresses both apps:
 
-- **Gather** draws the invitation: the page backdrop, a sealed envelope (tapping its seal opens it), the card, the sidebar and top bar, the photo prints, the invitation email and the link preview.
-- **Celebrate** draws an event website from a Gather invitation, or from a theme its admin uploads. It uses `page.backdrop` behind every page, `page.ink` and `page.muted` for the words on it, `sidebar` for its sidebar and top bar, `card.accent` and `card.accentInk` for its buttons and highlights, the `display` font and `text.rule` on its headings, `photos` for past years' photos, and `words`. Its panels stay white, so the backdrop needs a wash that `page.ink` reads well on.
+- **Gather** draws the invitation: the page backdrop, a sealed envelope (tapping its seal opens it), the card, the sidebar, the photo prints, the invitation email and the link preview.
+- **Celebrate** draws an event website from a Gather invitation, or from a theme its admin uploads. It uses `page.backdrop` behind every page, `page.ink` and `page.muted` for the words on it, `sidebar` for its sidebar, `card.accent` and `card.accentInk` for its buttons and highlights, the `display` font and `text.rule` on its headings, `photos` for past years' photos, and `words`. Its panels stay white, so the backdrop needs a wash that `page.ink` reads well on.
 
 ## What to do
 
@@ -53,7 +53,7 @@ The standard:
 - `backdrop`: a CSS `background`: colors, gradients or the background picture.
 - `ink`, `muted`: text colors on the backdrop.
 
-`sidebar`: the sidebar and top bar.
+`sidebar`: the sidebar.
 - `background`: a CSS `background`, usually the theme's darkest color as a gradient. `ink`: its text color. `active`: the highlight behind the current page, usually a translucent color.
 
 `envelope`

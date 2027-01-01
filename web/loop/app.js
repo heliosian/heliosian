@@ -1,6 +1,7 @@
 import {loadModel, group, fetchGroup} from './state.js';
 import {initChrome} from './chrome.js';
-import {showPage, clearSearch} from '/shell.js';
+import {showPage} from '/shell.js';
+import {clearSearch} from '/sitesearch.js';
 import {startApp, load, loadRow, showAddressOf} from '/router.js';
 import {initModal} from '/modal.js';
 import {groupsPage} from './pages/groups.js';

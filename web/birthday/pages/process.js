@@ -1,7 +1,8 @@
 import {state, stageName, stageClass, isUnassigned, matches, staffPath, tableDate, weekday, team, me} from '../state.js';
 import {pageHead} from '/shell.js';
 import {el, link, svg, thumb, button} from '/elements.js';
-import {setTitle, setSearch} from '/shell.js';
+import {setTitle} from '/shell.js';
+import {setSearch} from '/sitesearch.js';
 import {assignToMe} from '../edit.js';
 
 const pipeline = [

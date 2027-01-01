@@ -234,7 +234,7 @@
 
 #page:has(.invite-backdrop) { max-width: none; padding: 0; display: flex; flex-direction: column; }
 
-.invite-backdrop { flex: 1; min-height: calc(100dvh - 48px); padding: 40px max(32px, calc((100% - 1120px) / 2)) 120px; background: var(--backdrop); }
+.invite-backdrop { flex: 1; min-height: calc(100dvh - var(--bar)); padding: 40px max(32px, calc((100% - 1120px) / 2)) 120px; background: var(--backdrop); }
 
 .invite-backdrop .invite-section-page { max-width: none; }
 
@@ -388,7 +388,7 @@
 
 .nav-add:hover { background: rgba(255, 255, 255, 0.08); }
 
-.invite-page { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start; min-height: calc(100dvh - 48px); padding: 40px max(32px, calc((100% - 1120px) / 2)) 120px; background: var(--backdrop); }
+.invite-page { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start; min-height: calc(100dvh - var(--bar)); padding: 40px max(32px, calc((100% - 1120px) / 2)) 120px; background: var(--backdrop); }
 
 .invite-page.is-sealed { grid-template-columns: minmax(0, 1fr); }
 

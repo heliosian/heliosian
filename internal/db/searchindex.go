@@ -101,6 +101,29 @@ func (v *searchView) byName(words string) (map[string]float64, map[string]bool) 
 	return scores, exact
 }
 
+func (v *searchView) byStart(words string) (map[string]float64, map[string]bool) {
+	scores := map[string]float64{}
+	exact := map[string]bool{}
+	typed := strings.FieldsFunc(strings.ToLower(words), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	if len(typed) == 0 {
+		return scores, exact
+	}
+	last := typed[len(typed)-1]
+	terms := searchTerms(strings.Join(typed[:len(typed)-1], " "))
+	for word, objects := range v.names {
+		if !strings.HasPrefix(word, last) {
+			continue
+		}
+		for _, o := range objects {
+			if !slices.ContainsFunc(terms, func(t string) bool { return !slices.Contains(v.names[t], o) }) {
+				scores[o] = 1
+				exact[o] = exact[o] || word == last
+			}
+		}
+	}
+	return scores, exact
+}
+
 type chunkRef struct {
 	object string
 	vector []float32

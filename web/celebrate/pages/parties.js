@@ -6,8 +6,8 @@ import {dropMenu} from '/dropdown.js';
 import {openCelebration, openPages, openSidebarButtons} from '../edit.js';
 import {selectPill} from '/form.js';
 import {tabStrip} from '/tabs.js';
-import {inTab, listPath, listTab, listCategory, searchParties, shownTabs, themedPage, pageHeadMain} from '../chrome.js';
-import {setTitle, setSearch, renderChrome, signIn} from '/shell.js';
+import {inTab, listPath, listTab, listCategory, shownTabs, themedPage, pageHeadMain} from '../chrome.js';
+import {setTitle, renderChrome, signIn} from '/shell.js';
 import {visitor} from '/api.js';
 import {render} from '/router.js';
 import {partyCard} from '../cards.js';
@@ -346,6 +346,5 @@ export function partiesPage() {
   paintTabs();
   paint();
   page.append(bar, list);
-  setSearch('Search parties by title, host, or keyword…', searchParties);
   return page;
 }

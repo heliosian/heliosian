@@ -163,30 +163,6 @@ export function invitationHead(inv, href) {
   });
 }
 
-export function topbarLine(inv) {
-  document.querySelector('.sidebar .brand').hidden = Boolean(inv);
-  const bar = document.querySelector('#topbar');
-  let line = bar.querySelector('.topbar-subtitle');
-  if (!line) {
-    line = el('div', 'topbar-subtitle');
-    const menu = bar.querySelector('.topbar-menu');
-    if (menu) {
-      menu.after(line);
-    } else {
-      bar.prepend(line);
-    }
-  }
-  line.hidden = !inv;
-  if (!inv) {
-    line.replaceChildren();
-    return;
-  }
-  line.replaceChildren(el('span', 'topbar-title', inv.name));
-  if (inv.subtitle) {
-    line.append(el('span', 'topbar-subtitle-words', inv.subtitle));
-  }
-}
-
 export function pageOf(row) {
   return {...row, background: row.background || '', pictureUrl: row.picture ? `${pictureRoot}${row.id}/picture?c=${row.picture}` : ''};
 }

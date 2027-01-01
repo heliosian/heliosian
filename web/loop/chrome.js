@@ -27,12 +27,16 @@ function fillTabbar(bar) {
   }
 }
 
+function searchHere(query) {
+  return state.model.groups.filter(g => `${g.title} ${g.address || ''} ${g.description || ''}`.toLowerCase().includes(query)).map(g => ({id: g.id, title: g.title, line: g.address, href: g.path}));
+}
+
 export function initChrome() {
   initShell({
     name: 'Helios Loop',
     me,
     fillNav,
     fillTabbar,
-    search: {placeholder: 'Search email lists…'},
+    search: {placeholder: 'Search email lists and everything else…', here: searchHere},
   });
 }

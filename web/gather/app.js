@@ -1,5 +1,6 @@
 import {initChrome} from './chrome.js';
-import {showPage, clearSearch} from '/shell.js';
+import {showPage} from '/shell.js';
+import {clearSearch} from '/sitesearch.js';
 import {initModal} from '/modal.js';
 import {startApp, load, notFound} from '/router.js';
 import {state, loadModel, me, gradebands, findInvite} from './state.js';

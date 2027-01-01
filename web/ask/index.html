@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/palette.css">
 <link rel="stylesheet" href="/toolbar.css">
+<link rel="stylesheet" href="/sitesearch.css">
 <link rel="stylesheet" href="/shell.css">
 <link rel="stylesheet" href="/markdown.css">
 <link rel="stylesheet" href="/style.css">
@@ -22,7 +23,6 @@
 <link rel="stylesheet" href="/quan.css">
 <link rel="modulepreload" href="/app.js">
 <link rel="modulepreload" href="/markdown.js">
-<link rel="modulepreload" href="/appswitch.js">
 <link rel="modulepreload" href="/origins.js">
 <link rel="modulepreload" href="/usermenu.js">
 <link rel="modulepreload" href="/alerts.js">
@@ -40,6 +40,9 @@
 <link rel="modulepreload" href="/staleness.js">
 <link rel="modulepreload" href="/directory.js">
 <link rel="modulepreload" href="/mode.js">
+<link rel="modulepreload" href="/sitebar.js">
+<link rel="modulepreload" href="/sitesearch.js">
+<link rel="modulepreload" href="/datecard.js">
 <script src="/theme.js"></script>
 </head>
 <body>
@@ -48,6 +51,7 @@
 <div class="mobile-title" id="mobile-title">Helios Ask</div>
 <button type="button" class="mobile-new new-chat">New chat</button>
 </header>
+<header class="topbar" id="topbar"></header>
 <div class="app-shell">
 <aside class="sidebar">
 <div class="brand"><a href="/"><img src="/brand/logo-lockup-light.png" alt="Helios Ask"></a></div>
@@ -59,7 +63,6 @@
 </nav>
 </aside>
 <div class="content-col">
-<header class="topbar" id="topbar"></header>
 <main id="main">
 <div class="thread" id="thread"></div>
 </main>

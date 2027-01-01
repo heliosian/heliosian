@@ -2,8 +2,9 @@ import {el, link, svg, button} from '/elements.js';
 import {dropdown} from '/dropdown.js';
 import {dragToReorder} from '/reorder.js';
 import {initShell, appSymbol} from '/shell.js';
+import {resultDay} from '/sitesearch.js';
 import {me, findInvite, pagesOf, movePage, hasPhotos, state} from './state.js';
-import {invitationHead, topbarLine, guestListWords, guestListShown} from '/invitation.js';
+import {invitationHead, guestListWords, guestListShown} from '/invitation.js';
 import {openThemeManager} from './thememanager.js';
 import {load, navigate} from '/router.js';
 import {openPageEditor} from './pageeditor.js';
@@ -109,7 +110,7 @@ function inviteNav(nav, key, inv) {
 function fillNav(nav, sidebar) {
   const parts = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   const inv = parts[0] === 'g' && parts[1] ? findInvite(parts[1]) : null;
-  topbarLine(inv);
+  document.querySelector('.sidebar .brand').hidden = Boolean(inv);
   if (inv) {
     if (!sidebar) {
       phoneNav(nav, parts[1], inv);
@@ -132,11 +133,17 @@ function fillNav(nav, sidebar) {
   }
 }
 
+function searchHere(query) {
+  return [...state.model.invited, ...state.model.hosting].filter(inv => `${inv.name} ${inv.subtitle || ''}`.toLowerCase().includes(query)).map(inv => ({
+    id: inv.id, title: inv.name, line: inv.subtitle, day: inv.start ? resultDay(inv.start) : '', href: `/g/${encodeURIComponent(inv.slug || inv.id)}`,
+  }));
+}
+
 export function initChrome() {
   initShell({
     name: 'Helios Gather',
     me,
-    search: {placeholder: 'Search invitations…', carry: () => navigate('/')},
+    search: {placeholder: 'Search invitations and everything else…', here: searchHere},
     fillNav: nav => fillNav(nav, true),
     fillTabbar: nav => fillNav(nav, false),
   });

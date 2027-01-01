@@ -1397,3 +1397,17 @@ func TestThumbnailWritesLeaveTheSearchIndexUnchanged(t *testing.T) {
 		t.Fatal("rebuilt index lacks the changed document title")
 	}
 }
+
+func TestTypingFindsNamesByTheStartOfTheLastWord(t *testing.T) {
+	m := sample(t).Model()
+	v, dated := namedView(t, m, map[string]string{"oldest": "Rain Boots Sale", "middle": "Theo's Rainy Party", "newest": "Boots for the Tide Pools"})
+	names := func(words string) []string {
+		scores, exact := v.byStart(words)
+		return hitIDs(v.pick(m.newRun(Env{Viewer: parent, Now: testNow}), scores, exact, testLimits)["GROUP"])
+	}
+	for words, want := range map[string][]string{"rai": {dated[1], dated[0]}, "rain": {dated[0], dated[1]}, "boots ti": {dated[2]}, "theo ra": {dated[1]}, "tide rai": {}} {
+		if got := names(words); !slices.Equal(got, want) {
+			t.Errorf("typing %q found %v, want %v", words, got, want)
+		}
+	}
+}

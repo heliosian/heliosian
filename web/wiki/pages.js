@@ -1,7 +1,8 @@
 import {state, page, pagePath, segmentOf, editPath, historyPath, childrenOf, pageCount, hasChildren, trail, under, mine, sidesOf, body, save, remove, placePictures, splitHeader, joinHeader, setHeader, firstSentence, headerFor, listed, setHidden} from './state.js';
 import {card} from '/cardgrid.js';
 import {el, svg, link, button, toast, imageWide, submitButton} from '/elements.js';
-import {setTitle, setSearch} from '/shell.js';
+import {setTitle} from '/shell.js';
+import {setSearch} from '/sitesearch.js';
 import {navigate, load, notFound} from '/router.js';
 import {render} from '/markdown.js';
 import {textTools, calloutPick, indentLists} from '/texttools.js';

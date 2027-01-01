@@ -2,8 +2,7 @@ import {offerQuan} from '/mode.js';
 import {api} from '/api.js';
 import {listed, emailOf, wordsOf} from '/directory.js';
 import {el, attempt} from '/elements.js';
-import {hoverMenu, hoverClick, closeBarMenus} from '/appswitch.js';
-import {fitAlerts} from '/alerts.js';
+import {hoverMenu, hoverClick, closeBarMenus, placeMenu} from '/sitebar.js';
 import {noteError} from '/feedback.js';
 
 export function initSpoof() {
@@ -25,10 +24,13 @@ function buildSpoof(user, state) {
   const {wrap, pill, button} = spoofPill(state.spoofing);
   const menu = el('div', 'spoof-menu');
   menu.hidden = true;
-  wrap.append(menu);
+  document.body.append(menu);
   document.body.classList.toggle('is-spoofing', Boolean(state.spoofing));
-  user.before(wrap);
-  fitAlerts();
+  if (state.spoofing) {
+    document.querySelector('.topbar-search').before(wrap);
+  } else {
+    user.after(wrap);
+  }
   if (state.spoofing) {
     menu.append(spoofHead(state.spoofing));
   }
@@ -182,6 +184,7 @@ function wireSpoofMenu(pill, button, menu, load) {
   const open = () => {
     closeBarMenus();
     menu.hidden = false;
+    placeMenu(pill, menu);
     load();
   };
   const close = () => {

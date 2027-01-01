@@ -1,6 +1,6 @@
 # Helios MCP
 
-Helios MCP, at `mcp.heliosian.com`, serves the data model (`docs/datamodel.md`) to Claude and any other client that speaks the Model Context Protocol, read and written as the person who connected it. The package is `internal/mcp`. It is an app like any other, in `hosts.Apps` with an `APP` row of its own, so whom the app switch shows it to is that row's `visible_to` (`docs/home/data.md`). That row only decides who is shown the app: anyone the directory admits can sign in on any host and use the query API, which is everything the tools read and write, so the row is no gate on the data.
+Helios MCP, at `mcp.heliosian.com`, serves the data model (`docs/datamodel.md`) to Claude and any other client that speaks the Model Context Protocol, read and written as the person who connected it. The package is `internal/mcp`. It is an app like any other, in `hosts.Apps` with an `APP` row of its own, so whom the list of sites shows it to is that row's `visible_to` (`docs/home/data.md`). That row only decides who is shown the app: anyone the directory admits can sign in on any host and use the query API, which is everything the tools read and write, so the row is no gate on the data.
 
 ## Connecting
 

@@ -14,7 +14,8 @@ Each file under `web/public/<app>/brand/` is cut from its app's exports at the w
 - `bot-face-1.png` and `bot-face-2.png` - Ask's bot in the conversation, from its `symbol_nochat_face1.png` and `symbol_nochat_face2.png`, the bare face without the chat bubble, resting and open-mouthed.
 - `logo-lockup*.png` - whichever of the horizontal and vertical exports, trimmed, is nearer the file's own shape, since an app's two lockups differ in proportion (Who's vertical one is taller than wide, the wiki's nearly square); the white export for a name with `light` in it, else the teal.
 
-- `web/public/common/brand/apps/<app>.png` - the app's mark wherever another app shows it (the app switch, Heliosian's apps), the bare mark from `favicon.png`; and `<app>-outline.png`, where an app has one, the white symbol from `symbol_white.png`, which the rails and lists draw through as a mask.
+- `web/public/common/brand/heliosian-bar.png` and `heliosian-bar-white.png` - the lockup in the bar every app wears, on a light bar and on a dark or Spoof Mode's pink one: the mark of `heliosian`'s horizontal export at full height, "Heliosian" in Montserrat SemiBold beside it at 0.72 of that height, and under it "HELIOS COMMUNITY APPS" in ExtraBold, spaced to the name's width, in olive (`#6f8a00`) on light and lime on dark.
+- `web/public/common/brand/apps/<app>.png` - the app's mark wherever another app shows it (the list of sites, search, Heliosian's apps), the bare mark from `favicon.png`; and `<app>-outline.png`, where an app has one, the white symbol from `symbol_white.png`, which the rails and lists draw through as a mask.
 
 - `splash/splash-<size>.png` - the iOS launch screens the login page lists (`web/templates/login.html`), one for every device size it names: the white vertical export, trimmed, 55% of the screen's shorter side wide, centered on the brand teal. Every app has the same set of sizes.
 

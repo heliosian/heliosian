@@ -1,26 +1,9 @@
-import {state, isAdmin, linkCategories, holdsApps} from './state.js';
-import {categoryMarkOf} from './dom.js';
-import {el, svg, lazyImage, thumbnailOf} from '/elements.js';
+import {state, isAdmin, holdsApps} from './state.js';
+import {el, svg} from '/elements.js';
 import {appOrigin} from '/origins.js';
-import {plain} from '/markdown.js';
 import {answer as writeAnswer} from '/batch.js';
 import {answerLabels, isAnswer, ownAnswers} from '/answers.js';
 import {load} from '/router.js';
-
-function categoryGlyph(category, className) {
-  const wrap = el('span', className);
-  wrap.append(categoryMarkOf(category));
-  return wrap;
-}
-
-function artwork(link, category, imageClass, initialClass) {
-  if (link.imageUrl) {
-    return lazyImage(imageClass, thumbnailOf(link.imageUrl));
-  }
-  const mark = el('div', initialClass + ' is-icon');
-  mark.append(categoryMarkOf(category));
-  return mark;
-}
 
 export function opensOutside(a) {
   a.target = '_blank';
@@ -28,64 +11,8 @@ export function opensOutside(a) {
   return a;
 }
 
-function featureCard(link, category) {
-  const slot = el('div', 'chip-slot');
-  const card = opensOutside(el('a', 'chip' + (link.visible ? '' : ' is-hidden')));
-  card.href = link.url;
-  const disc = el('div', 'chip-disc');
-  disc.append(artwork(link, category, 'chip-image', 'chip-initial'));
-  card.append(disc);
-  const title = el('div', 'chip-title', link.title);
-  title.append(...badges(link));
-  card.append(title);
-  if (link.description) {
-    card.append(el('div', 'chip-description', plain(link.description)));
-  }
-  const go = el('span', 'button chip-open');
-  go.append(el('span', '', 'Open App'), svg('arrow'));
-  card.append(go);
-  slot.append(card);
-  return slot;
-}
-
-function tile(link, category) {
-  const card = el('div', 'tile' + (link.visible ? '' : ' is-hidden'));
-  const open = opensOutside(el('a', 'tile-link'));
-  open.href = link.url;
-  if (link.imageUrl) {
-    open.append(artwork(link, category, 'tile-image', ''));
-  } else {
-    const blank = el('div', 'tile-image tile-image-blank');
-    blank.append(categoryGlyph(category, 'tile-glyph'));
-    open.append(blank);
-  }
-  const body = el('div', 'tile-body');
-  const title = el('div', 'tile-title', link.title);
-  title.append(...badges(link));
-  body.append(title);
-  if (link.description) {
-    body.append(el('div', 'tile-description', plain(link.description)));
-  }
-  open.append(body);
-  card.append(open);
-  return card;
-}
-
-function panel(category, links) {
-  const cards = category.style === 'cards';
-  const grid = el('div', cards ? 'chip-grid' : 'tile-grid');
-  for (const link of links) {
-    grid.append(cards ? featureCard(link, category) : tile(link, category));
-  }
-  return grid;
-}
-
 function linksForMe(category) {
   return category.links.filter(link => link.forMe !== false);
-}
-
-function matches(link, query) {
-  return `${link.title} ${link.description || ''} ${link.url}`.toLowerCase().includes(query);
 }
 
 export function shownTo(thing) {
@@ -100,40 +27,6 @@ export function shownTo(thing) {
   const people = (state.model.audienceMembers[thing.visibleTo] || []).length;
   const counts = [rules ? `${rules} ${rules === 1 ? 'rule' : 'rules'}` : '', people ? `${people} ${people === 1 ? 'person' : 'people'}` : ''].filter(Boolean).join(', ');
   return `Shown to ${g ? g.name : 'a group'}` + (counts ? ` (${counts})` : '');
-}
-
-function badges(link) {
-  const out = [];
-  if (link.visible === false) {
-    out.push(el('span', 'hidden-badge', 'Hidden'));
-  }
-  return out;
-}
-
-export function renderCategories(query = '') {
-  const root = document.querySelector('#categories');
-  const needle = query.trim().toLowerCase();
-  root.replaceChildren();
-  let shown = 0;
-  for (const category of needle ? linkCategories() : []) {
-    const apps = holdsApps(category);
-    const links = apps ? [] : linksForMe(category).filter(link => matches(link, needle));
-    const count = apps ? appsMatching(needle).length : links.length;
-    if (!count) {
-      continue;
-    }
-    shown += count;
-    const section = el('section', 'category' + (category.style === 'tiles' ? ' is-compact' : ''));
-    const head = el('div', 'category-head');
-    const title = el('h2', 'category-title', category.title);
-    title.append(...badges(category));
-    head.append(title);
-    section.append(head);
-    section.append(apps ? appsPanel(needle) : panel(category, links));
-    root.append(section);
-  }
-  const empty = document.querySelector('#empty-search');
-  empty.hidden = Boolean(shown) || !needle;
 }
 
 export function rsvpButtons(event) {
@@ -213,41 +106,14 @@ export function calendarMenu(list, current, chosen, onPick) {
   return menu;
 }
 
-function appsMatching(needle) {
-  return state.model.apps.filter(a => (a.forMe || isAdmin()) && (!needle || `${a.name} ${a.tagline}`.toLowerCase().includes(needle)));
-}
-
-function appCard(app) {
-  const slot = el('div', 'chip-slot');
-  const card = el('a', 'chip');
-  card.href = appOrigin(app.key);
-  const disc = el('div', 'chip-disc');
-  const icon = el('img', 'chip-image');
-  icon.src = `/brand/apps/${app.key}.png` + (app.mark ? `?v=${app.mark}` : '');
-  icon.alt = '';
-  disc.append(icon);
-  card.append(disc);
-  card.append(el('div', 'chip-title', app.name));
-  card.append(el('div', 'chip-description', app.tagline));
-  const go = el('span', 'button chip-open');
-  go.append(el('span', '', 'Open App'), svg('arrow'));
-  card.append(go);
-  slot.append(card);
-  return slot;
-}
-
-function appsPanel(needle) {
-  const grid = el('div', 'chip-grid');
-  for (const app of appsMatching(needle)) {
-    grid.append(appCard(app));
-  }
-  return grid;
+function appsForMe() {
+  return state.model.apps.filter(a => (a.forMe || isAdmin()));
 }
 
 export function categoryItems(category) {
   const said = words => category.descriptions ? words || '' : '';
   if (holdsApps(category)) {
-    return appsMatching('').map(app => ({
+    return appsForMe().map(app => ({
       href: appOrigin(app.key), image: `/brand/apps/${app.key}.png` + (app.mark ? `?v=${app.mark}` : ''), title: app.name, tip: app.tagline, line: said(app.tagline), mark: true,
     }));
   }

@@ -15,6 +15,8 @@
 
 .sidebar { overflow-y: auto; }
 
+.sidebar .account { position: sticky; bottom: 0; background: var(--brand-fill); }
+
 /* In the rail the small month and the day card go dark with it: glass
    over the teal, pale words, the day's plan and events the same. */
 .sidebar .mini-month, .sidebar .day-card { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.14); }
@@ -566,25 +568,6 @@ summary.plan-fold-head { cursor: pointer; }
 .filter-chip:not(.is-on).has-color::before { opacity: 0.55; }
 
 .filter-chip.has-hidden { border-color: var(--amber); box-shadow: 0 0 0 2px rgba(232, 163, 61, 0.35); }
-
-/* The list under the search box (`searchmenu.css`), its rows as the calendar
-   draws them: a bar in the event's color, the date, the title and its line;
-   one the filters keep off the page is faded and says so. */
-.search-row { align-items: flex-start; padding-left: 8px; }
-
-.search-row.is-active { background: color-mix(in srgb, var(--c) 10%, var(--glass-soft, #fff)); }
-
-.search-row-bar { align-self: stretch; width: 3px; flex-shrink: 0; border-radius: 2px; background: var(--c); }
-
-.search-row-date { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 92px; flex-shrink: 0; }
-
-.search-row-dow { padding: 1px 6px; border-radius: 5px; background: var(--input); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-
-.search-row-day { width: auto; }
-
-.search-row.is-hidden-by-filters { opacity: 0.5; }
-
-.search-row.is-hidden-by-filters .search-row-title { font-weight: 500; }
 
 .search-more { padding: 10px 12px; border-top: 1px solid var(--line); margin-top: 4px; font-size: 13px; color: var(--muted); }
 

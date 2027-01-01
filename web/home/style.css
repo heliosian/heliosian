@@ -23,7 +23,7 @@ body {
 .shell {
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
-  min-height: 100vh;
+  min-height: calc(100vh - var(--bar));
 }
 
 /* Sidebar: the brand teal, the lockup in white, the sections, and the
@@ -32,15 +32,11 @@ body {
 
 .sidebar {
   position: sticky;
-  top: 0;
+  top: var(--bar);
   align-self: start;
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100dvh - var(--bar));
   overflow: hidden;
-  /* The campsite - the scene Helios Who? used to wear - is the rail's own
-     background, drawn at the foot of what is on screen, edge to edge, and
-     the lockup, the sections and the month pass over it. */
-  background-image: var(--camp, url('/brand/sidebar-camp.webp')), linear-gradient(180deg, var(--sidebar-top), var(--sidebar));
+    background-image: var(--camp, url('/brand/sidebar-camp.webp')), linear-gradient(180deg, var(--sidebar-top), var(--sidebar));
   background-size: 100% auto, auto;
   background-position: right bottom, left top;
   background-repeat: no-repeat, no-repeat;
@@ -48,7 +44,7 @@ body {
   padding: 22px 12px 0;
   display: flex;
   flex-direction: column;
-  padding-top: calc(26px + var(--safe-top));
+  padding-top: 26px;
 }
 
 /* Quan mode (quan.css) keeps the campsite, over the pink; html[] outranks
@@ -350,17 +346,9 @@ html[data-theme="quan"] .sidebar { background-image: url('/brand/sidebar-camp.we
 
 .rail-rsvp .button:not(.button-secondary):hover { background: var(--wash, #eef6f5); }
 
-/* Top bar - the shared one (toolbar.css). The page scrolls as a whole here,
-   unlike the apps whose main scrolls inside a fixed shell, so the bar sticks
-   to keep search and the account in reach the way they are there. */
+.sidebar .account { margin: auto 0 14px; padding: 8px 12px; border-radius: 14px; background: rgba(2, 36, 39, 0.78); }
 
 .content { display: flex; flex-direction: column; min-width: 0; }
-
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-}
 
 /* Main */
 
@@ -843,54 +831,6 @@ main {
 
 .category:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
 
-.category.is-compact { flex: 1 1 auto; min-width: min(320px, 100%); border-top: 0; padding-top: 0; }
-
-.category.is-compact + .category { border-top: 0; padding-top: 0; }
-
-.category-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0 0 16px;
-}
-
-/* The heading treatment Helios Who? and HCA-Team share: Montserrat, light,
-   over the hand-drawn swoosh sitting behind the text. z-index:0 keeps
-   ::after's z-index:-1 inside the heading's own stacking context. */
-.category-title {
-  position: relative;
-  z-index: 0;
-  display: inline-block;
-  font-family: Montserrat, Roboto, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 32px;
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  line-height: 1.1;
-  color: var(--brand-ink, var(--brand));
-  margin: 0;
-  padding-bottom: 10px;
-}
-
-.category-title::after {
-  content: '';
-  position: absolute;
-  left: 2%;
-  right: 2%;
-  bottom: 3px;
-  height: 13px;
-  background-image: url('/swoosh.png');
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  z-index: -1;
-}
-
-/* A section of compact tiles takes a smaller heading, with no swoosh. */
-.category.is-compact .category-title { font-size: 22px; font-weight: 500; padding-bottom: 2px; }
-
-.category.is-compact .category-title::after { display: none; }
-
-.category.is-compact .category-head { margin-bottom: 12px; }
-
 /* The saved calendar Upcoming Events is read under: a quiet dropdown
    beside the heading, and Make default beside that for one that is not. */
 .category-calendar { position: relative; display: inline-flex; align-items: center; gap: 10px; margin: 0 0 10px 4px; }
@@ -950,194 +890,12 @@ main {
   border-radius: 14px;
 }
 
-/* Chips - the community apps and the "cards" style: upright cards on the
-   same columns as the event cards, the picture on a white disc over the
-   name, the line about it and Open App. The tints and their button
-   colors cycle through five by place in the grid - a chip may sit in a
-   slot beside the admin's pencil, so the slot carries the tint - the last
-   a lavender the palette does not otherwise carry. The button colors
-   are darkened from the palette hexes so white label text clears 4.5:1. */
-
-.chip-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 28px 34px;
-}
-
-.chip-grid > :nth-child(5n+1) { --tint: var(--chip-tint-1, #dcefee); --accent: #1f8080; }
-.chip-grid > :nth-child(5n+2) { --tint: var(--chip-tint-2, #fbe6e2); --accent: #d05540; }
-.chip-grid > :nth-child(5n+3) { --tint: var(--chip-tint-3, #f7f3d5); --accent: #6c7d03; }
-.chip-grid > :nth-child(5n+4) { --tint: var(--chip-tint-4, #d6eef0); --accent: #17807c; }
-.chip-grid > :nth-child(5n+5) { --tint: var(--chip-tint-5, #ebe4f6); --accent: #7a5fae; }
-
-/* Every chip sits in a slot, and a card of the chip's accent peeks out
-   from behind it, swung a little from the bottom-right corner the way
-   Helios Who?'s photos have one - further on hover. */
-.chip-slot { position: relative; z-index: 0; display: flex; }
-
-.chip-slot > .chip { flex: 1; }
-
-.chip-slot::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 16px;
-  background: var(--accent);
-  /* A tall card swings a long way per degree, so less than the photo's. */
-  transform: rotate(1.5deg);
-  transform-origin: bottom right;
-  transition: transform 0.2s ease;
-  z-index: -1;
-}
-
-.chip-slot:hover::before { transform: rotate(3deg); }
-
-.chip-slot:has(> .chip)::before { border-radius: 18px; }
-
-.chip {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 20px 16px 18px;
-  border: 1px solid var(--hairline, rgba(36, 77, 83, 0.24));
-  border-radius: 18px;
-  background: var(--tint);
-  overflow: hidden;
-  color: inherit;
-  text-decoration: none;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.chip:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(36, 77, 83, 0.12); }
-
-.chip:hover .button.chip-open { background: var(--green-3); border-color: var(--green-3); }
-
-.chip-disc {
-  position: relative;
-  z-index: 1;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: var(--chip-disc, #fff);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 6px rgba(36, 77, 83, 0.08);
-}
-
-.chip-image { width: 46px; height: 46px; object-fit: contain; }
-
 .chip-initial { font-size: 30px; font-weight: 700; color: var(--accent); }
 
 .chip-initial.is-emoji { font-size: 34px; line-height: 1; }
 
-.chip-title {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-  font-size: 16.5px;
-  font-weight: 700;
-  color: var(--brand-ink, var(--brand));
-}
-
-.chip-description {
-  position: relative;
-  z-index: 1;
-  margin: 4px 0 14px;
-  color: var(--soft-ink, #4a4a4a);
-  font-size: 14px;
-  line-height: 1.4;
-}
-
-.chip .button.chip-open { position: relative; z-index: 1; margin-top: auto; padding: 7px 14px; font-size: 14px; }
-
-.chip .button.chip-open svg { width: 16px; height: 16px; }
-
-.chip.is-hidden > * { opacity: 0.55; }
-
 /* Tiles - the "tiles" style: a picture beside the initial, the title and a
    line about it. */
-
-/* The tiles in equal columns, as many as fit at 300px and up, so a long
-   description no longer sets its own tile's width and the rows line up;
-   the description is cut with an ellipsis at the column's edge. */
-.tile-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 8px 22px;
-}
-
-.tile {
-  position: relative;
-  border-radius: 12px;
-  background: var(--card-wash, none);
-}
-
-.tile-link {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 100%;
-  padding: 8px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.tile:hover { background: var(--card-wash, rgba(255, 255, 255, 0.7)); }
-
-.tile-image {
-  flex-shrink: 0;
-  width: 56px;
-  height: 56px;
-  border-radius: 10px;
-  object-fit: cover;
-}
-
-.tile-image-blank {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--wash, #e3f0ef);
-  color: var(--brand);
-}
-
-.tile-glyph { display: inline-flex; }
-
-.tile-glyph svg { width: 26px; height: 26px; opacity: 0.5; }
-
-.tile-glyph.is-emoji { font-size: 28px; line-height: 1; }
-
-.tile-body { flex: 1; min-width: 0; padding-right: 6px; }
-
-.tile-title {
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--brand);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.tile-description {
-  margin-top: 2px;
-  font-size: 12.5px;
-  color: var(--muted);
-  line-height: 1.35;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tile.is-hidden { opacity: 0.55; }
 
 /* The link editor's tabs, the strip in the window's flow. */
 .form-tabs .tab-strip { position: static; padding-top: 0; margin: -4px 0 16px; }
@@ -1191,15 +949,6 @@ main {
 
 .app-people-add > div { flex: 1; }
 
-.category-title .hidden-badge { position: relative; top: -6px; margin-left: 10px; font-size: 11px; vertical-align: middle; }
-
-.empty-search {
-  color: var(--muted);
-  font-size: 13px;
-  text-align: center;
-  margin-top: 28px;
-}
-
 /* The foot: the lakeside scene repeating along the bottom edge, faded,
    after the last section - main grows to fill, so on a short page it
    still lands at the foot of the viewport. Helios Who? used to wear it. */
@@ -1244,11 +993,7 @@ main {
 
 .chip-initial .icon-image { width: 44px; height: 44px; }
 
-.tile-glyph .icon-image, .tile-image-blank .icon-image { width: 26px; height: 26px; }
-
 .category-row-image .icon-image { width: 20px; height: 20px; border-radius: 0; }
-
-.tile-glyph .icon-mask, .tile-image-blank .icon-mask { width: 26px; height: 26px; opacity: 0.6; }
 
 .category-row-image .icon-mask { width: 20px; height: 20px; color: var(--brand); }
 
@@ -1276,8 +1021,6 @@ main {
 
 /* A link without a picture: its category's mark in the disc. */
 .chip-initial.is-icon svg { width: 44px; height: 44px; color: var(--brand); }
-
-.tile-glyph.is-icon svg, .tile-image-blank.is-icon svg { width: 26px; height: 26px; opacity: 0.6; }
 
 .category-row-image svg { width: 20px; height: 20px; color: var(--brand); }
 
@@ -1553,8 +1296,7 @@ main {
      under it. The rail becomes a drawer behind the toolbar's hamburger: the
      same column - lockup, section links, campsite - slid in from the left
      over a backdrop. */
-  .topbar { position: fixed; }
-  .shell { padding-top: calc(48px + var(--safe-top)); }
+  .shell { padding-top: var(--bar); }
   .sidebar {
     position: fixed;
     top: 0;
@@ -1588,20 +1330,7 @@ main {
 }
 
 @media (max-width: 640px) {
-  .tile-grid { gap: 4px 14px; }
-  .chip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  .chip { padding: 16px 12px 14px; }
-  .chip-disc { width: 60px; height: 60px; }
-  .chip-image { width: 38px; height: 38px; }
-  .chip-title { font-size: 15px; }
-
-  .tile-image { width: 48px; height: 48px; }
-
-  .category-title { font-size: 26px; }
-  /* The "see all" link drops under the title rather than squeezing it. */
-  .category-head { flex-wrap: wrap; }
-
-  .hero-lead { font-size: 15px; }
+    .hero-lead { font-size: 15px; }
 }
 
 /* Admin Tools (/admin) takes the whole window: no rail, no top bar. */

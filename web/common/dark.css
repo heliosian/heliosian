@@ -26,7 +26,7 @@ html[data-theme="dark"] {
   --brand-dark: #b4e6e2;
   --title: #cfe4e2;
   --subtitle: #8fd6d1;
-  --toolbar: #0f2427;
+  --site-ink: #8fd6d1;
   --field: var(--input);
   --alert-bg: #16292c;
   --badge: #1f838a;
@@ -63,7 +63,7 @@ html[data-theme="dark"] {
   --picked: var(--nav-active);
   --drawer: var(--card);
   --drawer-art: none;
-  --admin-bar: var(--toolbar);
+  --admin-bar: #0f2427;
   --page-tint: var(--page);
   --hollow: transparent;
   --glass-faint: rgba(255, 255, 255, 0.04);
@@ -195,7 +195,7 @@ html[data-theme="dark"] {
 
 [data-theme="dark"] :where(input, textarea, select) { border-color: var(--line); }
 
-[data-theme="dark"] .topbar-search input::placeholder,
+[data-theme="dark"] .search-box input::placeholder,
 [data-theme="dark"] .field input::placeholder,
 [data-theme="dark"] .rule-search::placeholder { color: var(--faint); }
 

@@ -18,7 +18,8 @@ setGuestHost({
     return {day, when: e.allDay ? day : `${day}, ${timeLine(e)}`};
   },
 });
-import {initChrome, clearSearch} from './chrome.js';
+import {initChrome} from './chrome.js';
+import {clearSearch} from '/sitesearch.js';
 import {showPage} from '/shell.js';
 import {startApp, load, loadRow, showAddressOf, notFound} from '/router.js';
 import {initModal} from '/modal.js';
@@ -66,6 +67,11 @@ startApp({
   model: loadModel,
   routes,
   missing: 'is not on the calendar.',
-  prepare: clearSearch,
+  prepare: () => {
+    state.query = '';
+    state.found = new Set();
+    document.body.classList.remove('is-searching');
+    clearSearch();
+  },
   show: showPage,
 });

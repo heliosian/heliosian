@@ -1,6 +1,7 @@
 import {state, me, household, familyShown, myTickets, ticketFor, partiesPath} from '../state.js';
 import {el, link} from '/elements.js';
-import {setTitle, setSearch, renderChrome} from '/shell.js';
+import {setTitle, renderChrome} from '/shell.js';
+import {setSearch} from '/sitesearch.js';
 import {partyCard} from '../cards.js';
 import {checkbox} from '/form.js';
 import {themedPage, pageHeadMain, siteName} from '../chrome.js';

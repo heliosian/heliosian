@@ -31,8 +31,7 @@ html[data-theme="quan"] {
   --line: #f3cfdb;
   --input: #fde8ef;
   --muted: #8a5a6b;
-  /* The top bar, a deeper blush than the page. */
-  --toolbar: #fde0e9;
+  --site-ink: #d6386f;
   /* The amber notices - the banners over pages, the to-do cards - go lime:
      a pale lime wash, lime bar and disc, deep green words. */
   --notice-wash: #efffd6;
@@ -70,16 +69,7 @@ html[data-theme="quan"] {
 /* Who's red badges would vanish on pink; they go lime with plum numbers. */
 [data-theme="quan"] .sidebar .nav-badge, [data-theme="quan"] .sidebar .nav-count { background: var(--lime); color: var(--quan-ink); }
 
-[data-theme="quan"] .alert-card { background: var(--notice-wash); border-color: var(--notice-line); }
-
-[data-theme="quan"] .alert-card::before { background: var(--notice-bar); }
-
-[data-theme="quan"] .alert-card-disc { background: var(--notice-disc); color: var(--notice-disc-ink); }
-
-[data-theme="quan"] .alert-card:hover { background: #e4ffbf; }
-
-[data-theme="quan"] .infobanner-alert .button,
-[data-theme="quan"] .alert-card .button { background: #7bfc01; border-color: #7bfc01; color: var(--quan-ink); }
+[data-theme="quan"] .infobanner-alert .button { background: #7bfc01; border-color: #7bfc01; color: var(--quan-ink); }
 
 /* Team's lit category chip wears a pink ring. */
 [data-theme="quan"] .chip.is-on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(214, 56, 111, 0.45); }

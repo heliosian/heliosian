@@ -80,6 +80,7 @@ func (a *Auth) admit(w http.ResponseWriter, r *http.Request, id identity, next h
 		a.deny(w, r)
 		return
 	}
+	a.countSite(w, r, id)
 	next.ServeHTTP(w, r.WithContext(slot(r.Context(), id)))
 }
 

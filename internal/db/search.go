@@ -1264,6 +1264,12 @@ func (v *searchView) byMeaning(r *run, query []float32, limits map[string]int) (
 	return scores, scanned, of
 }
 
+func (x *Searcher) Names(m *Model, env Env, words string, limits map[string]int) map[string][]SearchResult {
+	v := x.snapshot()
+	scores, exact := v.byStart(words)
+	return v.pick(m.newRun(env), scores, exact, limits)
+}
+
 func (x *Searcher) Search(ctx context.Context, m *Model, env Env, words string, limits map[string]int) (map[string][]SearchResult, error) {
 	start := time.Now()
 	type embedded struct {
@@ -1349,6 +1355,7 @@ func RegisterSearch(mux *http.ServeMux, s *Store, x *Searcher, tokens auth.Token
 	mux.HandleFunc("POST /api/do/search", modelAction(s, tokens, func(ctx context.Context, m *Model, env Env, _ access.Actor, asked struct {
 		Words  string         `json:"words"`
 		Limits map[string]int `json:"limits"`
+		Typing bool           `json:"typing"`
 	}) (map[string][]SearchResult, error) {
 		if strings.TrimSpace(asked.Words) == "" {
 			return nil, access.Invalid("words is required")
@@ -1356,6 +1363,9 @@ func RegisterSearch(mux *http.ServeMux, s *Store, x *Searcher, tokens auth.Token
 		limits, err := SearchLimits(asked.Limits)
 		if err != nil {
 			return nil, err
+		}
+		if asked.Typing {
+			return x.Names(m, env, asked.Words, limits), nil
 		}
 		return x.Search(ctx, m, env, asked.Words, limits)
 	}))

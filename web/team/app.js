@@ -1,6 +1,7 @@
 import {state, loadModel, resolvePath, fetchActivity, isFamily} from './state.js';
 import {initChrome} from './chrome.js';
-import {showPage, clearSearch} from '/shell.js';
+import {showPage} from '/shell.js';
+import {clearSearch} from '/sitesearch.js';
 import {initModal} from '/modal.js';
 import {startApp, load, loadRow, showAddressOf, notFound} from '/router.js';
 import {signUpPage} from './pages/signup.js';

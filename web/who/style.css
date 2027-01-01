@@ -357,83 +357,6 @@ body {
 }
 
 
-.search-results {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  right: 0;
-  max-height: 420px;
-  overflow-y: auto;
-  background: var(--card);
-  border-radius: 12px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
-  padding: 6px 0;
-  z-index: 50;
-}
-
-.gsearch-label {
-  padding: 8px 14px 4px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .04em;
-  color: var(--muted);
-}
-
-.gsearch-result {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.gsearch-result:hover,
-.gsearch-result.active {
-  background: var(--wash, #f2f4f6);
-}
-
-.gsearch-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 700;
-  color: #fff;
-}
-
-.gsearch-info {
-  min-width: 0;
-}
-
-.gsearch-title {
-  font-size: 14px;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.gsearch-sub {
-  font-size: 12px;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.gsearch-empty {
-  padding: 10px 14px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
 /* The page and everything drawn across its top - the banners, a page's
    header, the tab strip, a roster's header - share one ground, the
    theme's page color: white by day, and whatever dark and quan say. */
@@ -3173,7 +3096,6 @@ a.person-card:hover .photo-wrap-peek::before {
   .sidebar {
     display: none;
   }
-  .topbar { top: 0; }
   .app-shell {
     display: block;
     margin-top: 0;
@@ -3185,7 +3107,7 @@ a.person-card:hover .photo-wrap-peek::before {
     position: fixed;
     inset: 0;
     margin-top: 0;
-    padding-top: calc(88px + var(--safe-top));
+    padding-top: calc(var(--bar) + 40px);
     padding-bottom: calc(62px + var(--safe-bottom));
   }
   .container {
@@ -3202,7 +3124,7 @@ a.person-card:hover .photo-wrap-peek::before {
     display: flex;
     align-items: center;
     position: fixed;
-    top: calc(48px + var(--safe-top));
+    top: var(--bar);
     left: 0;
     right: 0;
     height: 40px;

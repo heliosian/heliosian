@@ -1,9 +1,6 @@
 import {model, emailOf, isStudent, isStaff, familyOf, kidsOf, gradeName} from './state.js';
-import {el, link} from '/elements.js';
-import {navigate} from '/router.js';
-import {photoOrInitials, personPhotoUrl, roleLabel, gradeChain} from './people.js';
+import {personPhotoUrl, roleLabel, gradeChain} from './people.js';
 import {gradeImage, classroomImage} from './pages/classrooms.js';
-import {searchInput} from '/shell.js';
 import {firstName} from '/directory.js';
 
 function personSearchSubtitle(p) {
@@ -23,124 +20,10 @@ function personSearchSubtitle(p) {
   return roleLabel(p);
 }
 
-function renderGlobalSearchResults(resultsEl, query) {
-  const q = query.trim().toLowerCase();
-  resultsEl.replaceChildren();
-  if (!q || !model.people.length) {
-    resultsEl.hidden = true;
-    return;
-  }
-  const people = model.people
-    .filter(p => p.name_show.toLowerCase().includes(q) || emailOf(p).toLowerCase().includes(q))
-    .slice(0, 8);
-  const grades = model.grades
-    .filter(g => g.name.toLowerCase().includes(q))
-    .slice(0, 5);
-  const classrooms = model.classrooms
-    .filter(c => c.name.toLowerCase().includes(q))
-    .slice(0, 5);
-
-  if (!people.length && !grades.length && !classrooms.length) {
-    resultsEl.append(el('div', 'gsearch-empty', 'No matches.'));
-    resultsEl.hidden = false;
-    return;
-  }
-
-  function group(label, items, buildRow) {
-    if (!items.length) {
-      return;
-    }
-    resultsEl.append(el('div', 'gsearch-label', label));
-    for (const item of items) {
-      resultsEl.append(buildRow(item));
-    }
-  }
-
-  group('People', people, p => {
-    const row = link(p.path, 'gsearch-result');
-    row.append(photoOrInitials(personPhotoUrl(p), p.name_show, 'gsearch-avatar'));
-    const info = el('div', 'gsearch-info');
-    info.append(el('div', 'gsearch-title', p.name_show));
-    const sub = personSearchSubtitle(p);
-    if (sub) {
-      info.append(el('div', 'gsearch-sub', sub));
-    }
-    row.append(info);
-    return row;
-  });
-
-  group('Grades', grades, g => {
-    const row = link(g.path, 'gsearch-result');
-    row.append(photoOrInitials(gradeImage(g), g.name, 'gsearch-avatar'));
-    const info = el('div', 'gsearch-info');
-    info.append(el('div', 'gsearch-title', g.name));
-    row.append(info);
-    return row;
-  });
-
-  group('Gradebands', classrooms, c => {
-    const row = link(c.path, 'gsearch-result');
-    row.append(photoOrInitials(classroomImage(c), c.name, 'gsearch-avatar'));
-    const info = el('div', 'gsearch-info');
-    info.append(el('div', 'gsearch-title', c.name));
-    row.append(info);
-    return row;
-  });
-
-  const first = resultsEl.querySelector('.gsearch-result');
-  if (first) {
-    first.classList.add('active');
-  }
-
-  resultsEl.hidden = false;
-}
-
-function goToActiveResult(resultsEl) {
-  const active = resultsEl.querySelector('.gsearch-result.active');
-  if (active) {
-    navigate(active.getAttribute('href'));
-  }
-}
-
-function moveActiveResult(resultsEl, delta) {
-  const results = [...resultsEl.querySelectorAll('.gsearch-result')];
-  if (!results.length) {
-    return;
-  }
-  const current = results.findIndex(r => r.classList.contains('active'));
-  const next = (current + delta + results.length) % results.length;
-  if (current >= 0) {
-    results[current].classList.remove('active');
-  }
-  results[next].classList.add('active');
-  results[next].scrollIntoView({block: 'nearest'});
-}
-
-function handleSearchNavKeys(resultsEl, e) {
-  if (e.key === 'Enter') {
-    goToActiveResult(resultsEl);
-  } else if (e.key === 'ArrowDown') {
-    e.preventDefault();
-    moveActiveResult(resultsEl, 1);
-  } else if (e.key === 'ArrowUp') {
-    e.preventDefault();
-    moveActiveResult(resultsEl, -1);
-  }
-}
-
-export function searchResults() {
-  return document.querySelector('#search-results');
-}
-
-export function initSearch() {
-  const input = searchInput();
-  input.addEventListener('input', () => {
-    renderGlobalSearchResults(searchResults(), input.value);
-  });
-  input.addEventListener('focus', () => {
-    if (input.value.trim()) {
-      renderGlobalSearchResults(searchResults(), input.value);
-    }
-  });
-  input.addEventListener('keydown', e => handleSearchNavKeys(searchResults(), e));
+export function searchHere(query) {
+  const people = model.people.filter(p => p.name_show.toLowerCase().includes(query) || emailOf(p).toLowerCase().includes(query))
+    .map(p => ({id: p.id, title: p.name_show, line: personSearchSubtitle(p), image: personPhotoUrl(p), href: p.path}));
+  const grades = model.grades.filter(g => g.name.toLowerCase().includes(query)).map(g => ({id: g.id, title: g.name, line: 'Grade', image: gradeImage(g), href: g.path}));
+  const classrooms = model.classrooms.filter(c => c.name.toLowerCase().includes(query)).map(c => ({id: c.id, title: c.name, line: 'Gradeband', image: classroomImage(c), href: c.path}));
+  return [...grades, ...classrooms, ...people];
 }

@@ -3,7 +3,8 @@ import {el, link, button, imageThumb, svg} from '/elements.js';
 import {tabStrip} from '/tabs.js';
 import {dollars} from '/addons.js';
 import {hostingShown, themedPage, pageHeadMain, siteName} from '../chrome.js';
-import {setTitle, setSearch, renderChrome} from '/shell.js';
+import {setTitle, renderChrome} from '/shell.js';
+import {setSearch} from '/sitesearch.js';
 import {openParty, setPartyStatus} from '../edit.js';
 import {availabilityBadge} from '../cards.js';
 

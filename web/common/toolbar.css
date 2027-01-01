@@ -1,17 +1,10 @@
-/* The top toolbar every Heliosian app shares: one height, a pale wash of the brand teal, the
-   app's own search on the left, and at the right the signed-in person's hero
-   photo and the switch to the other apps. The colors come from the shared
-   palette (palette.css); this file supplies the geometry and the treatment,
-   so every app's bar reads as one product. Linked ahead of style.css so an
-   app can still override a rule on purpose. */
+/* The bar across the top of every Heliosian app - the lockup, every site, and the search - and
+   the account at the foot of the rail under it. */
 
-/* The badges, the switch's list and the key hint all set their own display,
-   which would outrank the browser's [hidden] rule and keep them on screen no
-   matter what the property says; this one rule covers every toggled element
-   in every app. */
 [hidden] { display: none !important; }
 
 :root {
+  --bar: 72px;
   --safe-top: env(safe-area-inset-top);
   --safe-bottom: env(safe-area-inset-bottom);
 }
@@ -29,301 +22,293 @@
 }
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  height: var(--bar);
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.topbar-brand {
   display: flex;
   align-items: center;
-  gap: 20px;
-  height: 48px;
   flex-shrink: 0;
-  padding: 0 24px;
-  background: var(--toolbar);
-  border-bottom: 1px solid var(--line);
+  width: 268px;
+  padding-left: 20px;
+  text-decoration: none;
 }
+
+.topbar-brand img { display: block; width: auto; height: 52px; }
+
+.topbar-brand svg { display: none; }
+
+.topbar-brand .brand-night, [data-theme="dark"] .topbar-brand .brand-day, body.is-spoofing .topbar-brand .brand-day { display: none; }
+
+[data-theme="dark"] .topbar-brand .brand-night, body.is-spoofing .topbar-brand .brand-night { display: block; }
+
+.topbar-sites {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: clamp(30px, 2.8vw, 52px);
+  min-width: 0;
+  padding: 0 24px 0 28px;
+  overflow: hidden;
+}
+
+.site-link, .site-more {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14.5px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.site-link:hover, .site-more:hover, .site-link[aria-current], .site-more.is-current { color: var(--site-ink); }
+
+.site-link[aria-current], .site-more.is-current { font-weight: 600; }
+
+.site-link[aria-current]::after, .site-more.is-current::after {
+  content: '';
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  bottom: calc(50% - 21px);
+  height: 3px;
+  border-radius: 2px;
+  background: var(--green-2);
+}
+
+.site-more svg { width: 16px; height: 16px; }
+
+.site-link.site-home { height: 36px; padding: 0 15px; border-radius: 6px; background: var(--brand-fill); color: #fff; font-weight: 400; }
+
+.site-link.site-home:hover { background: var(--brand-fill-dark); }
+
+.site-link.site-home::after { content: none; }
+
+:is(.site-link, .site-more, .topbar-brand, .user):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .topbar-search {
-  position: relative;
-  flex: 1;
-  max-width: 520px;
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 88px;
+  margin-bottom: -1px;
+  padding: 0;
+  border: 0;
+  background: var(--brand-fill);
+  color: #fff;
+  cursor: pointer;
 }
 
-.topbar-search > svg {
-  position: absolute;
-  left: 14px;
-  width: 17px;
-  height: 17px;
-  stroke: var(--muted-strong, var(--muted));
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  pointer-events: none;
-}
+.topbar-search:hover, .topbar-search[aria-expanded="true"] { background: var(--brand-fill-dark); }
 
-.topbar-search input {
-  width: 100%;
-  height: 32px;
-  border: 1px solid var(--field-line, var(--line));
-  border-radius: 999px;
-  padding: 0 44px 0 40px;
-  background: var(--field);
+.topbar-search:focus-visible { outline: 2px solid var(--lime); outline-offset: -5px; }
+
+.topbar-search svg { width: 25px; height: 25px; }
+
+.topbar .topbar-signin { align-self: center; margin: 0 16px 0 auto; }
+
+.site-menu {
+  position: fixed;
+  width: min(300px, calc(100vw - 16px));
+  padding: 6px;
+  overflow-y: auto;
+  background: var(--card);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   color: var(--ink);
+  z-index: 45;
+}
+
+.site-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+
+.site-row:hover { background: var(--input); }
+
+.site-row.is-current { background: var(--picked, #e8f2f1); }
+
+.site-row img { width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0; }
+
+.site-row-name { display: block; font-size: 14px; font-weight: 700; line-height: 1.2; }
+
+.site-row-tagline { display: block; font-size: 12px; color: var(--muted); line-height: 1.3; }
+
+.site-foot { margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--line); }
+
+.site-foot > * { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: 0; background: none; font: inherit; font-size: 12px; color: var(--muted); text-align: left; text-decoration: none; cursor: pointer; }
+
+.site-foot > :hover { color: var(--ink); }
+
+.site-foot svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+.site-repo svg { fill: currentColor; }
+
+.site-feedback svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+
+.account { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 8px; margin-top: auto; padding: 12px 18px 16px; }
+
+.user { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--side-ink, #fff); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+
+.user-face { position: relative; display: block; flex-shrink: 0; }
+
+.user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.user-avatar { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: var(--card); color: var(--brand-text, var(--brand-fill)); font-size: 17px; font-weight: 700; }
+
+.user:hover .user-avatar { box-shadow: 0 0 0 3px color-mix(in srgb, var(--lime) 55%, transparent); }
+
+.user-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.user-count { position: absolute; top: -5px; right: -7px; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--alert); color: #fff; font-size: 11.5px; font-weight: 700; line-height: 20px; text-align: center; }
+
+.user-alerts:not(:empty) { margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+
+.user-alert { --tone: var(--alert); --tone-ink: var(--tone); }
+
+.user-alert.is-amber { --tone: #d98a1c; }
+
+.user-alert.is-yellow { --tone: #f2cf1d; --tone-ink: var(--yellow-ink, #9a7a00); }
+
+.user-menu .user-alert-head { display: flex; align-items: center; gap: 11px; padding: 8px 14px; font-weight: 600; line-height: 1.3; }
+
+.user-alert-disc { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; background: color-mix(in srgb, var(--tone) 16%, var(--card)); color: var(--tone-ink); }
+
+.user-alert :is(.user-alert-disc, .user-alert-mark) svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.user-alert-words { flex: 1; }
+
+.user-alert-head > svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--muted); transition: transform 0.15s; }
+
+.user-alert-head[aria-expanded="true"] > svg { transform: rotate(180deg); }
+
+.user-alert-list { padding: 0 0 8px 43px; }
+
+.user-menu .user-alert-item { display: flex; align-items: center; gap: 10px; padding: 7px 14px; }
+
+.user-alert-mark { display: flex; flex-shrink: 0; color: var(--tone-ink); }
+
+.user-alert-text { display: flex; flex-direction: column; min-width: 0; }
+
+.user-alert-title { font-weight: 600; }
+
+.user-alert-note { font-size: 12.5px; color: var(--muted); }
+
+.user-menu .user-alert-all { padding: 7px 14px; font-weight: 600; color: var(--brand); }
+
+.user-menu {
+  position: fixed;
+  width: min(320px, calc(100vw - 16px));
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  padding: 6px 0;
+  z-index: 45;
+}
+
+.user-menu-email {
+  padding: 8px 16px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 6px;
+  word-break: break-all;
+}
+
+.user-menu a, .user-menu button {
+  display: block;
+  width: 100%;
+  padding: 9px 16px;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-decoration: none;
   font: inherit;
   font-size: 14px;
-  outline: none;
-  -webkit-appearance: none;
+  color: var(--ink);
+  cursor: pointer;
 }
 
-.topbar-search input:focus {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent);
-}
+.user-menu form { margin: 0; }
 
-.topbar-search input::-webkit-search-decoration { -webkit-appearance: none; }
+.user-menu a:hover, .user-menu button:hover { background: var(--input); }
 
-.topbar-search input::-webkit-search-cancel-button { cursor: pointer; }
-
-/* The "/" key badge says how to get here from the keyboard; it steps aside
-   once the box has focus, and the input's right padding keeps typed text from
-   running under it. */
-.topbar-key {
-  position: absolute;
-  right: 12px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border: 1px solid var(--field-line, var(--line));
-  border-radius: 5px;
-  background: var(--card-wash, var(--toolbar));
-  color: var(--muted-strong, var(--muted));
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  pointer-events: none;
-}
-
-.topbar-search:focus-within .topbar-key { display: none; }
-
-.topbar .topbar-signin { flex-shrink: 0; margin-left: auto; }
-
-.topbar-user {
+.user-menu-toggle {
   display: flex;
   align-items: center;
-  gap: 14px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 16px;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.user-menu-toggle:hover { background: var(--input); }
+
+.user-menu-toggle input {
+  appearance: none;
   position: relative;
-  flex-shrink: 0;
-  margin-left: auto;
-}
-
-/* The badges before the avatar, the same in every app: the count of things
-   the directory wants updated for the new year, and the warning triangle for
-   a privacy mismatch. Who? reckons them itself and hangs its own dropdown off
-   the count; the other apps get the numbers from the server and link across
-   to Who? (renderAlerts in alerts.js). */
-.topbar-alert {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  padding: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--alert);
-  font: inherit;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: #c8d2d3;
   flex-shrink: 0;
   cursor: pointer;
-  text-decoration: none;
+  transition: background 0.15s;
 }
 
-.topbar-alert:hover { background: rgba(36, 77, 83, 0.08); }
-
-.topbar-alert-count {
-  width: 24px;
-  height: 24px;
-}
-
-.topbar-alert-count:hover {
-  background: none;
-  opacity: 0.85;
-}
-
-.topbar-alert-count span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: var(--alert);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.topbar-alert svg {
-  width: 18px;
-  height: 18px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2.1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* The badges - RSVP's calendar, the approvals' hourglass, the late birthdays' cake, the directory's
-   bell, and the privacy triangle, which has no count - as one family: a dark teal disc with the icon in white
-   and the count on a dot at its top right, ringed in the bar's own color -
-   red for replies owed, late birthdays and things to update, yellow for a privacy mismatch,
-   amber for approvals. */
-.rsvp-alert, .approvals-alert, .late-alert, .topbar-alert.stale-alert, .topbar-alert.privacy-alert, .topbar-alert.alerts-summary { position: relative; width: 32px; height: 32px; border-radius: 50%; background: var(--badge); color: #fff; }
-
-.rsvp-alert:hover, .approvals-alert:hover, .late-alert:hover, .topbar-alert.stale-alert:hover, .topbar-alert.privacy-alert:hover, .topbar-alert.alerts-summary:hover { background: var(--badge-hover); opacity: 1; }
-
-.rsvp-alert svg, .approvals-alert svg, .late-alert svg, .stale-alert svg, .topbar-alert.privacy-alert svg, .topbar-alert.alerts-summary svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; }
-
-.rsvp-count, .approvals-count, .late-count, .topbar-alert-count.stale-alert .stale-count, .alerts-summary-count { position: absolute; top: -5px; right: -6px; width: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; box-shadow: 0 0 0 2px var(--toolbar, #ecf3f2); font-size: 10.5px; font-weight: 700; line-height: 18px; text-align: center; }
-
-.rsvp-count, .late-count, .alerts-summary-count { background: var(--alert); color: #fff; }
-
-.topbar-alert-wrap.alerts-summary-wrap { display: none; }
-
-.topbar.alerts-collapsed .alerts-summary-wrap { display: flex; }
-
-.topbar.alerts-collapsed .topbar-alert-wrap:not(.alerts-summary-wrap) { display: none; }
-.topbar-alert-count.stale-alert .stale-count { display: block; background: var(--alert); color: #fff; }
-
-.approvals-count { background: #e8a33d; color: #fff; }
-
-.privacy-count { position: absolute; top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; box-shadow: 0 0 0 2px var(--toolbar, #ecf3f2); background: #fae105; color: #0d0d0d; font-size: 10.5px; font-weight: 700; line-height: 18px; text-align: center; }
-
-.privacy-count[hidden] { display: none; }
-
-.topbar-alert-wrap {
-  position: relative;
-  display: flex;
-}
-
-.topbar-alert-menu {
+.user-menu-toggle input::before {
+  content: '';
   position: absolute;
-  right: 0;
-  top: calc(100% + 12px);
-  width: 340px;
-  max-width: calc(100vw - 24px);
-  z-index: 25;
-  filter: drop-shadow(0 12px 28px rgba(15, 40, 44, 0.18));
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: left 0.15s;
 }
 
-/* The card's point, up under the badge it hangs from (clampMenu sets
-   --notch). */
-.topbar-alert-menu::before { content: ''; position: absolute; top: -7px; left: var(--notch, calc(100% - 22px)); width: 16px; height: 16px; background: var(--alert-bg); border-radius: 3px 0 0 0; transform: translateX(-50%) rotate(45deg); }
+.user-menu-toggle input:checked { background: var(--brand-fill); }
 
-/* The card an alert badge drops down: white, with a bar of its tone - red,
-   or amber for the approvals - down its left edge, the icon in a pale disc
-   of that tone, the words in the brand teal, a chevron; the whole card the
-   link, for a badge with one thing to say. */
-.alert-card {
-  --tone: #e2574c;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 18px 18px 18px 26px;
-  position: relative;
-  overflow: hidden;
-  background: var(--alert-bg, #fcfdfd);
-  border-radius: 16px;
-  color: var(--ink);
-  text-decoration: none;
-}
+.user-menu-toggle input:checked::before { left: 16px; }
 
-.alert-card.is-amber { --tone: #d98a1c; }
+/* Spoof Mode's eye sits beside the account; while viewing as someone the bar is hot pink in
+   every theme and says whom beside the search. */
+body.is-spoofing .topbar { background: #ff3d9a; border-bottom-color: #ff3d9a; }
 
-/* A card in its badge's yellow - the privacy mismatch's: the bright yellow for the bar and
-   the discs' ground, a deeper gold for the words and marks that must read
-   on white. */
-.alert-card.is-yellow { --tone: #f2cf1d; --tone-ink: var(--yellow-ink, #9a7a00); }
+body.is-spoofing :is(.site-link, .site-more, .topbar-menu, .topbar-brand) { color: #fff; }
 
-.alert-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--tone); }
+body.is-spoofing .topbar .spoof-wrap { margin: 0 16px; }
 
-.alert-card-disc { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%; background: color-mix(in srgb, var(--tone) 14%, var(--alert-bg, #fcfdfd)); color: var(--tone-ink, var(--tone)); }
+body.is-spoofing .spoof-pill { padding-right: 2px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }
 
-.alert-card-disc svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.is-spoofing .topbar :is(.spoof-button, .spoof-stop) { color: #c2185b; }
 
-.alert-card-chevron { width: 9px; height: 9px; flex-shrink: 0; margin-right: 4px; border-right: 2px solid var(--faint, #6b7b7c); border-bottom: 2px solid var(--faint, #6b7b7c); transform: rotate(-45deg); }
+body.is-spoofing .topbar :is(.spoof-button, .spoof-stop):hover { background: rgba(194, 24, 91, 0.1); }
 
-/* A card that lists things (alertList): the count large in its tone beside
-   what they are and a close; a row for each, its icon's pale disc beside the
-   title and its note and a chevron, the rows parted by hairlines; and a
-   link of its tone to the whole list across the foot. */
-.alert-list { flex-direction: column; align-items: stretch; gap: 0; padding-top: 16px; padding-bottom: 12px; }
-
-.alert-list-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
-
-.alert-list-count { font-size: 26px; font-weight: 800; line-height: 1; color: var(--tone-ink, var(--tone)); }
-
-.alert-list-title { flex: 1; font-size: 16px; font-weight: 700; color: var(--brand-ink, var(--brand)); }
-
-.alert-list-close { align-self: center; display: flex; padding: 2px; border: 0; background: none; color: #6b7b7c; cursor: pointer; }
-
-.alert-list-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-
-.alert-list-close:hover { color: var(--brand); }
-
-.alert-list-row { display: flex; align-items: center; gap: 12px; margin: 0 -8px; padding: 8px; cursor: pointer; border-bottom: 1px solid color-mix(in srgb, var(--brand) 10%, var(--alert-bg, #fcfdfd)); transition: background 0.12s ease; }
-
-/* The row under the pointer takes a wash of the card's tone, rounded, and
-   its hairline gives way to it. */
-.alert-list-row:hover { border-radius: 10px; border-bottom-color: transparent; background: color-mix(in srgb, var(--tone) 12%, var(--alert-bg, #fcfdfd)); }
-
-/* With no foot to part it from, the last row keeps no hairline. */
-.alert-list-row:last-child { border-bottom: 0; }
-
-.alert-list-row .alert-card-disc { width: 38px; height: 38px; }
-
-.alert-list-row .alert-card-disc svg { width: 19px; height: 19px; }
-
-.alert-list-chip { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 2px 0; border: 0; background: none; font: inherit; text-align: left; text-decoration: none; color: inherit; cursor: pointer; }
-
-
-
-.alert-list-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-
-.alert-list-chip-title { font-size: 14.5px; font-weight: 700; color: var(--brand-ink, var(--brand)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.alert-list-chip-note { font-size: 12.5px; color: var(--muted, #647071); }
-
-.alert-list-button { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; margin-top: 10px; padding: 2px 0; background: none; color: var(--tone-ink, var(--tone)); font-size: 14.5px; font-weight: 700; text-decoration: none; }
-
-.alert-list-button:hover { text-decoration: underline; }
-
-.alert-list-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-
-/* While Spoof Mode views as someone else (body.is-spoofing, set by
-   buildSpoof), the whole bar is hot pink in every theme, and the pill saying
-   whom turns white on it. */
-body.is-spoofing .topbar { --toolbar: #ff3d9a; }
-
-/* The search box's / hint keeps its own ground, not the bar's pink. */
-body.is-spoofing .topbar-key { background: var(--card); }
-
-body.is-spoofing .spoof-wrap.is-on .spoof-pill { background: #fff; color: #c2185b; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }
-
-body.is-spoofing .spoof-wrap.is-on .spoof-button { color: #c2185b; }
-
-body.is-spoofing .spoof-wrap.is-on .spoof-button:hover, body.is-spoofing .spoof-stop:hover { background: rgba(194, 24, 91, 0.1); }
-
-body.is-spoofing .spoof-stop { color: #c2185b; }
-
-/* Spoof Mode's switch, before the avatar, for super admins alone (initSpoof
-   in spoof.js): an eye in the brand teal, and while viewing as someone a
-   red pill saying whom with a cross to stop. The menu under it is Stop, the
-   recent five, and a search of the directory. */
 .spoof-wrap {
   position: relative;
   display: flex;
@@ -346,7 +331,7 @@ body.is-spoofing .spoof-stop { color: #c2185b; }
   border: 0;
   border-radius: 999px;
   background: none;
-  color: var(--brand);
+  color: rgba(255, 255, 255, 0.8);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -364,19 +349,6 @@ body.is-spoofing .spoof-stop { color: #c2185b; }
 }
 
 .spoof-button:hover { background: rgba(36, 77, 83, 0.08); }
-
-.spoof-wrap.is-on .spoof-pill {
-  background: var(--alert);
-  color: #fff;
-  padding-right: 2px;
-}
-
-.spoof-wrap.is-on .spoof-button {
-  padding: 0 4px 0 10px;
-  color: #fff;
-}
-
-.spoof-wrap.is-on .spoof-button:hover { background: rgba(255, 255, 255, 0.14); }
 
 .spoof-as {
   max-width: 220px;
@@ -401,15 +373,14 @@ body.is-spoofing .spoof-stop { color: #c2185b; }
 .spoof-stop:hover { background: rgba(255, 255, 255, 0.2); }
 
 .spoof-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  width: 300px;
+  position: fixed;
+  overflow-y: auto;
+  width: min(300px, calc(100vw - 16px));
   padding: 6px;
   background: var(--card);
   border-radius: 12px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  z-index: 40;
+  z-index: 45;
 }
 
 .spoof-head {
@@ -511,268 +482,6 @@ body.is-spoofing .spoof-stop { color: #c2185b; }
   padding: 8px 10px;
   font-size: 13px;
   color: var(--muted);
-}
-
-/* The avatar is the whole account control: no name label beside it, just the
-   hero photo (or the initial standing in for one) that opens the menu. */
-.user {
-  display: flex;
-  align-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.user:hover .user-avatar { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
-
-.user-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--card);
-  border: 1px solid var(--line);
-  color: var(--brand-text, var(--brand-fill));
-  font-size: 12px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.user-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* The account menu under the avatar, the same in every app: the signed-in
-   address on top, then the app's own rows - plain links and buttons, and
-   switches for the modes. It opens while the mouse is over the avatar or
-   the menu (initUserMenu in usermenu.js). Each app positions its phone-bar
-   copy itself. */
-.user-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  min-width: 250px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
-  padding: 6px 0;
-  z-index: 30;
-}
-
-.user-menu-email {
-  padding: 8px 16px 10px;
-  font-size: 12px;
-  color: var(--muted);
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 6px;
-  word-break: break-all;
-}
-
-.user-menu a, .user-menu button {
-  display: block;
-  width: 100%;
-  padding: 9px 16px;
-  border: 0;
-  background: none;
-  text-align: left;
-  text-decoration: none;
-  font: inherit;
-  font-size: 14px;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.user-menu form { margin: 0; }
-
-.user-menu a:hover, .user-menu button:hover { background: var(--input); }
-
-.user-menu-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 16px;
-  font-size: 14px;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.user-menu-toggle:hover { background: var(--input); }
-
-.user-menu-toggle input {
-  appearance: none;
-  position: relative;
-  width: 34px;
-  height: 20px;
-  border-radius: 999px;
-  background: #c8d2d3;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.user-menu-toggle input::before {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition: left 0.15s;
-}
-
-.user-menu-toggle input:checked { background: var(--brand-fill); }
-
-.user-menu-toggle input:checked::before { left: 16px; }
-
-/* The switch to the other apps: the Heliosian mark on its white tile with a
-   chevron, a link home that opens a list of every app, with the one this is
-   marked, while the mouse is over it. Filled and wired by appswitch.js. */
-.app-switch {
-  position: relative;
-  display: flex;
-  flex-shrink: 0;
-}
-
-.app-switch-button {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  border-radius: 9px;
-  background: none;
-  color: var(--brand);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.app-switch-button img {
-  display: block;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-}
-
-.app-switch-button svg {
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.9;
-}
-
-.app-switch-button img { border: 1px solid var(--line); }
-
-.app-switch-button:hover img { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
-
-.app-switch-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  width: 290px;
-  padding: 6px;
-  background: var(--card);
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  z-index: 40;
-}
-
-.app-switch-menu a {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.app-switch-menu a:hover { background: var(--input); }
-
-.app-switch-menu a.is-current { background: var(--picked, #e8f2f1); }
-
-.app-switch-menu img {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  flex-shrink: 0;
-}
-
-.app-switch-name {
-  display: block;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.app-switch-tagline {
-  display: block;
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.3;
-}
-
-.app-switch-foot {
-  margin-top: 6px;
-  padding-top: 4px;
-  border-top: 1px solid var(--line);
-}
-
-.app-switch-menu .app-switch-foot a,
-.app-switch-foot button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  font: inherit;
-  font-size: 12px;
-  color: var(--muted);
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.app-switch-menu .app-switch-foot a:hover,
-.app-switch-foot button:hover {
-  background: none;
-  color: var(--ink);
-}
-
-.app-switch-foot svg {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-}
-
-.app-switch-repo svg { fill: currentColor; }
-
-.app-switch-feedback svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linejoin: round;
 }
 
 .feedback-overlay {
@@ -981,61 +690,29 @@ body.is-spoofing .spoof-stop { color: #c2185b; }
   color: var(--muted);
 }
 
-/* The hamburger that opens an app's drawer on a phone (Who?, HCA-Team); the
-   desktop rail makes it needless there. */
-.topbar-menu {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  margin-left: -6px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--brand);
-  cursor: pointer;
-  flex-shrink: 0;
-}
+.topbar-menu { display: none; align-items: center; justify-content: center; align-self: center; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--brand); cursor: pointer; }
 
-.topbar-menu svg {
-  width: 22px;
-  height: 22px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+.topbar-menu svg { width: 24px; height: 24px; }
 
-/* On a phone the bar is the topmost thing in every app, pinned there, under
-   the status bar; it loses its keyboard hint and the switch's chevron. Each
-   app pads its content for it. */
+/* On a phone the bar is pinned under the status bar: the menu, the lockup opening the list of
+   sites, the account and the search. */
 @media (max-width: 900px) {
-  .topbar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 30;
-    gap: 10px;
-    height: calc(48px + var(--safe-top));
-    padding: var(--safe-top) 12px 0;
-  }
+  :root { --bar: calc(52px + var(--safe-top)); }
+  .topbar { position: fixed; left: 0; right: 0; padding-top: var(--safe-top); }
   .topbar-menu { display: flex; }
-  .topbar-search { min-width: 80px; }
-  .topbar-search input { padding-right: 16px; }
-  /* No keyboard to press it on. */
-  .topbar-key { display: none; }
-  /* The tile alone: the compact bar has no room for the chevron. */
-  .app-switch-button svg { display: none; }
-  .app-switch-menu { top: calc(100% + 6px); }
-  /* The pill is the red eye and the cross alone - the name is in the menu
-     under it - so the bar still fits with the badges and the tile. */
+  .topbar-brand { flex: 1; gap: 4px; width: auto; min-width: 0; padding-left: 4px; color: var(--brand); }
+  .topbar-menu + .topbar-brand { padding-left: 0; }
+  .topbar-brand img { height: 38px; min-width: 0; object-fit: contain; }
+  .topbar-brand svg { display: block; flex-shrink: 0; width: 18px; height: 18px; }
+  html[data-visitor] .topbar-brand svg { display: none; }
+  .topbar-sites { display: none; }
+  .account { margin: 0; padding: 0 14px 0 6px; }
+  .topbar .user-name { display: none; }
+  .user-avatar { width: 34px; height: 34px; font-size: 14px; }
+  .topbar .account .spoof-button { color: var(--brand); }
+  .topbar-search { width: 54px; }
   .spoof-as { display: none; }
-  .spoof-wrap.is-on .spoof-button { padding: 0 2px 0 8px; }
-  .spoof-menu { width: min(300px, calc(100vw - 24px)); }
+  body.is-spoofing .topbar .spoof-wrap { margin: 0 6px; }
 }
 
 /* The user menu's dark mode row (mode.js): the word, then three small
@@ -1120,7 +797,7 @@ body.is-themed .app-shell { background: var(--side-behind); }
 @media (max-width: 900px) {
   body.is-themed.phone-chrome main { background: var(--side-behind); }
 
-  body.is-themed.phone-chrome > .mobile-top { background: var(--side-bg); background-size: 100% 100vh; background-position: 0 calc(-48px - var(--safe-top)); color: var(--side-ink); border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+  body.is-themed.phone-chrome > .mobile-top { background: var(--side-bg); background-size: 100% 100vh; background-position: 0 calc(-1 * var(--bar)); color: var(--side-ink); border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
 
   body.is-themed.phone-chrome > .tabbar { background: var(--side-bg); background-size: 100% 100vh; background-position: bottom; border-top-color: rgba(255, 255, 255, 0.1); }
 
@@ -1128,25 +805,5 @@ body.is-themed .app-shell { background: var(--side-behind); }
 
   body.is-themed.phone-chrome > .tabbar a.is-active, body.is-themed.phone-chrome > .tabbar .tab-button.is-active { color: var(--side-ink); }
 }
-
-body.is-themed .topbar { --toolbar: rgba(0, 0, 0, 0.45); background: var(--side-bg); background-size: 100% 100vh; border-bottom-color: rgba(255, 255, 255, 0.1); }
-
-body.is-themed .topbar .spoof-button, body.is-themed .topbar .app-switch-button, body.is-themed .topbar .topbar-menu { color: var(--side-ink); }
-
-body.is-themed .topbar .topbar-alert:hover { background: rgba(255, 255, 255, 0.12); }
-
-body.is-themed .topbar :is(.rsvp-alert, .approvals-alert, .late-alert, .topbar-alert.stale-alert, .topbar-alert.privacy-alert, .topbar-alert.alerts-summary) { background: var(--side-active); color: var(--side-ink); }
-
-body.is-themed .topbar :is(.rsvp-alert, .approvals-alert, .late-alert, .topbar-alert.stale-alert, .topbar-alert.privacy-alert, .topbar-alert.alerts-summary):hover { background: var(--side-active); filter: brightness(1.35); }
-
-body.is-themed .topbar .app-switch-button img { border-color: rgba(255, 255, 255, 0.2); }
-
-body.is-themed .topbar .topbar-key { background: var(--input); }
-
-.topbar-subtitle { min-width: 0; overflow: hidden; color: var(--side-ink, var(--ink)); font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
-
-.topbar-title { font-weight: 700; }
-
-.topbar-subtitle-words { margin-left: 10px; padding-left: 10px; border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent); opacity: 0.75; }
 
 .brand[hidden] { display: none; }

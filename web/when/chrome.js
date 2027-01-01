@@ -1,5 +1,4 @@
-import {state, me, today, gradebands, savedView, searchResults, findSearch, eventTint, weekdayShort, selectedClassrooms, toggleClassroom, setClassrooms, showMyClassrooms, classroomNames, myClassrooms, tagIds, selectedTags, toggleTag, setTags, colorOf, hiddenMatches, hiddenClassroomMatches, showsFeed, openFeed, activeFeed, allCalendars, feedAt, defaultFeed, myHeliosian, myEvents} from './state.js';
-import {parseDate} from '/days.js';
+import {state, me, today, gradebands, savedView, searchResults, findSearch, selectedClassrooms, toggleClassroom, setClassrooms, showMyClassrooms, classroomNames, myClassrooms, tagIds, selectedTags, toggleTag, setTags, colorOf, hiddenMatches, hiddenClassroomMatches, showsFeed, openFeed, activeFeed, allCalendars, feedAt, defaultFeed, myHeliosian, myEvents} from './state.js';
 import {feedMark, emojiPicker} from './dom.js';
 import {el, svg, link, button, toast, longToast, attempt, say, submitButton} from '/elements.js';
 import {popup} from '/modal.js';
@@ -7,8 +6,8 @@ import {dragToReorder} from '/reorder.js';
 import {field, text} from '/form.js';
 import {dayColumn} from './day.js';
 import {setPeekRedraw} from './peek.js';
-import {initShell, appSymbol, onSlash, searchInput} from '/shell.js';
-import {initResults, openResults, closeResults, resultRow, resultBody} from '/searchmenu.js';
+import {initShell, appSymbol} from '/shell.js';
+import {resultDay, keepSearch, refilter} from '/sitesearch.js';
 import {load, render, setPath} from '/router.js';
 import {renameFeed, orderFeeds, forgetView} from './writes.js';
 import {write} from '/batch.js';
@@ -258,24 +257,17 @@ async function deleteFeed(f, deleted = () => {}) {
   await load();
 }
 
-function refresh() {
-  carriedQuery = typed();
-  render();
-}
-
 setPeekRedraw(() => {
-  if (!onSearch) {
-    refresh();
-    return;
-  }
   renderNav();
-  onSearch(state.query);
+  if (!refilter()) {
+    render();
+  }
 });
 
 function pickFeed(f) {
   openFeed(f.key);
   state.appliedCalendar = '';
-  carriedQuery = typed();
+  keepSearch();
   setPath('/c/' + f.key);
 }
 
@@ -319,7 +311,7 @@ function classroomChips() {
       const on = selected.includes(c.name);
       const room = chip(c.name, on, () => {
         toggleClassroom(c.name);
-        refresh();
+        render();
       }, colorOf(c.name));
       const hidden = on ? 0 : hiddenClassroomMatches(c.name);
       if (hidden) {
@@ -338,7 +330,7 @@ function tagChips(tags) {
   return sorted.map(t => {
     const c = chip(t.name, on.includes(t.id), () => {
       toggleTag(t.id);
-      refresh();
+      render();
     });
     c.title = t.description;
     const hidden = on.includes(t.id) ? 0 : hiddenMatches(t.id);
@@ -394,12 +386,12 @@ export function fillFilters(wrap, opts = {}) {
   const rows = el('div', 'filter-rows');
   const roomActions = [action('All', selectedClassrooms().length === classroomNames().length, () => {
     setClassrooms(classroomNames());
-    refresh();
+    render();
   })];
   if (myClassrooms().length) {
     roomActions.push(action('Mine', selectedClassrooms().join() === myClassrooms().join(), () => {
       showMyClassrooms();
-      refresh();
+      render();
     }));
   }
   rows.append(filterRow('Classrooms', roomActions, classroomChips()));
@@ -410,11 +402,11 @@ export function fillFilters(wrap, opts = {}) {
   rows.append(filterRow('Categories', [
     action('All', selectedTags().length === tagIds().length, () => {
       pick(tagIds());
-      refresh();
+      render();
     }),
     action('None', selectedTags().length === 0, () => {
       pick([]);
-      refresh();
+      render();
     }),
   ], tagChips(state.model.tags)));
   wrap.append(rows);
@@ -424,20 +416,20 @@ export function fillFilters(wrap, opts = {}) {
     foot.append(button('Select all', null, 'button button-secondary button-small', () => {
       setClassrooms(classroomNames());
       setTags(tagIds());
-      refresh();
+      render();
     }));
   }
   if (selectedTags().length) {
     foot.append(button('Clear all', null, 'button button-secondary button-small', () => {
       pick([]);
-      refresh();
+      render();
     }));
   }
   const working = activeFeed();
   if (!showsFeed(working)) {
     foot.append(button('Reset filters', null, 'button button-secondary button-small', () => {
       openFeed(working.key);
-      refresh();
+      render();
     }));
   } else if (working.locked && savedView()) {
     foot.append(button('Forget my saved view', null, 'button button-secondary button-small', async () => {
@@ -473,108 +465,18 @@ function fillTabbar(bar) {
   filters.addEventListener('click', e => {
     e.preventDefault();
     filtersUnfolded = true;
-    refresh();
+    render();
     requestAnimationFrame(() => document.querySelector('.home-filters')?.scrollIntoView({block: 'start', behavior: 'smooth'}));
   });
   bar.append(filters);
 }
 
-let onSearch = null;
-let carriedQuery = '';
-let searchRun = 0;
-let shownRun = 0;
-let arrived = null;
-
-const defaultPlaceholder = 'Search the year…';
-
-function typed() {
-  return searchInput().value;
-}
-
-function sync(value) {
-  const input = searchInput();
-  if (input.value !== value) {
-    input.value = value;
-  }
-  document.body.classList.toggle('is-searching', Boolean(value.trim()));
-}
-
-export function setSearch(placeholder, handler) {
-  onSearch = handler;
-  const query = carriedQuery;
-  carriedQuery = '';
-  sync(query);
-  searchInput().placeholder = placeholder || defaultPlaceholder;
-  if (query) {
-    handler(query.trim());
-  }
-}
-
-export function clearSearch() {
-  onSearch = null;
-  if (!carriedQuery) {
-    shownRun = searchRun;
-    arrived = null;
-  }
-  state.query = '';
-  sync('');
-  closeResults();
-  searchInput().placeholder = defaultPlaceholder;
-}
-
-function search(value) {
-  sync(value);
-  const query = value.trim();
-  const run = ++searchRun;
-  findSearch(query).then(found => {
-    if (run <= shownRun || (arrived && run <= arrived.run)) {
-      return;
-    }
-    if (!arrived) {
-      requestAnimationFrame(showArrived);
-    }
-    arrived = {run, query, found};
-  });
-}
-
-function showArrived() {
-  if (!arrived) {
-    return;
-  }
-  const {run, query, found} = arrived;
-  arrived = null;
-  shownRun = run;
-  state.found = found;
-  showFound(query);
-  if (onSearch) {
-    onSearch(query);
-  }
-}
-
-const resultLimit = 12;
-
-function foundRow({event, hidden}) {
-  const when = el('span', 'search-row-date');
-  const day = event.start.slice(0, 10);
-  const dayWords = parseDate(day).toLocaleDateString('en-US', day.slice(0, 4) === today().slice(0, 4) ? {month: 'short', day: 'numeric'} : {month: 'short', day: 'numeric', year: 'numeric'});
-  when.append(el('span', 'search-row-dow', weekdayShort(day)), el('span', 'search-row-day', dayWords));
-  const line = [timeLine(event), event.where, hidden ? 'off under the filters' : ''].filter(Boolean).join(' · ');
-  const row = resultRow(event.path, hidden ? ' is-hidden-by-filters' : '', el('span', 'search-row-bar'), when, resultBody(event.title, line));
-  row.style.setProperty('--c', eventTint(event));
-  return row;
-}
-
-function showFound(query) {
-  if (!query) {
-    closeResults();
-    return;
-  }
-  const found = searchResults(query);
-  const rows = found.slice(0, resultLimit).map(foundRow);
-  if (found.length > resultLimit) {
-    rows.push(el('div', 'search-more', `${found.length - resultLimit} more - keep typing to narrow it down`));
-  }
-  openResults(rows);
+async function searchHere(query) {
+  const found = await findSearch(query);
+  return searchResults(found).map(({event, hidden}) => ({
+    id: event.id, title: event.title, image: event.imageUrl, href: event.path, day: resultDay(event.start), muted: hidden,
+    line: [timeLine(event), event.where, hidden ? 'off under the filters' : ''].filter(Boolean).join(' · '),
+  }));
 }
 
 export function initChrome() {
@@ -583,11 +485,7 @@ export function initChrome() {
     me,
     fillNav,
     fillTabbar,
-    search: {placeholder: defaultPlaceholder, results: true, own: true},
+    search: {placeholder: 'Search the year and everything else…', here: searchHere},
     afterRender: renderRailDay,
   });
-  searchInput().addEventListener('input', () => search(typed()));
-  searchInput().addEventListener('focus', () => showFound(typed().trim()));
-  initResults();
-  onSlash(() => searchInput().focus());
 }

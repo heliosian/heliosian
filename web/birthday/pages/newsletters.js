@@ -3,7 +3,8 @@ import {formatDate, parseDate} from '/days.js';
 import {menu, copyRich, crumb} from '../dom.js';
 import {pageHead} from '/shell.js';
 import {el, link, svg, thumb, button} from '/elements.js';
-import {setTitle, setSearch} from '/shell.js';
+import {setTitle} from '/shell.js';
+import {setSearch} from '/sitesearch.js';
 import {staffRow, emptyPanel} from '../cards.js';
 import {openNewsletterDate, openChangeNewsletterDate, addNextWeek, removeNewsletterDate, clearFutureNewsletterDates, openCreateNewsletterDates, markUsed, markAllUsed} from '../edit.js';
 

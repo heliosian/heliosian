@@ -2,7 +2,8 @@ import {state, me, years, myRows, sortByStart, matches, rootOf, parentOf, descen
 import {toggle} from '../dom.js';
 import {el} from '/elements.js';
 import {selectPill} from '/form.js';
-import {setTitle, setSearch} from '/shell.js';
+import {setTitle} from '/shell.js';
+import {setSearch} from '/sitesearch.js';
 import {activityCard} from '../cards.js';
 
 let year = null;

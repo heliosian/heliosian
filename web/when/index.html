@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/palette.css">
 <link rel="stylesheet" href="/toolbar.css">
+<link rel="stylesheet" href="/sitesearch.css">
 <link rel="stylesheet" href="/shell.css">
 <link rel="stylesheet" href="/admin.css">
 <link rel="stylesheet" href="/rules.css">
@@ -32,7 +33,6 @@
 <link rel="stylesheet" href="/rsvps.css">
 <link rel="stylesheet" href="/datagrid.css">
 <link rel="stylesheet" href="/people.css">
-<link rel="stylesheet" href="/searchmenu.css">
 <link rel="stylesheet" href="/families.css">
 <link rel="stylesheet" href="/personcard.css">
 <link rel="stylesheet" href="/markdown.css">
@@ -52,10 +52,8 @@
 <link rel="modulepreload" href="/dom.js">
 <link rel="modulepreload" href="/chrome.js">
 <link rel="modulepreload" href="/shell.js">
-<link rel="modulepreload" href="/searchmenu.js">
 <link rel="modulepreload" href="/events.js">
 <link rel="modulepreload" href="/day.js">
-<link rel="modulepreload" href="/appswitch.js">
 <link rel="modulepreload" href="/origins.js">
 <link rel="modulepreload" href="/aiwrite.js">
 <link rel="modulepreload" href="/usermenu.js">
@@ -126,12 +124,15 @@
 <link rel="modulepreload" href="/flyer.js">
 <link rel="modulepreload" href="/reorder.js">
 <link rel="modulepreload" href="/sidecard.js">
+<link rel="modulepreload" href="/sitesearch.js">
+<link rel="modulepreload" href="/sitebar.js">
 <script src="/theme.js"></script>
 </head>
 <body class="phone-chrome">
 <header class="mobile-top">
 <div class="mobile-title" id="mobile-title"></div>
 </header>
+<header class="topbar" id="topbar"></header>
 <div class="app-shell">
 <aside class="sidebar">
 <div class="brand"><a href="/" data-link><img src="/brand/logo-lockup-light.png" alt="Helios When: The school year, day by day"></a></div>
@@ -139,7 +140,6 @@
 <div class="rail-day" id="rail-day"></div>
 </aside>
 <div class="content-col">
-<header class="topbar" id="topbar"></header>
 <main id="main">
 <div id="page"></div>
 </main>

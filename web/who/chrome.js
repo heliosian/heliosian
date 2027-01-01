@@ -7,9 +7,10 @@ import {myFamily} from './families.js';
 import {personByKey, photoOrInitials, personPhotoUrl} from './people.js';
 import {tagKeys, tagOf, listKeys, listApp, listOf, sharedTag, onTagsChange, onTagsChangeChrome} from './tags.js';
 import {staleItems, familyInfoBanner, familyNavPeople, personTodoCount} from './stale.js';
-import {searchResults} from './search.js';
+import {searchHere} from './search.js';
+import {clearSearch} from '/sitesearch.js';
 import {privacyMismatchCardDismissed, myPrivacyWarnings, privacyMismatchCard} from './pages/privacy.js';
-import {initShell, renderAccount, searchInput, syncViewportHeight, onSlash, isEditableTarget} from '/shell.js';
+import {initShell, renderAccount, syncViewportHeight, isEditableTarget} from '/shell.js';
 import {firstName} from '/directory.js';
 
 const mobileNavSections = [
@@ -64,8 +65,7 @@ function updateMobileTitleInset() {
 export function preparePage(title, entered) {
   if (entered) {
     resetPageState();
-    searchInput().value = '';
-    searchResults().hidden = true;
+    clearSearch();
     setMobileListsMenu(false);
   }
   renderNav();
@@ -323,7 +323,7 @@ export function initChrome() {
     alerts,
     fillNav,
     fillTabbar,
-    search: {placeholder: 'Search by name, student, grade, or classroom…', results: true, own: true},
+    search: {placeholder: 'Search people and everything else…', here: searchHere},
     menuRows: [privacyRow],
   });
   window.addEventListener('resize', updateMobileTitleInset);
@@ -344,24 +344,16 @@ export function initChrome() {
   window.addEventListener('pagehide', () => saveNavScroll(nav.scrollTop));
   mobileListsOverlay.addEventListener('click', () => setMobileListsMenu(false));
   document.addEventListener('click', e => {
-    if (!searchResults().hidden && !e.target.closest('.topbar-search')) {
-      searchResults().hidden = true;
-    }
     for (const menu of document.querySelectorAll('.card-menu, .photo-menu')) {
       if (!menu.hidden && !menu.parentElement.contains(e.target)) {
         menu.hidden = true;
       }
     }
   });
-  onSlash(() => searchInput().focus());
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      searchResults().hidden = true;
       for (const menu of document.querySelectorAll('.card-menu, .photo-menu')) {
         menu.hidden = true;
-      }
-      if (e.target === searchInput()) {
-        e.target.blur();
       }
     } else if (e.key.toLowerCase() === 't' && e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !isEditableTarget(e.target)) {
       const tagButton = document.querySelector('.tag-button');

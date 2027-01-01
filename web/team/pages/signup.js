@@ -1,9 +1,8 @@
 import {state, years, allYears, sortByStart, selectedYear, listedIn, addLabel, categoryPath, categoryFromAddress, PRIORITY, isPriority, descendants} from '../state.js';
-import {searchOpportunities} from '../chrome.js';
 import {toggle} from '../dom.js';
 import {el, imageThumb, button, svg} from '/elements.js';
 import {selectPill} from '/form.js';
-import {setTitle, setSearch, renderChrome} from '/shell.js';
+import {setTitle, renderChrome} from '/shell.js';
 import {render} from '/router.js';
 import {activityCard, categoryClass, priorityRow, wanted} from '../cards.js';
 import {openActivity} from '../edit.js';
@@ -141,7 +140,6 @@ function yearContent(year, thisYear) {
   paintChips();
   paint();
   content.append(chips, top, head, list);
-  setSearch('Search opportunities by title, event, or keyword…', searchOpportunities);
   return content;
 }
 

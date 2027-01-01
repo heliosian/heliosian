@@ -67,7 +67,7 @@ Platform:
 - [api.md](docs/api.md) — the HTTP routes: what every host serves alike, what each app adds, and the shared client
 - [screenshots.md](docs/screenshots.md) — page capture for humans and agents
 - [deploy.md](docs/deploy.md) — production deployment
-- [toolbar.md](docs/toolbar.md) — the top bar every app shares: search with `/`, the account avatar, the switch between apps
+- [toolbar.md](docs/toolbar.md) — the top bar every app shares: every site, the search with `/`, the account and what waits on it
 - [brand.md](docs/brand.md) — where every app's logo art lives, and how its icons and lockups are cut from it
 - [feedback.md](docs/feedback.md) — "Report a problem or idea": the form in every app, the `REPORT` row it becomes, and the queue a super admin files from
 - [datamodel.md](docs/datamodel.md) — the data model: its tables and columns, the query language and `/api/q`, the permissions, the triggers and the server jobs

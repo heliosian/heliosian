@@ -1,7 +1,6 @@
-import {state, me, isAdmin, isUnassigned, commsOnly, onComms, mine, urgency} from './state.js';
+import {state, me, isAdmin, isUnassigned, commsOnly, onComms, mine, urgency, matches, stageName} from './state.js';
 import {el, svg, link} from '/elements.js';
 import {initShell, appSymbol} from '/shell.js';
-import {setPath} from '/router.js';
 
 const unassignedItem = {href: '/unassigned', icon: 'groups', label: 'Unassigned'};
 const calendarItem = {href: '/calendar', icon: 'calendar', label: 'Calendar'};
@@ -110,16 +109,17 @@ function fillTabbar(bar) {
   }
 }
 
+function searchHere(query) {
+  return state.model.staff.filter(sv => matches(sv, query)).map(sv => ({id: 'birthday/' + sv.id, title: sv.name, line: stageName(sv.stage), image: sv.photoUrl, href: sv.path}));
+}
+
 export function initChrome() {
   initShell({
     name: 'Helios Staff Birthdays',
     me,
     fillNav,
     fillTabbar,
-    search: {
-      placeholder: 'Search staff…',
-      carry: () => setPath('/process'),
-    },
+    search: {placeholder: 'Search staff and everything else…', here: searchHere},
     closeMenus,
   });
 }

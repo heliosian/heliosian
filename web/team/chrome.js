@@ -1,8 +1,8 @@
 import {state, me, pendingItems, selectedYear, yearPath, categoryPath, listedIn, years, resolvePath, rootOf, eventCategories, descendants, family, myRows, revealed, runsAnything, parentOf, shownVolunteers, activitiesIn, allYears, sortByStart, matches} from './state.js';
 import {el, svg, link, button} from '/elements.js';
 import {initShell, appSymbol} from '/shell.js';
-import {initResults, showResults, closeResults, resultDay} from '/searchmenu.js';
-import {navigate, render, setPath} from '/router.js';
+import {resultDay} from '/sitesearch.js';
+import {navigate, render} from '/router.js';
 import {openActivity} from './edit.js';
 
 const primary = [
@@ -259,6 +259,8 @@ function resultItem({node: act, person}) {
   const c = state.model.categories.find(c => c.id === act.category);
   const where = person ? `${person.position || 'Volunteer'} · ${act.title}` : parent ? parent.title : c ? c.title : '';
   return {
+    id: person ? `${act.id}/${person.email || person.name}` : act.id,
+    muted: past(act),
     href: act.path,
     image: person ? person.photoUrl : act.imageUrl || rootOf(act).imageUrl,
     day: resultDay(startOf(act)),
@@ -267,18 +269,13 @@ function resultItem({node: act, person}) {
   };
 }
 
-export function searchOpportunities(query) {
-  if (!query) {
-    closeResults();
-    return;
-  }
+function searchHere(query) {
   const year = selectedYear();
   const options = allYears();
-  const earlier = options[options.indexOf(year) + 1] || '';
+  const earlier = options[options.indexOf(year) + 1];
   const hits = found(year, query);
-  const current = [...hits.filter(hit => !past(hit.node)), ...hits.filter(hit => past(hit.node))];
-  const older = earlier ? found(earlier, query) : [];
-  showResults(current.map(resultItem), earlier, older.map(resultItem));
+  const older = earlier ? found(earlier, query).map(hit => ({...resultItem(hit), muted: true, day: earlier})) : [];
+  return [...hits.filter(hit => !past(hit.node)).map(resultItem), ...hits.filter(hit => past(hit.node)).map(resultItem), ...older];
 }
 
 export function initChrome() {
@@ -287,13 +284,8 @@ export function initChrome() {
     me,
     fillNav,
     fillTabbar,
-    search: {
-      placeholder: 'Search opportunities…',
-      results: true,
-      carry: () => setPath(yearPath()),
-    },
+    search: {placeholder: 'Search opportunities and everything else…', here: searchHere},
     menuRows: [hiddenRow],
     afterRender: renderHiddenRow,
   });
-  initResults();
 }

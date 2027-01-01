@@ -3,7 +3,7 @@ import {el, svg} from '/elements.js';
 import {chipToggle, facetDropdown, filterControl} from '/rules.js';
 import {datedFrom} from '/rail.js';
 import {today} from '/days.js';
-import {setSearch, searchInput} from '/shell.js';
+import {setSearch} from '/sitesearch.js';
 
 const comingUp = 'Coming up';
 const past = 'Past';
@@ -107,16 +107,14 @@ export function groupFilters(rerender) {
   input.placeholder = 'Search';
   input.value = filters.query;
   input.addEventListener('input', () => {
-    searchInput().value = input.value;
     filters.query = input.value.trim().toLowerCase();
     rerender();
   });
   setSearch('', q => {
-    input.value = searchInput().value;
+    input.value = q;
     filters.query = q;
     rerender();
   });
-  searchInput().value = input.value;
   search.append(svg('search'), input);
   const mobile = filterControl(sections, rerender);
   mobile.classList.add('mobile-filter');

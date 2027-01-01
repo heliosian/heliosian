@@ -1,6 +1,7 @@
 import {state, loadModel, staff, charityNamed, newsletterOn, isUnassigned, isAdmin, commsOnly} from './state.js';
 import {initChrome} from './chrome.js';
-import {showPage, clearSearch} from '/shell.js';
+import {showPage} from '/shell.js';
+import {clearSearch} from '/sitesearch.js';
 import {offerTeam} from './edit.js';
 import {initModal} from '/modal.js';
 import {startApp, load, notFound} from '/router.js';

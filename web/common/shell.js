@@ -1,5 +1,6 @@
-import {initAppSwitch} from '/appswitch.js';
-import {currentApp} from '/origins.js';
+import {initSites} from '/sitebar.js';
+import {initSearch, openSearch} from '/sitesearch.js';
+import {appOrigin, currentApp} from '/origins.js';
 import {initUserMenu, renderAvatars, renderProfileLink} from '/usermenu.js';
 import {initAlerts, renderAlerts} from '/alerts.js';
 import {initSpoof} from '/spoof.js';
@@ -11,34 +12,20 @@ import {visitor} from '/api.js';
 
 let app = null;
 let adminOf = [];
-let onSearch = null;
-let carriedQuery = '';
 
 const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const menuIcon = icon('M4 7h16M4 12h16M4 17h16');
 const closeIcon = icon('M6 6l12 12M18 6L6 18');
 
-const searchMarkup = `<div class="topbar-search" id="topbar-search">
-<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-<input type="search" id="search-input" autocomplete="off" spellcheck="false" aria-label="Search">
-<kbd class="topbar-key">/</kbd>
-</div>`;
+const accountMarkup = `<button type="button" class="user" id="user" aria-label="Account"><span class="user-face"><span class="user-avatar"></span><span class="user-count" hidden></span></span><span class="user-name"></span></button>`;
 
-const accountMarkup = `<div class="topbar-user">
-<span class="topbar-alert-wrap"><a class="topbar-alert topbar-alert-count stale-alert" hidden><span class="stale-count"></span></a></span>
-<span class="topbar-alert-wrap"><a class="topbar-alert privacy-alert" hidden><svg viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg></a></span>
-<button type="button" class="user" id="user" aria-label="Account"><span class="user-avatar"></span></button>
-<div class="user-menu" id="user-menu" hidden>
+const userMenuMarkup = `<div class="user-alerts"></div>
 <div class="user-menu-email"></div>
 <a class="user-menu-profile">View Profile</a>
 <a href="/admin" class="user-menu-admin" data-link hidden>Admin Tools</a>
-<form method="post" action="/auth/logout"><button>Sign Out</button></form>
-</div>
-</div>
-<div class="app-switch">
-<a class="app-switch-button" aria-label="Heliosian" aria-haspopup="menu"><img src="/brand/heliosian-tile.png" alt=""><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></a>
-<div class="app-switch-menu" hidden></div>
-</div>`;
+<form method="post" action="/auth/logout"><button>Sign Out</button></form>`;
+
+const phone = matchMedia('(max-width: 900px)');
 
 export function signIn() {
   location.href = '/signin?next=' + encodeURIComponent(location.pathname + location.search);
@@ -53,27 +40,51 @@ function signInButton(className) {
 
 function buildTopbar() {
   const bar = document.querySelector('#topbar');
-  const menu = app.menuButton === false ? '' : `<button type="button" class="topbar-menu" id="menu-button" aria-label="Menu">${menuIcon}</button>`;
-  bar.innerHTML = menu + (app.search ? searchMarkup : '<div class="topbar-spacer"></div>') + (visitor ? '' : accountMarkup);
+  if (app.menuButton !== false) {
+    const menu = el('button', 'topbar-menu');
+    menu.type = 'button';
+    menu.id = 'menu-button';
+    menu.setAttribute('aria-label', 'Menu');
+    menu.innerHTML = menuIcon;
+    bar.append(menu);
+  }
+  const brand = el('a', 'topbar-brand');
+  brand.href = appOrigin('home');
+  brand.setAttribute('aria-label', 'Heliosian');
+  brand.innerHTML = `<img class="brand-day" src="/brand/heliosian-bar.png" alt=""><img class="brand-night" src="/brand/heliosian-bar-white.png" alt="">${icon('M6 9l6 6 6-6')}`;
+  bar.append(brand);
   if (visitor) {
     bar.append(signInButton('button button-small topbar-signin'));
   }
-  if (app.search) {
-    searchInput().placeholder = app.search.placeholder;
-    if (app.search.results) {
-      const results = el('div', 'search-results');
-      results.id = 'search-results';
-      results.hidden = true;
-      bar.querySelector('#topbar-search').append(results);
-    }
-  }
+  initSearch(bar, {name: app.name, ...(app.search || {placeholder: 'Search everything…'})});
   if (visitor) {
     return;
   }
-  const admin = bar.querySelector('.user-menu-admin');
+  initSites(bar, brand);
+  buildAccount(bar);
+}
+
+function buildAccount(bar) {
+  const account = el('div', 'account');
+  account.innerHTML = accountMarkup;
+  const menu = el('div', 'user-menu');
+  menu.id = 'user-menu';
+  menu.hidden = true;
+  menu.innerHTML = userMenuMarkup;
+  document.body.append(menu);
+  const admin = menu.querySelector('.user-menu-admin');
   for (const row of app.menuRows || []) {
     admin.before(row);
   }
+  const place = () => {
+    if (phone.matches) {
+      bar.querySelector('.search-words').before(account);
+    } else {
+      document.querySelector('.sidebar').append(account);
+    }
+  };
+  place();
+  phone.addEventListener('change', place);
 }
 
 export function isEditableTarget(target) {
@@ -89,45 +100,10 @@ export function onSlash(open) {
   });
 }
 
-export function searchInput() {
-  return document.querySelector('#search-input');
-}
-
 export function appSymbol() {
   const mark = el('span', 'app-symbol');
   mark.setAttribute('aria-hidden', 'true');
   return mark;
-}
-
-export function setSearch(placeholder, handler) {
-  onSearch = handler;
-  const query = carriedQuery;
-  carriedQuery = '';
-  const input = searchInput();
-  input.value = query;
-  input.placeholder = placeholder || app.search.placeholder;
-  if (query) {
-    handler(query.trim().toLowerCase());
-  }
-}
-
-export function clearSearch() {
-  onSearch = null;
-  const input = searchInput();
-  input.value = '';
-  input.placeholder = app.search.placeholder;
-}
-
-function search(value) {
-  if (onSearch) {
-    onSearch(value.trim().toLowerCase());
-    return;
-  }
-  if (!value.trim() || !app.search.carry) {
-    return;
-  }
-  carriedQuery = value;
-  app.search.carry();
 }
 
 export function setTitle(title) {
@@ -160,6 +136,7 @@ export function renderAccount() {
   }
   const user = app.me();
   renderAvatars({photoUrl: user.photoUrl && user.photoUrl + '?thumb=1', initial: user.initial});
+  document.querySelector('.user-name').textContent = user.name.split(' ')[0];
   if (app.alerts) {
     renderAlerts(app.alerts());
   }
@@ -271,7 +248,6 @@ function holdSafeArea(probe) {
 }
 
 function initAccount() {
-  initAppSwitch();
   const viewer = me();
   initAlerts();
   initUserMenu();
@@ -296,9 +272,8 @@ export function initTopbar(config) {
   holdSafeArea(probe);
   window.addEventListener('resize', () => holdSafeArea(probe));
   buildTopbar();
-  if (app.search && !app.search.own) {
-    searchInput().addEventListener('input', () => search(searchInput().value));
-    onSlash(() => searchInput().focus());
+  if (app.slash !== false) {
+    onSlash(openSearch);
   }
   if (!visitor) {
     initAccount();

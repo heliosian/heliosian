@@ -510,6 +510,7 @@ function initChrome() {
     name: 'Helios Ask',
     me: () => state.model.user,
     menuButton: false,
+    slash: false,
   });
   onSlash(() => composer().focus());
   document.addEventListener('keydown', e => {

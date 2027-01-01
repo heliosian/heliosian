@@ -6,7 +6,6 @@ import {startApp, notFound, render} from '/router.js';
 import {loadTagRelations} from './storage.js';
 import {familyEntries} from './families.js';
 import {initChrome, preparePage, showPage, renderUserChrome} from './chrome.js';
-import {initSearch} from './search.js';
 import {maybeShowInstallPrompt} from './install.js';
 import {peoplePage} from './pages/people.js';
 import {listPage} from './pages/list.js';
@@ -118,7 +117,6 @@ async function load() {
 }
 
 initChrome();
-initSearch();
 startApp({
   model: load,
   routes,

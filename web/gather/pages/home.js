@@ -1,5 +1,6 @@
 import {el, link, button} from '/elements.js';
-import {pageHead, setTitle, setSearch} from '/shell.js';
+import {pageHead, setTitle} from '/shell.js';
+import {setSearch} from '/sitesearch.js';
 import {state} from '../state.js';
 import {today} from '/days.js';
 import {dayWords} from '/invitation.js';

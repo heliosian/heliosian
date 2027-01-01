@@ -3,7 +3,8 @@ import {pageHead} from '/shell.js';
 import {el, link, svg, button} from '/elements.js';
 import {tabStrip} from '/tabs.js';
 import {crumb} from '../dom.js';
-import {setTitle, setSearch} from '/shell.js';
+import {setTitle} from '/shell.js';
+import {setSearch} from '/sitesearch.js';
 import {charityRow, emptyPanel} from '../cards.js';
 import {openCharity} from '../edit.js';
 

@@ -1,10 +1,10 @@
 import {state, loadModel, isAdmin} from './state.js';
 import {el} from '/elements.js';
-import {renderCategories} from './cards.js';
 import {renderMonth} from './month.js';
 import {renderNav, renderWidgets} from './widgets.js';
 import {initEditing, refreshPanels, openEditPanel} from './edit.js';
-import {initTopbar, renderAccount, searchInput, onSlash} from '/shell.js';
+import {initTopbar, renderAccount} from '/shell.js';
+import {clearSearch} from '/sitesearch.js';
 import {startApp} from '/router.js';
 import {adminPage} from './adminpage.js';
 
@@ -22,11 +22,10 @@ const main = document.querySelector('#main');
 const view = [...main.children];
 
 function paintHome() {
-  renderCategories(searchInput().value);
   refreshPanels();
   renderMonth();
   renderNav();
-  renderWidgets(searchInput().value);
+  renderWidgets();
 }
 
 function homePage() {
@@ -35,23 +34,6 @@ function homePage() {
   const page = document.createDocumentFragment();
   page.append(...view);
   return page;
-}
-
-function initSearch() {
-  const search = searchInput();
-  search.addEventListener('input', () => {
-    renderCategories(search.value);
-    renderWidgets(search.value);
-  });
-  search.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && search.value) {
-      e.stopPropagation();
-      search.value = '';
-      renderCategories('');
-      renderWidgets('');
-    }
-  });
-  onSlash(() => search.focus());
 }
 
 function setDrawer(open) {
@@ -78,14 +60,12 @@ function initChrome() {
   initTopbar({
     name: 'Heliosian',
     me: () => state.model.user,
-    search: {placeholder: 'Search apps, links, or events…', own: true},
     menuRows: [editPage],
   });
   initDrawer();
 }
 
 initChrome();
-initSearch();
 initEditing();
 startApp({
   model: loadModel,
@@ -94,6 +74,9 @@ startApp({
     admin: () => adminPage(),
   },
   missing: 'is not on Heliosian.',
-  prepare: renderChrome,
+  prepare: () => {
+    renderChrome();
+    clearSearch();
+  },
   show: node => main.replaceChildren(node),
 });

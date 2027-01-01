@@ -1,114 +1,76 @@
 import {queries} from '/rail.js';
-import {el} from '/elements.js';
-import {hoverMenu, hoverClick} from '/appswitch.js';
+import {el, svg} from '/elements.js';
 import {appOrigin} from '/origins.js';
 import {noteError} from '/feedback.js';
 import {birthdayWork} from '/birthdays.js';
 import {waitingQuery} from '/waiting.js';
 
-const alertBuilds = new WeakMap();
+const alertOrder = ['late', 'rsvp', 'approvals', 'stale', 'privacy'];
+const alerts = new Map();
+let opened = '';
 
-export function alertMenu(badge, build) {
-  alertBuilds.set(badge, build);
-  const wrap = badge.parentElement;
-  let menu = wrap.querySelector('.topbar-alert-menu');
-  if (!menu) {
-    menu = el('div', 'topbar-alert-menu');
-    menu.hidden = true;
-    wrap.append(menu);
-    hoverMenu(badge, menu, () => openAlertMenu(badge, menu), () => {
-      menu.hidden = true;
-    });
+function setAlert(key, alert) {
+  if (alert) {
+    alerts.set(key, alert);
+  } else {
+    alerts.delete(key);
   }
-  return menu;
+  drawAlerts();
 }
 
-function openAlertMenu(badge, menu) {
-  menu.replaceChildren(alertBuilds.get(badge)());
-  menu.hidden = false;
-  clampMenu(badge.parentElement, menu);
+function drawAlerts() {
+  const shown = alertOrder.filter(key => alerts.has(key));
+  document.querySelector('.user-alerts').replaceChildren(...shown.map(key => alertRow(key, alerts.get(key))));
+  const total = shown.reduce((sum, key) => sum + (Number(alerts.get(key).count) || 0), 0);
+  const dot = document.querySelector('.user-count');
+  dot.hidden = !shown.length;
+  dot.textContent = total ? String(total) : '?';
 }
 
-const shownAlerts = '.topbar-alert-wrap:not(.alerts-summary-wrap) > .topbar-alert:not([hidden])';
-const alertCounts = '.rsvp-count, .approvals-count, .late-count, .stale-count, .privacy-count';
-
-function alertSummary(user) {
-  const existing = user.parentElement.querySelector('.alerts-summary');
-  if (existing) {
-    return existing;
-  }
-  const wrap = el('span', 'topbar-alert-wrap alerts-summary-wrap');
-  const badge = el('button', 'topbar-alert alerts-summary');
-  badge.type = 'button';
-  badge.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>';
-  badge.append(el('span', 'alerts-summary-count'));
-  wrap.append(badge);
-  (user.parentElement.querySelector('.topbar-alert-wrap') || user).before(wrap);
-  const menu = alertMenu(badge, () => {
-    const count = badge.querySelector('.alerts-summary-count').textContent;
-    return alertList({
-      count,
-      words: count === '1' ? 'alert' : 'alerts',
-      items: [...user.parentElement.querySelectorAll(shownAlerts)].map(other => ({
-        title: other.getAttribute('aria-label'),
-        href: other.href,
-        icon: other.querySelector('svg').outerHTML,
-      })),
-      icon: badge.querySelector('svg').outerHTML,
-    });
-  });
-  badge.addEventListener('click', e => {
-    if (hoverClick(e)) {
-      return;
-    }
+function alertRow(key, alert) {
+  const wrap = el('div', 'user-alert' + (alert.tone ? ' is-' + alert.tone : ''));
+  const row = el('button', 'user-alert-head');
+  row.type = 'button';
+  row.setAttribute('aria-expanded', String(opened === key));
+  const disc = el('span', 'user-alert-disc');
+  disc.innerHTML = alert.icon;
+  row.append(disc, el('span', 'user-alert-words', `${alert.count === '?' ? '' : alert.count + ' '}${alert.words}`), svg('chevron-down'));
+  row.addEventListener('click', e => {
     e.stopPropagation();
-    if (menu.hidden) {
-      openAlertMenu(badge, menu);
-    } else {
-      menu.hidden = true;
-    }
+    opened = opened === key ? '' : key;
+    drawAlerts();
   });
-  document.addEventListener('click', e => {
-    if (!wrap.contains(e.target)) {
-      menu.hidden = true;
+  wrap.append(row);
+  if (opened === key) {
+    wrap.append(alertList(alert));
+  }
+  return wrap;
+}
+
+function alertList({items, button, href}) {
+  const list = el('div', 'user-alert-list');
+  for (const item of items) {
+    const a = el('a', 'user-alert-item');
+    a.href = item.href;
+    if (item.icon) {
+      const mark = el('span', 'user-alert-mark');
+      mark.innerHTML = item.icon;
+      a.append(mark);
     }
-  });
-  return badge;
-}
-
-export function fitAlerts() {
-  const bar = document.querySelector('.topbar');
-  const user = document.querySelector('#user');
-  if (!bar || !user) {
-    return;
+    const text = el('span', 'user-alert-text');
+    text.append(el('span', 'user-alert-title', item.title), el('span', 'user-alert-note', item.note));
+    a.append(text);
+    list.append(a);
   }
-  const summary = alertSummary(user);
-  bar.classList.remove('alerts-collapsed');
-  const shown = [...bar.querySelectorAll(shownAlerts)];
-  const tile = bar.querySelector('.app-switch');
-  const edge = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
-  if (shown.length < 2 || tile.getBoundingClientRect().right <= edge + 0.5) {
-    return;
+  if (button) {
+    const go = el('a', 'user-alert-all', button);
+    go.href = href;
+    list.append(go);
   }
-  bar.classList.add('alerts-collapsed');
-  const total = shown.reduce((sum, badge) => sum + (parseInt(badge.querySelector(alertCounts)?.textContent, 10) || 0), 0);
-  summary.querySelector('.alerts-summary-count').textContent = String(total);
-  summary.setAttribute('aria-label', `${total} alert${total === 1 ? '' : 's'}`);
+  return list;
 }
 
-window.addEventListener('resize', fitAlerts);
-
-function clampMenu(wrap, menu) {
-  const margin = 12;
-  const wrapRect = wrap.getBoundingClientRect();
-  const width = menu.offsetWidth;
-  const left = Math.max(margin, Math.min(wrapRect.right - width, window.innerWidth - margin - width));
-  menu.style.left = `${left - wrapRect.left}px`;
-  menu.style.right = 'auto';
-  menu.style.setProperty('--notch', `${wrapRect.left + wrapRect.width / 2 - left}px`);
-}
-
-export const alertIcons = {
+const alertIcons = {
   photo: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>',
   family: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6"/><circle cx="17" cy="9.5" r="2.6"/><path d="M15.5 14.3c3 .1 5.5 2.3 5.5 5.7"/></svg>',
   facts: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
@@ -126,132 +88,29 @@ function updateIcon(label) {
   return /About Me$/.test(label) ? alertIcons.facts : alertIcons.photo;
 }
 
-export function alertList({count, words, items, icon, button, href, tone}) {
-  const card = el('div', 'alert-card alert-list' + (tone ? ' is-' + tone : ''));
-  const head = el('div', 'alert-list-head');
-  head.append(el('span', 'alert-list-count', String(count)), el('span', 'alert-list-title', words));
-  const close = el('button', 'alert-list-close');
-  close.type = 'button';
-  close.setAttribute('aria-label', 'Close');
-  close.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-  close.addEventListener('click', () => {
-    const menu = card.closest('.topbar-alert-menu');
-    if (menu) {
-      menu.hidden = true;
-    }
-  });
-  head.append(close);
-  card.append(head);
-  for (const item of items) {
-    const row = el('div', 'alert-list-row');
-    const disc = el('span', 'alert-card-disc');
-    disc.innerHTML = item.icon || icon;
-    const chip = el(item.action ? 'button' : 'a', 'alert-list-chip');
-    if (item.action) {
-      chip.type = 'button';
-      chip.addEventListener('click', item.action);
-    } else {
-      chip.href = item.href;
-    }
-    const note = el('span', 'alert-list-chip-note', item.note);
-    const text = el('span', 'alert-list-words');
-    text.append(el('span', 'alert-list-chip-title', item.title), note);
-    chip.append(text, el('span', 'alert-card-chevron'));
-    if (item.status) {
-      item.status(note);
-    }
-    row.append(disc, chip);
-    row.addEventListener('click', e => {
-      if (!chip.contains(e.target)) {
-        chip.click();
-      }
-    });
-    card.append(row);
-  }
-  if (button) {
-    const go = el('a', 'alert-list-button');
-    go.href = href;
-    go.append(el('span', '', button));
-    const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    arrow.setAttribute('viewBox', '0 0 24 24');
-    arrow.innerHTML = '<path d="M5 12h14M13 6l6 6-6 6"/>';
-    go.append(arrow);
-    card.append(go);
-  }
-  return card;
-}
-
-function bellStale() {
-  for (const badge of document.querySelectorAll('.stale-alert')) {
-    if (badge.querySelector('svg')) {
-      continue;
-    }
-    const bell = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    bell.setAttribute('viewBox', '0 0 24 24');
-    bell.setAttribute('aria-hidden', 'true');
-    bell.innerHTML = '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>';
-    badge.prepend(bell);
-  }
-}
-
-export function privacyCount(n) {
-  for (const badge of document.querySelectorAll('.privacy-alert')) {
-    let dot = badge.querySelector('.privacy-count');
-    if (!dot) {
-      dot = el('span', 'privacy-count');
-      badge.append(dot);
-    }
-    dot.textContent = String(n);
-    dot.hidden = !n;
-  }
-}
-
-const privacyNames = {address: 'Address', phone: 'Phone number', 'phone number': 'Phone number'};
-
-export function privacyCard(fields, href, button = 'Review My Privacy in Helios Who?') {
-  return alertList({
-    count: fields.length,
-    words: fields.length === 1 ? 'privacy setting doesn’t match Veracross' : 'privacy settings don’t match Veracross',
-    items: fields.map(f => ({title: `${privacyNames[f] || f} mismatch`, note: 'Visible on Veracross, hidden in Helios Who?', href, icon: f === 'address' ? alertIcons.address : alertIcons.phone})),
-    icon: '<svg viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>',
-    button,
-    href,
-    tone: 'yellow',
-  });
-}
+const bell = '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+const triangle = '<svg viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>';
+const hourglass = '<svg viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/></svg>';
 
 export function renderAlerts({stale = [], privacy = [], broken = false} = {}) {
-  bellStale();
-  const fields = Array.isArray(privacy) ? privacy : [];
-  const updates = Array.isArray(stale) ? stale : [];
-  const count = broken ? '?' : String(updates.length);
-  privacyCount(fields.length);
   const who = appOrigin('who');
-  for (const badge of document.querySelectorAll('.stale-alert')) {
-    badge.hidden = !broken && !updates.length;
-    badge.href = who + '/my-family';
-    badge.setAttribute('aria-label', broken ? 'Couldn’t check for things to update for the new year' : `${updates.length} thing${updates.length === 1 ? '' : 's'} to update for the new year`);
-    badge.removeAttribute('title');
-    alertMenu(badge, () => alertList({
-      count,
-      words: broken ? 'couldn’t check for things to update for the new year' : updates.length === 1 ? 'thing to update for the new year' : 'things to update for the new year',
-      items: updates.map(label => ({title: label, note: 'Update it for the new year', href: badge.href, icon: updateIcon(label)})),
-      icon: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
-      button: 'Open My Family in Helios Who?',
-      href: badge.href,
-    }));
-  }
-  for (const node of document.querySelectorAll('.stale-count')) {
-    node.textContent = count;
-  }
-  for (const badge of document.querySelectorAll('.privacy-alert')) {
-    badge.hidden = !fields.length;
-    badge.href = who + '/my-privacy';
-    badge.setAttribute('aria-label', 'Your privacy settings don’t match Veracross');
-    badge.removeAttribute('title');
-    alertMenu(badge, () => privacyCard(fields, badge.href));
-  }
-  fitAlerts();
+  setAlert('stale', (broken || stale.length > 0) && {
+    count: broken ? '?' : stale.length,
+    words: broken ? 'Couldn’t check for things to update for the new year' : stale.length === 1 ? 'thing to update for the new year' : 'things to update for the new year',
+    icon: bell,
+    items: stale.map(label => ({title: label, note: 'Update it for the new year', href: who + '/my-family', icon: updateIcon(label)})),
+    button: 'Open My Family in Helios Who?',
+    href: who + '/my-family',
+  });
+  setAlert('privacy', privacy.length > 0 && {
+    count: privacy.length,
+    words: privacy.length === 1 ? 'privacy setting doesn’t match Veracross' : 'privacy settings don’t match Veracross',
+    icon: triangle,
+    tone: 'yellow',
+    items: privacy.map(f => ({title: f === 'address' ? 'Address mismatch' : 'Phone number mismatch', note: 'Visible on Veracross, hidden in Helios Who?', href: who + '/my-privacy', icon: f === 'address' ? alertIcons.address : alertIcons.phone})),
+    button: 'Review My Privacy in Helios Who?',
+    href: who + '/my-privacy',
+  });
 }
 
 function byStart(a, b) {
@@ -262,11 +121,6 @@ function byStart(a, b) {
 }
 
 export function initAlerts() {
-  bellStale();
-  const user = document.querySelector('#user');
-  if (!user || document.querySelector('.rsvp-alert, .approvals-alert, .late-alert')) {
-    return;
-  }
   Promise.all([queries({
     waiting: waitingQuery,
     events: '(from GROUP @g (where (= kind "event") (= status "pending") (admin_of "when")) (columns name start href))',
@@ -277,8 +131,8 @@ export function initAlerts() {
     const activities = groups('activities').map(g => ({app: 'team', title: g.name, start: g.start || '', href: g.team_href}));
     const parties = groups('parties').map(g => ({app: 'celebrate', title: g.name, start: g.start || '', href: g.celebrate_href}));
     const events = groups('events').map(g => ({app: 'when', title: g.name, start: g.start || '', href: g.href}));
-    showRSVP(user, groups('waiting').map(g => ({title: g.name, start: g.start, allDay: g.all_day === 'Yes', href: g.when_href})));
-    showApprovals(user, [...activities, ...parties, ...events].sort(byStart));
+    showRSVP(groups('waiting').map(g => ({title: g.name, start: g.start, allDay: g.all_day === 'Yes', href: g.when_href})));
+    showApprovals([...activities, ...parties, ...events].sort(byStart));
     const late = work.items.filter(sv => sv.late).map(sv => ({
       name: sv.name,
       step: sv.late.step,
@@ -286,98 +140,52 @@ export function initAlerts() {
       assignee: sv.assignee,
       path: sv.path,
     })).sort((a, b) => a.due.localeCompare(b.due));
-    showLate(user, late, work.admin);
+    showLate(late, work.admin);
   }).catch(err => noteError('alerts: ' + err.message));
 }
 
 const rsvpDay = new Intl.DateTimeFormat('en-US', {weekday: 'short', month: 'short', day: 'numeric'});
 
-function showRSVP(user, waiting) {
-  if (!waiting.length) {
-    return;
-  }
-  const when = appOrigin('when');
-  const wrap = el('span', 'topbar-alert-wrap');
-  const badge = el('a', 'topbar-alert rsvp-alert');
-  badge.href = when + '/mine/rsvp';
-  const words = `${waiting.length} ${waiting.length === 1 ? 'invitation waits' : 'invitations wait'} for your reply`;
-  badge.setAttribute('aria-label', words);
-  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  icon.setAttribute('viewBox', '0 0 24 24');
-  icon.innerHTML = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>';
-  badge.append(icon, el('span', 'rsvp-count', String(waiting.length)));
-  wrap.append(badge);
-  const first = user.parentElement.querySelector('.topbar-alert');
-  (first ? first.closest('.topbar-alert-wrap') || first : user).before(wrap);
-  alertMenu(badge, () => alertList({
+function showRSVP(waiting) {
+  setAlert('rsvp', waiting.length > 0 && {
     count: waiting.length,
     words: waiting.length === 1 ? 'invitation waits for your reply' : 'invitations wait for your reply',
+    icon: alertIcons.when,
     items: waiting.map(r => {
       const day = new Date(r.start.slice(0, 10) + 'T12:00:00');
       const hours = r.allDay || r.start.length < 16 ? '' : ' · ' + new Date(r.start.replace(' ', 'T')).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
       return {title: r.title, note: rsvpDay.format(day) + hours, href: r.href};
     }),
-    icon: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15.5" r="1.6"/></svg>',
     button: 'Open RSVP in Helios When',
-    href: badge.href,
-  }));
-  fitAlerts();
+    href: appOrigin('when') + '/mine/rsvp',
+  });
 }
 
 const approvalLists = {team: '/approvals', celebrate: '/hosting?show=approvals', when: '/admin'};
 const approvalApps = {team: 'HCA-Team', celebrate: 'Helios Celebrate', when: 'Helios When'};
 
-function showApprovals(user, waiting) {
-  if (!waiting.length) {
-    return;
-  }
-  const wrap = el('span', 'topbar-alert-wrap');
-  const badge = el('a', 'topbar-alert approvals-alert');
-  badge.href = appOrigin(waiting[0].app) + approvalLists[waiting[0].app];
-  const words = `${waiting.length} ${waiting.length === 1 ? 'thing waits' : 'things wait'} for your approval`;
-  badge.setAttribute('aria-label', words);
-  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  icon.setAttribute('viewBox', '0 0 24 24');
-  icon.innerHTML = '<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>';
-  badge.append(icon, el('span', 'approvals-count', String(waiting.length)));
-  wrap.append(badge);
-  const rsvp = document.querySelector('.rsvp-alert');
-  const first = user.parentElement.querySelector('.topbar-alert');
-  (rsvp ? rsvp.closest('.topbar-alert-wrap') : first ? first.closest('.topbar-alert-wrap') || first : user).before(wrap);
-  alertMenu(badge, () => alertList({
+function showApprovals(waiting) {
+  setAlert('approvals', waiting.length > 0 && {
     count: waiting.length,
     words: waiting.length === 1 ? 'thing waits for your approval' : 'things wait for your approval',
-    items: waiting.map(a => ({title: a.title, note: approvalApps[a.app] + (a.start ? ' · ' + rsvpDay.format(new Date(a.start.slice(0, 10) + 'T12:00:00')) : ''), href: a.href, icon: alertIcons[a.app]})),
-    icon: '<svg viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/></svg>',
+    icon: hourglass,
     tone: 'amber',
-  }));
-  fitAlerts();
+    items: waiting.map(a => ({title: a.title, note: approvalApps[a.app] + (a.start ? ' · ' + rsvpDay.format(new Date(a.start.slice(0, 10) + 'T12:00:00')) : ''), href: a.href, icon: alertIcons[a.app]})),
+    button: waiting.length > 0 && `Open approvals in ${approvalApps[waiting[0].app]}`,
+    href: waiting.length > 0 && appOrigin(waiting[0].app) + approvalLists[waiting[0].app],
+  });
 }
 
 const lateCake = '<path d="M4 21V13a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8"/><path d="M4 16c1.3 0 1.3 1 2.7 1s1.3-1 2.6-1 1.3 1 2.7 1 1.3-1 2.6-1 1.3 1 2.7 1 1.3-1 2.7-1"/><path d="M2 21h20M12 11V7"/><path d="M12 7c-1.1 0-2-.9-2-2 0-1.4 2-3 2-3s2 1.6 2 3c0 1.1-.9 2-2 2z"/>';
 const lateSteps = {outreach: 'Outreach was due', info: 'Charity was due', newsletter: 'Newsletter went out'};
 
-function showLate(user, late, admin) {
-  if (!late.length) {
-    return;
-  }
+function showLate(late, admin) {
   const birthday = appOrigin('birthday');
-  const wrap = el('span', 'topbar-alert-wrap');
-  const badge = el('a', 'topbar-alert late-alert');
-  badge.href = birthday + (admin ? '/process' : '/jobs');
-  const words = `${late.length} birthday ${late.length === 1 ? 'step is' : 'steps are'} late`;
-  badge.setAttribute('aria-label', words);
-  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  icon.setAttribute('viewBox', '0 0 24 24');
-  icon.innerHTML = lateCake;
-  badge.append(icon, el('span', 'late-count', String(late.length)));
-  wrap.append(badge);
-  const first = user.parentElement.querySelector('.topbar-alert');
-  (first ? first.closest('.topbar-alert-wrap') || first : user).before(wrap);
   const day = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric'});
-  alertMenu(badge, () => alertList({
+  setAlert('late', late.length > 0 && {
     count: late.length,
     words: late.length === 1 ? 'birthday step is late' : 'birthday steps are late',
+    icon: '<svg viewBox="0 0 24 24">' + lateCake + '</svg>',
     items: late.map(l => {
       let note = `${lateSteps[l.step] || 'Due'} ${day.format(new Date(l.due + 'T12:00:00'))}`;
       if (admin && l.step !== 'newsletter') {
@@ -385,9 +193,7 @@ function showLate(user, late, admin) {
       }
       return {title: l.name, note, href: birthday + l.path};
     }),
-    icon: '<svg viewBox="0 0 24 24">' + lateCake + '</svg>',
     button: admin ? 'Open Process in Staff Birthdays' : 'Open My Jobs in Staff Birthdays',
-    href: badge.href,
-  }));
-  fitAlerts();
+    href: birthday + (admin ? '/process' : '/jobs'),
+  });
 }

@@ -1,11 +1,11 @@
 import {state, me, pendingParties, hostedParties, parties, household, familyMember, myPath, myTickets, ticketFor, canHost, familyShown, celebration, currentCelebration, category, categoriesOf, matches, partyPath, partiesPath, invitationPath, invitationPageId, shownCelebration, shownInvitation, shownLook, celebrationPath, celebrationPagePath, guestsPath, managePath, questionsPath, notesPath, rsvpPath, photosPath, highlightYears, moneyPath, menuEntry, menuList, menuRowShown, footList, seesAllHosting} from './state.js';
 import {el, svg, link, button} from '/elements.js';
 import {initShell, appSymbol} from '/shell.js';
-import {initResults, showResults, closeResults, resultDay} from '/searchmenu.js';
+import {resultDay} from '/sitesearch.js';
 import {parseWhen} from '/datecard.js';
-import {navigate, setPath} from '/router.js';
+import {navigate} from '/router.js';
 import {openParty} from './edit.js';
-import {invitationHead, topbarLine, guestListShown} from '/invitation.js';
+import {invitationHead, guestListShown} from '/invitation.js';
 import {dropMenu} from '/dropdown.js';
 import {themed, sealMark} from '/themes.js';
 
@@ -302,7 +302,7 @@ function invitationNav(nav, inv) {
 
 function fillNav(nav) {
   const inv = shownInvitation();
-  topbarLine(inv);
+  document.querySelector('.sidebar .brand').hidden = Boolean(inv);
   if (inv) {
     invitationNav(nav, inv);
   } else {
@@ -384,6 +384,8 @@ function resultItem({p, person, role}) {
   const filed = category(p.category);
   const where = person ? `${role} · ${p.title}` : filed ? filed.title : '';
   return {
+    id: person ? `${p.id}/${role}/${person.name}` : p.id,
+    muted: p.availability === 'past',
     href: partyPath(p),
     image: person ? person.photoUrl : p.imageUrl,
     day: resultDay(p.start),
@@ -407,16 +409,11 @@ function earlierCelebration() {
   return before.sort((a, b) => startTime(b) - startTime(a))[0] || null;
 }
 
-export function searchParties(query) {
-  if (!query) {
-    closeResults();
-    return;
-  }
+function searchHere(query) {
   const hits = found(state.celebration, query);
-  const current = [...hits.filter(hit => hit.p.availability !== 'past'), ...hits.filter(hit => hit.p.availability === 'past')];
   const earlier = earlierCelebration();
-  const older = earlier ? found(earlier.id, query) : [];
-  showResults(current.map(resultItem), earlier ? earlier.title : '', older.map(resultItem));
+  const older = earlier ? found(earlier.id, query).map(hit => ({...resultItem(hit), muted: true, day: earlier.title})) : [];
+  return [...hits.filter(hit => hit.p.availability !== 'past').map(resultItem), ...hits.filter(hit => hit.p.availability === 'past').map(resultItem), ...older];
 }
 
 export function initChrome() {
@@ -425,11 +422,6 @@ export function initChrome() {
     me,
     fillNav,
     fillTabbar,
-    search: {
-      placeholder: 'Search parties…',
-      results: true,
-      carry: () => setPath(listPath(state.tab, state.category)),
-    },
+    search: {placeholder: 'Search parties and everything else…', here: searchHere},
   });
-  initResults();
 }

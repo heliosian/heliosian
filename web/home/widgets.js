@@ -2,7 +2,6 @@ import {state, isAdmin, feed, readUpcoming, readToDos, holdsApps, inGrid, widget
 import {clock, parseDate} from '/days.js';
 import {startTime} from '/calendar.js';
 import {appOrigin} from '/origins.js';
-import {searchInput} from '/shell.js';
 import {el, svg, lazyImage, thumbnailOf, attempt} from '/elements.js';
 import {dropdown} from '/dropdown.js';
 import {markToDo} from './writes.js';
@@ -34,7 +33,7 @@ async function pick(calendar) {
     return;
   }
   renderNav();
-  renderWidgets(searchInput().value);
+  renderWidgets();
 }
 
 function calendarPick(upcoming) {
@@ -89,7 +88,7 @@ function widgetFoot(name, total, seeAll) {
     b.append(el('span', '', words), svg('chevron-right'));
     b.addEventListener('click', () => {
       shownCounts.set(name, next);
-      renderWidgets(searchInput().value);
+      renderWidgets();
     });
     buttons.append(b);
   };
@@ -199,7 +198,7 @@ function teamWidget() {
       }
       chip.addEventListener('click', () => {
         teamChip = key;
-        renderWidgets(searchInput().value);
+        renderWidgets();
       });
       chips.append(chip);
     }
@@ -330,7 +329,7 @@ function celebrateWidget() {
       chip.type = 'button';
       chip.addEventListener('click', () => {
         partyChip = key;
-        renderWidgets(searchInput().value);
+        renderWidgets();
       });
       chips.append(chip);
     }
@@ -388,7 +387,7 @@ function birthdayWidget() {
     chip.append(el('span', 'wg-chip-count', String(birthday[key].length)));
     chip.addEventListener('click', () => {
       birthdayChip = key;
-      renderWidgets(searchInput().value);
+      renderWidgets();
     });
     chips.append(chip);
   }
@@ -519,7 +518,7 @@ function typePick(school) {
       menu.hidden = true;
       schoolType = type;
       schoolOpen = null;
-      renderWidgets(searchInput().value);
+      renderWidgets();
     });
     menu.append(item);
   }
@@ -586,7 +585,7 @@ async function setTodo(todo, action) {
   await markToDo(todo, marks[action]);
   await readToDos();
   renderNav();
-  renderWidgets(searchInput().value);
+  renderWidgets();
 }
 
 function todoAsk(todo) {
@@ -655,7 +654,7 @@ function todoWidget() {
     chip.append(el('span', 'wg-chip-count', String(todosUnder(key).length)));
     chip.addEventListener('click', () => {
       todoChip = key;
-      renderWidgets(searchInput().value);
+      renderWidgets();
     });
     chips.append(chip);
   }
@@ -900,7 +899,7 @@ function drawWidget(w, admin) {
   return widget;
 }
 
-function fitWidgets(query) {
+function fitWidgets() {
   let changed = false;
   for (const card of document.querySelectorAll('#widgets .widget')) {
     const foot = card.querySelector('.widget-foot[data-list]');
@@ -924,7 +923,7 @@ function fitWidgets(query) {
     }
   }
   if (changed) {
-    renderWidgets(query, true);
+    renderWidgets(true);
   }
 }
 
@@ -936,20 +935,16 @@ window.addEventListener('resize', () => {
   }
   fittedWidth = innerWidth;
   clearTimeout(resizing);
-  resizing = setTimeout(() => renderWidgets(searchInput().value), 150);
+  resizing = setTimeout(() => renderWidgets(), 150);
 });
 
-export function renderWidgets(query = '', fitted = false) {
+export function renderWidgets(fitted = false) {
   if (!fitted) {
     fills.clear();
   }
   const root = document.querySelector('#widgets');
   root.replaceChildren();
-  root.hidden = Boolean(query.trim());
   const admin = isAdmin();
-  if (root.hidden) {
-    return;
-  }
   for (const row of widgetGrid()) {
     const line = el('div', 'widget-row');
     const shares = [];
@@ -976,6 +971,6 @@ export function renderWidgets(query = '', fitted = false) {
   }
   root.hidden = !root.children.length;
   if (!fitted && !root.hidden) {
-    fitWidgets(query);
+    fitWidgets();
   }
 }

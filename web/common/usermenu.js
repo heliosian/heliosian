@@ -1,5 +1,5 @@
 import {modeRow} from '/mode.js';
-import {hoverMenu, hoverClick, closeBarMenus} from '/appswitch.js';
+import {hoverMenu, hoverClick, closeBarMenus, placeMenu} from '/sitebar.js';
 
 export function initUserMenu() {
   const button = document.querySelector('#user');
@@ -11,6 +11,7 @@ export function initUserMenu() {
   const open = () => {
     closeBarMenus();
     menu.hidden = false;
+    placeMenu(button, menu);
   };
   const close = () => {
     menu.hidden = true;

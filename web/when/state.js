@@ -78,8 +78,9 @@ export async function findSearch(query) {
   if (!words(query).length) {
     return new Set();
   }
-  const answer = await api('POST', '/api/do/search', {words: query, limits: {GROUP: 200, PERSON: 0, DOCUMENT: 0}});
-  return new Set((answer.GROUP || []).map(h => h.id));
+  const limits = {GROUP: 200, PERSON: 0, DOCUMENT: 0};
+  const answers = await Promise.all([api('POST', '/api/do/search', {words: query, limits, typing: true}), api('POST', '/api/do/search', {words: query, limits})]);
+  return new Set(answers.flatMap(a => a.GROUP.map(h => h.id)));
 }
 
 function applyModel(model) {
@@ -307,11 +308,8 @@ export function isMatch(e) {
   return Boolean(state.query) && state.found.has(e.id);
 }
 
-export function searchResults(query) {
-  if (!words(query).length) {
-    return [];
-  }
-  return state.model.events.filter(e => state.found.has(e.id)).sort((a, b) => a.start.localeCompare(b.start)).map(e => ({event: e, hidden: !eventVisible(e)}));
+export function searchResults(found) {
+  return state.model.events.filter(e => found.has(e.id)).sort((a, b) => a.start.localeCompare(b.start)).map(e => ({event: e, hidden: !eventVisible(e)}));
 }
 
 export function today() {

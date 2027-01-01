@@ -1,7 +1,7 @@
-import {me, routeOf, pagePath, childrenOf, trail, mine, setOrder} from './state.js';
+import {state, me, page, listed, routeOf, pagePath, childrenOf, trail, mine, setOrder} from './state.js';
 import {el, svg, link, report} from '/elements.js';
 import {initShell} from '/shell.js';
-import {navigate, load} from '/router.js';
+import {load} from '/router.js';
 import {movedKey} from '/order.js';
 
 const openKey = 'wiki.open';
@@ -162,12 +162,19 @@ function fillTabbar(bar) {
   );
 }
 
+function searchHere(query) {
+  return state.pages.filter(p => listed(p) && p.name.toLowerCase().includes(query)).map(p => {
+    const parent = page(p.parent);
+    return {id: p.id, title: p.name, line: parent ? parent.name : '', href: pagePath(p)};
+  });
+}
+
 export function initChrome() {
   initShell({
     name: 'Helios Wiki',
     me,
     fillNav,
     fillTabbar,
-    search: {placeholder: 'Search pages…', carry: () => navigate('/')},
+    search: {placeholder: 'Search pages and everything else…', here: searchHere},
   });
 }

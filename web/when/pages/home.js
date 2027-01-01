@@ -5,7 +5,8 @@ import {feedMark} from '../dom.js';
 import {el, link, svg, button, toast, longToast, copyText, attempt, submitButton, say} from '/elements.js';
 import {dropdown} from '/dropdown.js';
 import {popup} from '/modal.js';
-import {setSearch, fillFilters, renderRailDay, editFeedPopup, makeDefaultFeed, calendarMenu} from '../chrome.js';
+import {fillFilters, renderRailDay, editFeedPopup, makeDefaultFeed, calendarMenu} from '../chrome.js';
+import {setSearch} from '/sitesearch.js';
 import {setTitle} from '/shell.js';
 import {load, render, setPath} from '/router.js';
 import {dayBar, dayChip, dayRow, eventRow} from '/dayrows.js';
@@ -423,8 +424,10 @@ export function homePage(date) {
   }
   page.append(headline);
   page.append(day.node, filters.node, grid);
-  setSearch('Search the year…', q => {
+  setSearch('Search the year and everything else…', (q, found) => {
     state.query = q;
+    state.found = found;
+    document.body.classList.toggle('is-searching', Boolean(q));
     const restore = upcoming.hold();
     day.paint();
     renderRailDay();
