@@ -8,11 +8,18 @@ const listKey = 'sites-shown';
 
 let known = JSON.parse(localStorage.getItem(listKey) || '[]');
 
+function photosAfterTeam(sites) {
+  const photos = sites.find(s => s.key === 'photos');
+  const rest = sites.filter(s => s !== photos);
+  const team = rest.findIndex(s => s.key === 'team');
+  return photos && team >= 0 ? [...rest.slice(0, team + 1), photos, ...rest.slice(team + 1)] : sites;
+}
+
 function byUse(sites) {
   const kept = document.cookie.match(/(?:^|; )sites=([^;]*)/);
   const order = kept ? kept[1].split('|')[3].split(':') : unusedOrder;
   const place = s => (order.includes(s.key) ? order.indexOf(s.key) : order.length);
-  return [...sites].sort((a, b) => place(a) - place(b));
+  return photosAfterTeam([...sites].sort((a, b) => place(a) - place(b)));
 }
 
 async function readSites() {
