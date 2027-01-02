@@ -1,20 +1,20 @@
 # Helios Photos
 
-Helios Photos, at `photos.heliosian.com`, is one list of the school's photo albums. A tile is an album's cover, name and date, and opens the album: one on Vidigami here in the app, any other where it is kept, nearly always Google Photos, in a new tab. The photos themselves are never stored here. It is an app like any other, in `hosts.Apps` with an `APP` row of its own, so whom Heliosian and the app switch show it to is that row's `visible_to`, and its `admins` names the Photos admins.
+Helios Photos, at `photos.heliosian.com`, is one list of the school's photo albums. A tile is an album's cover, name and date, and opens the album: one on Vidigami here in the app, any other where it is kept, nearly always Google Photos, in a new tab. The photos themselves are never stored here. The Photos `APP` row's `visible_to` controls who sees the app listing and who can use Photos. Its `admins` names the Photos admins.
 
 ## Albums
 
 An album is a `GROUP` of kind `album` with a `url`, the share link. Its `parent` is its category, itself an `album` with neither `url` nor `parent`, placed among the others by `order`. `timing` is the school year it is filed under, as "2025 - 2026", chosen in the form from every year from 2015 - 2016 to this one, whether or not it has albums yet. `start` is the day of the photos and may be blank: the tile shows it, or the school year without one, and it orders the albums within a year, but it never decides the year, except for an album whose `timing` is blank. `visible_to` is the group that sees it, and `added_by` who added it. The cover is a `PHOTO` row of the group. Albums have no slug or members, and `sidebar_group` keeps them out of the rail's lists.
 
-`visible_to` governs this app alone: whoever holds the link itself opens the album at Google.
+An album's own audience narrows access within the app audience. Whoever holds the link itself opens the album at Google.
 
 ## Who adds and removes them
 
 The policies are the "Photo albums" and "Photos admins" sections of `internal/db/policy.go`, and every write is `POST /api/q`, a cover `POST /api/do/photo`.
 
-- Anyone signed in, except a guest, adds an album under a category. It is listed for everyone at once.
+- Signed-in members of the app audience, except guests, add albums under a category. New albums default to Everyone within Photos and follow the app audience as it changes.
 - Whoever added an album edits and removes it, and nobody else's.
-- Photos admins, the members of the app's `admins` group, and super admins edit and remove every album and category, and alone choose an audience narrower than everyone.
+- Photos admins within the app audience edit and remove every album and category and can choose an album's audience. Super admins retain their data-model access.
 
 Removing an album takes it off the list and leaves the photos where they are. The form takes a Google Photos share link from anyone and another site's from an admin; the server does not check the link's host.
 
@@ -22,7 +22,7 @@ Removing an album takes it off the list and leaves the photos where they are. Th
 
 The school's albums on Vidigami, and its pages there that hold photos, stand among the others labeled beside the date with a sync icon and "Vidigami", since their photos are brought in from there; a Google Photos album has Google's logo and "Google" instead. They are no rows of the data model: nobody edits, hides or removes one here, and search, Helios Ask and the MCP server know nothing of them. Which are listed, under which category, is decided by `VIDIGAMI_SCHOOL`, which holds the school's ids at Vidigami, this app's category for each of its categories, and the private ones whose pages never show; a page in a category it does not name is left out, so that a new private one never shows by itself.
 
-The server reads Vidigami's web API and its pictures itself (`internal/vidigami`), with read requests only. Neither Vidigami's token nor the addresses of its pictures reach a browser: a page asks `GET /api/vidigami-albums`, `/api/vidigami-cover/{id}`, `/api/vidigami-photos/{id}`, `/api/vidigami-photo/{id}/{photo}/{size}` and `/api/vidigami-video/{id}/{photo}` (`internal/db/vidigami.go`). They answer everyone in the Everyone group, guests excepted, whether or not the `APP` row is there or shows them the app, just as the other albums show by their own `visible_to`. The list is everything one Vidigami account sees, whatever the viewer's own account there would show.
+The server reads Vidigami's web API and its pictures itself (`internal/vidigami`), with read requests only. Neither Vidigami's token nor the addresses of its pictures reach a browser: a page asks `GET /api/vidigami-albums`, `/api/vidigami-cover/{id}`, `/api/vidigami-photos/{id}`, `/api/vidigami-photo/{id}/{photo}/{size}` and `/api/vidigami-video/{id}/{photo}` (`internal/db/vidigami.go`). They answer members of Everyone who are also in the Photos app audience, guests excepted. The list is everything one Vidigami account sees, whatever the viewer's own account there would show.
 
 The token is sent to the server, which has no login of its own and doesn't care where the token came from:
 

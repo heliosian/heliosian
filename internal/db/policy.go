@@ -74,6 +74,10 @@ const policyOpening = `
   (or (super_admin)
       (exists EFFECTIVE_MEMBER (in group (select APP.admins (= key app))) (= person @viewer))))
 
+(define (photos_member)
+  (and (!= @viewer.source "guest")
+       (exists EFFECTIVE_MEMBER (in group (select APP.visible_to (= key "photos"))) (= person @viewer))))
+
 ; the viewer is in effect a member of the group the Birthdays app is open to, or a Birthdays admin
 (define (birthday_team)
   (or (admin_of "birthday")
@@ -102,6 +106,7 @@ const policyOpening = `
 ; @g is not closed, and the viewer manages it, added it while it is pending or, unless it or something it sits under waits for approval, is an effective member of the group it is visible to
 (define (visible @g)
   (and (!= @g.status "closed")
+       (or (!= @g.kind "album") (photos_member))
        (or (manages @g)
            (and (= @g.status "pending") (= @g.added_by @viewer))
            (and (!= @g.status "pending")
@@ -1710,13 +1715,14 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 
 ; the viewer keeps the photo album @a: they added it, or they are a Photos admin, who alone keeps the categories
 (define (keeps_album @a)
-  (and (= @a.kind "album")
-       (or (admin_of "photos") (and (= @a.added_by @viewer) (not (blank @a.url)) (!= @viewer.source "guest")))))
+  (and (= @a.kind "album") (photos_member)
+       (or (admin_of "photos") (and (= @a.added_by @viewer) (not (blank @a.url))))))
 
-; anyone but a guest adds an album under a category, live, for everyone to see
+; anyone in the Photos audience adds an album under a category for everyone in Photos
 (insert GROUP
   (and (= @new.kind "album") (not (blank @new.url)) (album_placed @new) (= @new.status "open") (blank @new.slug)
-       (= @new.added_by @viewer) (!= @viewer.source "guest") (blank @new.managed_by) (= @new.visible_to (slug "everyone"))))
+       (= @new.added_by @viewer) (photos_member) (blank @new.managed_by)
+       (= @new.visible_to (slug "everyone"))))
 ; an album's name, to whoever added it, as with everything of an album below
 (set GROUP.name (keeps_album @old))
 ; an album's link
@@ -1737,13 +1743,13 @@ const policyRest = `; two rows other than @g's own serving groups name @g as the
 ;; Photos admins
 
 ; every photo album and category, one hidden from everyone else included
-(read GROUP (and (admin_of "photos") (= kind "album")))
+(read GROUP (and (admin_of "photos") (photos_member) (= kind "album")))
 ; add an album for anyone to see, or a category of them
-(insert GROUP (and (admin_of "photos") (= @new.kind "album") (blank @new.slug) (album_placed @new)))
+(insert GROUP (and (admin_of "photos") (photos_member) (= @new.kind "album") (blank @new.slug) (album_placed @new)))
 ; a category's place among the others
-(set GROUP.order (and (admin_of "photos") (= @old.kind "album")))
+(set GROUP.order (and (admin_of "photos") (photos_member) (= @old.kind "album")))
 ; an album's audience
-(set GROUP.visible_to (and (admin_of "photos") (= @old.kind "album")))
+(set GROUP.visible_to (and (admin_of "photos") (photos_member) (= @old.kind "album")))
 
 ;; Old addresses
 

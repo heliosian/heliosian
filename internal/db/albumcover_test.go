@@ -147,4 +147,8 @@ func TestAlbumCoverComesFromTheSharedPage(t *testing.T) {
 			t.Errorf("a parent asking for the cover of %s got %d", id, rec.Code)
 		}
 	}
+	apply(t, s, []Edit{{Set: "app00000000013", Cells: map[string]any{"visible_to": "grp00000020043"}}})
+	if rec := get(picnicAlbum, superAdmin); rec.Code != http.StatusNotFound {
+		t.Errorf("a super admin outside the Photos audience asking for a Google cover got %d", rec.Code)
+	}
 }

@@ -169,7 +169,7 @@ func TestVidigamiAlbums(t *testing.T) {
 	}
 }
 
-func TestVidigamiNeedsNoPhotosEntry(t *testing.T) {
+func TestVidigamiFollowsPhotosAudience(t *testing.T) {
 	s := sample(t)
 	get := vidigamiServer(t, s, intercept.SampleVidigamiToken, unchanged).get
 	listedSoon(t, get)
@@ -196,13 +196,13 @@ func TestVidigamiNeedsNoPhotosEntry(t *testing.T) {
 	if entry == "" {
 		t.Fatal("the sample has no photos entry")
 	}
-	check("with the entry", true)
+	check("open to Everyone", true)
+	apply(t, s, []Edit{{Set: entry, Cells: map[string]any{"visible_to": "grp00000020043"}}})
+	check("in the app audience", true)
 	apply(t, s, []Edit{{Set: entry, Cells: map[string]any{"visible_to": s.Model().slugGroup("super-admins")}}})
-	check("with the entry hidden", true)
+	check("outside the app audience", false)
 	apply(t, s, []Edit{{Delete: entry}})
-	check("without the entry", true)
-	apply(t, s, []Edit{{Set: parentID, Cells: map[string]any{"source": "guest"}}})
-	check("as a guest", false)
+	check("without the Photos entry", false)
 }
 
 func TestAVidigamiTokenIsReceived(t *testing.T) {

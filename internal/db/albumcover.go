@@ -189,7 +189,7 @@ func (a *albumCovers) serve(w http.ResponseWriter, r *http.Request, key string) 
 }
 
 func (m *Model) albumLink(env Env, id string) string {
-	if name, ok := TableOf(id); !ok || name != "GROUP" {
+	if name, ok := TableOf(id); !ok || name != "GROUP" || !m.photosMember(env.Viewer) {
 		return ""
 	}
 	t, _ := Lookup("GROUP")

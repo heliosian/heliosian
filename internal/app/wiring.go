@@ -83,6 +83,7 @@ type appSpec struct {
 	Preview  func(r *http.Request) string
 	Visitors http.Handler
 	Wrap     func(http.Handler) http.Handler
+	Access   func(http.Handler) http.Handler
 	Moved    map[string]string
 }
 
@@ -234,7 +235,9 @@ func NewCore(cfg Config) *Core {
 		{Key: "wiki", Title: "Helios Wiki", Mux: wikiMux, Preview: wikiShare.PreviewHead},
 		{Key: "mcp", Title: "Helios MCP", Mux: mcpMux, Wrap: mcp.NoStream},
 		{Key: "gather", Title: "Helios Gather: Invitations in an envelope", Mux: gatherMux, Preview: whenPages.PreviewHead, Visitors: whenPages.GatherVisitors(invitations), Wrap: whenPages.SeatInvitations(invitations)},
-		{Key: "photos", Title: "Helios Photos", Mux: photosMux},
+		{Key: "photos", Title: "Helios Photos", Mux: photosMux, Access: func(next http.Handler) http.Handler {
+			return db.RequirePhotos(dataStore, tokens, next)
+		}},
 	}
 	ask.Register(askMux, api, ask.Sources{Data: dataStore, Tools: shared, Now: schoolNow}, cfg.Asker, spend, cfg.ChatKey, askAbout)
 	feedback := db.NewFeedback(dataStore, cfg.Bucket, tokens, db.FeedbackConfig{Sender: cfg.Mail, Base: cfg.FeedbackBase, Filer: cfg.Ops.GitHub})
@@ -285,7 +288,11 @@ func (c *Core) Muxes() map[string]*http.ServeMux {
 func (c *Core) Handlers(gate func(key string, next http.Handler) http.Handler) map[string]http.Handler {
 	out := map[string]http.Handler{}
 	for _, a := range c.apps {
-		h := moved(a.Moved, gate(a.Key, withAPI(c.Data.Work.Handler(Logged(a.Key, c.api)), Logged(a.Key, Files(a.Key, a.Mux)))))
+		h := withAPI(c.Data.Work.Handler(Logged(a.Key, c.api)), Logged(a.Key, Files(a.Key, a.Mux)))
+		if a.Access != nil {
+			h = a.Access(h)
+		}
+		h = moved(a.Moved, gate(a.Key, h))
 		if a.Wrap != nil {
 			h = a.Wrap(h)
 		}

@@ -28,7 +28,14 @@ export function editAlbum(a, category, chosenYear) {
   url.addEventListener('input', checkLink);
   const cover = tools.imagePicker(a ? a.cover : '', a && a.cover ? coverUrl(a, 320) : '', {label: 'Cover image (optional)', plain: true, most: 2048});
   cover.wrap.append(el('small', '', 'Leave blank to show the cover the album has in Google Photos, or a plain icon when it has none.'));
-  const audience = select([{value: state.everyone, label: 'Everyone at Helios'}, {value: state.staff, label: 'Staff'}], a ? a.audience : state.everyone);
+  const audiences = [
+    {value: state.everyone, label: 'Everyone with Photos access'},
+    {value: state.staff, label: 'Staff with Photos access'},
+  ];
+  if (a && !audiences.some(option => option.value === a.audience)) {
+    audiences.unshift({value: a.audience, label: 'Current audience'});
+  }
+  const audience = select(audiences, a ? a.audience : state.everyone);
   openModal(a ? 'Edit album' : 'Add album', [
     field('Event / album name', name, '', true),
     field('Year', year),
@@ -40,7 +47,7 @@ export function editAlbum(a, category, chosenYear) {
   ], {
     submit: () => saveAlbum(a, {
       name: name.value.trim(), url: url.value.trim(), parent: under.value, start: start.value, timing: year.value,
-      ...(state.admin || !a ? {visible_to: audience.value} : {}),
+      ...((!a || state.admin) && audience.value && audience.value !== a?.audience ? {visible_to: audience.value} : {}),
     }, cover.value()),
     onDelete: a ? () => removeAlbum(a) : undefined,
     deleteLabel: 'Remove album',

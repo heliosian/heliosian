@@ -2,6 +2,8 @@ package db
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"testing"
 )
 
@@ -100,4 +102,57 @@ func TestAnAlbumAndItsCoverShowOnlyToItsAudience(t *testing.T) {
 			t.Errorf("%s sees %d of its cover, want %d", viewer, len(got), want)
 		}
 	}
+}
+
+func TestPhotosAppAudienceBoundsLinkedAlbums(t *testing.T) {
+	s := sample(t)
+	const (
+		photosApp = "app00000000013"
+		beta      = "grp00000020043"
+		everyone  = "grp00000000004"
+		outsider  = "imogen.achterberg@example.org"
+		cover     = picnicCover + "/thumbnail"
+		albums    = `(from GROUP (where (in name "Book Fair" "Fall Picnic") (= kind "album")))`
+	)
+	apply(t, s, []Edit{
+		{Set: photosApp, Cells: map[string]any{"visible_to": beta}},
+		{Set: picnicCover, Cells: map[string]any{"thumbnail": "cnt00000030090"}},
+	})
+	if code := albumBatch(t, s, parentAddress, newAlbum(parentID, "")); code != http.StatusOK {
+		t.Fatalf("a beta member adding an Everyone album got %d", code)
+	}
+	if code := albumBatch(t, s, photosAdmin, newAlbum(parent, "")); code != http.StatusForbidden {
+		t.Errorf("a Photos admin outside beta adding an album got %d", code)
+	}
+
+	photos := RequirePhotos(s, testTokens, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	for viewer, want := range map[string]int{parentAddress: http.StatusNoContent, photosAdmin: http.StatusForbidden, superAdmin: http.StatusForbidden} {
+		rec := httptest.NewRecorder()
+		serveAs(photos, rec, httptest.NewRequest(http.MethodGet, "/explore", nil), viewer)
+		if rec.Code != want {
+			t.Errorf("%s visiting Photos got %d, want %d", viewer, rec.Code, want)
+		}
+	}
+
+	pics := NewPictures(s, sampleBucket(t))
+	if got := fetchBlob(t, s, pics, parentAddress, cover, ""); got.Code != http.StatusOK {
+		t.Errorf("a beta member fetching the picnic cover got %d", got.Code)
+	}
+	checkOutside := func(want int) {
+		code, out, _ := ask(t, s, "text/plain", outsider, albums)
+		if code != http.StatusOK || len(out.Result) != want || slices.Contains(out.Result, picnicAlbum) {
+			t.Errorf("an outsider got %d and albums %v, want %d albums without the restricted picnic", code, out.Result, want)
+		}
+		if got := fetchBlob(t, s, pics, outsider, cover, ""); got.Code != http.StatusNotFound {
+			t.Errorf("an outsider fetching the picnic cover got %d", got.Code)
+		}
+	}
+	checkOutside(0)
+	apply(t, s, []Edit{
+		{Set: picnicAlbum, Cells: map[string]any{"visible_to": beta}},
+		{Set: photosApp, Cells: map[string]any{"visible_to": everyone}},
+	})
+	checkOutside(1)
 }

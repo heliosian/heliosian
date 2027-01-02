@@ -128,8 +128,7 @@ func (v *vidigamiListing) at(ctx context.Context) vidigami.Listing {
 }
 
 func (m *Model) seesVidigami(viewer string) bool {
-	person, ok := m.Table("PERSON").Get(viewer)
-	return ok && person["source"] != "guest" && slices.Contains(m.membersOf(m.slugGroup("everyone")), viewer)
+	return m.photosMember(viewer) && m.effectivelyIn(m.slugGroup("everyone"), viewer)
 }
 
 func vidigamiPictures(client *vidigami.Client, size string, atOnce int) *albumCovers {

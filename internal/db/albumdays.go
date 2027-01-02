@@ -67,11 +67,14 @@ func (a *albumDays) read(link string) {
 }
 
 func (a *albumDays) of(m *Model, env Env) map[string]string {
+	out := map[string]string{}
+	if !m.photosMember(env.Viewer) {
+		return out
+	}
 	t, _ := Lookup("GROUP")
 	url, _ := t.Column("url")
 	start, _ := t.Column("start")
 	r := m.newRun(env)
-	out := map[string]string{}
 	for _, stored := range m.Table("GROUP").All() {
 		if stored["kind"] != "album" || stored["start"] != "" || !googlephotos.SharedAlbum(stored["url"]) {
 			continue
