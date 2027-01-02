@@ -169,6 +169,42 @@ func TestVidigamiAlbums(t *testing.T) {
 	}
 }
 
+func TestVidigamiNeedsNoPhotosEntry(t *testing.T) {
+	s := sample(t)
+	get := vidigamiServer(t, s, intercept.SampleVidigamiToken, unchanged).get
+	listedSoon(t, get)
+	var photos []vidigami.Photo
+	if err := json.Unmarshal(get("/api/vidigami-photos/sample-1", parentAddress).Body.Bytes(), &photos); err != nil || len(photos) == 0 {
+		t.Fatalf("an album opened with %d photos: %v", len(photos), err)
+	}
+	paths := []string{"/api/vidigami-albums", "/api/vidigami-posts", "/api/vidigami-cover/sample-1", "/api/vidigami-photos/sample-1", "/api/vidigami-photo/sample-1/" + photos[0].ID + "/small"}
+	check := func(when string, want bool) {
+		for _, path := range paths {
+			rec := get(path, parentAddress)
+			if got := rec.Code == http.StatusOK && strings.TrimSpace(rec.Body.String()) != "[]"; got != want {
+				t.Errorf("%s: %s answered %d %.40q, want shown %t", when, path, rec.Code, rec.Body, want)
+			}
+			if rec := get(path, "nobody@example.org"); rec.Code != http.StatusForbidden {
+				t.Errorf("%s: %s answered a stranger %d", when, path, rec.Code)
+			}
+			if rec := get(path, ""); rec.Code == http.StatusOK {
+				t.Errorf("%s: %s answered someone signed out", when, path)
+			}
+		}
+	}
+	entry := s.Model().App("photos")["id"]
+	if entry == "" {
+		t.Fatal("the sample has no photos entry")
+	}
+	check("with the entry", true)
+	apply(t, s, []Edit{{Set: entry, Cells: map[string]any{"visible_to": s.Model().slugGroup("super-admins")}}})
+	check("with the entry hidden", true)
+	apply(t, s, []Edit{{Delete: entry}})
+	check("without the entry", true)
+	apply(t, s, []Edit{{Set: parentID, Cells: map[string]any{"source": "guest"}}})
+	check("as a guest", false)
+}
+
 func TestAVidigamiTokenIsReceived(t *testing.T) {
 	var saving atomic.Bool
 	saving.Store(true)
